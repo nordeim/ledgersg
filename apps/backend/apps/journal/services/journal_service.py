@@ -62,6 +62,13 @@ ENTRY_TYPE_TO_SOURCE_TYPE = {
 ENTRY_TYPES = SOURCE_TYPES
 
 
+# P217: the manual-line forbidden family by seeded code — the GST
+# input/output pair, the retained-earnings class, and current-year
+# earnings (the year-end close family). The equity class (3000 and the
+# other equity rows) is deliberately ABSENT: opening capital is the
+# sanctioned manual path.
+_MANUAL_FORBIDDEN_ACCOUNT_CODES = frozenset({"1600", "2600", "3100"})
+
 class JournalService:
     """Service class for journal entry operations."""
 
@@ -252,12 +259,27 @@ class JournalService:
                 line.get("account_id") for line in lines if line.get("account_id")
             ]
             if _account_ids:
+                # P217 (the 2026-12-15 audits' A3-M02/LSG-M08): the
+                # plain is_system boolean over-blocked the seeded
+                # equity class (3000/3200 — the sanctioned opening-
+                # capital path). The guard narrows to the classes the
+                # doctrine actually names: the AR/AP control pair
+                # (is_control), the GST input/output family, and the
+                # retained-earnings/current-year-earnings close family
+                # — resolved by the seeded sub_type/code map, never the
+                # bare is_system flag alone.
+                from apps.journal.services.journal_service import (
+                    _MANUAL_FORBIDDEN_ACCOUNT_CODES,
+                )
                 _flagged = list(
                     Account.objects.filter(
                         org_id=org_id,
                         id__in=_account_ids,
                     )
-                    .filter(Q(is_system=True) | Q(is_control=True))
+                    .filter(
+                        Q(is_control=True)
+                        | Q(code__in=_MANUAL_FORBIDDEN_ACCOUNT_CODES)
+                    )
                     .values_list("code", "name")
                 )
                 if _flagged:

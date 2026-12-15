@@ -559,7 +559,7 @@ class DocumentSummaryView(APIView):
         response bytes are byte-identical (the existing summary suite
         pins them).
         """
-        from django.db.models import Count, Sum
+        from django.db.models import Count, F
 
         # Counts by status: one grouped query over the org's documents
         status_counts = {
@@ -579,22 +579,52 @@ class DocumentSummaryView(APIView):
             if row["count"] > 0
         }
 
-        # Get total outstanding (A-2: enum-correct, post-approval,
-        # not-fully-paid statuses — PAID_PARTIAL was an invalid literal that
-        # matched nothing; total is not a field, the GST-inclusive total is)
-        outstanding_statuses = ["APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE"]
-        # P89/N+1: the SUM runs in the database — the Python-side walk
-        # materialised every outstanding row just to add one column
-        total_outstanding = InvoiceDocument.objects.filter(
-            org_id=org_id, status__in=outstanding_statuses
-        ).aggregate(total=Sum("total_incl"))["total"] or Decimal("0.00")
+        # P217 (the 2026-12-15 audits' A3-M01): the outstanding pair is
+        # the AR/AP SPLIT with the credit-note netting the dashboard
+        # service's own _netted_outstanding semantics carry (the same
+        # family the aged report uses) — the all-types gross SUM
+        # overstated receivables by the CN's addition and folded
+        # payables into one number; a credit note is never overdue.
+        from apps.reporting.services.aged_service import _netting_map
 
-        # Get overdue count
+
+        def _split(doc_types: list[str], netting_types: list[str]) -> Decimal:
+            rows = InvoiceDocument.objects.filter(
+                org_id=org_id,
+                document_type__in=doc_types,
+                status__in=["APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE"],
+                amount_paid__lt=F("total_incl"),
+            ).values_list("id", "total_incl", "amount_paid")
+            netting = _netting_map(org_id, netting_types, timezone.localdate())
+            total = Decimal("0.0000")
+            for doc_id, total_incl, amount_paid in rows:
+                out = (total_incl or Decimal("0")) - (amount_paid or Decimal("0"))
+                out -= netting.get(doc_id, Decimal("0"))
+                if out > 0:
+                    total += out
+            return total
+
+        ar_total = _split(
+            ["SALES_INVOICE", "SALES_DEBIT_NOTE"], ["SALES_CREDIT_NOTE"]
+        )
+        ap_total = _split(
+            ["PURCHASE_INVOICE"],
+            ["PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE"],
+        )
+        # the legacy field keeps its own documented semantics — the
+        # outstanding RECEIVABLES figure (the AR split), never the
+        # all-types gross sum.
+        total_outstanding = ar_total
+
+        # P217: the overdue pair — the AR invoice family only (a credit
+        # note is not "overdue"), the amount-paid bound the dashboard
+        # census carries.
         overdue_count = InvoiceDocument.objects.filter(
             org_id=org_id,
-            status__in=outstanding_statuses,
+            document_type__in=["SALES_INVOICE", "SALES_DEBIT_NOTE"],
+            status__in=["APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE"],
             due_date__lt=timezone.localdate(),
-        ).count()
+        ).filter(amount_paid__lt=F("total_incl")).count()
 
         return Response(
             {
@@ -604,6 +634,10 @@ class DocumentSummaryView(APIView):
                 "by_status": status_counts,
                 "by_type": type_counts,
                 "total_outstanding": str(total_outstanding.quantize(Decimal("0.01"),
+                    rounding=ROUND_HALF_UP)),
+                "total_outstanding_ar": str(ar_total.quantize(Decimal("0.01"),
+                    rounding=ROUND_HALF_UP)),
+                "total_outstanding_ap": str(ap_total.quantize(Decimal("0.01"),
                     rounding=ROUND_HALF_UP)),
                 "overdue_count": overdue_count,
             }

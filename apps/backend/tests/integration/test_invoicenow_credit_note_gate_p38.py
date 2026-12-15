@@ -111,6 +111,9 @@ def _posting_credit_note(org, accounts, tax_codes, user):
         ],
         user_id=user.id,
     )
+    # P217: the original must be post-approval for a credit note to
+    # reference it — approve before the CN creation.
+    DocumentService.approve_document(org_id=org.id, document_id=original.id, user=user)
     return DocumentService.create_document(
         org_id=org.id,
         document_type="SALES_CREDIT_NOTE",
@@ -199,11 +202,14 @@ class TestApprovalAutoTransmitCreditNote:
         """DRAFT -> APPROVED under auto_transmit=True creates the PENDING
         log row (RED on the base tree: the queue condition only fires for
         SALES_INVOICE — no log is created)."""
-        _configure_peppol(test_organisation, auto_transmit=True)
-        cn = _posting_credit_note(test_organisation, test_accounts, test_tax_codes, test_user)
-
+        # P217: the ORIGINAL's approval (inside _posting_credit_note —
+        # the CN now requires an approved original) also rides the
+        # auto-transmit queue, so the whole posting happens under the
+        # same delay patch.
         with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
             mock_delay.return_value = Mock(id="task-123")
+            _configure_peppol(test_organisation, auto_transmit=True)
+            cn = _posting_credit_note(test_organisation, test_accounts, test_tax_codes, test_user)
             approved = DocumentService.approve_document(test_organisation.id, cn.id, user=test_user)
 
         assert approved.status == "APPROVED"

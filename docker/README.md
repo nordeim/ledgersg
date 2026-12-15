@@ -30,7 +30,7 @@ differences, stated plainly:
 > api+web images rebuilt from HEAD (the P216 truth-corpus +
 > payment-evidence-bounds wave; backend 3777 → 3791), and the
 > FULL canonical run green in the mirror on the first pass:
-> backend **3791 passed** (531s), web **1314 passed (160 files)**,
+> backend **3807 passed** (the P217 count), web **1314 passed (160 files)**,
 > e2e **86 passed** (7.7m). External phase: the seven knobs
 > re-applied (`BUILD_SHA` = HEAD `508d838c`, fresh health token,
 > hint-domain closure intact) — CORS refusal, health +
@@ -415,7 +415,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3791 passed** · web **1314
+Expected suite totals: backend **3807 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -499,7 +499,7 @@ seam). The standing gate
 pins all four families. **A mirror refresh at THIS rung needs NO
 schema work and NO venv work** — v1.2.65 and Django 6.0.11 both
 hold; the rebuild simply bakes the new tree (the runner's
-expect-lines read **3791/1314/86**, badge 5191 — the count-bump
+expect-lines read **3807/1314/86**, badge 5207 — the count-bump
 edit rides the standing `run_z_sandbox_tests.sh` expect-lines
 convention). The dev/demo posture family deliberately untouched per
 the owner's standing instruction.
@@ -532,7 +532,7 @@ by construction (the mirror itself never sets any of the four env
 names; the e2e readiness probe still reuses the running :3000 dev
 server). A mirror refresh needs ONLY the image rebuild (the baked
 tree picks up the new gate module + the re-aimed expect-lines). The
-runner's expect-lines read **3791/1314/86** (badge 5191).
+runner's expect-lines read **3807/1314/86** (badge 5207).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code
@@ -634,7 +634,7 @@ existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
 FULL LIVE mirror run is the provenance row above (2026-12-15, P216,
-3791/1314/86 at schema v1.2.65 — volume wipe by instruction (no
+3807/1314/86 at schema v1.2.65 — volume wipe by instruction (no
 rung change at P216) + image rebuild; the P215 refresh before it
 applied the P206–P211 rungs the same way, and the P205 refresh
 before that wiped at

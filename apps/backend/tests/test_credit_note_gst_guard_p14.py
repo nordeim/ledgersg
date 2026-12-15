@@ -31,6 +31,21 @@ def doc_fixture(test_organisation, test_user, test_accounts, test_tax_codes, tes
             org=org, document_type=doc_type, defaults={"prefix": prefix, "next_number": 1}
         )
     contact = create_test_contact(org, is_customer=True)
+    # P217: the approval path (the post-approval-original contract) needs
+    # an OPEN March-2024 period (the conftest period is January-only; the
+    # pre-P217 tests never approved a document, so never needed one).
+    from apps.core.models import FiscalPeriod
+
+    fy = test_fiscal_period.fiscal_year
+    FiscalPeriod.objects.get_or_create(
+        org=org,
+        fiscal_year=fy,
+        label="March 2024",
+        period_number=3,
+        start_date=date(2024, 3, 1),
+        end_date=date(2024, 3, 31),
+        is_open=True,
+    )
     return {
         "org": org,
         "user": test_user,
@@ -81,9 +96,13 @@ class TestCreditNoteLinkageP14:
 
     @pytest.mark.django_db
     def test_credit_note_with_original_is_accepted(self, doc_fixture):
-        """H-4 control: a properly linked credit note creates fine."""
+        """H-4 control: a properly linked credit note creates fine
+        (P217: against an APPROVED original — the post-approval family)."""
         fx = doc_fixture
         invoice = _make_invoice(fx)
+        DocumentService.approve_document(
+            org_id=fx["org"].id, document_id=invoice.id, user=fx["user"]
+        )
         cn = DocumentService.create_document(
             org_id=fx["org"].id,
             document_type="SALES_CREDIT_NOTE",
@@ -139,6 +158,9 @@ class TestCreditNoteLinkageP14:
         original must refuse on the second."""
         fx = doc_fixture
         invoice = _make_invoice(fx, unit_price="1000.00")
+        DocumentService.approve_document(
+            org_id=fx["org"].id, document_id=invoice.id, user=fx["user"]
+        )
         DocumentService.create_document(
             org_id=fx["org"].id,
             document_type="SALES_CREDIT_NOTE",

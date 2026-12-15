@@ -993,6 +993,20 @@ class DocumentService:
             if original.status == "VOID":
                 raise ValidationError("Cannot issue a credit note against a VOID document.")
 
+            # P217 (the 2026-12-15 audits' A3-L01): the original must
+            # be post-approval — the cumulative-credit cap rides an
+            # approved original's figures only (a CN against a DRAFT
+            # unapproved original is not a correction of any posted
+            # figure).
+            if original.status not in (
+                "APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE",
+            ):
+                raise ValidationError(
+                    "Cannot issue a credit note against an unapproved "
+                    f"original (status {original.status}) — approve the "
+                    "original document first."
+                )
+
             # Cumulative cap: existing approved-or-better credit notes against
             # the original + this one's gross total (incl. GST).
             existing_credits = InvoiceDocument.objects.filter(

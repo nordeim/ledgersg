@@ -142,7 +142,7 @@ future-dated `payment_date` on the pay endpoint answers the typed 400
 `future_dated_payment`; the IGDS filing-amounts presentation (Boxes
 18/19/20) renders whole dollars; three operator validation messages
 dropped their Python-repr text. The count surfaces moved: the
-manifest/README/AGENTS/PAD/CLAUDE rows read 3791/1314/86 (badge 5191);
+manifest/README/AGENTS/PAD/CLAUDE rows read 3807/1314/86 (badge 5207);
 `docker/run_z_sandbox_tests.sh`'s expect-lines follow. A mirror
 refresh at this rung needs NO schema work and NO venv work — the
 rebuild bakes the new tree.

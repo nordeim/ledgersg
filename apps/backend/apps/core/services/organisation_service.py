@@ -25,6 +25,41 @@ from apps.core.models import (
 from common.exceptions import ValidationError
 
 
+def _integrity_error_is_uen_unique(exc: Exception) -> bool:
+    """P217 (the 2026-12-15 audits' A3-L03/LSG-L04): only the UEN
+    unique constraint (``organisation_uen_key``, SQLSTATE 23505) is
+    the UEN-duplicate fact; every other integrity violation is a
+    different fact and must surface the honest typed error naming the
+    constraint."""
+    cause = getattr(exc, "__cause__", None) or exc
+    sqlstate = (
+        getattr(cause, "sqlstate", None)
+        or getattr(exc, "pgcode", None)
+        or ""
+    )
+    constraint = (
+        getattr(getattr(cause, "diag", None), "constraint_name", None)
+        or ""
+    )
+    return sqlstate == "23505" and constraint in ("", "organisation_uen_key")
+
+
+def _integrity_refused(exc: Exception) -> ValidationError:
+    """The honest typed re-raise for a non-UEN integrity failure — the
+    constraint's own name rides the message (the P201 period-path
+    doctrine)."""
+    cause = getattr(exc, "__cause__", None) or exc
+    constraint = (
+        getattr(getattr(cause, "diag", None), "constraint_name", None)
+        or ""
+    )
+    name = constraint or str(cause)[:80]
+    return ValidationError(
+        f"The change was refused by a database constraint ({name}) — "
+        "the values violate the schema's own rules.",
+        code="integrity_refused",
+    )
+
 def create_organisation(
     user: AppUser,
     name: str,
@@ -92,6 +127,8 @@ def create_organisation(
         except IntegrityError as exc:
             from rest_framework import serializers
 
+            if not _integrity_error_is_uen_unique(exc):
+                raise _integrity_refused(exc) from exc
             raise serializers.ValidationError(
                 {"uen": "An organisation with this UEN already exists."}
             ) from exc
@@ -399,6 +436,8 @@ def update_organisation(org: Organisation, **kwargs: Any) -> Organisation:
         except IntegrityError as exc:
             from rest_framework import serializers
 
+            if not _integrity_error_is_uen_unique(exc):
+                raise _integrity_refused(exc) from exc
             raise serializers.ValidationError(
                 {"uen": "An organisation with this UEN already exists."}
             ) from exc

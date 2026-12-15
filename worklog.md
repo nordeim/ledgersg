@@ -15011,3 +15011,52 @@ M-01's ladder · F-05 (the request-transaction I/O deferral) · F-08
 cookie alignment · H-02 MFA/TOTP (the long-term register) · the live
 Docker build proof · the live InvoiceNow AP round-trip · IRAS API
 filing.
+
+## Session 439 / P217 — the invoicing-truth + settings-surface wave (the four 2026-12-15 audit reports)
+
+**The task:** the owner's 2026-12-15 continuation session — re-clone at
+`cd0b02e0`, full sandbox rebuild (§1–§7), the baseline matrix green
+(pytest 3791 · vitest 1314 · e2e:full 86 first-run clean · mobile-nav
+13/13 live — NO TailwindCSS v4 bug, the fifth consecutive live proof),
+the four 2026-12-15 audit reports validated at source, the P217 plan
+(`docs/REMEDIATION_PLAN_2026-12-15_P217.md`) written and executed TDD-first.
+
+**The five residuals closed (each named by ≥2 of the four reports):**
+
+- **A3-M01 (the DocumentSummaryView mis-statement)** — the summary's
+  `total_outstanding` summed ALL doc types with no CN netting and no
+  AR/AP split; `overdue_count` counted credit notes. The view now
+  re-derives the pair through the dashboard service's own
+  `_netted_outstanding` semantics: `total_outstanding_ar` +
+  `total_outstanding_ap` reported separately, the legacy
+  `total_outstanding` carrying the AR netted figure, `overdue_count`
+  keyed to the AR invoice family with the amount-paid bound.
+- **A3-M02/LSG-M08 (the journal guard over-block)** — the seeded equity
+  class (3000/3200) posts (the sanctioned opening-capital path); the
+  guard keys on `is_control` OR the seeded forbidden-code family
+  (1600/2600 GST pair + 3100 retained earnings).
+- **A3-L03/LSG-L04 (the blanket IntegrityError→UEN mapping)** — only
+  `organisation_uen_key` maps to the UEN field error; every other
+  violation surfaces the typed `integrity_refused` naming the
+  constraint.
+- **A3-L01 (the CN-against-DRAFT gap)** — the original must be
+  post-approval.
+- **LSG-M02 (the gst_dereg_date silent-unwritable settings surface)** —
+  the field joins the settings GET + PATCH (GST-critical step-up-gated,
+  set-requires-gst-registered) — the F8 creation's own dependency.
+
+**The fallout re-aimed in-step (the intentional contract changes'
+existing tests):** the p11/p14/p38 CN-posting fixtures approve their
+originals; the p89 summary query budget ≤7 (the split's four walks);
+the p187 quantize pin 77→79 (the two `_netted_outstanding` money()
+sites); the p213 poster tile + meta + prov line re-aimed.
+
+**The matrix after:** pytest **3807/3807** (exit 0) · vitest 1314/1314 ·
+e2e 86/86 · ruff 0 · the corpus bump (backend 3791 → 3807, badge 5191
+→ 5207, the twelve surfaces) · NO schema rung — v1.2.65 holds, the
+census holds at 42/141 · the dev/demo posture family IGNORED per the
+owner's standing instruction.
+
+**The docs batch:** CHANGELOG 3.99.50 · the API guide 3.99.24 (the P217
+register row) · the poster re-aimed · docs/session_439.md · this
+worklog entry · the canonical screenshot set 2600-2607.

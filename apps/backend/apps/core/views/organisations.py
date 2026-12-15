@@ -53,6 +53,9 @@ _GST_CRITICAL_SETTINGS: frozenset[str] = frozenset(
         "gst_registered",
         "gst_reg_number",
         "gst_reg_date",
+        # P217: the deregistration date is the statutory twin of the
+        # registration pair (the F8 final-return's own dependency).
+        "gst_dereg_date",
         "gst_scheme",
         "gst_filing_frequency",
         # P203 (the ADR-P202 execution contract): the registration
@@ -392,6 +395,9 @@ class OrganisationSettingsView(APIView):
                     "timezone": org.timezone,
                     "fy_start_month": org.fy_start_month,
                     "gst_registered": org.gst_registered,
+                    # P217 (LSG-M02): the deregistration date surfaces in
+                    # the settings GET (the F8 creation's dependency).
+                    "gst_dereg_date": org.gst_dereg_date,
                     "gst_reg_number": org.gst_reg_number,
                     "gst_scheme": org.gst_scheme,
                     "gst_filing_frequency": org.gst_filing_frequency,
@@ -467,6 +473,13 @@ class OrganisationSettingsView(APIView):
         except IntegrityError as exc:
             from rest_framework import serializers
 
+            from apps.core.services.organisation_service import (
+                _integrity_error_is_uen_unique,
+                _integrity_refused,
+            )
+
+            if not _integrity_error_is_uen_unique(exc):
+                raise _integrity_refused(exc) from exc
             raise serializers.ValidationError(
                 {"uen": "An organisation with this UEN already exists."}
             ) from exc

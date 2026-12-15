@@ -134,6 +134,7 @@ class TestSalesCreditNotePosting:
         original = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
         )
+        _approve(test_organisation, original, test_user)
         doc = _make_document(
             test_organisation,
             test_accounts,
@@ -178,6 +179,7 @@ class TestSalesCreditNotePosting:
         original = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
         )
+        _approve(test_organisation, original, test_user)
         doc = _make_document(
             test_organisation,
             test_accounts,
@@ -235,6 +237,7 @@ class TestPurchaseCreditNotePosting:
         original = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "PURCHASE_INVOICE"
         )
+        _approve(test_organisation, original, test_user)
         doc = _make_document(
             test_organisation,
             test_accounts,

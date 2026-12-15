@@ -395,11 +395,12 @@ class TestDocumentSummaryQueryCountP89:
         assert response.status_code == status.HTTP_200_OK, response.data
         body = response.json()
 
-        # one grouped status-count + one grouped type-count + one
-        # outstanding-SUM + one overdue-COUNT (+ at most one spare) —
-        # never one COUNT per enum value (RED on base: ~11)
+        # one grouped status-count + one grouped type-count + the P217
+        # AR/AP split's four walks (the AR/AP rows pair + the CN-netting
+        # pair) + one overdue-COUNT — never one COUNT per enum value
+        # (RED on base: ~11; P217 re-aim: the netting split's own four).
         document_selects = _selects_touching(ctx, self.DOCUMENT)
-        assert len(document_selects) <= 5, (
+        assert len(document_selects) <= 7, (
             f"DocumentSummaryView walked invoicing.document "
             f"{len(document_selects)} times — the per-enum-value COUNT "
             f"class: {[s[:160] for s in document_selects]}"

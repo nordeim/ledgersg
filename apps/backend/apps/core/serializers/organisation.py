@@ -420,6 +420,10 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
     # registration shape); the IRAS monthly obligation is enforced at
     # validate() (the force + the hard-monthly refusal).
     igds_approved = serializers.BooleanField(required=False)
+    # P217 (LSG-M02 — the live no-op PATCH): the deregistration date
+    # joins the SETTINGS write surface — the F8 final-return creation's
+    # own dependency (its error text points here).
+    gst_dereg_date = serializers.DateField(required=False, allow_null=True)
     # Was max_length=63 — the schema column is VARCHAR(50).
     timezone = serializers.CharField(max_length=50, required=False, allow_blank=True)
     gst_reg_date = serializers.DateField(required=False, allow_null=True)
@@ -447,51 +451,61 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 # P207 (F-02): the IGDS seam joins the instance-merged
                 # effective set (the approval's own consistency pair).
                 "igds_approved": instance.igds_approved,
+                # P217: the deregistration date joins the effective
+                # set (set-requires-gst_registered reads the merged
+                # truth, the IGDS seam's own convention).
+                "gst_dereg_date": instance.gst_dereg_date,
             }
             effective.update({k: v for k, v in data.items() if k in effective})
-            # P208 (R8-L2, audit 4's Low): the frequency-transition
-            # control — the settings PATCH can no longer change
-            # MONTHLY <-> QUARTERLY while live (DRAFT/COMPUTED/
-            # REVIEWED) returns exist: the period boundaries were laid
-            # under the old calendar and a mid-flight change creates
-            # the mixed-calendar the audit traced. The census rides the
-            # repo's own live-status triple (the _live_outstanding_f5s
-            # vocabulary). The caller's OWN frequency word alone fires
-            # it — the P207 IGDS monthly FORCE (injected below, never
-            # in the payload) is the statutory obligation riding the
-            # approval, not a calendar preference: it bypasses by
-            # construction (this check runs BEFORE the force
-            # injection, and the force rewrites the payload dict).
-            if (
-                "gst_filing_frequency" in data
-                and data["gst_filing_frequency"]
-                != instance.gst_filing_frequency
-            ):
-                from apps.core.models import GSTReturn
-
-                live = GSTReturn.objects.filter(
-                    org_id=instance.id,
-                    status__in=("DRAFT", "COMPUTED", "REVIEWED"),
-                ).count()
-                if live:
-                    raise serializers.ValidationError(
-                        {
-                            "gst_filing_frequency": (
-                                f"Cannot change the filing frequency while "
-                                f"{live} live return(s) (DRAFT/COMPUTED/"
-                                "REVIEWED) exist — their period boundaries "
-                                "were laid under the current calendar (the "
-                                "R8-L2 mixed-calendar control). Close or "
-                                "file the live returns first (the "
-                                "amendment flow is the correction path), "
-                                "then change the frequency — the calendar "
-                                "regenerates cleanly."
-                            )
-                        }
+        # P217: the deregistration consistency — setting a
+        # gst_dereg_date presupposes a GST registration (the IGDS
+        # seam's own family; the F8 creation's own dependency).
+        _dereg = effective.get("gst_dereg_date")
+        if _dereg is not None and not effective.get("gst_registered"):
+            raise serializers.ValidationError(
+                {
+                    "gst_dereg_date": (
+                        "A GST deregistration date requires a GST-registered "
+                        "organisation — register for GST first (the F8 final "
+                        "return's own dependency)."
                     )
-        else:
-            effective = dict(data)
+                }
+            )
+        # P208 (R8-L2, audit 4's Low): the frequency-transition
+        # control — the settings PATCH can no longer change
+        # MONTHLY <-> QUARTERLY while live (DRAFT/COMPUTED/
+        # REVIEWED) returns exist: the period boundaries were laid
+        # under the old calendar and a mid-flight change creates
+        # the mixed-calendar the audit traced. The census rides the
+        # repo's own live-status triple (the _live_outstanding_f5s
+        # vocabulary). The caller's OWN frequency word alone fires
+        if (
+            "gst_filing_frequency" in data
+            and instance is not None
+            and data["gst_filing_frequency"] != instance.gst_filing_frequency
+        ):
+            from apps.core.models import GSTReturn
 
+            live = GSTReturn.objects.filter(
+                org_id=instance.id,
+                status__in=("DRAFT", "COMPUTED", "REVIEWED"),
+            ).count()
+            if live:
+                raise serializers.ValidationError(
+                    {
+                        "gst_filing_frequency": (
+                            f"Cannot change the filing frequency while "
+                            f"{live} live return(s) (DRAFT/COMPUTED/"
+                            "REVIEWED) exist — their period boundaries "
+                            "were laid under the current calendar (the "
+                            "R8-L2 mixed-calendar control). Close or "
+                            "file the live returns first (the "
+                            "amendment flow is the correction path), "
+                            "then change the frequency — the calendar "
+                            "regenerates cleanly."
+                        )
+                    }
+                )
         if effective.get("gst_registered"):
             if not effective.get("gst_reg_number"):
                 raise serializers.ValidationError(
