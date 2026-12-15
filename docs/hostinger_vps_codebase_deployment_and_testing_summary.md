@@ -678,3 +678,23 @@ Verification
 Pending your commit
 3 modified files: the poller script (+197/−48 reshaped tiers), SKILL, status report. (Your staged …_summary.md change is untouched.)
 
+---
+
+P222 refresh complete — deployed, ladder-applied, battery green, externally verified
+What was done
+- Backups first: ~/backups/pre-refresh-20261215T110129/ — both DBs pg_dump -Fc, TOC-verified.
+- Rung v1.2.66 (P220 resolver GUC-binding + EXECUTE hygiene) and rung v1.2.67 (P221 IGDS evidence triple + NOT VALID CHECK + append_event whitelist + vocabulary widening to 39 words) applied to both databases; census held (dev 42/141, test 44/141). No deps, no web rebuild (delta had neither) — backends restarted onto P222 code (manage.py check clean), 7/7 UP.
+⚠️ Incident caught by the battery (mine, repaired same session)
+The first rung-67 apply aborted mid-script: my COMMENT extractor terminated on '; inside a $doc$-quoted comment and swallowed the following DO block — columns/function landed, the vocabulary re-derive never ran, and a regex token-count probe false-verified it (ANY/ARRAY tokens inflated 37→"39"). The resulting 12 IGDS/vocab-census failures cascaded from the missing words. Fix pass (function + correctly-terminated comment + vocabulary) applied and re-proved by quoted-literal membership — subset 35/35 green. Recorded as SKILL lesson 32; details in status Addendum 12.
+Battery (final clean runs)
+Gate	Result
+ruff ×2 · tsc · eslint	clean
+pytest (single-process, documented envs)	3853 passed / 0 failed / 0 skipped
+rls_smoke (:8001)	17/17
+vitest	1314/1314 (160 files)
+e2e mobile-nav-ci (timeboxed)	11 passed / 4 failed — identical cage pthread_create signature as P205/P214; environment-blocked, web source untouched this delta
+Two intermediate pytest runs were killed by cage mass-kills (Redis/PG deaths mid-run → cascade errors); test-DB strays from those runs were cleaned per lesson 29 (FK-ordered deletes) before re-runs. One run read 3852/1 (p186 partial-failure row — passes isolated 12/12, transient state interaction, gone on the clean run).
+External verification (through the public domain)
+Root 307 · login 200 · health 200 · unauthenticated 401 · demo login 200 · org list 200 (canonical demo org) · settings GET 200 carrying the new P221 surface (igds_verification: 'declared', evidence triple present) — the new code path proven live end-to-end.
+State
+VPS clean at 8610a37f, 7/7 UP, poller ticking healthy on the hardened script. Docs synced (hashes match): SKILL lesson 32 + status Addendum 12 are the only local uncommitted changes, ready for your commit.

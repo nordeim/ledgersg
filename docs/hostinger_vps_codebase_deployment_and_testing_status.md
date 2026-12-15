@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-14 (P215 refresh + gate follow-up + poller hardening, Addenda 9–11)
-- **Current status:** see the latest Addendum (Addendum 11 — workstation poller hardening) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-15 (P222 refresh, Addenda 9–12)
+- **Current status:** see the latest Addendum (Addendum 12 — P222 refresh executed) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`)
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -773,3 +773,58 @@ rows verified intact).
 healthy, VPS tree clean at `64300919`). The poller hardening is
 workstation-local (already effective via the cron entry) plus
 the in-repo script change, pending commit.
+
+---
+
+## Addendum 12 (2026-12-15) — Refresh to P222 executed (rungs v1.2.66 + v1.2.67); battery green; one extraction bug caught and repaired
+
+**Refresh executed.** VPS tree `64300919` -> `8610a37f` (user
+pull; P216–P222). Delta classes: no dependency change, no web
+source change, backend code changes (core/invoicing/gst/journal)
+plus schema rungs v1.2.66 (P220 resolver GUC-binding FUNCTION +
+EXECUTE pair) and v1.2.67 (P221 IGDS evidence triple + NOT VALID
+CHECK + append_event whitelist + vocabulary widening; P222 is
+file-internal comma fixes, no rung). Backups:
+`~/backups/pre-refresh-20261215T110129/` (both DBs, `pg_restore
+-l` verified). Rungs applied to BOTH databases; the census held
+(dev 42/141, test 44/141).
+
+**Extraction incident (caught by the battery, repaired same
+session).** The first rung-67 apply aborted mid-script: the
+COMMENT extractor terminated on `';` inside a `$doc$`-quoted
+comment and swallowed the following DO block, so columns +
+CHECK + append_event landed but the vocabulary re-derive never
+ran — and a regex token-count probe false-verified it (ANY/
+ARRAY tokens inflated the count). The 12 resulting failures
+were all IGDS-emission / vocab-census tests cascading from the
+missing words. The remainder (function + correctly terminated
+comment + vocabulary) applied in a fix pass and re-proved by
+quoted-literal membership (the P222 gate's method): subset
+35/35 green. SKILL lesson 32 records the class.
+
+**Battery.** ruff x2 0, tsc 0, eslint 0. pytest: two runs were
+interrupted by cage mass-kills (Redis/PG deaths mid-run ->
+cascade errors; test-DB strays from the killed runs deleted
+per lesson 29, payment_allocation FK order included); one run
+read 3852 passed / 1 failed (the p186 partial-failure row —
+passes isolated 12/12, a transient interaction with
+accumulated state, gone on the next run). Final clean run:
+**3853 passed / 0 failed / 0 skipped**. rls_smoke 17/17.
+vitest 1314/1314 (160 files). e2e mobile-nav-ci timeboxed:
+11 passed / 4 failed — the identical cage signature as
+P205/P214 (environment-blocked, not app-red; web source
+untouched this delta).
+
+**Restart + external.** Backends restarted onto P222 code
+(`manage.py check` clean); 7/7 UP after convergence. External
+through the domain: root 307, login 200, health 200,
+unauthenticated 401; demo login 200; org list 200 (canonical
+demo org); settings GET 200 carrying the new P221 surface
+(igds_verification 'declared', evidence triple present) — the
+new code path proven live end to end.
+
+**Current state:** VPS clean at `8610a37f`; home doc copies
+refreshed from the pulled tree. Local pending (uncommitted):
+this addendum + SKILL lesson 32. The next refresh needs no new
+procedure — A.13/A.14 as written, with lesson 32's extraction
+discipline.

@@ -1048,6 +1048,19 @@ symptom, skip straight to the fix.
     independent layer). Recovery after any mass-kill: restart
     the watchdog first and let it converge, then restart both
     backends so they load the pulled tree.
+32. **Extract dollar-quoted blocks by their dollar tag, and probe
+    word lists by quoted literal.** The P222 refresh's first
+    rung apply aborted mid-script under ON_ERROR_STOP: the
+    COMMENT extractor terminated on `';` inside a `$doc$`-quoted
+    comment and swallowed the following DO block, so the
+    columns + function landed but the vocabulary re-derive
+    never ran — and a token-count probe then false-verified it
+    (`[A-Z_]{3,}` matches ANY/ARRAY too, inflating 37 words to
+    "39"). Anchoring on the closing dollar tag fixed the
+    extraction; quoted-literal membership (the P222 gate's own
+    method) fixed the probe. Anchor every extraction on its
+    closing delimiter, and never trust a count whose matcher
+    can over-match.
 
 ---
 
