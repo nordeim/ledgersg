@@ -166,3 +166,13 @@ Volumes wiped by instruction → fresh initdb at schema **v1.2.67** (P220 FUNCTI
 # Execution addendum — 2026-12-15 P222 mirror refresh
 
 Volumes wiped by instruction → fresh initdb at schema **v1.2.67** (no rung change — P222 was file-internal; census 42/141 both DBs), builder pruned (793.9MB), images rebuilt from HEAD `bb420eb8`, FULL canonical run green **first pass** (3853/1314/86; backend 511s, e2e 7.8m). The bug #4 regression shape verified on the fresh load: `chk_event_log_action` word census = 39 words on both DBs, zero merged, `IGDS_APPROVAL_DECLARED`/`IGDS_APPROVAL_WITHDRAWN`/`MFA_DEVICE_LOCKED` separate entries. Upstream context (session_450): the mirror's bug #4 became the P222 wave — the standing gate `test_audit_vocab_live_census_p222.py` found six MORE latent comma sites in intermediate vocabulary blocks (only the final block governed fresh loads, hence the mirror's one-comma fix sufficed there); all closed file-internally. Seven knobs re-applied: `build_sha` = `bb420eb8…`, closure intact, CORS held, token fresh. No incidents.
+
+
+## P223 (2026-12-15) — no new environment knobs; two new health-probe arms
+
+The P223 wave (the report-5/report-6 code rows) adds NO environment
+variable — the two new health-probe arms (the merged-audit-vocabulary
+census + the append_event organisation existence check) read the
+databases through the existing container exec seam, no knob. The
+`Z_SANDBOX_*` family is unchanged; the dev/demo posture stays IGNORED
+per the owner's standing instruction.

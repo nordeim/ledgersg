@@ -1192,7 +1192,7 @@ LedgerSG employs comprehensive testing across multiple layers with **5,268 tests
 
 **Prerequisites:** PostgreSQL on `:5432` with `database_schema.sql` loaded into `test_ledgersg_dev`, **and Redis on `:6379`** (the membership cache and audit context in the middleware use the configured cache; without Redis the suite fails with `tenant_context_error` 500s).
 
-**The container alternative (P104):** no local PostgreSQL/Redis/venv needed — the contained backend stack serves the suite itself (the orchestrator is at v2.11.0 — P179 moved the db image to `postgres:17-trixie` [the same live-verified digest the docker/ mirror pins — the PG 17 family across the dev sandbox, the contained stack and the z-sandbox mirror; a pre-P179 16 volume must `reinit` or dump/restore, the 17 binaries refuse the 16 data directory]; P154 added the `reset` subcommand (the canonical-book restore: the repo-root scripts/ mounts read-only into the api container and the compactor executes inside it — an agent's post-experiment restore without a host venv; the compose's census pair unchanged at 39/129, no schema rung this sprint); P128 repaired the six truncated colour codes; the P144 read-only-transaction doctrine rides the contained backend code-level: every GET the agents drive against the published API executes inside a SET TRANSACTION READ ONLY transaction exactly as on the bare-metal path; P201 adds the seamless build provenance — every `up`/`build` exports the checkout's HEAD SHA into the Dockerfile's ARG bake (`LEDGERSG_DOCKER_BUILD_SHA` overrides), the image self-reports the commit on `/api/v1/health/` as `build_sha`, and the `version` subcommand surfaces the checkout vs the LIVE image pair — the stale-image drift an `up` without a rebuild hides):
+**The container alternative (P104):** no local PostgreSQL/Redis/venv needed — the contained backend stack serves the suite itself (the orchestrator is at v2.12.0 — P223 added the audit-writer truth pair to the health contract [the merged-vocabulary census + the append_event existence refusal, both first-boot-verified through docker-initdb/02-test-db.sh]; P179 moved the db image to `postgres:17-trixie` [the same live-verified digest the docker/ mirror pins — the PG 17 family across the dev sandbox, the contained stack and the z-sandbox mirror; a pre-P179 16 volume must `reinit` or dump/restore, the 17 binaries refuse the 16 data directory]; P154 added the `reset` subcommand (the canonical-book restore: the repo-root scripts/ mounts read-only into the api container and the compactor executes inside it — an agent's post-experiment restore without a host venv; the compose's census pair unchanged at 39/129, no schema rung this sprint); P128 repaired the six truncated colour codes; the P144 read-only-transaction doctrine rides the contained backend code-level: every GET the agents drive against the published API executes inside a SET TRANSACTION READ ONLY transaction exactly as on the bare-metal path; P201 adds the seamless build provenance — every `up`/`build` exports the checkout's HEAD SHA into the Dockerfile's ARG bake (`LEDGERSG_DOCKER_BUILD_SHA` overrides), the image self-reports the commit on `/api/v1/health/` as `build_sha`, and the `version` subcommand surfaces the checkout vs the LIVE image pair — the stale-image drift an `up` without a rebuild hides):
 
 ```bash
 cd apps/backend && ./backend_api_service_docker.sh up     # db + redis + api + celery + beat (both dev databases)
@@ -1903,6 +1903,19 @@ and `tests/check_docker_health.py` both send it through the same
 value) — see the z-mirror twin's knobs in `docker/env_settings_explained.md`'s
 P193 addendum and the before-you-expose checklist in
 `docker/readme_cloudflare_tunnel_config.md`.
+
+**P223 — the audit-writer truth pair (report 6's LSG8-M09 class):**
+`tests/check_docker_health.py` (v2.12.0 orchestrator) now probes BOTH
+the merged-audit-vocabulary class (the P221/P222 missing-comma
+concatenation — 0 merged words on both databases; a merged CHECK
+literal keeps every COUNT green while silently refusing every
+IGDS/MFA emit) AND the `append_event` organisation-branch existence
+check (a BOGUS `core.organisation` UUID must RAISE at the writer — a
+stale volume still carrying the P221 bare assignment now surfaces
+UNHEALTHY instead of silently landing the bogus row). The same pair
+verifies at FIRST BOOT through `docker-initdb/02-test-db.sh` — the
+initdb chain aborts on either drift. Both probes validated against
+the live v1.2.67 stack.
 
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root

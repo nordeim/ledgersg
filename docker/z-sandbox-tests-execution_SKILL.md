@@ -863,3 +863,18 @@ v1.2.61 volume needs the one function application, never a wipe —
 the rung is data-inert). The runner's expect-lines read 3647/1312/86;
 the badge 5045. The mobile-nav 17/17 standing TailwindCSS v4 verdict
 was re-proven at the P207 tree in the foreground e2e (no v4 bug).
+
+
+## P223 addendum (2026-12-15, session 451) — the audit-writer truth pair rides the initdb chain
+
+The backend `docker-initdb/02-test-db.sh` (mounted by this mirror's compose
+at initdb step 02) now verifies the TWO writer truths at FIRST BOOT, not
+just the count pair: (a) the merged-audit-vocabulary census (the P221/P222
+missing-comma class — 0 merged words on both databases) and (b) the
+`audit.append_event` organisation-branch existence check (the LSG8-M09
+drift — a bogus `core.organisation` UUID must RAISE at the writer; a
+volume still carrying the P221 bare assignment aborts the initdb chain).
+The steady-state twin lives in `apps/backend/tests/check_docker_health.py`
+(two new probes, both validated against the live v1.2.67 stack). The
+expect-lines after the P223 code wave read **3868/1314/86** (badge 5268)
+— the mirror's next refresh validates them.

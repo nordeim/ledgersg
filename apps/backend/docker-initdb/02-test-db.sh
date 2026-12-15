@@ -108,4 +108,40 @@ psql -v ON_ERROR_STOP=1 \
 verify_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies"
+# P223 (the audit-writer truth pair, initdb-time): the same two probes
+# check_docker_health.py now runs at steady state — proving the FIRST
+# boot landed the writer truths, not just the counts.
+# (a) the merged-audit-vocabulary census: the count pair above is
+#     blind to the P221/P222 missing-comma class (a merged CHECK
+#     literal keeps every count green while refusing every
+#     IGDS/MFA emit); the word-list probe answers 0 merged words.
+# (b) the append_event organisation existence check (LSG8-M09): a
+#     BOGUS core.organisation UUID must RAISE — the live-row SELECT
+#     replaced the P221 bare assignment at v1.2.67+.
+verify_writer_or_die() {
+    local db="$1" label="$2"
+    local merged_words append_refused
+    merged_words=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM (SELECT unnest(string_to_array(replace(replace(pg_get_constraintdef(oid), 'ARRAY[', ''), ']::character varying[])', ''), ',')) AS w FROM pg_constraint WHERE conname = 'chk_event_log_action') t WHERE w LIKE '%WITHDRAWNMFA%' OR w LIKE '%LOCKEDMFA%' OR w LIKE '%OPERATOR_UNLOCKRECOVERY%'" | tr -d '[:space:]')
+    if [ "$merged_words" != "0" ]; then
+        echo "[02-test-db] ERROR: ${label} carries ${merged_words} merged audit-vocabulary" >&2
+        echo "[02-test-db] words (the P221/P222 missing-comma class — a merged CHECK" >&2
+        echo "[02-test-db] literal silently refuses every IGDS/MFA emit). Aborting." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: 0 merged audit-vocabulary words (the 39 separate words verified)"
+    append_refused=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT audit.append_event(NULL::uuid, 'LOGIN', 'core', 'organisation', '00000000-0000-0000-0000-0000000000ff'::uuid, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)" 2>&1 || true)
+    if ! echo "$append_refused" | grep -q "audit append"; then
+        echo "[02-test-db] ERROR: ${label}'s append_event did NOT refuse a bogus organisation" >&2
+        echo "[02-test-db] UUID (the LSG8-M09 existence check is absent — the schema file" >&2
+        echo "[02-test-db] predates the P223 fix). Aborting the first-boot initdb here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: append_event refuses a nonexistent organisation (the LSG8-M09 existence check)"
+}
+
+verify_writer_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_writer_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check"

@@ -811,7 +811,13 @@ M-02's real cut +
 > sprint, no TailwindCSS v4 bug].
 >
 > **The contained backend stack (the alternative deployment, P93-P98 +
-> P104's completion + P106's cloud pair + P110's reliability batch):**
+> P104's completion + P106's cloud pair + P110's reliability batch +
+> P223's audit-writer truth pair):** v2.12.0's health check now probes
+> the merged-audit-vocabulary census (0 merged words, both databases —
+> the missing-comma class) AND the append_event bogus-organisation
+> refusal (LSG8-M09); docker-initdb/02-test-db.sh verifies the same
+> pair at FIRST BOOT (both probes validated against the live v1.2.67
+> stack).
 > `cd apps/backend && ./backend_api_service_docker.sh up` boots db
 > (PostgreSQL 17-trixie with BOTH dev databases through the initdb
 > hooks — P179 moved the db image to the z-sandbox mirror's own
@@ -852,7 +858,7 @@ M-02's real cut +
 > compose -f docker-compose-z-dev-sandbox.yml up --build --wait` (the
 > four Z_SANDBOX_* secrets first — see docker/README.md; the
 > static-validation honesty note applies).
-> The orchestrator is at v2.11.0 (P179 — the PG 17 family alignment +
+> The orchestrator is at v2.12.0 (P223 — the audit-writer truth pair; P179 — the PG 17 family alignment +
 > the update entry's major-version warning; the P144 session re-reviewed the
 > four deployment files against the P93-P141 posture — intact, the
 > docker-named static gates green (77 at P179 — the in-step version

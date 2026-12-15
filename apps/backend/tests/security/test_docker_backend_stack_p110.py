@@ -471,7 +471,7 @@ class TestOrchestratorAgentErgonomicsP110:
         # the db image joins the dev sandbox and the docker/ z-sandbox
         # mirror at postgres:17-trixie, the glibc base; the db
         # healthcheck's start_period moves to the mirror's 180s).
-        assert "v2.11.0" in script, "the orchestrator version banner must read 2.11.0"
+        assert "v2.12.0" in script, "the orchestrator version banner must read 2.12.0"
 
     def test_the_colour_constants_carry_styling_sequences(self) -> None:
         """P142 (the display-mangling trap's structural closure): the

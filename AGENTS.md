@@ -925,7 +925,13 @@ npm run dev
 
 **The contained backend alternative (P154 — the Docker route)**: no local
 PostgreSQL/Redis/venv needed — `cd apps/backend && ./backend_api_service_docker.sh`
-(orchestrator v2.11.0 — P179 moved the db image to `postgres:17-trixie`,
+(orchestrator v2.12.0 — P223 added the audit-writer truth pair to the
+health contract: the merged-audit-vocabulary census [the P221/P222
+missing-comma class, 0 merged words on both databases] + the append_event
+bogus-organisation refusal [LSG8-M09 — a stale volume still carrying the
+P221 bare assignment surfaces UNHEALTHY; the same pair verifies at FIRST
+BOOT through docker-initdb/02-test-db.sh, both probes validated against
+the live v1.2.67 stack]. P179 moved the db image to `postgres:17-trixie`,
 the same live-verified digest the docker/ z-sandbox mirror pins: the PG 17
 family across the dev sandbox, the contained stack and the mirror; a
 pre-P179 postgres:16-alpine volume must `reinit` or dump/restore — the 17

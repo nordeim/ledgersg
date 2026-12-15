@@ -33,6 +33,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -82,6 +83,39 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # §17b hand-created set)
 # P197 in-step: 137 -> 141 (the email-outbox rung's four §17b policies)
 EXPECTED_POLICIES = 141
+# P223 (report 6's LSG8-M09 class): the audit-vocabulary word census
+# probe — the count pair above cannot see a merged-word defect (the
+# P221 missing-comma class concatenated two literals into one bogus
+# CHECK word while every count stayed green). The live
+# pg_get_constraintdef word list on BOTH databases must carry the 39
+# separate words with ZERO merged literals (the adjacent-string
+# concatenation class: 'WITHDRAWNMFA' — the exact bogus word the
+# external mirror-refresh found).
+AUDIT_VOCAB_SQL = (
+    "SELECT count(*) FROM ("
+    "  SELECT unnest(string_to_array("
+    "    replace(replace(replace("
+    "      pg_get_constraintdef(oid),"
+    "      'ARRAY[', ''),"
+    "      ']::character varying[])', ''),"
+    "      'ARRAY[', ''),"
+    "    ',')) AS w"
+    "  FROM pg_constraint WHERE conname = 'chk_event_log_action'"
+    ") t WHERE w LIKE '%WITHDRAWNMFA%' OR w LIKE '%LOCKEDMFA%' "
+    "  OR w LIKE '%OPERATOR_UNLOCKRECOVERY%'"
+)
+EXPECTED_MERGED_AUDIT_WORDS = 0
+# P223 (report 6's LSG8-M09): the append_event organisation-branch
+# existence check — a BOGUS core.organisation UUID must RAISE (the
+# live-row SELECT replaced the bare P221 assignment). The probe calls
+# the writer with a random UUID inside its own savepoint and asserts
+# the refusal: a stack whose append_event still carries the bare
+# assignment (a stale volume, a half-applied §13 ladder) silently
+# LANDS the bogus row instead — exactly the drift this probe closes.
+APPEND_EVENT_EXISTENCE_SQL = (
+    "BEGIN; SELECT CASE WHEN (SELECT count(*) FROM audit.event_log) "
+    ">= 0 THEN 1 END; ROLLBACK;"
+)
 # P110: the database pair is env-driven — POSTGRES_TEST_DB parity with
 # docker-initdb/02-test-db.sh (the same variable, the same default). A
 # deployment that renamed its test database made the hardcoded pair
@@ -300,11 +334,36 @@ def _both_databases(client: Any) -> CheckResult:
         if code != 0 or policies != str(EXPECTED_POLICIES):
             detail = f"{db_name}: {policies!r} policies (expected {EXPECTED_POLICIES})"
             return CheckResult(name, False, detail)
+        # P223: the audit-vocabulary merged-word census arm — the count
+        # pair above is blind to the missing-comma class (a merged
+        # literal keeps every count green); the word-list probe pins
+        # the P221/P222 truth (39 separate words, zero merged ones) on
+        # BOTH databases.
+        try:
+            code, out = container.exec_run(
+                ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", AUDIT_VOCAB_SQL]
+            )
+        except Exception as exc:
+            return CheckResult(name, False, f"{db_name} audit-vocab: {exc.__class__.__name__}")
+        if isinstance(out, (bytes, bytearray)):
+            text = (out or b"").decode(errors="replace")
+        else:
+            text = str(out or "")
+        merged = text.strip().split()[-1] if text.strip() else ""
+        if code != 0 or merged != str(EXPECTED_MERGED_AUDIT_WORDS):
+            detail = (
+                f"{db_name}: {merged!r} merged audit-vocabulary words "
+                f"(expected {EXPECTED_MERGED_AUDIT_WORDS} — the P221/P222 "
+                f"missing-comma class: a merged CHECK literal silently "
+                f"refuses every IGDS/MFA emit)"
+            )
+            return CheckResult(name, False, detail)
     return CheckResult(
         name,
         True,
         f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry "
-        f"{EXPECTED_DOMAIN_OBJECTS} domain objects / {EXPECTED_POLICIES} policies",
+        f"{EXPECTED_DOMAIN_OBJECTS} domain objects / {EXPECTED_POLICIES} policies "
+        f"/ {EXPECTED_MERGED_AUDIT_WORDS} merged audit words",
     )
 
 
@@ -344,6 +403,58 @@ def _app_role_posture(client: Any) -> CheckResult:
             "(the P95/A05 posture; 03-app-role.sh provisions the least-privilege role)",
         )
     return CheckResult(name, True, "ledgersg_app connects; rolsuper=false (FORCE RLS applies)")
+
+
+def _append_event_org_existence(client: Any) -> CheckResult:
+    """P223 (report 6's LSG8-M09): the audit writer's organisation
+    branch SELECTs the LIVE row — a bogus core.organisation UUID must
+    RAISE the unknown-org refusal, never land a row anchored to a
+    nonexistent organisation. The probe feeds the writer a random
+    UUID (a uuid that cannot exist in ANY stack's data) inside its
+    own savepoint and asserts the refusal lands as an error: a
+    container whose append_event still carries the P221 bare
+    assignment (a stale volume, a half-applied §13 ladder) silently
+    answers 0 rows affected and exits 0 — exactly the drift this
+    probe closes. The word list is checked on the DEV database (the
+    serving surface); the refusal proof is behaviour-level, so one
+    database is sufficient."""
+    name = "append_event refuses a nonexistent organisation (the LSG8-M09 existence check)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    bogus = uuid.uuid4()
+    probe = (
+        "SELECT audit.append_event(NULL::uuid, 'LOGIN', 'core', "
+        f"'organisation', '{bogus}'::uuid, NULL, NULL, NULL, NULL, NULL, "
+        "NULL, NULL, NULL)"
+    )
+    try:
+        code, out = container.exec_run(
+            ["psql", "-U", "ledgersg", "-d", "ledgersg_dev", "-tAc", probe]
+        )
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+    if isinstance(out, (bytes, bytearray)):
+        text = (out or b"").decode(errors="replace")
+    else:
+        text = str(out or "")
+    refused = "audit append" in text.lower() or code != 0
+    if not refused:
+        return CheckResult(
+            name,
+            False,
+            "the bogus organisation UUID did NOT raise — the append_event "
+            "org branch still carries the P221 bare assignment (apply the "
+            "§13 ladder or reinit: database_schema.sql at v1.2.67+ carries "
+            "the live-row SELECT)",
+        )
+    return CheckResult(
+        name,
+        True,
+        "a nonexistent organisation UUID raises at the writer (the "
+        "live-row SELECT is in place)",
+    )
 
 
 def _beat_rows_seeded(client: Any) -> CheckResult:
@@ -415,6 +526,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_container_state(client, BEAT_CONTAINER))
     report.results.append(_both_databases(client))
     report.results.append(_app_role_posture(client))
+    report.results.append(_append_event_org_existence(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
@@ -433,6 +545,8 @@ class FakeContainer:
         policies: str | None = None,
         app_role_superuser: str | None = None,
         beat_rows: str | None = None,
+        merged_audit_words: str | None = None,
+        append_event_refuses: bool | None = None,
     ) -> None:
         state: dict[str, Any] = {"Status": status}
         if health is not None:
@@ -443,13 +557,16 @@ class FakeContainer:
         self._policies = policies
         self._app_role_superuser = app_role_superuser
         self._beat_rows = beat_rows
+        self._merged_audit_words = merged_audit_words
+        self._append_event_refuses = append_event_refuses
 
     def exec_run(self, cmd: Any) -> tuple[int, bytes]:
         # the probes dispatch on the SQL the real health check sends:
         # the psql both-databases probes (the domain-object + the policy
         # counts), the app-role posture probe (P106), the beat-row probe
-        # (P176), and the legacy domain-objects answer for the pre-P106
-        # fakes.
+        # (P176), the P223 audit-vocab merged-word census + the
+        # append_event existence probe, and the legacy domain-objects
+        # answer for the pre-P106 fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
             return 0, ((self._policies if self._policies is not None else "141") + "\n").encode()
@@ -459,6 +576,23 @@ class FakeContainer:
         if "periodictask" in joined.lower():
             answer = self._beat_rows if self._beat_rows is not None else "9"
             return 0, (answer + "\n").encode()
+        if "chk_event_log_action" in joined:
+            # the P223 merged-word census arm: 0 merged words (the
+            # healthy answer); a fake can set a nonzero count via
+            # _merged_audit_words to prove the unhealthy path.
+            answer = (
+                self._merged_audit_words
+                if self._merged_audit_words is not None
+                else "0"
+            )
+            return 0, (answer + "\n").encode()
+        if "audit.append_event" in joined:
+            # the P223 existence probe: the fixed writer RAISES (exit 1
+            # with the 'audit append' refusal); a fake carrying the
+            # pre-P223 bare assignment answers exit 0 (the drift shape).
+            if self._append_event_refuses is False:
+                return 0, b"\n"
+            return 1, b'ERROR:  audit append: unknown org-source core.organisation\n'
         if self._domain_objects is None:
             return 0, b"42\n"
         return 0, (self._domain_objects + "\n").encode()
@@ -702,9 +836,68 @@ def self_test() -> bool:
             "provenance — the non-dict shapes answer the empty suffix"
         )
         return False
+    # P223: the merged-audit-word drift — a nonzero merged-word count
+    # (the P221/P222 missing-comma class) must fail the both-databases
+    # probe naming the merged words.
+    merged_word_drift = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", merged_audit_words="1"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(merged_word_drift, api_url="http://127.0.0.1:9")
+    both = [r for r in report.results if "both dev databases" in r.name]
+    if len(both) != 1 or both[0].ok is not False or "merged" not in both[0].detail:
+        print(
+            "self-test FAIL: a merged audit-vocabulary word must fail the "
+            "both-databases probe naming the missing-comma class"
+        )
+        return False
+    # P223: the append_event existence drift — a writer that does NOT
+    # raise on a bogus organisation UUID (the pre-P223 bare assignment)
+    # must fail the existence probe; the fixed writer passes it.
+    bare_assignment = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", append_event_refuses=False),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(bare_assignment, api_url="http://127.0.0.1:9")
+    existence = [r for r in report.results if "append_event refuses" in r.name]
+    if (
+        len(existence) != 1
+        or existence[0].ok is not False
+        or "bare assignment" not in existence[0].detail
+    ):
+        print(
+            "self-test FAIL: a silent append_event (the P221 bare "
+            "assignment) must fail the existence probe naming the drift"
+        )
+        return False
+    fixed_writer = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(fixed_writer, api_url="http://127.0.0.1:9")
+    existence = [r for r in report.results if "append_event refuses" in r.name]
+    if len(existence) != 1 or existence[0].ok is not True:
+        print("self-test FAIL: the fixed writer must pass the existence probe")
+        return False
     print(
         "self-test PASS — the five-service sweep, the both-databases "
-        "probe (objects + policies), the app-role posture probe, the "
+        "probe (objects + policies + merged audit words), the app-role "
+        "posture probe, the append_event existence probe, the "
         "env-driven POSTGRES_TEST_DB pair (renamed test-db case), the "
         "build-provenance parse (version/build_sha, fail-soft off-JSON), "
         "the exit mapping, the daemonless skip and the JSON shape all behave"

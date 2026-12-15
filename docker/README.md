@@ -23,15 +23,19 @@ differences, stated plainly:
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
 > suites were run green inside it — latest refresh (P222 tree at
-> `bb420eb8`, 2026-12-15): volumes WIPED (by instruction) and
+> `bb420eb8`, 2026-12-15; the P223 wave [report-5/report-6 code
+> rows, 15 gate rows, no schema rung — v1.2.67 HOLDS] landed
+> upstream after it and bumps the expect-lines to 3868/1314/86
+> (badge 5268; the next mirror refresh validates them): volumes
+> WIPED (by instruction) and
 > re-initdb'd at schema **v1.2.67** (NO rung change at P222 —
 > the wave was file-internal: the bug #4 regression gate plus
 > six more comma sites in the intermediate vocabulary blocks;
 > the census holds at 42/141 both databases), builder cache
 > pruned pre-emptively (793.9MB — the pitfall #23 doctrine),
-> api+web images rebuilt from HEAD (backend 3842 → 3853, +11
-> the p222 gate rows), and the FULL canonical run green on the
-> FIRST PASS: backend **3868 passed** (511s), web **1314 passed
+> api+web images rebuilt from HEAD (backend 3842 → 3853 → 3868 [the P223
+> report-5/report-6 code rows, +15 gate rows]), and the FULL canonical
+> run green on the FIRST PASS: backend **3868 passed** (511s), web **1314 passed
 > (160 files)**, e2e **86 passed** (7.8m). The fresh-load
 > `chk_event_log_action` word census verified on BOTH databases
 > (39 words, zero merged, `IGDS_APPROVAL_DECLARED` /

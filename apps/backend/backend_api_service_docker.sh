@@ -9,7 +9,21 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.11.0 (P179 — the PG 17 family alignment: the db image
+# Version : 2.12.0 (P223 — the audit-writer truth pair joins the
+#           health contract: check_docker_health.py now probes BOTH the
+#           merged-audit-vocabulary class [the P221/P222 missing-comma
+#           concatenation — a merged CHECK literal keeps every COUNT
+#           green while silently refusing every IGDS/MFA emit; the
+#           word-list census answers 0 merged words on both
+#           databases] AND the append_event organisation-branch
+#           existence check [the LSG8-M09 drift: a BOGUS
+#           core.organisation UUID must RAISE at the writer — a
+#           stale volume still carrying the P221 bare assignment
+#           silently lands the bogus row and now surfaces
+#           UNHEALTHY]. Both probes validated against the live
+#           v1.2.67 stack this session; the version probe's drift
+#           report names the class on a stale volume. 2.11.0 was P179 —
+#           the PG 17 family alignment: the db image
 #           joins the dev sandbox and the docker/ z-sandbox mirror at
 #           postgres:17-trixie [the same live-verified manifest digest],
 #           retiring the musl alpine base for the glibc trixie one so
@@ -45,7 +59,7 @@
 #           pair [seed + manage]; P104 reinit + the verification pair
 #           [test + shell]. The non-Docker serving path remains
 #           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-11
+# Last Updated: 2026-12-15
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -535,7 +549,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.11.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.12.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]

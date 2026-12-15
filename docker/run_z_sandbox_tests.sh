@@ -11,7 +11,10 @@
 #      (parents[4] root resolution, docs/, scripts/, .github/ walks)
 #      need the monorepo layout the per-app build contexts cannot give.
 #   2. Verifies the fail-closed census (42 objects / 141 policies, both
-#      databases) and seeds the demo substrate through the API.
+#      databases) and seeds the demo substrate through the API. P223:
+#      the initdb chain's 02-test-db.sh ALSO verifies the two writer
+#      truths at first boot (0 merged audit-vocabulary words + the
+#      append_event bogus-organisation refusal) — the LSG8-M09 class.
 #   3. Runs the backend suite (3868) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
