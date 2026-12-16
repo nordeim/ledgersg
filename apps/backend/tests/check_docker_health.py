@@ -50,7 +50,7 @@ CELERY_CONTAINER = "ledgersg_celery"
 BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 
 # P98: the P62 both-databases doctrine, asserted inside the db container.
-# 39 domain objects = 38 product tables + the 1 domain view (P91; P101
+# 42 domain objects = 41 domain tables + the 1 domain view (P91; P101 in-step
 # adds the password_reset_token + email_verification_token tables;
 # P102 adds the consent_record table; P104 adds the pdpa_breach_log
 # table; P136 adds the totp_device + totp_recovery_code tables — the
@@ -112,16 +112,26 @@ EXPECTED_MERGED_AUDIT_WORDS = 0
 # the refusal: a stack whose append_event still carries the bare
 # assignment (a stale volume, a half-applied §13 ladder) silently
 # LANDS the bogus row instead — exactly the drift this probe closes.
-APPEND_EVENT_EXISTENCE_SQL = (
-    "BEGIN; SELECT CASE WHEN (SELECT count(*) FROM audit.event_log) "
-    ">= 0 THEN 1 END; ROLLBACK;"
-)
 # P110: the database pair is env-driven — POSTGRES_TEST_DB parity with
 # docker-initdb/02-test-db.sh (the same variable, the same default). A
 # deployment that renamed its test database made the hardcoded pair
 # probe a NONEXISTENT database (a false-unhealthy stack) while missing
 # the real one; parity by construction beats a second constant.
 POSTGRES_TEST_DB = os.environ.get("POSTGRES_TEST_DB", "test_ledgersg_dev")
+# P229 (the v1.2.72 rung probes): the access-revocation cutoff column
+# presence + the §15 reference-grant shape (no DELETE on core.app_user;
+# the three reference tables read-only to ledgersg_app).
+P229_COLUMN_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema='core' AND table_name='app_user' "
+    "AND column_name='access_revoked_before'"
+)
+P229_GRANTS_SQL = (
+    "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE')"
+    " || '|' || has_table_privilege('ledgersg_app','core.currency','INSERT')"
+    " || '|' || has_table_privilege('ledgersg_app','coa.account_type','UPDATE')"
+    " || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')"
+)
 BOTH_DATABASES = ("ledgersg_dev", POSTGRES_TEST_DB)
 
 # P106: the least-privilege serving posture, proven INSIDE the db
@@ -557,6 +567,63 @@ def _lineage_seal_body(client: Any) -> CheckResult:
     )
 
 
+def _p229_rung_probes(client: Any) -> CheckResult:
+    """P229 (the register-retirement rung, v1.2.72): the resource-layer
+    revocation cutoff column + the §15 reference-grant shape, asserted
+    on BOTH databases — the drift class a stale volume must surface
+    loudly, never silently (a column addition and a privilege
+    narrowing move neither the object nor the policy count)."""
+    name = "the v1.2.72 rung (the cutoff column + the reference grants)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    for db_name in BOTH_DATABASES:
+        try:
+            code, out = container.exec_run(
+                ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", P229_COLUMN_SQL]
+            )
+        except Exception as exc:
+            return CheckResult(name, False, f"{db_name}: {exc.__class__.__name__}")
+        if isinstance(out, (bytes, bytearray)):
+            text = (out or b"").decode(errors="replace")
+        else:
+            text = str(out or "")
+        column = text.strip()
+        if code != 0 or column != "1":
+            return CheckResult(
+                name,
+                False,
+                f"{db_name}: access_revoked_before {'absent' if column == '0' else column!r} "
+                f"(expected 1 — the volume predates v1.2.72)",
+            )
+        try:
+            code, out = container.exec_run(
+                ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", P229_GRANTS_SQL]
+            )
+        except Exception as exc:
+            return CheckResult(name, False, f"{db_name} grants: {exc.__class__.__name__}")
+        if isinstance(out, (bytes, bytearray)):
+            text = (out or b"").decode(errors="replace")
+        else:
+            text = str(out or "")
+        grants = text.strip().replace("false", "f").replace("true", "t")
+        if code != 0 or grants != "f|f|f|f":
+            return CheckResult(
+                name,
+                False,
+                f"{db_name}: the reference grants read {grants!r} "
+                f"(expected f|f|f|f — the §15 rung is absent: ledgersg_app "
+                f"still holds broad DML on the reference tables)",
+            )
+    return CheckResult(
+        name,
+        True,
+        f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry the cutoff column "
+        f"and the read-only reference grants (v1.2.72+)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -629,6 +696,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_append_event_org_existence(client))
     report.results.append(_definer_execute_hygiene(client))
     report.results.append(_lineage_seal_body(client))
+    report.results.append(_p229_rung_probes(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
@@ -649,6 +717,8 @@ class FakeContainer:
         beat_rows: str | None = None,
         merged_audit_words: str | None = None,
         append_event_refuses: bool | None = None,
+        p229_column: str | None = None,
+        p229_grants: str | None = None,
     ) -> None:
         state: dict[str, Any] = {"Status": status}
         if health is not None:
@@ -661,6 +731,8 @@ class FakeContainer:
         self._beat_rows = beat_rows
         self._merged_audit_words = merged_audit_words
         self._append_event_refuses = append_event_refuses
+        self._p229_column = p229_column
+        self._p229_grants = p229_grants
 
     def exec_run(self, cmd: Any) -> tuple[int, bytes]:
         # the probes dispatch on the SQL the real health check sends:
@@ -686,6 +758,20 @@ class FakeContainer:
                 self._merged_audit_words
                 if self._merged_audit_words is not None
                 else "0"
+            )
+            return 0, (answer + "\n").encode()
+        if "access_revoked_before" in joined:
+            # the P229 rung probe: 1 = the column present (healthy);
+            # a fake can set "0" to prove the stale-volume path.
+            answer = self._p229_column if self._p229_column is not None else "1"
+            return 0, (answer + "\n").encode()
+        if "has_table_privilege('ledgersg_app'" in joined:
+            # the P229 grants probe: f|f|f|f (healthy); a fake can set
+            # t-carrying shapes to prove the stale-grants path.
+            answer = (
+                self._p229_grants
+                if self._p229_grants is not None
+                else "f|f|f|f"
             )
             return 0, (answer + "\n").encode()
         if "audit.append_event" in joined:
@@ -735,7 +821,7 @@ def self_test() -> bool:
     if report.exit_code() != EXIT_UNHEALTHY:
         print("self-test FAIL: healthy containers + failed api must map to exit 1")
         return False
-    # P98: the both-databases check — a healthy db answers 35 in BOTH
+    # P98: the both-databases check — a healthy db answers 42 in BOTH
     broken_db = FakeClient(
         {
             DB_CONTAINER: FakeContainer("running", "healthy", domain_objects="12"),
@@ -802,6 +888,37 @@ def self_test() -> bool:
             "self-test FAIL: a wrong policy count must fail the both-databases "
             "check naming the count"
         )
+        return False
+
+    # P229: the rung probes — a stale volume (the column absent) must
+    # fail the probe naming v1.2.72; the healthy default answers pass.
+    stale_p229 = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", p229_column="0"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(stale_p229, api_url="http://127.0.0.1:9")
+    rung = [r for r in report.results if "v1.2.72 rung" in r.name]
+    if len(rung) != 1 or rung[0].ok is not False or "v1.2.72" not in rung[0].detail:
+        print("self-test FAIL: a stale volume must fail the P229 rung probe naming v1.2.72")
+        return False
+    stale_grants = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", p229_grants="t|t|t|t"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(stale_grants, api_url="http://127.0.0.1:9")
+    rung = [r for r in report.results if "v1.2.72 rung" in r.name]
+    if len(rung) != 1 or rung[0].ok is not False or "reference grants" not in rung[0].detail:
+        print("self-test FAIL: broad reference grants must fail the P229 probe")
         return False
 
     # P110: the env-driven pair — POSTGRES_TEST_DB renames the probed

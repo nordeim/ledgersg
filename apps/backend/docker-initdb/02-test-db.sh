@@ -182,4 +182,38 @@ verify_writer_or_die() {
 verify_writer_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_writer_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal"
+# P229 (the register-retirement rung, initdb-time): the same two probes
+# check_docker_health.py runs at steady state — the FIRST boot must
+# land the v1.2.72 truths, not just the counts (a column addition and a
+# privilege narrowing move neither the object nor the policy count).
+# (a) the access-revocation cutoff column (core.app_user.
+#     access_revoked_before) — the resource-layer revocation seam;
+# (b) the §15 reference-grant shape — no DELETE on core.app_user, the
+#     three reference tables read-only to ledgersg_app.
+verify_p229_rung_or_die() {
+    local db="$1" label="$2"
+    local p229_column p229_grants
+    p229_column=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM information_schema.columns \
+         WHERE table_schema='core' AND table_name='app_user' AND column_name='access_revoked_before'" | tr -d '[:space:]')
+    if [ "$p229_column" != "1" ]; then
+        echo "[02-test-db] ERROR: ${label} lacks core.app_user.access_revoked_before" >&2
+        echo "[02-test-db] (the volume predates v1.2.72 — the P229 register-retirement rung)." >&2
+        echo "[02-test-db] Aborting the first-boot initdb here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: access_revoked_before present (the v1.2.72 cutoff column)"
+    p229_grants=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE') || '|' || has_table_privilege('ledgersg_app','core.currency','INSERT') || '|' || has_table_privilege('ledgersg_app','coa.account_type','UPDATE') || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')" | tr -d '[:space:]' | sed 's/false/f/g; s/true/t/g')
+    if [ "$p229_grants" != "f|f|f|f" ]; then
+        echo "[02-test-db] ERROR: ${label}'s reference grants read ${p229_grants}" >&2
+        echo "[02-test-db] (expected f|f|f|f — the §15 reference-grant rung is absent;" >&2
+        echo "[02-test-db] the schema file predates v1.2.72). Aborting." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: the reference grants are read-only (the §15 v1.2.72 shape)"
+}
+verify_p229_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p229_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants"

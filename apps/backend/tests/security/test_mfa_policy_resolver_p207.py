@@ -461,7 +461,7 @@ class TestTheSourcePins:
         the header moved v1.2.65 → v1.2.66 — the resolver binding +
         EXECUTE-hygiene rung)."""
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.71" in sql, "the schema header rung"
+        assert "Version:    1.2.72" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",

@@ -37,8 +37,10 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-11, P178 at
-   `17eba34e`, fresh volumes at schema v1.2.47): **3022 / 1119 / 86**.
+   the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
+   `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
+   the P229 upstream brief (see the refresh summary) moves the target
+   to **3998 / 1314 / 86** at v1.2.72.
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**
@@ -196,8 +198,8 @@ Run from the **image tree** `/app`: its `node_modules` are
 missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
-above its test file). Expected shape: `Test Files 138 passed`,
-`Tests 1119 passed` (counts per manifest at run time).
+above its test file). Expected shape: `Test Files 160 passed`,
+`Tests 1314 passed` (counts per manifest at run time).
 
 ## 7. E2E leg (playwright via the runner, expect manifest `e2e` passed)
 

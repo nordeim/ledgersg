@@ -799,17 +799,28 @@ def blacklist_all_user_tokens(user: AppUser) -> int:
     """The MFA lifecycle's session revoke (P146, audit report _3's
     F-03): arming or disarming a second factor evicts every outstanding
     refresh token — the change_password posture (a security-sensitive
-    lifecycle event = logout-everywhere). The acting session's access
-    token survives its own TTL; the refresh rotation is what dies."""
+    lifecycle event = logout-everywhere). P229 (V10): the access
+    tokens die with the refresh rotation — the seam also stamps the
+    ``access_revoked_before`` cutoff, and the resource layer
+    (CORSJWTAuthentication.get_user) refuses every access token
+    minted at or before the stamp."""
     return _blacklist_all_user_tokens(user)
 
 
 def _blacklist_all_user_tokens(user: AppUser) -> int:
     """
-    Blacklist every outstanding refresh token for a user.
+    Blacklist every outstanding refresh token for a user + stamp the
+    P229 access-revocation cutoff.
 
-    Used by change_password to revoke all sessions after a credential
-    change. Returns the number of tokens revoked.
+    Used by the four security-lifecycle events (the MFA arm/disarm,
+    change_password, the email-token reset) to revoke all sessions.
+    Returns the number of refresh tokens revoked.
+
+    P229: the cutoff stamp lands even when zero tokens were
+    outstanding — the semantics are the EVENT, not the token count.
+    The stamp rides the caller's existing transaction (an UPDATE on
+    the actor's row, never visible through any endpoint — the
+    service layer's stamp seam is the sole writer).
     """
     from rest_framework_simplejwt.token_blacklist.models import (
         BlacklistedToken,
@@ -821,6 +832,9 @@ def _blacklist_all_user_tokens(user: AppUser) -> int:
         _, created = BlacklistedToken.objects.get_or_create(token=outstanding)
         if created:
             revoked += 1
+    AppUser.objects.filter(pk=user.pk).update(
+        access_revoked_before=timezone.now(), updated_at=timezone.now()
+    )
     return revoked
 
 

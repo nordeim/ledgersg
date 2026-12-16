@@ -91,6 +91,15 @@ def _register_passkey(user: AppUser, authed_client) -> None:
         format="json",
     )
     assert finish.status_code == 200, finish.data
+    # P229: the passkey registration IS an arm event (the
+    # logout-everywhere family) — the caller-held token on the client
+    # is dead after the finish; re-mint so every subsequent leg runs
+    # (the same-second survival makes the immediate re-mint live).
+    from apps.core.services.auth_service import generate_tokens
+
+    authed_client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {generate_tokens(user)['access']}"
+    )
 
 
 def _sha256(s: str) -> str:

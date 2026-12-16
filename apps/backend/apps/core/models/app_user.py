@@ -5,6 +5,7 @@ Extends AbstractBaseUser to use email as the username.
 Maps to core.app_user table.
 """
 
+from datetime import UTC, datetime
 from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
@@ -203,6 +204,25 @@ class AppUser(AbstractBaseUser, BaseModel):
             "the privileged-class MFA enrolment deadline (the 14-day "
             "grandfather; NULL = no window — the enrolled and the "
             "unprivileged never consult it)"
+        ),
+    )
+
+    # P229 (v1.2.72): the access-revocation cutoff — the resource-layer
+    # check (CORSJWTAuthentication.get_user) refuses an access token
+    # whose iat names a second strictly before this instant's whole
+    # second (floored; a same-second mint survives — the JWT iat claim
+    # carries whole seconds). The epoch default means every pre-rung
+    # token passes; the stamp is opt-in per security event
+    # (_blacklist_all_user_tokens: the MFA arm/disarm, the password
+    # change, the email-token reset — the logout-everywhere family).
+    access_revoked_before = models.DateTimeField(
+        null=False,
+        default=datetime(1970, 1, 1, tzinfo=UTC),
+        db_column="access_revoked_before",
+        help_text=(
+            "the access-revocation cutoff (the four-event "
+            "logout-everywhere family); an access token minted at or "
+            "before this instant is refused at the resource layer"
         ),
     )
 

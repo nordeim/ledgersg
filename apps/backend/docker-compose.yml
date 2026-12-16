@@ -86,6 +86,12 @@ services:
       # into .docker.env; docker-initdb/03-app-role.sh consumes it on
       # first boot (cluster-wide — both databases).
       POSTGRES_APP_PASSWORD: ${LEDGERSG_DOCKER_APP_PASSWORD:?set LEDGERSG_DOCKER_APP_PASSWORD (the ledgersg_app serving password; the orchestrator's `up` mints one into .docker.env)}
+      # P229: the test-database name wired into the db container —
+      # docker-initdb/02-test-db.sh and tests/check_docker_health.py
+      # read the SAME variable; the compose default closes the third
+      # side (a host-only export used to probe a database the
+      # container never created).
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB:-test_ledgersg_dev}
     # P95/A05 + P119: infrastructure ports bind loopback ONLY by default —
     # the database is host-local plumbing, not a served surface (the P94
     # shape exposed 5432 on every interface). A cloud host whose AI

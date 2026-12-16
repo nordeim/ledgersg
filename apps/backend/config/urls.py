@@ -6,6 +6,7 @@ health check endpoint, admin (development only).
 """
 
 import logging
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib import admin
@@ -15,6 +16,9 @@ from django.urls import include, path
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
+
+if TYPE_CHECKING:  # P229: the include-seam return annotations (URLPattern | URLResolver | None)
+    from django.urls.resolvers import URLPattern, URLResolver
 
 logger = logging.getLogger("ledgersg")
 
@@ -256,7 +260,9 @@ handler500 = "config.urls.api_json_500"
 org_scoped_urlpatterns = []
 
 
-def _include_org_module(prefix: str, module_urls: str):
+def _include_org_module(
+    prefix: str, module_urls: str
+) -> "URLPattern | URLResolver | None":
     """P226 (LSG10-L05, the 2026-12-16 report 2): the module include
     seam — a broken import is an ERROR log + a LOUD boot failure
     outside the tolerant profile, never a silent partial outage.
@@ -306,7 +312,7 @@ def _append_include(prefix: str, module_urls: str) -> None:
 # silent-partial-outage class LSG10-L05 targeted. Outside tests the
 # failure re-raises (a loud boot); the tolerant profile logs at ERROR
 # and continues.
-def _load_core_org_patterns():
+def _load_core_org_patterns() -> "URLPattern | URLResolver | None":
     try:
         from apps.core.urls import org_scoped_urlpatterns as core_org_urls
     except ImportError as exc:

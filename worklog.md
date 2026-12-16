@@ -1,3 +1,61 @@
+## Session 463 / P229 — the register-retirement wave (2026-12-16)
+
+The full-recycle shape (PG 17 with the v1.2.71 rung on both DBs,
+Redis, the venv, node_modules, the :8000/:8001/:3000 trio; the git
+pull brought only the owner's session-462 log). The baseline:
+pytest 3980/3980 · vitest 1314/1314 · tsc/eslint 0 · e2e:full 86/86
+· mobile-nav 17/17 live (the EIGHTEENTH consecutive proof, NO
+TailwindCSS v4 bug) · rls_smoke 17/17 · census 42/141 · the session's
+own baseline find: a 36-row RLS family failure traced to a mid-run
+password experiment on ledgersg_app (the documented dev default
+CHANGE_ME_IN_PRODUCTION; 62/62 on re-run). The mandated fresh-eyes
+audit (the register re-validated; the three 2026-12-16 reports' 55
+rows re-mapped; the backend contained-stack + docker/ mirror review)
+found the register's two additions open (V10, the access-token TTL
+rider after the security-lifecycle arm; LSG10-I04, the blanket §15
+DML on the four RLS-absent reference tables) plus the backend-stack
+compose's ../scripts mount resolving to the nonexistent apps/scripts
+(the stack DEAD as written — the container-path CRITICAL, statically
+proven), the DEPLOYMENT §12.3 invalid single-statement ALTER (hit
+live this session), the health check's missing v1.2.72-class probes,
+the docker/ mirror's stale expect-lines, and the P228 push's own
+product-mypy ratchet RED (3 rows in config/urls.py). All closed
+TDD-first (18 gate rows across 2 modules, 15 RED first): schema rung
+v1.2.72 (core.app_user.access_revoked_before — the resource-layer
+cutoff; the second-boundary trade: the cutoff floors to its whole
+second, a same-second mint survives, the residual window shrinks
+from the TTL to under one second; the 401 code access_revoked; the
+four-event logout-everywhere family now kills the outstanding ACCESS
+tokens too) + the four §15 REVOKEs (no DELETE on core.app_user; the
+three reference tables read-only to ledgersg_app), both live DBs
+re-applied via scripts/apply_p229_rung.py. The RED run's live finds,
+fixed in-step: the p158 parity-regex break (a stray apostrophe in a
+P229 schema comment — SKILL convention 14), the 41-pin version sweep,
+the webauthn harness re-mint after the passkey arm, the e2e
+passkey/passwordless re-drive (the bounce to /login IS the proof; the
+mid-flight abandonment cascade root-caused to webauthn_locked) + the
+runner corpus leg's 127.0.0.1:8000 shape requirement, the config/urls
+mypy annotations, and the full Docker repair set (the ../../scripts
+mounts, the shell no-arg, POSTGRES_TEST_DB wired, restart --wait,
+the health probes + 02-test-db's verify_p229_rung_or_die + the
+orchestrator version markers — 134/134 static). The docs batch: the
+manifest 3998/1314/86 (badge 5398) via bump_status_corpus_p229.py,
+the six corpus surfaces, the poster, CHANGELOG 3.99.62, the API guide
+3.99.34, DEPLOYMENT §12.3/§13, the Hostinger skill, TESTING.md, the
+docker/ mirror suite (the P229 brief, the SKILL baselines, the
+env/tunnel addenda, the runner's 3998 expect-lines), the
+sandbox-setup SKILL's P229 notes, the .env.example parity re-proof
+(213 rows), and the screenshots 2754-2763. The matrix after: pytest
+3998/3998 · vitest 1314/1314 · tsc/eslint/ruff 0 · mypy product
+0/0 · rls_smoke 17/17 · e2e:full 86/86 · mobile-nav 17/17 (the
+EIGHTEENTH proof) · census 42/141 · schema v1.2.72 both DBs · badge
+5398. REGISTERED after: the four statutory redesigns + the
+filing-governance defaults + the branch-protection owner action +
+the UX notes + the tests-tree mypy debt (P228-published 3441 vs the
+3550 tree; the P229 tree measures 3541) + the daemon-equipped
+up/onboard run; the dev/demo posture family stays IGNORED per the
+owner's standing instruction.
+
 ## Session 461 / P228 — the P227-residuals wave (2026-12-16)
 
 The full-survival recycle shape again (PG 17 with the v1.2.70 rung

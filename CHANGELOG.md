@@ -6,6 +6,63 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.62] — 2026-12-16 — P229: the register-retirement wave (schema rung v1.2.72 — the access-revocation cutoff column + the §15 reference-grant revocations), closed by the P229 gate family (18 rows across 2 modules)
+
+The standing register's two additions retire (session 463; the plan:
+`docs/REMEDIATION_PLAN_2026-12-16_P229.md`; the session log:
+`docs/session_463.md`). ONE consumer-visible behavioural change:
+
+- **X1 (V10 / R3 LSG9-L01 — "the smallest next candidate" per
+  session 462): the four security-lifecycle events now kill the
+  outstanding ACCESS tokens, not just the refresh rotation.** The MFA
+  arm (confirm_enrollment), the MFA disarm (deactivate),
+  change_password, and the email-token password reset all flow
+  through the ONE seam `auth_service._blacklist_all_user_tokens`;
+  the seam now also stamps `core.app_user.access_revoked_before`
+  (schema rung v1.2.72 — the resource-layer cutoff), and
+  `CORSJWTAuthentication.get_user` refuses a token whose `iat` (int
+  epoch seconds) names a second STRICTLY before the stamp's whole
+  second (floored). A same-second mint SURVIVES — the JWT `iat`
+  claim carries whole seconds, sub-second ordering is beyond the
+  spec; the residual window shrinks from the TTL (60 min dev /
+  15 min prod) to under one second. The 401 code is `access_revoked`;
+  the remedy is the re-login (a fresh login after the stamp lives).
+  A missing `iat` claim is refused outright (fail-closed; SimpleJWT
+  always sets it — no live caller regresses). ZERO extra queries (the
+  user row is already loaded by the stock fetch). The per-session
+  `revoke_session` rider stays TTL-riding (REGISTERED: per-user cutoff
+  semantics cannot name ONE lineage without a per-sid registry).
+- **X2 (LSG10-I04): the four RLS-absent reference tables lose every
+  runtime DML privilege the application never exercises** — REVOKE
+  DELETE on `core.app_user` (no runtime delete path exists anywhere;
+  the PDPA erasure redacts, never deletes the row) + REVOKE
+  INSERT/UPDATE/DELETE on `core.currency`, `coa.account_type`,
+  `coa.account_sub_type` (schema-seeded reference data, zero runtime
+  writes). The P119 precedent (REVOKE beats a trigger for the
+  no-privilege-at-all posture). The app_user column-level arm is
+  deliberately NOT taken (the ORM full-row SELECT contract — the
+  decision register).
+
+Schema rung v1.2.72 (ONE ADDITIVE COLUMN + GRANT EDITS — the census
+HOLDS at 42/141); applied to BOTH live databases via
+`scripts/apply_p229_rung.py` (the apply_p228 precedent). The gates:
+`tests/security/test_access_revocation_p229.py` (12 rows) +
+`tests/security/test_reference_table_grants_p229.py (6 rows) — RED
+first on the unfixed tree (15 RED + 3 controls), then GREEN. Backend
+3980 → 3998 (+18); vitest holds at 1314; e2e holds at 86; badge
+5380 → 5398.
+
+The wave's own live finds, fixed in-step: the backend contained-stack
+compose's `../scripts` mount resolved to the nonexistent
+`apps/scripts` (the repo root is `../../scripts` — the P110/P176
+gates assert only the literal, so the stack was dead as written);
+`docs/DEPLOYMENT.md` §12.3's role-hardening block shipped an invalid
+single-statement ALTER (the SET clauses are a separate ALTER ROLE …
+SET form — the exact syntax error this session hit live); the
+version-pin sweep (36 + 5 pins) and the p158 parity-regex break (a
+stray apostrophe in a P229 schema comment — SKILL convention 14, no
+apostrophes in SQL comments).
+
 ## [3.99.61] — 2026-12-16 — P228: the P227-residuals wave (schema rung v1.2.71 — the STORED box-13 OOS column + the twin's RC dead-term removal), closed by the P228 gate family (33 rows across 8 modules)
 
 This session's own audit of the P227 changes (three read-only legs:

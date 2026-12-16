@@ -83,29 +83,29 @@ test.describe("The passwordless journey (P143 — the register's head)", () => {
     await page.locator("#passkey-add-password").fill(runPassword());
     await page.getByTestId("passkey-add").click();
     // the virtual authenticator answers navigator.credentials.create;
-    // the finish POST verifies the attestation → the row lands
-    await expect(page.getByTestId("passkey-row")).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(
-      page.getByText(/passkey added — sign-in can now use it/i)
-    ).toBeVisible();
+    // the finish POST verifies the attestation — and P229 (V10): the
+    // register finish IS an arm event (the logout-everywhere family).
+    // The finish POST succeeds, the acting session's tokens die with
+    // it, and the app bounces to /login (the honest posture) — the
+    // bounce IS the proof the revocation landed; the row itself is
+    // asserted after the re-login (the passwordless ceremony's own
+    // proof: the possession factor authenticates without the
+    // password).
+    await expect(page).toHaveURL(/\/login/, { timeout: 30_000 });
 
-    // 3. the logout (blacklists the refresh cookie server-side)
-    await page.getByRole("button", { name: /log\s?out/i }).click();
-    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
-
-    // 4. THE PASSWORDLESS CEREMONY — the register's head. ONLY the
-    // email is filled; the password field is NEVER touched: the
-    // possession proof is the only factor. The alternate submit
-    // runs the email-only begin → the browser's assertion (the
-    // allow-list the begin carried) → the finish's JWT pair → the
-    // authenticated surface. The passwordless login honors the
-    // same-app redirect param exactly as the plain login and the
-    // passkey login do (the P16/FE-M1 doctrine — the passkey
-    // spec's own step-5 precedent): the logout-from-settings
-    // journey above carried ?redirect=/settings/, so the session
-    // lands BACK on the settings page (the authenticated surface).
+    // 3. THE PASSWORDLESS CEREMONY (the register's head — the re-login
+    // IS the ceremony; the explicit logout step is moot: the arm
+    // already did it). ONLY the email is filled; the password field
+    // is NEVER touched: the possession proof is the only factor. The
+    // alternate submit runs the email-only begin → the browser's
+    // assertion (the allow-list the begin carried) → the finish's JWT
+    // pair → the authenticated surface. The passwordless login honors
+    // the same-app redirect param exactly as the plain login and the
+    // passkey login do (the P16/FE-M1 doctrine — the passkey spec's
+    // own step-5 precedent): the redirect param below carries
+    // ?redirect=/settings/, so the session lands BACK on the settings
+    // page (the authenticated surface).
+    await page.goto("/login?redirect=%2Fsettings");
     await page.locator("input[type='email']").fill(runEmail());
     // the password field stays EMPTY — the journey's own invariant
     await expect(page.locator("input[type='password']")).toHaveValue("");
@@ -137,25 +137,30 @@ test.describe("The passwordless journey (P143 — the register's head)", () => {
     // the SAME CDP virtual authenticator answers it, the window stamps,
     // and the verified re-fire completes the removal (the passkey.spec
     // teardown's own shape — every LATER spec's password login must
-    // stay single-factor).
+    // stay single-factor). P229 (V10): the removal is an arm event
+    // TOO — the verified re-fire completes, the session dies with it,
+    // and the app bounces to /login. The proof surface (the card) is
+    // asserted after the re-login.
     await expect(page.getByTestId("step-up-prompt")).toBeVisible({
       timeout: 15_000,
     });
     await page.getByTestId("step-up-passkey-verify").click();
-    await expect(page.getByTestId("passkey-empty")).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.getByText(/passkey removed/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/login/, { timeout: 30_000 });
 
     // the plain login works again (the passwordless step never fires —
-    // the substrate is single-factor again for the later specs)
-    await page.getByRole("button", { name: /log\s?out/i }).click();
-    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    // the substrate is single-factor again for the later specs). The
+    // re-login lands on the settings page — the card is the proof
+    // surface: the row is GONE (passkey-empty).
+    await page.goto("/login?redirect=%2Fsettings");
     await page.locator("input[type='email']").fill(runEmail());
     await page.locator("input[type='password']").fill(runPassword());
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { name: /settings/i })).toBeVisible({
+    await expect(page).toHaveURL(/\/settings\/?$/, { timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: /security keys & passkeys/i })
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("passkey-empty")).toBeVisible({
       timeout: 30_000,
     });
   });

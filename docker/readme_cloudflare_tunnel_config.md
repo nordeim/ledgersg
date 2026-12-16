@@ -175,3 +175,8 @@ Still operator-side (unchanged): Cloudflare Access gating (H-3), demo-password r
 - Refresh shape: volumes wiped by instruction (fresh initdb at v1.2.68 — the P224 journal INSERT-seal rung), images rebuilt from HEAD `aca87402`, full canonical run green in-mirror after two in-step fixes (3879/1314/86): the poster sprint-surface re-aim (P224→P225, p213 gate) and the runner's forwarder listen-wait hardening (the p224 seal gate's loopback connects raced the relay bind). Post-load probes: composite FKs ×3 + seal trigger present both DBs; audit-vocabulary census intact.
 - All closed rows re-verified live on the tunnel: R2-M-01 CORS (attacker refused / allowed exact), R2-M-03 reload closure (agent-browser: login → full reload stays `/dashboard/`), R2-M-02 `rpId`, R1-L-2 health gate (public = trio + additive `build_sha`, now `aca87402…`), CSP `connect-src 'self' https://ledgersg-api.jesspete.shop`. Trusted proxies still wired-not-probed (R1-M-2).
 - Still operator-side, unchanged: Cloudflare Access (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings for real hosting (R1-H-2).
+
+## Execution addendum (2026-12-16, P229 upstream brief)
+
+- The wave is schema/service only (schema rung v1.2.72: the access-revocation cutoff column + the §15 reference grants; backend +18 to 3998) — NO tunnel-relevant change: the split-host routing, the CORS binding, the `rpId`, the health gate and the CSP all hold exactly as the P225 refresh left them. The next mirror refresh (per the summary's brief) re-verifies on fresh volumes at v1.2.72.
+- Still operator-side, unchanged: Cloudflare Access (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings for real hosting (R1-H-2).

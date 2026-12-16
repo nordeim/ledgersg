@@ -73,21 +73,24 @@ test.describe("The passkey journey (P139/H-02, the third leg)", () => {
     await page.locator("#passkey-add-password").fill(runPassword());
     await page.getByTestId("passkey-add").click();
     // the virtual authenticator answers navigator.credentials.create;
-    // the finish POST verifies the attestation → the row lands
-    await expect(page.getByTestId("passkey-row")).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(
-      page.getByText(/passkey added — sign-in can now use it/i)
-    ).toBeVisible();
+    // the finish POST verifies the attestation — and P229 (V10): the
+    // register finish IS an arm event (the logout-everywhere family).
+    // The finish POST succeeds, the acting session's tokens die with
+    // it, and the app bounces to /login (the honest posture) — the
+    // bounce IS the proof the revocation landed; the row itself is
+    // asserted after the re-login (the ceremony's own proof: the
+    // password login now demands the passkey).
+    await expect(page).toHaveURL(/\/login/, { timeout: 30_000 });
 
-    // 3. the logout (blacklists the refresh cookie server-side)
-    await page.getByRole("button", { name: /log\s?out/i }).click();
-    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
-
+    // 3. the re-login (the register left the passkey on the user —
+    // the explicit logout step is moot: the arm already did it).
+    // The redirect param carries the settings target (the mfa.spec
+    // goto idiom) — the honored-redirect landing of the original
+    // step 5.
     // 4. the password login now answers the typed webauthn_required —
     // the passkey step renders (the browser's Web Authentication API is
     // present under the virtual authenticator)
+    await page.goto("/login?redirect=%2Fsettings");
     await page.locator("input[type='email']").fill(runEmail());
     await page.locator("input[type='password']").fill(runPassword());
     await page.getByRole("button", { name: /sign in/i }).click();
@@ -125,27 +128,30 @@ test.describe("The passkey journey (P139/H-02, the third leg)", () => {
     // only factor, so the ceremony is the passkey's own assertion);
     // the SAME CDP virtual authenticator answers it, the window stamps,
     // and the verified re-fire completes the removal (the TOTP disarm's
-    // parity — a stolen token strips nothing).
+    // parity — a stolen token strips nothing). P229 (V10): the removal
+    // is an arm event TOO — the verified re-fire completes, the session
+    // dies with it, and the app bounces to /login. The proof surface
+    // (the card) is asserted after the re-login.
     await expect(page.getByTestId("step-up-prompt")).toBeVisible({
       timeout: 15_000,
     });
     await page.getByTestId("step-up-passkey-verify").click();
-    await expect(page.getByTestId("passkey-empty")).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.getByText(/passkey removed/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/login/, { timeout: 30_000 });
 
     // the plain login works again (the passkey step never fires — the
     // substrate is single-factor again for the later specs). The
-    // logout-from-settings journey carries ?redirect=/settings/ — the
-    // same honored-redirect landing as step 5.
-    await page.getByRole("button", { name: /log\s?out/i }).click();
-    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    // re-login lands on the settings page — the card is the proof
+    // surface: the row is GONE (passkey-empty).
+    await page.goto("/login?redirect=%2Fsettings");
     await page.locator("input[type='email']").fill(runEmail());
     await page.locator("input[type='password']").fill(runPassword());
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { name: /settings/i })).toBeVisible({
+    await expect(page).toHaveURL(/\/settings\/?$/, { timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: /security keys & passkeys/i })
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("passkey-empty")).toBeVisible({
       timeout: 30_000,
     });
   });

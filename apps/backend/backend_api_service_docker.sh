@@ -238,9 +238,10 @@ stack_db() {
 stack_restart() {
     require_daemon
     log_header "RESTARTING THE CONTAINED BACKEND STACK"
-    compose_cmd restart
-    log_success "the stack restarted (waiting for health...)"
-    sleep 3
+    # P229: --wait gates the restart on the containers' own
+    # healthchecks (the pre-fix sleep-3 raced a still-starting db).
+    compose_cmd restart --wait
+    log_success "the stack restarted (health-gated by --wait)"
     run_health || true
 }
 
@@ -315,7 +316,7 @@ stack_seed() {
         log_error "health endpoint: $health_code — the stack must be up first: $SCRIPT_NAME up"
         exit 1
     fi
-    local bootstrap="$SCRIPT_DIR/../scripts/bootstrap_demo_substrate_session40.sh"
+    local bootstrap="$SCRIPT_DIR/../../scripts/bootstrap_demo_substrate_session40.sh"
     if [[ ! -f "$bootstrap" ]]; then
         log_error "substrate bootstrap not found: $bootstrap"
         exit 1
@@ -344,7 +345,7 @@ stack_reset() {
     local compactor="/repo-scripts/compact_demo_substrate.py"
     if ! docker exec "$API_CONTAINER" test -f "$compactor"; then
         log_error "the compactor is not mounted at $compactor — the stack must be"
-        log_error "rebuilt with the P154 compose (../scripts:/repo-scripts:ro): $SCRIPT_NAME down && $SCRIPT_NAME up"
+        log_error "rebuilt with the P229 compose (../../scripts:/repo-scripts:ro): $SCRIPT_NAME down && $SCRIPT_NAME up"
         exit 1
     fi
     docker exec \
@@ -441,6 +442,32 @@ stack_version() {
             elif [[ "$live_marker" == "1" ]]; then
                 log_info "schema marker:  apportionment_rate present (v1.2.17+)"
             fi
+            # P229 (the v1.2.72 rung markers — the drift detector dates
+            # the volume past the register-retirement rung): the
+            # access-revocation cutoff column + the §15 reference-grant
+            # shape. A stale volume missing either surfaces loudly here.
+            local live_p229_column live_p229_grants
+            live_p229_column=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
+                "SELECT count(*) FROM information_schema.columns \
+                 WHERE table_schema='core' AND table_name='app_user' AND column_name='access_revoked_before'" 2>/dev/null || echo "n/a")
+            live_p229_grants=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
+                "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE') || '|' || has_table_privilege('ledgersg_app','core.currency','INSERT') || '|' || has_table_privilege('ledgersg_app','coa.account_type','UPDATE') || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')" 2>/dev/null | tr -d '[:space:]' || echo "n/a")
+            if [[ "$live_p229_column" == "0" ]]; then
+                log_warning "STALE SCHEMA — core.app_user.access_revoked_before is absent: the volume predates v1.2.72 (the P229 register-retirement rung). Apply the §13 ladder from docs/DEPLOYMENT.md or reinit to re-provision from the file"
+            elif [[ "$live_p229_column" == "1" ]]; then
+                log_info "schema marker:  access_revoked_before present (v1.2.72+)"
+            fi
+            case "$live_p229_grants" in
+                f|f|f|f|false|false|false|false|"f|f|f|f")
+                    ;;
+                "f|f|f|f"|false*)
+                    ;;
+                *)
+                    if [[ -n "$live_p229_grants" && "$live_p229_grants" != "n/a" ]]; then
+                        log_warning "STALE GRANTS — the §15 reference-grant rung (v1.2.72) is absent: ledgersg_app still holds broad DML on the reference tables (${live_p229_grants}). Apply the §13 ladder or reinit"
+                    fi
+                    ;;
+            esac
         else
             log_info "live db count:  stack not running (up boots it)"
         fi
@@ -496,7 +523,15 @@ stack_shell() {
         exit 1
     fi
     log_info "docker exec ${DOCKER_TTY:--it} ${API_CONTAINER} bash (exit to leave; the app role is DB_USER in the env)"
-    docker exec $DOCKER_TTY "$API_CONTAINER" bash "${@:-}"
+    # P229: the no-arg repair — the pre-fix `"${@:-}"` expanded to ONE
+    # empty argument (`bash ''` → exit 127); with args it passes them
+    # through verbatim (`shell -c 'pwd'`), without args it is a plain
+    # interactive/reading shell (TTY-agnostic via $DOCKER_TTY).
+    if [ "$#" -gt 0 ]; then
+        docker exec $DOCKER_TTY "$API_CONTAINER" bash "$@"
+    else
+        docker exec $DOCKER_TTY "$API_CONTAINER" bash
+    fi
 }
 
 # P110/E2: the QUERY one-shot — the agent's zero-ceremony psql probe.
@@ -649,7 +684,7 @@ FILES:
     Compose:      $COMPOSE_FILE
     Health check: $HEALTH_CHECK
     Schema init:  $SCRIPT_DIR/database_schema.sql (01) + docker-initdb/02-test-db.sh (the test DB)
-    Substrate:    $SCRIPT_DIR/../scripts/bootstrap_demo_substrate_session40.sh (the seed command)
+    Substrate:    $SCRIPT_DIR/../../scripts/bootstrap_demo_substrate_session40.sh (the seed command)
 
 EOF
 }

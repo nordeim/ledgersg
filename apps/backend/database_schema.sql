@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.71                                                      ║
+-- ║   Version:    1.2.72                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -324,7 +324,20 @@ CREATE TABLE core.app_user (
     -- user proves control of the mailbox via the verification token).
     failed_login_attempts INTEGER NOT NULL DEFAULT 0,
     locked_until         TIMESTAMPTZ,
-    email_verified_at    TIMESTAMPTZ
+    email_verified_at    TIMESTAMPTZ,
+    -- P229 (V10, v1.2.72): the access-revocation cutoff — the resource-
+    -- layer check (CORSJWTAuthentication.get_user) refuses an access
+    -- token whose iat (int epoch seconds) names a second STRICTLY
+    -- before the whole second of this instant (floored; a same-second mint
+    -- survives — the JWT iat claim carries whole seconds, the residual
+    -- window shrinks from the TTL to under one second; a missing iat
+    -- claim is refused outright — SimpleJWT always sets it). The epoch
+    -- default means every pre-rung token passes; the stamp is opt-in
+    -- per security event (_blacklist_all_user_tokens: the MFA
+    -- arm/disarm, the password change, the email-token reset — the
+    -- logout-everywhere family; the per-session revoke_session rider
+    -- stays TTL-riding, REGISTERED).
+    access_revoked_before TIMESTAMPTZ NOT NULL DEFAULT '1970-01-01 00:00:00+00'
 );
 
 COMMENT ON TABLE core.app_user
@@ -8650,9 +8663,89 @@ ALTER TABLE gst."return"
     ADD COLUMN IF NOT EXISTS box13_out_of_scope NUMERIC(19,4) NOT NULL DEFAULT 0;
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P229. The access-revocation + reference-grant rung (v1.2.72 — the
+-- session 463 findings X1/X2, validated at source; ADDITIVE-ONLY,
+-- the census HOLDS at 42/141: no new tables/policies, ONE column on
+-- core.app_user + four §15 REVOKEs).
+-- (a) core.app_user.access_revoked_before (X1 — the standing
+--     register V10 / R3 LSG9-L01, "the smallest next candidate"
+--     per session 462): the resource-layer cutoff. Four security-
+--     lifecycle events — the MFA arm (the confirm_enrollment atomic
+--     tail), the MFA disarm (deactivate), change_password, and the
+--     email-token password reset — all flow through the ONE seam
+--     _blacklist_all_user_tokens, which blacklists every outstanding
+--     refresh token; the pre-fix posture left the acting sessions
+--     ACCESS tokens riding their TTL (60 min dev / 15 min prod). The
+--     seam now also stamps the cutoff; CORSJWTAuthentication.get_user
+--     refuses an access token whose iat (int epoch seconds) names a
+--     second STRICTLY before the whole second of the stamp (floored — a
+--     same-second mint survives: the JWT iat claim carries whole
+--     seconds, sub-second ordering is beyond the spec; the residual
+--     window shrinks from the TTL to under one second; a missing iat
+--     claim is refused outright — SimpleJWT always sets it, no live
+--     caller regresses). The epoch default (1970-01-01) means every
+--     pre-rung token passes — the cutoff is opt-in per event. The
+--     per-session revoke_session rider stays TTL-riding (REGISTERED:
+--     per-user cutoff semantics cannot name ONE lineage without a
+--     per-sid registry).
+-- (b) The §15 reference-table revocations (X2 — LSG10-I04, the
+--     register second addition): the four RLS-absent reference
+--     tables lose every runtime DML privilege the application never
+--     exercises — DELETE on core.app_user (no runtime delete path
+--     exists anywhere: the PDPA erasure redacts, never deletes the
+--     row; register/profile/MFA lifecycle keep INSERT/UPDATE; the
+--     ORM full-row SELECT keeps SELECT) and INSERT/UPDATE/DELETE on
+--     core.currency, coa.account_type, coa.account_sub_type
+--     (schema-seeded reference data, zero runtime writes). The P119
+--     precedent (REVOKE beats a trigger for the no-privilege-at-all
+--     posture; belt-and-braces under the application layer). The
+--     app_user column-level arm is deliberately NOT taken: the
+--     Django ORM full-row SELECT (every model field, every load)
+--     makes a column allowlist a no-op pin that would break loudly
+--     on the next model field — the DELETE revocation is the real
+--     narrowing (documented in the P229 plan decision register).
+-- Idempotence: ADD COLUMN IF NOT EXISTS and REVOKE are both
+-- natively idempotent; the rung re-applies to BOTH live databases
+-- via scripts/apply_p229_rung.py (the apply_p228 precedent).
+-- The gates: tests/security/test_access_revocation_p229.py (12
+-- rows) + tests/security/test_reference_table_grants_p229.py (6
+-- rows).
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS access_revoked_before TIMESTAMPTZ
+    NOT NULL DEFAULT '1970-01-01 00:00:00+00';
+
+REVOKE DELETE ON core.app_user FROM ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON core.currency FROM ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON coa.account_type FROM ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.72 (2026-12-16) — the P229 register-retirement rung (the session
+-- 463 findings, validated at source + on the live DBs): the
+-- access-revocation cutoff column + the §15 reference-grant
+-- revocations. ONE ADDITIVE COLUMN + GRANT EDITS (the census HOLDS
+-- at 42/141).
+--   (a) core.app_user.access_revoked_before (X1) — the resource-layer
+--       revocation closes the standing register's V10 (R3 LSG9-L01):
+--       the four-event logout-everywhere family now kills the
+--       outstanding ACCESS tokens too, not just the refresh
+--       rotation; the 401 code is access_revoked, the remedy is the
+--       re-login (a token minted in a LATER second than the stamp
+--       lives; a same-second mint survives — the sub-second residual,
+--       the iat-claims-carry-whole-seconds trade).
+--   (b) The four §15 REVOKEs (X2) — LSG10-I04 retired: no DELETE on
+--       core.app_user; the three reference tables read-only to the
+--       app role. PUBLIC holds nothing on any of the four (pinned
+--       by the gate census).
+-- No API-surface change beyond the post-event 401 contract; no
+-- serializer ever reads or writes the cutoff column (the service
+-- layer's stamp seam is the sole writer).
 
 -- v1.2.71 (2026-12-16) — the P228 P227-residuals rung (the session
 -- 461 findings, validated at source + on the live DBs):
@@ -10294,5 +10387,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.71 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.72 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

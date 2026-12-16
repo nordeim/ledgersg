@@ -100,7 +100,7 @@ apps/backend/
 │   ├── banking/           # Bank accounts, payments
 │   ├── peppol/            # InvoiceNow integration
 │   └── reporting/         # Reports
-└── database_schema.sql    # PostgreSQL schema v1.2.71 (the sole schema authority — the header's own figure)
+└── database_schema.sql    # PostgreSQL schema v1.2.72 (the sole schema authority — the header's own figure)
 ```
 
 ## Architecture

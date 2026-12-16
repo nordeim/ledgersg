@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (2940/0F/0S), web vitest (1075/1075), the Playwright e2e
+backend pytest (3998/0F/0S), web vitest (1314/1314), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -2193,3 +2193,46 @@ The P223 gate (tests/core/test_p223_audit_followups.py, 15 rows)
 rides the standard pytest invocation. The append_event org-branch
 existence fix landed at the schema file + BOTH live DBs — the §13
 ladder discipline (pg_get_functiondef dump → patch → reapply).
+
+## P229 notes (2026-12-16, session 463's own walk)
+
+The register-retirement wave (schema rung v1.2.72: the
+`core.app_user.access_revoked_before` resource-layer cutoff + the
+four §15 reference-grant REVOKEs; backend +18 to 3998). The session
+was a FULL-SURVIVAL recycle (§1's doctrine held: every binary
+survived — the PG data tree, the redis-server binary, the venv,
+node_modules, the chromium pair; only the processes died). The walk's
+own lessons:
+
+1. **The e2e-full runner's corpus leg needs the backend started as
+   `manage.py runserver 127.0.0.1:8000` EXACTLY** — the runner greps
+   `pgrep -f "manage.py runserver 127.0.0.1:8000"` before it can arm
+   the breach-corpus backend; a `0.0.0.0:8000` bind makes the
+   forced-reset leg skip SOFT (a visible skip, 86 collected →
+   "85 passed, 1 skipped"). The remedy: restart the dev backend on
+   the literal `127.0.0.1:8000` bind for the e2e:full run.
+2. **The V10 post-arm 401 contract on the dev servers** — the four
+   security-lifecycle events (the MFA arm/disarm, the password
+   change, the email-token reset) now kill the acting session's
+   ACCESS tokens too. On the e2e side this moves the passkey and
+   passwordless specs' post-ceremony assertions AFTER a re-login
+   (the bounce to /login IS the proof the revocation landed); a spec
+   that fails mid-flight leaves the passkey registered and cascades
+   a `webauthn_locked` account through every later spec's login —
+   complete the teardown before the assertions.
+3. **The mid-run role-password experiment** — the 36-row RLS family
+   fails with `password authentication failed for user
+   "ledgersg_app"` if the role password is anything but
+   `CHANGE_ME_IN_PRODUCTION` (convention 2). This session's variant:
+   the DEPLOYMENT §12.3 runbook shipped the three hardening
+   statements as ONE invalid ALTER — the SET clauses are a separate
+   `ALTER ROLE ... SET` form; fixed in-step (three statements).
+4. **No apostrophes in SQL comments (the SKILL convention 14 class
+   again)** — a single apostrophe in an added schema comment flips
+   the adjacent-literal string parity and breaks the p158
+   catalogue-parity regex three thousand lines away. The fix is the
+   comment, never the regex.
+5. **The scratch-load truth pair** — `python3 scripts/apply_p229_rung.py`
+   applies the rung to BOTH live DBs (the apply_p228 precedent) and
+   asserts the column + the grant shape on each; the census HOLDS at
+   42/141 (a column and REVOKEs move neither count).
