@@ -962,6 +962,54 @@ class GSTReturnDeclareFinalView(APIView):
         )
 
 
+class GSTReturnCreateF8View(APIView):
+    """
+    POST: create the F8 final return on GST deregistration (P232 /
+    LSG9-M04 — the register's head statutory item: the
+    externally-unreachable ``create_f8_final`` service seam gains its
+    public route; the audit: "a real deregistration journey cannot be
+    completed publicly"). CanFileGST — the F8 family's own permission
+    posture (the retained-assets/declare-final convention); the
+    service holds the statutory gates (``gst_dereg_date`` set, no
+    outstanding F5s) and the ``gst_registration`` step-up seam (the
+    deregistration journey's OWN ceremony — the org toggle and the
+    final return's creation share the one window, the P218
+    scope-stamping doctrine). An empty request body: the segment
+    derives from the org's own filing record, never client input.
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str) -> Response:
+        from uuid import UUID
+
+        from apps.core.services import mfa_service
+
+        gst_return = GSTReturnService.create_f8_final(
+            UUID(str(org_id)),
+            actor_id=(
+                request.user.id
+                if request.user and request.user.is_authenticated
+                else None
+            ),
+            actor_sid=mfa_service.actor_sid(request),
+        )
+        return Response(
+            {
+                "message": (
+                    "F8 final return created — the statutory segment runs "
+                    "from the last filed period's end to the "
+                    "deregistration date; complete the retained-asset "
+                    "schedule and the declarations before filing."
+                ),
+                "return": GSTReturnDetailSerializer(gst_return).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
 class GSTTurnoverStatusView(APIView):
     """P155 / audit 2's M-07 — the GST-registration turnover monitor's
     READ; P182 (audit 2's H-02, ADR-P182) — the STATUTORY basis: the

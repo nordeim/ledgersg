@@ -221,9 +221,13 @@ class TestTheGuideRoutesResolve:
         8000, the same in-step convention; P231 in-step (2026-12-16,
         session 467): the header moved to 3.99.36 and the P215 note
         measured at byte 17852 — past the 16000 window again; the
-        window widens to 20000, the same in-step convention)."""
+        window widens to 20000, the same in-step convention; P232
+        in-step (2026-12-16, session 469): the header moved to
+        3.99.37 and the P215 note measured at byte 20356 — past the
+        20000 window again; the window widens to 24000, the same
+        in-step convention)."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:20000]
+        head = text[:24000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"

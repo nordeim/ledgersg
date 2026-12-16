@@ -95,7 +95,20 @@ def _authenticator(user: AppUser):
 def _register_passkey(user: AppUser, authed_client):
     """Drive the full registration through the API seam; returns the
     BOUND software authenticator (P194: the stale-lock finish row needs
-    the same key that registered)."""
+    the same key that registered).
+
+    P232 (the flake-closure family extension — the p142 arm): the
+    register FINISH stamps the access-revocation cutoff (the passkey
+    add is one of the six security events), and the caller's fixture
+    token was minted BEFORE the arm — a second-boundary crossing
+    between the fixture mint and the finish kills it (the coin flip
+    the P230 fix closed for the _enroll_passkey family; the P231 wave
+    closed the p139 register journey's own helper — this module's
+    helper rode the same shape, live-reproduced 3/6 on the clean P231
+    tree this session: the shared api_client/auth_client instance
+    carried the dead token into the passwordless BEGIN). The re-mint
+    is the P230/P231 doctrine: every post-arm authenticated call
+    rides a fresh lineage."""
     from tests.security.software_authenticator import b64url_decode
 
     begin = authed_client.post("/api/v1/auth/webauthn/register/begin/",
@@ -110,6 +123,13 @@ def _register_passkey(user: AppUser, authed_client):
         format="json",
     )
     assert finish.status_code == status.HTTP_200_OK, finish.data
+    # the post-arm re-mint (the P230 doctrine — the p139 precedent)
+    from apps.core.services.auth_service import generate_tokens
+
+    tokens = generate_tokens(user)
+    authed_client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {tokens['access']}"
+    )
     return authenticator
 
 
@@ -477,7 +497,7 @@ class TestTheRouteAndPosture:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.73" in schema, "the header version must read 1.2.73"
+        assert "Version:    1.2.74" in schema, "the header version must read 1.2.74"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

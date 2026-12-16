@@ -30,7 +30,15 @@ SCHEMA = Path("database_schema.sql")
 
 # the enumerated legitimate function multi-definitions (the ONLY
 # families allowed; each carries its own invariant row below)
-ALLOWED_FUNCTION_MULTI_DEFS = {"gst.enforce_gst_period_overlap"}
+ALLOWED_FUNCTION_MULTI_DEFS = {
+    "gst.enforce_gst_period_overlap",
+    # P232 (v1.2.74): the immutability trigger's rung re-application —
+    # the §11e canonical body + the P232 rung's upgrade-path
+    # CREATE OR REPLACE (a live host re-applies the trigger without a
+    # reload; the two bodies are code-identical — the invariant row
+    # below pins the sync)
+    "gst.prevent_filed_return_mutation",
+}
 
 # the enumerated legitimate trigger-name multi-definitions — the
 # same trigger NAME created on two different tables (legal in
@@ -38,6 +46,11 @@ ALLOWED_FUNCTION_MULTI_DEFS = {"gst.enforce_gst_period_overlap"}
 ALLOWED_TRIGGER_MULTI_DEFS = {
     "tg_enforce_gst_period_lock",  # journal.line + journal.entry
     "trg_period_lock_override_evidence",  # journal.line + journal.entry
+    # P232 (v1.2.74): the immutability trigger's rung re-application —
+    # the §11e site + the rung's own DROP IF EXISTS ... CREATE pair
+    # (same name, same table — the upgrade-path re-creation; the
+    # function-identity row below pins the body sync)
+    "trg_gst_return_statutory_immutable",
 }
 
 
@@ -134,6 +147,55 @@ class TestLadderCensusP228:
             "the two enforce_gst_period_overlap bodies have drifted — "
             "the older definition must be removed (the P227 doctrine) "
             "or the bodies re-synced in the same commit"
+        )
+
+    def test_the_immutable_trigger_rung_bodies_stay_identical(self) -> None:
+        """The P232 family's invariant (the overlap family's own
+        shape): the §11e canonical body + the v1.2.74 rung's
+        upgrade-path re-application must be CODE-IDENTICAL modulo
+        comments — the rung exists so a live host upgrades without a
+        reload; a drift between the two would make fresh installs and
+        upgraded hosts diverge (the exact class the rung's FK dedup
+        closes at the constraint layer)."""
+        import re as _re
+
+        text = SCHEMA.read_text(encoding="utf-8")
+        counts = _function_definition_counts()
+        assert counts.get("gst.prevent_filed_return_mutation", 0) == 2
+
+        # this family's bodies end at the bare $$; terminator (the
+        # §11e style — LANGUAGE rides BEFORE the body, unlike the
+        # overlap family's $$ LANGUAGE tail)
+        pattern = _re.compile(
+            r"CREATE\s+OR\s+REPLACE\s+FUNCTION\s+"
+            r"gst\.prevent_filed_return_mutation\s*\(",
+            _re.IGNORECASE,
+        )
+        starts = [m.start() for m in pattern.finditer(text)]
+        assert len(starts) == 2
+        blocks = []
+        for start in starts:
+            end = text.find("$$;", start)
+            assert end != -1, "unterminated definition block"
+            blocks.append(text[start:end])
+        first, last = blocks
+
+        def code_lines(block: str) -> list[str]:
+            return [
+                line.strip()
+                for line in block.splitlines()
+                if line.strip() and not line.strip().startswith("--")
+            ]
+
+        # the newer (rung) body carries the P232 evidence-append marker
+        assert "AMENDED-row evidence append" in last, (
+            "the LAST definition must be the P232 evidence-append body"
+        )
+        assert code_lines(first) == code_lines(last), (
+            "the two prevent_filed_return_mutation bodies have drifted — "
+            "the §11e canonical body and the v1.2.74 rung's "
+            "re-application must stay code-identical (the sync the "
+            "doctrine requires while both live)"
         )
 
     def test_every_trigger_multi_definition_is_enumerated(self) -> None:

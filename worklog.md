@@ -1,3 +1,88 @@
+## Session 469 / P232 — the F8-creation-route wave (2026-12-16)
+
+**The task:** the owner's continuation session (session 468's
+prompt) — the workspace refreshed (the remote's `07a3250c` = the
+session-468 log commit on top of the P231 push `f8fb0cd6`; the
+code tree unchanged since P231), the environment verified (the
+processes survived the recycle: PG 17.12, Redis, the :8000/:8001/
+:3000 trio), the baseline matrix BEFORE any change: pytest
+4036/4036 (8:09, zero failures) · vitest 1314/1314 · tsc 0 ·
+eslint 0 · census 42/141 · schema v1.2.73.
+
+**The verdict (two read-only Explore legs + the operator's source
+verification + the three independent reports re-validated):** the
+register's head statutory item is real at source — `create_f8_final`
+was EXTERNALLY UNREACHABLE (31 call sites, all tests; no route
+invokes it — LSG9-M04's "a real deregistration journey cannot be
+completed publicly"), the retained-asset declaration was OPTIONAL
+at filing (`never_blocks_filing` — the audit's acceptance line
+"unresolved declarations cannot file" unmet), and the schedule
+could mutate UNDER a standing declaration (the staleness hole —
+this session's own source walk) (Z2/Z3/Z4); the P231 wave's own
+regression — the AMENDED-source supersession stamp CRASHES (the
+§11e trigger refuses the AMENDED→AMENDED evidence append; the
+documented amend-then-F7 lifecycle 500s — RUNTIME-CONFIRMED by
+the audit's live probe) (Z1); the expired-F7 remedy undeliverable
+(Z5, runtime-probed); the extension accepts past dates (Z6); the
+middleware session-path cutoff miss (Z7); the serializer triple
+2/3 writable (Z8); the fresh-install duplicate FK (Z9,
+scratch-DB-confirmed); the label-truth residue (Z10/Z11). The
+corpus truth held everywhere (zero stale counts).
+
+**The fix (TDD RED-first, +25 backend tests → 4061, schema rung
+v1.2.74):** the gates `tests/gst/test_f8_creation_route_p232.py`
+(13 rows) + `tests/gst/test_f7_repairs_p232.py` (11 rows) +
+`tests/security/test_schema_ladder_census_p228.py` (the +1
+code-identity invariant) measured 20 RED + 4 controls on the P231
+tree; then — the rung (`scripts/apply_p232_rung.py`, applied +
+verified on BOTH live DBs: the immutability trigger's THIRD
+sanctioned write — the APPEND-ONLY AMENDED-row evidence clause
+[the notes prefix-LIKE + the declaration JSONB containment + the
+NULL-pair rule: a rewrite is refused, the P119 doctrine holds],
+the status CHECK widening ['EXPIRED' — the F7 request tombstone],
+the CREATE TABLE FK dedup [one named FK on source_return_id,
+fresh-install-proven on a scratch DB]); the F8 public route
+(`POST returns/create-f8/` — CanFileGST, an empty body, the
+`gst_registration` step-up scope: the deregistration journey's ONE
+ceremony, idempotent); the filing-completeness gate (the typed
+`retained_assets_undeclared` refusal) + the declaration staleness
+closure (the schedule mutation voids the standing declaration);
+the F7 repairs (the honest `previous_status`, the expired-request
+retirement + the successor mint, the extension past-date refusal,
+the middleware session-path pin, the serializer read-only triple);
+the flake-closure extension (the p142 passwordless family's
+`_register_passkey` helper — the shared api_client/auth_client
+instance carried the dead pre-arm token into the BEGIN;
+live-reproduced 3/6 on the CLEAN P231 tree, closed by the P230
+re-mint doctrine, 8/8 stress clean).
+
+**The fallout run (17 → 0):** the p158 raw-scan lesson (schema
+COMMENT lines must stay apostrophe-free — one breaks the RS-AT
+gate's raw-text quote-pairing for the rest of the file); the p119
+doctrine collision (the broad evidence clause let a raw
+`SET notes='TAMPERED'` through — the append-only DB-level semantics
+closed it); the corpus family (the bump + the comma-form/cell-form
+stragglers); the p228 multi-definition enumeration (the trigger's
+rung re-application + the code-identity invariant); the p207
+sweep-note window (20356 → 24000); the p142 flake (the doctrine
+fix).
+
+**The final matrix:** pytest **4061/4061** (4036 + 25) · vitest
+**1314/1314** · tsc 0 · eslint 0 · ruff 0 · mypy 0 on the changed
+files · e2e:full **86/86** (mobile-nav **17/17** live — the
+TWENTY-THIRD consecutive proof, NO TailwindCSS v4 bug) · rls_smoke
+17/17 · census HOLDS 42/141 · schema v1.2.74 · corpus pins green
+(manifest 4061/1314/86/5461) · env parity holds (ZERO new env
+vars) · screenshots 2784-2793 · badge 5436 → **5461**.
+
+Key documents: [P232 plan](/home/z/my-project/ledgersg/docs/REMEDIATION_PLAN_2026-12-16_P232.md) · [ADR-P232](/home/z/my-project/ledgersg/docs/ADR-P232-F8-creation-route.md) · [session_469](/home/z/my-project/ledgersg/docs/session_469.md)
+
+**Next steps:** the register's remaining statutory items — the M04
+deeper pieces (the retained-asset exact-box compute, the
+cross-cancellation supplies, the outstanding-payments gate), the
+payment reconciliation (M05), the UEN claim-verification (M06), the
+filing-governance defaults (M07) — each its own rung+ADR wave.
+
 ## Session 467 / P231 — the F7-supersession wave (2026-12-16)
 
 **The task:** the owner's continuation session (session 466's prompt)

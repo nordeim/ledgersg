@@ -1574,6 +1574,30 @@ class GSTReturnService:
                             "Registration).",
                             code="outstanding_returns_unfiled",
                         )
+                # P232 (LSG9-M04 — the filing-completeness gate): the
+                # retained-asset declaration must be RESOLVED before
+                # the F8 files — the explicit zero/exception
+                # declaration or the complete schedule's stated total
+                # (declare_final_return's own cross-checks). A NULL
+                # declaration is an UNRESOLVED one (the audit's
+                # acceptance line: "unresolved declarations cannot
+                # file"); the schedule-mutation staleness closure
+                # (add/remove_retained_asset) voids a stale
+                # declaration back to NULL — the re-declare is the
+                # remedy.
+                if gst_return.retained_asset_declaration is None:
+                    raise ValidationError(
+                        "Cannot file the F8 final return without the "
+                        "retained-asset declaration — declare the "
+                        "explicit zero ('no retained assets'), the "
+                        "going-concern exception, or the schedule's "
+                        "stated total first (POST "
+                        "returns/{id}/declare-final/): IRAS requires "
+                        "output tax on qualifying retained assets "
+                        "above S$10,000 in Boxes 1 and 6, and the "
+                        "declaration is the completeness evidence.",
+                        code="retained_assets_undeclared",
+                    )
 
             # P137/H-02 (the second leg): the step-up gate — the MFA-enabled
             # filer needs a fresh 5-minute re-verification window (the
@@ -1628,8 +1652,10 @@ class GSTReturnService:
                 raise ValidationError(
                     f"The F7 request expired on {gst_return.filing_due_date} — "
                     "IRAS deletes an F7 request not submitted within 14 days "
-                    "of the request. Request a fresh F7 for the period, or "
-                    "record the IRAS officer's extended deadline first "
+                    "of the request. Request a fresh F7 for the period (the "
+                    "expired request is retired and a successor with a new "
+                    "window mints — the P232 retirement), or record the "
+                    "IRAS officer's extended deadline first "
                     "(POST /api/v1/{org_id}/gst/returns/{id}/"
                     "extend-f7-deadline/ — the extension seam's own "
                     "evidence trail).",
@@ -2125,6 +2151,13 @@ class GSTReturnService:
                     "FILED",
                     "AMENDED",
                 ):
+                    # P232 (Z10): the HONEST prior status — the
+                    # AMENDED-source case (the P158 amend-then-F7
+                    # lifecycle) records "AMENDED", never the FILED
+                    # hardcode; the v1.2.74 trigger's evidence-append
+                    # clause sanctions this write on either source
+                    # status.
+                    previous_status = superseded.status
                     superseded.status = "AMENDED"
                     amend_stamp = timezone.now().strftime("%Y-%m-%d %H:%M")
                     superseded.notes = (
@@ -2144,7 +2177,7 @@ class GSTReturnService:
                                 ),
                                 "filer": str(filed_by_id),
                                 "at": timezone.now().isoformat(),
-                                "previous_status": "FILED",
+                                "previous_status": previous_status,
                                 "superseded_by_f7": str(gst_return.id),
                                 "f7_revision": gst_return.revision_no,
                             }
@@ -2339,6 +2372,16 @@ class GSTReturnService:
             # (DRAFT/COMPUTED/REVIEWED — the partial unique
             # uq_gst_return_f7_active's own set); a terminal F7 mints
             # the SUCCESSOR (F5→F7→F7 produces distinct linked records).
+            # P232 (Z5 — the expired-request retirement): an ACTIVE F7
+            # whose 14-day window is GONE is not a returnable request —
+            # IRAS deletes the request at expiry; the tombstone
+            # (status EXPIRED, the v1.2.74 widened CHECK) preserves
+            # the revision history (never a row DELETE — the
+            # statutory-record doctrine) and frees the partial unique
+            # for the SUCCESSOR (a fresh window). The lazy form: the
+            # retirement fires at re-request — the only consumer that
+            # needs the tombstone; file_return already refuses the
+            # expired row under either status.
             existing = GSTReturn.objects.filter(
                 org_id=org_id,
                 return_type="F7",
@@ -2347,7 +2390,23 @@ class GSTReturnService:
                 status__in=("DRAFT", "COMPUTED", "REVIEWED"),
             ).first()
             if existing is not None:
-                return existing
+                if existing.filing_due_date is not None and (
+                    existing.filing_due_date < timezone.localdate()
+                ):
+                    retire_stamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+                    existing.status = "EXPIRED"
+                    existing.notes = (
+                        f"{existing.notes}\n" if existing.notes else ""
+                    ) + (
+                        f"[{retire_stamp}] Request expired unfiled (the "
+                        "14-day window closed) — retired; a fresh request "
+                        "mints the next revision."
+                    )
+                    existing.save(
+                        update_fields=["status", "notes", "updated_at"]
+                    )
+                else:
+                    return existing
 
             # the statutory issue window: the F7 is due 14 days from the
             # request (the IRAS F7 page: "submit your GST F7 within 14
@@ -2449,6 +2508,21 @@ class GSTReturnService:
                     "is not.",
                     code="invalid_deadline",
                 ) from exc
+            # P232 (Z6): a PAST deadline is a brick, not an extension —
+            # the officer's direction can only open (or reshape) the
+            # window, never close it below today: a backdated write
+            # would make the request unfileable in the same breath
+            # that "extends" it. A future-but-shortening date is
+            # ALLOWED (the officer's own direction — the evidence
+            # trail records the previous → new pair).
+            if new_deadline < timezone.localdate():
+                raise ValidationError(
+                    f"The new deadline {new_deadline} is in the past — an "
+                    "extension can only open (or reshape) the window, never "
+                    "close it below today (a backdated write would make the "
+                    "request unfileable in the same breath that extends it).",
+                    code="invalid_deadline",
+                )
             previous_deadline = f7.filing_due_date
             f7.filing_due_date = new_deadline
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
@@ -2797,8 +2871,21 @@ class GSTReturnService:
         }
 
     @staticmethod
-    def create_f8_final(org_id: UUID) -> GSTReturn:
+    def create_f8_final(
+        org_id: UUID,
+        actor_id: UUID | None = None,
+        actor_sid: str | None = None,
+    ) -> GSTReturn:
         """P111/C (R1-M-08): the F8 final return on GST deregistration.
+
+        P232 (LSG9-M04): the actor-threaded form — the public route
+        (``POST returns/create-f8/``) threads the caller; the
+        ``gst_registration`` step-up gate fires for an MFA-enabled
+        actor (the deregistration journey's OWN ceremony — the org
+        toggle and the final return's creation share the one window;
+        the P218 scope-stamping doctrine keeps every other scope
+        out). Service-level callers (tests, internal seams) may omit
+        the actor — the declare-final precedent's own contract.
 
         The statutory basis (IRAS "Cancelling GST Registration",
         fetched live, re-fetched P195): the F8 covers "GST up till the
@@ -2830,6 +2917,19 @@ class GSTReturnService:
                 org = Organisation.objects.get(id=org_id)
             except Organisation.DoesNotExist as exc:
                 raise ResourceNotFound(f"Organisation {org_id} not found") from exc
+
+            # P232 (LSG9-M04): the step-up seam — AFTER the org read
+            # (no TOCTOU against the precondition gates), BEFORE the
+            # statutory row mints (the MFA-enabled actor needs the
+            # fresh deregistration window exactly as the org toggle
+            # demanded; the non-MFA actor is untouched — the opt-in
+            # zero-regression contract).
+            if actor_id is not None:
+                from apps.core.services import mfa_service
+
+                mfa_service.require_step_up(
+                    actor_id, scope="gst_registration", sid=actor_sid
+                )
 
             if org.gst_dereg_date is None:
                 raise ValidationError(
@@ -3073,6 +3173,32 @@ class GSTReturnService:
                     f"database: {_violation_text(exc)}",
                     code="retained_asset_refused",
                 ) from exc
+            # P232 (LSG9-M04 — the staleness closure): the schedule
+            # just changed UNDER any standing declaration — the
+            # certification dies with the evidence it certified (the
+            # _reset_f8_review_on_mutation class applied to the
+            # declaration): a NULL declaration is an UNRESOLVED one
+            # at file_return's completeness gate, so the operator
+            # re-declares over the new schedule (the two-call remedy —
+            # declare_final_return's cross-checks are the OPERATOR's
+            # own attestation, never a server-side re-derive).
+            if gst_return.retained_asset_declaration is not None:
+                timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+                gst_return.retained_asset_declaration = None
+                gst_return.notes = (
+                    f"{gst_return.notes}\n" if gst_return.notes else ""
+                ) + (
+                    f"[{timestamp}] Schedule changed — the prior "
+                    "final-return declaration is void; re-declare before "
+                    "filing (POST returns/{id}/declare-final/)."
+                )
+                gst_return.save(
+                    update_fields=[
+                        "retained_asset_declaration",
+                        "notes",
+                        "updated_at",
+                    ]
+                )
             # P195/M-10: the row's evidence changed under the review —
             # the attestation resets with the stamps (the P158 clear)
             GSTReturnService._reset_f8_review_on_mutation(gst_return)
@@ -3097,6 +3223,27 @@ class GSTReturnService:
                 raise ResourceNotFound(
                     f"Retained asset {asset_id} not found on this F8's "
                     "schedule."
+                )
+            # P232 (LSG9-M04 — the staleness closure, the remove arm):
+            # the schedule shrank under any standing declaration —
+            # void it identically to the add arm (the certification
+            # dies with the evidence it certified).
+            if gst_return.retained_asset_declaration is not None:
+                timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+                gst_return.retained_asset_declaration = None
+                gst_return.notes = (
+                    f"{gst_return.notes}\n" if gst_return.notes else ""
+                ) + (
+                    f"[{timestamp}] Schedule changed — the prior "
+                    "final-return declaration is void; re-declare before "
+                    "filing (POST returns/{id}/declare-final/)."
+                )
+                gst_return.save(
+                    update_fields=[
+                        "retained_asset_declaration",
+                        "notes",
+                        "updated_at",
+                    ]
                 )
             # P195/M-10: evidence that disappears is as material as
             # evidence that appears — the review resets identically

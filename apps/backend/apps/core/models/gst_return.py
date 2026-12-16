@@ -24,6 +24,13 @@ class GSTReturn(TenantModel):
         ("REVIEWED", "Reviewed"),
         ("FILED", "Filed"),
         ("AMENDED", "Amended"),
+        # P232 (v1.2.74): the F7 request tombstone — an unfiled request
+        # whose 14-day window is gone (IRAS deletes the request; the
+        # tombstone preserves the revision history the statutory-record
+        # doctrine demands — never a DELETE). Outside every ACTIVE set
+        # (the uq_gst_return_f7_active partial unique) and every FILEABLE
+        # set (FILEABLE_STATUSES) by construction.
+        ("EXPIRED", "Expired"),
     ]
 
     return_type = models.CharField(

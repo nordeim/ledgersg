@@ -397,6 +397,17 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "created_at",
             "updated_at",
         ]
+        # P232 (Z8): the lineage triple is READ-ONLY by construction —
+        # the ADR-P231 claim ("the service seam is the sole writer"),
+        # enforced: a ModelSerializer's plain DateTimeField/IntegerField
+        # defaults to WRITABLE, so the triple rides
+        # ``read_only_fields`` (source_return_id's ReadOnlyField was
+        # the only one of the three actually enforced pre-P232).
+        read_only_fields = (
+            "source_return_id",
+            "requested_at",
+            "revision_no",
+        )
 
     # P99/A11: the box keys of the current IRAS F5 form — all 21, in form
     # order. The exact subledger figures stay in `boxes`; the whole-dollar

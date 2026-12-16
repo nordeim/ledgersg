@@ -279,6 +279,32 @@ class TenantContextMiddleware:
         """
         # Check if user is already authenticated by Django's middleware
         if hasattr(request, "user") and request.user is not None and request.user.is_authenticated:
+            # P232 (Z7 — the session-path cutoff pin): the P231 pin
+            # covered the Bearer branch only; the session-authenticated
+            # early return rode a revoked lineage untouched. A session
+            # predates the revocation-event model (no iat to floor-
+            # compare), so the honest consult is the row's OWN stamp:
+            # the column's epoch default (NOT NULL DEFAULT
+            # '1970-01-01') is the schema's "no event ever" marker —
+            # any LATER stamp is a real security event, and the
+            # session-authenticated request yields ANONYMOUS
+            # (fail-closed: the auth-hash covers password changes
+            # only; the other cutoff events left the session riding).
+            # The DRF layer still owns the typed 401s — this seam
+            # only decides whether the RLS context is set at all.
+            revoked_before = getattr(
+                request.user, "access_revoked_before", None
+            )
+            if revoked_before is not None and revoked_before.year > 1970:
+                logger.debug(
+                    "tenant_context: session-authenticated user=%s "
+                    "carries a post-epoch revocation stamp (%s) — "
+                    "the security event killed this lineage; "
+                    "treating as anonymous",
+                    getattr(request.user, "id", None),
+                    revoked_before,
+                )
+                return None
             return request.user
 
         # Try JWT authentication from Authorization header

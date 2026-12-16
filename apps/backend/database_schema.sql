@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.73                                                      ║
+-- ║   Version:    1.2.74                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -860,7 +860,11 @@ CREATE TABLE gst.return (
 
     -- STATUS & AUDIT
     status              VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
-        CHECK (status IN ('DRAFT', 'COMPUTED', 'REVIEWED', 'FILED', 'AMENDED')),
+        -- P232 (v1.2.74): 'EXPIRED' joins the set — the F7 request
+        -- tombstone (IRAS: an unfiled request is deleted after its
+        -- 14-day window; the tombstone preserves the revision history
+        -- the statutory-record doctrine demands — never a DELETE).
+        CHECK (status IN ('DRAFT', 'COMPUTED', 'REVIEWED', 'FILED', 'AMENDED', 'EXPIRED')),
     computed_at         TIMESTAMPTZ,
     reviewed_at         TIMESTAMPTZ,
     reviewed_by         UUID REFERENCES core.app_user(id),
@@ -871,7 +875,11 @@ CREATE TABLE gst.return (
     -- request lifecycle's own triple (LSG9-M03; ADR-P231). The
     -- successor-owned link keeps the statutory source row immutable
     -- post-filing; NULL = a pre-rung row (the honest legacy state).
-    source_return_id    UUID REFERENCES gst."return"(id),  -- the FILED record this F7 corrects (F5/F7/F8 — the period's latest filing)
+    -- P232 (v1.2.74): the inline REFERENCES is GONE — the named
+    -- DO-block FK below (fk_gst_return_source_return, ON DELETE SET NULL)
+    -- is the sole constraint (a fresh install previously landed a
+    -- duplicate auto-named NO-ACTION FK beside the named one).
+    source_return_id    UUID,                              -- the FILED record this F7 corrects (F5/F7/F8 — the period's latest filing)
     requested_at        TIMESTAMPTZ,                       -- the F7 request's own clock anchor (the 14-day window runs from the request)
     revision_no         INTEGER,                           -- the period's F7 amendment sequence (1-based, stamped under the source row lock)
     -- P149 (v1.2.38): the payment rung (audit 1's M-10 / audit report
@@ -3449,8 +3457,40 @@ BEGIN
         THEN
             RETURN NEW;
         END IF;
+        -- P232 (v1.2.74): the AMENDED-row evidence append — the THIRD
+        -- sanctioned post-filing write. An already-AMENDED row may
+        -- receive the append-only supersession evidence (notes + the
+        -- amendments array of the declaration, status unchanged) when a
+        -- later F7 supersedes it: the same evidence-append class the
+        -- P151/M-02 clause sanctions for the FILED→AMENDED transition
+        -- (no figure mutation, no status change — the amend-then-F7
+        -- lifecycle trail; the pre-P232 shape refused the write
+        -- and the whole F7 filing died as an unhandled 500).
+        -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
+        -- a rewrite is refused): the notes string may only GROW (a
+        -- prefix append) and the declaration may only GAIN entries
+        -- (JSONB containment — the old object must stay whole inside
+        -- the new one); a NULL pair stays NULL (an introduction is
+        -- refused). The service stamp (the supersession evidence)
+        -- is the shape this sanctions.
+        IF OLD.status = 'AMENDED'
+           AND NEW.status = 'AMENDED'
+           AND NEW.notes LIKE (COALESCE(OLD.notes, '') || '%')
+           AND (
+               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
+               OR (
+                   OLD.filing_declaration IS NOT NULL
+                   AND OLD.filing_declaration <@ NEW.filing_declaration
+               )
+           )
+           AND (to_jsonb(OLD) - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
         RAISE EXCEPTION
-            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail) or the one-shot payment recording may touch it.', OLD.status;
+            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.', OLD.status;
     END IF;
     RETURN NEW;
 END;
@@ -8763,6 +8803,124 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P232. The F8-creation-route rung (v1.2.74 — the register head statutory
+-- item LSG9-M04 + the P231-regression repairs, validated at source session
+-- 469; the trigger evidence-append clause + the status-CHECK widening +
+-- the fresh-install FK dedup; the census HOLDS at 42/141: no new tables, no
+-- new policies — constraints and trigger bodies move neither count).
+-- (a) The immutability trigger gains its THIRD sanctioned write: an AMENDED
+--     gst."return" row may receive the append-only supersession
+--     evidence (notes + the amendments array of the declaration, status
+--     unchanged) when a later F7 supersedes it — the same
+--     evidence-append class the P151/M-02 clause sanctions for the
+--     FILED→AMENDED transition. Pre-P232: the amend-then-F7
+--     lifecycle filing died as an unhandled 500 (the trigger
+--     refused the AMENDED→AMENDED evidence append; the ADR-P231
+--     assumption "the source is FILED at stamp time" never covered
+--     the P158 amend-first flow).
+-- (b) The status CHECK widens with 'EXPIRED' — the F7 request
+--     tombstone (IRAS: an unfiled request is deleted after its
+--     14-day window; the tombstone preserves the revision history
+--     the statutory-record doctrine demands — never a DELETE). The
+--     partial unique uq_gst_return_f7_active is untouched: EXPIRED
+--     is outside its ACTIVE set by construction, so a retired
+--     request successor mints cleanly.
+-- (c) The CREATE TABLE source_return_id drops the inline
+--     REFERENCES — the named DO-block FK below (v1.2.73,
+--     fk_gst_return_source_return, ON DELETE SET NULL) is the sole
+--     constraint (pre-P232 a fresh install landed a duplicate
+--     auto-named NO-ACTION FK beside the named one; upgraded hosts
+--     carried only the named one — fresh vs upgraded diverged).
+-- Consumer-visible: the public POST returns/create-f8/ route (the
+-- step-up-gated deregistration journey); file_return refuses an
+-- undeclared F8 (typed retained_assets_undeclared); a schedule
+-- mutation voids the standing declaration; request_f7 retires an
+-- expired request and mints the successor (revision N+1, a fresh
+-- window); extend_f7_deadline refuses a past date. The gates:
+-- tests/gst/test_f8_creation_route_p232.py + test_f7_repairs_p232.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+-- (a) the immutability trigger's evidence-append clause (the full
+-- function is CREATE OR REPLACE — §11e above carries the same body;
+-- this re-application upgrades a live host without a reload).
+CREATE OR REPLACE FUNCTION gst.prevent_filed_return_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            RAISE EXCEPTION
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    IF OLD.status IN ('FILED', 'AMENDED') THEN
+        IF OLD.status = 'FILED'
+           AND NEW.status = 'AMENDED'
+           AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        IF OLD.paid_at IS NULL
+           AND (to_jsonb(OLD) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        -- P232 (v1.2.74): the AMENDED-row evidence append —
+        -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
+        -- a rewrite is refused): the notes string may only GROW (a
+        -- prefix append) and the declaration may only GAIN entries
+        -- (JSONB containment — the old object must stay whole inside
+        -- the new one); a NULL pair stays NULL (an introduction is
+        -- refused). The service stamp (the supersession evidence)
+        -- is the shape this sanctions.
+        IF OLD.status = 'AMENDED'
+           AND NEW.status = 'AMENDED'
+           AND NEW.notes LIKE (COALESCE(OLD.notes, '') || '%')
+           AND (
+               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
+               OR (
+                   OLD.filing_declaration IS NOT NULL
+                   AND OLD.filing_declaration <@ NEW.filing_declaration
+               )
+           )
+           AND (to_jsonb(OLD) - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION
+            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.', OLD.status;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_gst_return_statutory_immutable ON gst.return;
+CREATE TRIGGER trg_gst_return_statutory_immutable
+    BEFORE UPDATE OR DELETE ON gst.return
+    FOR EACH ROW EXECUTE FUNCTION gst.prevent_filed_return_mutation();
+
+-- (b) the status CHECK widening (the live name return_status_check;
+-- idempotent by the drop-first shape)
+ALTER TABLE gst."return" DROP CONSTRAINT IF EXISTS return_status_check;
+ALTER TABLE gst."return"
+    ADD CONSTRAINT return_status_check
+    CHECK (status IN ('DRAFT', 'COMPUTED', 'REVIEWED', 'FILED', 'AMENDED', 'EXPIRED'));
+
+-- (c) the fresh-install FK dedup: drop the auto-named inline FK if a
+-- pre-P232 fresh load created it (upgraded hosts never had it)
+ALTER TABLE gst."return"
+    DROP CONSTRAINT IF EXISTS return_source_return_id_fkey;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P231. The F7 supersession rung (v1.2.73 — the register's first statutory
 -- redesign; LSG9-M03, validated at source session 467; ADDITIVE columns +
 -- ONE constraint swap; the census HOLDS at 42/141: no new tables, no new
@@ -8835,6 +8993,30 @@ END $$;
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.74 (2026-12-16) — the P232 F8-creation-route rung (the register's
+-- head statutory item LSG9-M04 + the P231-regression repairs, validated
+-- at source session 469): the trigger's evidence-append clause + the
+-- status-CHECK widening + the fresh-install FK dedup (the census HOLDS
+-- at 42/141).
+--   (a) gst.prevent_filed_return_mutation's THIRD sanctioned write: an
+--       AMENDED row may receive the append-only supersession evidence
+--       (notes + declaration amendments, status unchanged) — the
+--       amend-then-F7 lifecycle's filing lived as an unhandled 500
+--       pre-P232 (the ADR-P231 stamp assumption never covered the
+--       P158 amend-first flow).
+--   (b) gst."return".status gains 'EXPIRED' — the F7 request tombstone
+--       (IRAS: an unfiled request is deleted after its 14-day window;
+--       the tombstone preserves the revision history — never a DELETE).
+--   (c) The CREATE TABLE's source_return_id drops the inline REFERENCES
+--       — the v1.2.73 named DO-block FK is the sole constraint (fresh
+--       installs previously landed a duplicate auto-named NO-ACTION FK).
+-- Consumer-visible: the public POST returns/create-f8/ route (the
+-- step-up-gated deregistration journey, scope gst_registration);
+-- file_return refuses an undeclared F8 (typed
+-- retained_assets_undeclared); a schedule mutation voids the standing
+-- declaration; request_f7 retires an expired request and mints the
+-- successor; extend_f7_deadline refuses a past date.
 
 -- v1.2.73 (2026-12-16) — the P231 F7-supersession rung (the register's
 -- first statutory redesign; LSG9-M03, validated at source session 467):
@@ -10519,5 +10701,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.73 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.74 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

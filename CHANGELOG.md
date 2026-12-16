@@ -6,6 +6,70 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.65] — 2026-12-16 — P232: the F8-creation-route wave (the register's head statutory item LSG9-M04 — the publicly-unreachable final return + the filing-completeness gate + the P231-regression repairs: the AMENDED-source stamp crash, the expired-request retirement, the extension validation), closed by the P232 gate family (24 rows)
+
+This session's own fresh-eyes audit of the P231 changes (two
+read-only legs — one runtime-probing the F7 seam, one re-walking the
+corpus + scoping the F8 route — plus the operator's source
+verification; the plan:
+`docs/REMEDIATION_PLAN_2026-12-16_P232.md`; the session log:
+`docs/session_469.md`; the design record:
+`docs/ADR-P232-F8-creation-route.md`). Schema rung **v1.2.74** (the
+trigger's evidence-append clause + the 'EXPIRED' status widening +
+the fresh-install FK dedup; the census HOLDS 42/141). FIVE
+consumer-visible changes:
+
+- **The public F8 creation route (LSG9-M04's headline).**
+  `POST /api/v1/{org_id}/gst/returns/create-f8/` — the
+  deregistration journey's own statutory step, previously
+  externally unreachable (`create_f8_final` was test-only). The
+  route carries the F8 family's permission posture
+  (`CanFileGST`), an empty request body (the segment derives from
+  the org's filing record), and the `gst_registration` step-up
+  gate — the org toggle and the final return's creation share the
+  ONE ceremony (the P218 scope-stamping doctrine).
+- **The filing-completeness gate.** `file_return` refuses an F8
+  whose retained-asset declaration is unresolved with the typed
+  400 `retained_assets_undeclared` — the audit's acceptance line:
+  "require explicit zero/exception declaration or complete
+  schedule … unresolved declarations cannot file." The
+  schedule-mutation staleness closure: `add`/`remove_
+  retained_asset` VOID any standing declaration (the certification
+  dies with the evidence it certified); the re-declare is the
+  remedy.
+- **The amend-then-F7 lifecycle files again (the session's HIGH
+  regression, runtime-confirmed).** Filing an F7 whose source is
+  already AMENDED previously died as an unhandled 500 (the §11e
+  immutability trigger refused the AMENDED→AMENDED evidence
+  append); the v1.2.74 trigger sanctions the append-only evidence
+  write (notes + the declaration's amendments array, status
+  unchanged), and the stamp records the HONEST
+  `previous_status: "AMENDED"`.
+- **The expired-request retirement (the IRAS deleted-request
+  semantics).** A re-request after the 14-day window closes now
+  retires the dead request (status `'EXPIRED'` — a new tombstone
+  status, the revision history preserved, never a row DELETE) and
+  mints the SUCCESSOR with a fresh window; the
+  `f7_request_expired` refusal's "request a fresh F7" remedy is
+  finally TRUE.
+- **The extension validation + the seam hygiene.**
+  `extend-f7-deadline` refuses a PAST deadline (the typed
+  `invalid_deadline` — a backdated write is a brick, not an
+  extension); the tenant middleware's cutoff pin now covers the
+  session-authenticated early-return path (a post-epoch
+  revocation stamp → ANONYMOUS, fail-closed); the detail
+  serializer's lineage triple is read-only by construction; fresh
+  installs land ONE FK on `source_return_id` (the named
+  `fk_gst_return_source_return`, `ON DELETE SET NULL` — the
+  CREATE TABLE's inline REFERENCES is gone).
+
+The M04 deeper pieces (the retained-asset exact-box compute into
+Boxes 1/6, the cross-cancellation supplies, the
+outstanding-payments gate) + M05 (payment reconciliation) + M06
+(UEN) + M07 (governance defaults) stay REGISTERED — each its own
+rung+ADR wave. The dev/demo posture family stays IGNORED per the
+owner's standing instruction.
+
 ## [3.99.64] — 2026-12-16 — P231: the F7-supersession wave (the register's first statutory redesign — the amendment-request lifecycle: source lineage, successive supersession, the 14-day expiry + the auditor extension), closed by the P231 gate family (19 rows)
 
 This session's own fresh-eyes audit of the P230 changes (two

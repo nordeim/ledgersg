@@ -10,6 +10,7 @@ from .views import (
     GSTCalculateDocumentView,
     GSTCalculateView,
     GSTReturnAmendView,
+    GSTReturnCreateF8View,
     GSTReturnDeadlinesView,
     GSTReturnDeclareFinalView,
     GSTReturnDetailView,
@@ -44,6 +45,16 @@ urlpatterns = [
     # GST returns
     path("returns/", GSTReturnListCreateView.as_view(), name="gst-return-list-create"),
     path("returns/deadlines/", GSTReturnDeadlinesView.as_view(), name="gst-return-deadlines"),
+    # P232 (LSG9-M04): the F8 final return's PUBLIC creation — the
+    # deregistration journey's own statutory step (the step-up-gated
+    # route over the previously test-only create_f8_final service
+    # seam; the uuid converter keeps this literal path from ever
+    # matching the <uuid:return_id> patterns below).
+    path(
+        "returns/create-f8/",
+        GSTReturnCreateF8View.as_view(),
+        name="gst-return-create-f8",
+    ),
     path("returns/<uuid:return_id>/", GSTReturnDetailView.as_view(), name="gst-return-detail"),
     path("returns/<uuid:return_id>/file/", GSTReturnFileView.as_view(), name="gst-return-file"),
     path("returns/<uuid:return_id>/amend/", GSTReturnAmendView.as_view(), name="gst-return-amend"),

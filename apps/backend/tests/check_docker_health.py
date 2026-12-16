@@ -126,6 +126,27 @@ P229_COLUMN_SQL = (
     "WHERE table_schema='core' AND table_name='app_user' "
     "AND column_name='access_revoked_before'"
 )
+# P232 (the v1.2.74 rung probes): the immutability trigger's
+# append-only AMENDED-row evidence clause + the widened status CHECK
+# ('EXPIRED' — the F7 request tombstone) + the sole named FK on the
+# lineage column — the drift class a stale volume must surface loudly
+# (trigger bodies and constraints move neither the object nor the
+# policy count).
+P232_TRIGGER_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
+    "AND p.prosrc LIKE '%AMENDED-row evidence append%'"
+)
+P232_CHECK_SQL = (
+    "SELECT count(*) FROM pg_constraint WHERE conname='return_status_check' "
+    "AND conrelid='gst.\"return\"'::regclass "
+    "AND pg_get_constraintdef(oid) LIKE '%EXPIRED%'"
+)
+P232_FK_SQL = (
+    "SELECT count(*) FROM pg_constraint WHERE contype='f' "
+    "AND conrelid='gst.\"return\"'::regclass "
+    "AND pg_get_constraintdef(oid) LIKE '%source_return_id%'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -634,6 +655,56 @@ def _p229_rung_probes(client: Any) -> CheckResult:
     )
 
 
+def _p232_rung_probes(client: Any) -> CheckResult:
+    """P232 (the F8-creation-route rung, v1.2.74): the trigger's
+    append-only AMENDED-row evidence clause + the widened status CHECK
+    + the sole named FK on the lineage column, asserted on BOTH
+    databases — the drift class a stale volume must surface loudly
+    (a trigger body and a CHECK constraint move neither the object
+    nor the policy count; a pre-v1.2.74 volume silently refuses the
+    amend-then-F7 filing with a raw 500 and rejects the EXPIRED
+    tombstone's INSERT)."""
+    name = "the v1.2.74 rung (the evidence clause + the EXPIRED status + the sole FK)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probes = (
+        ("the trigger's evidence-append clause", P232_TRIGGER_SQL, "1"),
+        ("the widened status CHECK", P232_CHECK_SQL, "1"),
+        ("the sole named lineage FK", P232_FK_SQL, "1"),
+    )
+    for db_name in BOTH_DATABASES:
+        for label, sql, expected in probes:
+            try:
+                code, out = container.exec_run(
+                    ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", sql]
+                )
+            except Exception as exc:
+                return CheckResult(
+                    name, False, f"{db_name} {label}: {exc.__class__.__name__}"
+                )
+            if isinstance(out, (bytes, bytearray)):
+                text = (out or b"").decode(errors="replace")
+            else:
+                text = str(out or "")
+            value = text.strip()
+            if code != 0 or value != expected:
+                return CheckResult(
+                    name,
+                    False,
+                    f"{db_name}: {label} reads {value!r} (expected {expected!r} "
+                    f"— the volume predates v1.2.74; reinit or apply "
+                    f"scripts/apply_p232_rung.py host-side)",
+                )
+    return CheckResult(
+        name,
+        True,
+        f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry the evidence "
+        f"clause, the EXPIRED status, and the sole named FK (v1.2.74+)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -707,6 +778,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_definer_execute_hygiene(client))
     report.results.append(_lineage_seal_body(client))
     report.results.append(_p229_rung_probes(client))
+    report.results.append(_p232_rung_probes(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
