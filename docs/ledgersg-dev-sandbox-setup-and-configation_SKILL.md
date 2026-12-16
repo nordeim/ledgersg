@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4036/0F/0S — the P231 count; the corpus re-aims with
+backend pytest (4081/0F/0S — the P233 count; the corpus re-aims with
 every wave), web vitest (1314/1314), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2295,4 +2295,13 @@ own lessons:
 - The version-gate sweep: `python3 scripts/reaim_version_gates_p232.py` re-aimed 41 assertion literals across 36 test files (the header/changelog pins 1.2.73 → 1.2.74) — run it BEFORE the gate modules, never after.
 - **The p158 raw-scan lesson (the schema-comment apostrophe class):** the RS-AT description gate (`test_rc_attribution_p158.py`) scans the schema's RAW TEXT for adjacent SQL literal runs — an apostrophe in a NEW comment line (e.g. "the rung's named FK") breaks the quote-pairing for EVERYTHING after it and the gate fails with "the RS-AT description run must be findable". The rule: schema COMMENT lines stay APOSTROPHE-FREE (write "the named rung FK", never "the rung's").
 - **The p119 doctrine collision (the append-only fix):** a broad AMENDED→AMENDED evidence clause (row-minus comparison only) lets a raw `SET notes = 'TAMPERED'` through — the P119 immutability gate catches it. The sanctioned clause must be APPEND-ONLY at the DB level: `NEW.notes LIKE (COALESCE(OLD.notes,'') || '%')` (the notes can only GROW) + `OLD.filing_declaration <@ NEW.filing_declaration` (JSONB containment — the old declaration stays whole inside the new) + the NULL-pair-stays-NULL rule. A rewrite is refused; the service's stamp (prefix append + the amendments push) passes.
-- The fallout run's expected corpus failures: the p84/p213/p214/p216 family fails until the corpus bump lands (the counts 4060/5460 + the poster P232 re-aim) — bump FIRST, then the final matrix.
+- The fallout run's expected corpus failures: the p84/p213/p214/p216 family fails until the corpus bump lands (the counts 4061/5461 + the poster P232 re-aim) — bump FIRST, then the final matrix.
+
+### P233 session notes (2026-12-16 — the terminality-and-truth wave)
+
+- The schema rung **v1.2.75** (the trigger's literal-prefix hardening) applied to BOTH live DBs via `python3 scripts/apply_p233_rung.py` (idempotent; the verify pass prints `the literal-prefix clause present, the LIKE form retired` on each DB — NOTE the p232 script's own verify probe had to avoid quote-bearing LIKE patterns: a `''` inside a psql `-c` string literal is ONE quote, so a pattern meant to match two literal quotes needs `''''` — prefer quote-free probe substrings). The fresh-install path re-proven on a scratch DB (FRESH LOAD OK — the literal clause present, the LIKE residue zero, the census 141).
+- **The p228 identical-bodies invariant constrains the rung shape:** the schema allows EXACTLY TWO definitions of `gst.prevent_filed_return_mutation` (§11e + the LATEST rung) and exactly TWO trigger-creation sites — a new rung that adds a THIRD body fails the p228 count. The P233 shape: the new rung owns the re-application (the CREATE OR REPLACE + the DROP/CREATE trigger pair), and the PRIOR rung's duplicate body is RETIRED in-step (its (a) block becomes a pointer comment: "the re-application site moved FORWARD to the latest rung").
+- **The p158 raw-scan lesson applies to comment QUOTES too:** comment lines carrying `''` or `'%'` are fine (paired), but a possessive apostrophe (a SINGLE unpaired one) before the RS-AT description run (schema lines ~4320/7742) breaks the adjacent-literal quote-pairing and the gate fails with "the RS-AT description run must be findable". Schema comments stay possessive-free ("the zero-notes shape of the service stamp", never "the service stamp's").
+- The version-gate sweep: `python3 scripts/reaim_version_gates_p233.py` re-aimed 42 assertion literals across 37 test files (the header/changelog pins 1.2.74 → 1.2.75) — run it BEFORE the gate modules, never after.
+- The tests-tree mypy ratchet (`scripts/.mypy_tests_baseline`, 3441) counts NEW test files' findings: the P233 gate modules were written mypy-clean (typed dict returns, `cast` for the managed=False nullable-notes divergence, Optional-guarded `first()` results, a dict-state closure instead of function attributes) — a new test file that adds findings fails `make -C apps/backend lint-mypy-tests`.
+- The fallout run's expected corpus failures: the p84/p213/p214/p216/p225 family fails until the corpus bump lands (the counts 4081/5481 + the poster P233 re-aim) — bump FIRST, then the final matrix.

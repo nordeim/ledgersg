@@ -246,13 +246,24 @@ def main() -> int:
     with transaction.atomic():
         from django.db import connection
 
-        # the ledger's line-immutability guard, bypassed surgically inside
-        # the atomic block and re-armed before commit (the P53 compactor's
-        # convention: ALTER TABLE is transactional, a failure rolls the
-        # guard back to armed)
+        # the ledger's immutability guards, bypassed surgically inside
+        # the atomic block and re-armed before commit (the P53
+        # compactor's convention: ALTER TABLE is transactional, a
+        # failure rolls the guard back to armed). P233: the ENTRY-level
+        # no-delete guard joins the pair — the P119 statutory-record
+        # layer added trg_journal_entry_no_delete (a direct
+        # journal.entry DELETE refuses: "a correction is a reversal
+        # entry, never a delete") but the GC's explicit
+        # JournalEntry deletes are exactly that class; the latent
+        # defect surfaced live at P233 (the first GC run since P119
+        # over an entries-bearing probe set — the accumulated pile
+        # proved no collection had run in between)
         with connection.cursor() as cursor:
             cursor.execute(
                 'ALTER TABLE "journal"."line" DISABLE TRIGGER trg_journal_line_immutable'
+            )
+            cursor.execute(
+                'ALTER TABLE "journal"."entry" DISABLE TRIGGER trg_journal_entry_no_delete'
             )
         try:
             # the JEs fall FIRST, as their own queryset deletes — and in
@@ -312,6 +323,9 @@ def main() -> int:
             with connection.cursor() as cursor:
                 cursor.execute(
                     'ALTER TABLE "journal"."line" ENABLE TRIGGER trg_journal_line_immutable'
+                )
+                cursor.execute(
+                    'ALTER TABLE "journal"."entry" ENABLE TRIGGER trg_journal_entry_no_delete'
                 )
 
         # P78/TOOLING-P78-M1 — the AUDIT-ORPHAN sweep. The audit trail is

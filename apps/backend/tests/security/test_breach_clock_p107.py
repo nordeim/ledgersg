@@ -205,13 +205,13 @@ class TestTheClockColumns:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.74", (
+        assert header and header.group(1) == "1.2.75", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
         # P194 in-step: the changelog's newest row moved v1.2.53 ->
         # v1.2.54 (the TOTP ladder rung, report 1's M-3).
-        assert "v1.2.74" in changelog_head, "the changelog's newest row must be v1.2.74"
+        assert "v1.2.75" in changelog_head, "the changelog's newest row must be v1.2.75"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load

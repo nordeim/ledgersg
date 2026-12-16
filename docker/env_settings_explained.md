@@ -200,6 +200,10 @@ census. The mirror target moves to **4017 / 1314 / 86** at schema
 v1.2.72 (NO rung — no wipe requirement beyond the standing P226
 note).
 
+# Execution addendum — 2026-12-16 P233 upstream brief
+
+The mirror target moves to **4081 / 1314 / 86** at schema **v1.2.75** (the terminality-and-truth rung: the immutability trigger's evidence-append clause hardens from the LIKE prefix test to the LITERAL prefix test — `left() IS NOT DISTINCT FROM`; the service level: the EXPIRED tombstone refuses force-recompute, the F8 degenerate segment refuses typed, the create race answers with the winner). A fresh build picks the rung up from the schema file; an existing mirror applies it idempotently via `python3 scripts/apply_p233_rung.py` (the apply_p232 precedent). The runner expect-lines and the census gate (42/141) are unchanged in form.
+
 # Execution addendum — 2026-12-16 P232 upstream brief
 
 The mirror target moves to **4061 / 1314 / 86** at schema **v1.2.74** (the F8-creation-route rung: the trigger's append-only AMENDED-row evidence clause + the 'EXPIRED' status widening + the fresh-install FK dedup on gst.return). A fresh build picks the rung up from the schema file (the fresh-load shape at the CREATE TABLE + the trigger body); an existing mirror applies it idempotently via `python3 scripts/apply_p232_rung.py` (the apply_p231 precedent). The runner expect-lines and the census gate (42/141) are unchanged in form.

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.74                                                      ║
+-- ║   Version:    1.2.75                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3468,14 +3468,21 @@ BEGIN
         -- and the whole F7 filing died as an unhandled 500).
         -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
         -- a rewrite is refused): the notes string may only GROW (a
-        -- prefix append) and the declaration may only GAIN entries
-        -- (JSONB containment — the old object must stay whole inside
-        -- the new one); a NULL pair stays NULL (an introduction is
-        -- refused). The service stamp (the supersession evidence)
-        -- is the shape this sanctions.
+        -- LITERAL prefix append — P233/v1.2.75: the prefix test is
+        -- left()/IS NOT DISTINCT FROM, never a LIKE pattern; a
+        -- wildcard character inside the historical notes must not
+        -- open a rewrite window, and the NULL→text introduction is
+        -- sanctioned by the explicit zero-length-prefix argument,
+        -- the zero-notes shape of the service stamp) and the
+        -- declaration may only GAIN entries (JSONB containment —
+        -- the old object must stay whole inside the new one); a
+        -- NULL pair stays NULL (an introduction is refused). The
+        -- service stamp (the supersession evidence) is the shape
+        -- this sanctions.
         IF OLD.status = 'AMENDED'
            AND NEW.status = 'AMENDED'
-           AND NEW.notes LIKE (COALESCE(OLD.notes, '') || '%')
+           AND left(NEW.notes, length(COALESCE(OLD.notes, '')))
+               IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
            AND (
                (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
                OR (
@@ -8803,6 +8810,110 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P233. The terminality-and-truth rung (v1.2.75 — the session-471
+-- fresh-eyes audit over the P232 changes, validated at source;
+-- ONE piece: the evidence-append clause hardens from the LIKE
+-- prefix test to the LITERAL prefix test; the census HOLDS at 42/141: no
+-- new tables, no policies, no constraints — a trigger body moves no count).
+-- (a) The LIKE escape hatch, closed: the v1.2.74 clause tested the
+--     append-only notes shape with a LIKE prefix PATTERN (the
+--     historical notes concatenated with a % wildcard — a wildcard
+--     character (% or _) inside the HISTORICAL notes (operator
+--     override text lands in notes at filing) acted as a pattern
+--     wildcard, so a REWRITE of the wildcard region passed (the
+--     literal tail still matched after the forged text). The
+--     literal prefix test —
+--     left(NEW.notes, length(COALESCE(OLD.notes, '')))
+--         IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
+--     — refuses any rewrite whatever the historical region carries;
+--     the NULL→text introduction stays sanctioned (the zero-length
+--     prefix — the zero-notes shape of the service stamp; previously
+--     a '%' pattern accident, now an explicit argument). The JSONB
+--     containment half is untouched (sound by inspection).
+-- Consumer-visible: the force-recompute resurrection of the EXPIRED
+-- tombstone refused (the generate_f5 immutable family); the F8
+-- degenerate segment refused typed (f8_degenerate_segment); the
+-- create-f8 race answers with the winner; the declaration/schedule
+-- gate locks. The gates: tests/gst/test_expired_terminality_p233.py
+-- + test_f8_segment_repairs_p233.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+-- (a) the literal-prefix hardening of the immutability trigger (the full
+-- function is CREATE OR REPLACE — §11e above carries the same body;
+-- this re-application upgrades a live host without a reload).
+CREATE OR REPLACE FUNCTION gst.prevent_filed_return_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            RAISE EXCEPTION
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    IF OLD.status IN ('FILED', 'AMENDED') THEN
+        IF OLD.status = 'FILED'
+           AND NEW.status = 'AMENDED'
+           AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        IF OLD.paid_at IS NULL
+           AND (to_jsonb(OLD) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        -- P232 (v1.2.74): the AMENDED-row evidence append —
+        -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
+        -- a rewrite is refused): the notes string may only GROW (a
+        -- LITERAL prefix append — P233/v1.2.75: the prefix test is
+        -- left()/IS NOT DISTINCT FROM, never a LIKE pattern; a
+        -- wildcard character inside the historical notes must not
+        -- open a rewrite window, and the NULL→text introduction is
+        -- sanctioned by the explicit zero-length-prefix argument,
+        -- the zero-notes shape of the service stamp) and the
+        -- declaration may only GAIN entries (JSONB containment —
+        -- the old object must stay whole inside the new one); a
+        -- NULL pair stays NULL (an introduction is refused). The
+        -- service stamp (the supersession evidence) is the shape
+        -- this sanctions.
+        IF OLD.status = 'AMENDED'
+           AND NEW.status = 'AMENDED'
+           AND left(NEW.notes, length(COALESCE(OLD.notes, '')))
+               IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
+           AND (
+               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
+               OR (
+                   OLD.filing_declaration IS NOT NULL
+                   AND OLD.filing_declaration <@ NEW.filing_declaration
+               )
+           )
+           AND (to_jsonb(OLD) - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION
+            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.', OLD.status;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_gst_return_statutory_immutable ON gst.return;
+CREATE TRIGGER trg_gst_return_statutory_immutable
+    BEFORE UPDATE OR DELETE ON gst.return
+    FOR EACH ROW EXECUTE FUNCTION gst.prevent_filed_return_mutation();
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P232. The F8-creation-route rung (v1.2.74 — the register head statutory
 -- item LSG9-M04 + the P231-regression repairs, validated at source session
 -- 469; the trigger evidence-append clause + the status-CHECK widening +
@@ -8839,74 +8950,14 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 -- window); extend_f7_deadline refuses a past date. The gates:
 -- tests/gst/test_f8_creation_route_p232.py + test_f7_repairs_p232.py.
 -- ─────────────────────────────────────────────────────────────────────────────
--- (a) the immutability trigger's evidence-append clause (the full
--- function is CREATE OR REPLACE — §11e above carries the same body;
--- this re-application upgrades a live host without a reload).
-CREATE OR REPLACE FUNCTION gst.prevent_filed_return_mutation()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    IF TG_OP = 'DELETE' THEN
-        IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
-            RAISE EXCEPTION
-                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
-        END IF;
-        RETURN OLD;
-    END IF;
-
-    IF OLD.status IN ('FILED', 'AMENDED') THEN
-        IF OLD.status = 'FILED'
-           AND NEW.status = 'AMENDED'
-           AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
-               IS NOT DISTINCT FROM
-              (to_jsonb(NEW) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
-        THEN
-            RETURN NEW;
-        END IF;
-        IF OLD.paid_at IS NULL
-           AND (to_jsonb(OLD) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
-               IS NOT DISTINCT FROM
-              (to_jsonb(NEW) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
-        THEN
-            RETURN NEW;
-        END IF;
-        -- P232 (v1.2.74): the AMENDED-row evidence append —
-        -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
-        -- a rewrite is refused): the notes string may only GROW (a
-        -- prefix append) and the declaration may only GAIN entries
-        -- (JSONB containment — the old object must stay whole inside
-        -- the new one); a NULL pair stays NULL (an introduction is
-        -- refused). The service stamp (the supersession evidence)
-        -- is the shape this sanctions.
-        IF OLD.status = 'AMENDED'
-           AND NEW.status = 'AMENDED'
-           AND NEW.notes LIKE (COALESCE(OLD.notes, '') || '%')
-           AND (
-               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
-               OR (
-                   OLD.filing_declaration IS NOT NULL
-                   AND OLD.filing_declaration <@ NEW.filing_declaration
-               )
-           )
-           AND (to_jsonb(OLD) - 'notes' - 'filing_declaration' - 'updated_at')
-               IS NOT DISTINCT FROM
-              (to_jsonb(NEW) - 'notes' - 'filing_declaration' - 'updated_at')
-        THEN
-            RETURN NEW;
-        END IF;
-        RAISE EXCEPTION
-            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.', OLD.status;
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_gst_return_statutory_immutable ON gst.return;
-CREATE TRIGGER trg_gst_return_statutory_immutable
-    BEFORE UPDATE OR DELETE ON gst.return
-    FOR EACH ROW EXECUTE FUNCTION gst.prevent_filed_return_mutation();
-
+-- (a) the immutability trigger's evidence-append clause — P233
+--     (v1.2.75): the trigger's re-application site moved FORWARD to
+--     the P233 rung above (the literal-prefix hardening landed
+--     there; the §11e canonical body + the re-application of the
+--     LATEST rung stay code-identical — the p228 invariant). A
+--     live host upgrades via scripts/apply_p233_rung.py; a fresh
+--     load executes §11e then the P233 rung — both carry the
+--     hardened body (the p228 identical-bodies row pins the sync).
 -- (b) the status CHECK widening (the live name return_status_check;
 -- idempotent by the drop-first shape)
 ALTER TABLE gst."return" DROP CONSTRAINT IF EXISTS return_status_check;
@@ -8993,6 +9044,31 @@ END $$;
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.75 (2026-12-16) — the P233 terminality-and-truth rung (the
+-- session-471 fresh-eyes audit over the P232 changes, validated at
+-- source): the evidence-append clause hardens from the LIKE prefix
+-- test to the LITERAL prefix test — ONE piece, the census HOLDS at 42/141
+-- (a trigger body moves no count).
+--   (a) the evidence-append clause of gst.prevent_filed_return_mutation:
+--       v1.2.74 notes test was a LIKE prefix pattern (the historical
+--       notes string concatenated with a % wildcard) — it
+--       treated a wildcard character inside the HISTORICAL notes (operator
+--       override text lands in notes at filing) as a pattern wildcard — a
+--       rewrite of the wildcard region passed. The literal test —
+--       left(NEW.notes, length(COALESCE(OLD.notes,''))) IS NOT DISTINCT
+--       FROM COALESCE(OLD.notes,'') — refuses any rewrite; the NULL→text
+--       introduction stays sanctioned (the zero-length prefix, the service
+--       zero-notes shape of the stamp). The P232 rung re-application site
+--       moved forward to this rung (the p228 identical-bodies invariant
+--       holds: §11e + the LATEST rung, code-identical).
+--   Consumer-visible (service-level, this wave): generate_f5 refuses the
+--       EXPIRED tombstone (the force-recompute resurrection closed);
+--       create_f8_final refuses the degenerate segment typed
+--       (f8_degenerate_segment); the create race answers with the winner;
+--       the declaration/schedule gate locks (select_for_update).
+--       The gates: tests/gst/test_expired_terminality_p233.py +
+--       test_f8_segment_repairs_p233.py.
 
 -- v1.2.74 (2026-12-16) — the P232 F8-creation-route rung (the register's
 -- head statutory item LSG9-M04 + the P231-regression repairs, validated
@@ -10701,5 +10777,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.74 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.75 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

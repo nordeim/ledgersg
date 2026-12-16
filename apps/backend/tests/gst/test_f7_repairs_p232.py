@@ -498,6 +498,6 @@ class TestModelStatusChoicesPinP232:
 class TestRungSectionPinP232:
     def test_the_v1_2_74_rung_section_exists(self) -> None:
         source = SCHEMA.read_text(encoding="utf-8")
-        assert "v1.2.74" in source, (
+        assert "v1.2.75" in source, (
             "the P232 rung section must exist in the schema source"
         )

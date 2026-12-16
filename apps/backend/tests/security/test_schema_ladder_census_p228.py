@@ -151,12 +151,15 @@ class TestLadderCensusP228:
 
     def test_the_immutable_trigger_rung_bodies_stay_identical(self) -> None:
         """The P232 family's invariant (the overlap family's own
-        shape): the §11e canonical body + the v1.2.74 rung's
+        shape): the §11e canonical body + the LATEST rung's
         upgrade-path re-application must be CODE-IDENTICAL modulo
         comments — the rung exists so a live host upgrades without a
         reload; a drift between the two would make fresh installs and
         upgraded hosts diverge (the exact class the rung's FK dedup
-        closes at the constraint layer)."""
+        closes at the constraint layer). P233 (v1.2.75): the
+        re-application site moved FORWARD from the P232 rung to the
+        P233 rung (the literal-prefix hardening) — the §11e body and
+        the P233 rung's body carry the same hardened shape."""
         import re as _re
 
         text = SCHEMA.read_text(encoding="utf-8")

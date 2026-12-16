@@ -40,7 +40,7 @@ legs manually, triage failures, and never re-derive the workarounds.
    the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
    `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
    the P232 upstream brief (see the refresh summary) moves the target
-   to **4061 / 1314 / 86** at v1.2.74 (the F8-creation-route rung:
+   to **4081 / 1314 / 86** at v1.2.74 (the F8-creation-route rung:
    the trigger's append-only evidence clause + the 'EXPIRED' status
    widening + the fresh-install FK dedup; the P231 brief's 4036 target
    at v1.2.73 and the P230 brief's 4017 at v1.2.72 are superseded).

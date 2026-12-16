@@ -147,6 +147,20 @@ P232_FK_SQL = (
     "AND conrelid='gst.\"return\"'::regclass "
     "AND pg_get_constraintdef(oid) LIKE '%source_return_id%'"
 )
+# P233 (the v1.2.75 rung probe): the immutability trigger's
+# evidence-append clause hardened from the LIKE prefix test to the
+# LITERAL prefix test — a stale volume carrying the v1.2.74 body
+# silently admits a wildcard-region rewrite of the historical notes.
+P233_LITERAL_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
+    "AND p.prosrc LIKE '%left(NEW.notes, length(COALESCE%'"
+)
+P233_LIKE_RESIDUE_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
+    "AND p.prosrc LIKE '%NEW.notes LIKE%'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -705,6 +719,53 @@ def _p232_rung_probes(client: Any) -> CheckResult:
     )
 
 
+def _p233_rung_probes(client: Any) -> CheckResult:
+    """P233 (the terminality-and-truth rung, v1.2.75): the trigger's
+    evidence-append clause carries the LITERAL prefix test and the
+    LIKE form is retired, asserted on BOTH databases — a stale
+    volume carrying the v1.2.74 body silently admits a wildcard-
+    region rewrite of the historical notes (a % inside the operator
+    override text acted as a pattern wildcard)."""
+    name = "the v1.2.75 rung (the literal-prefix evidence clause)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probes = (
+        ("the literal-prefix clause", P233_LITERAL_SQL, "1"),
+        ("the LIKE form retired", P233_LIKE_RESIDUE_SQL, "0"),
+    )
+    for db_name in BOTH_DATABASES:
+        for label, sql, expected in probes:
+            try:
+                code, out = container.exec_run(
+                    ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", sql]
+                )
+            except Exception as exc:
+                return CheckResult(
+                    name, False, f"{db_name} {label}: {exc.__class__.__name__}"
+                )
+            if isinstance(out, (bytes, bytearray)):
+                text = (out or b"").decode(errors="replace")
+            else:
+                text = str(out or "")
+            value = text.strip()
+            if code != 0 or value != expected:
+                return CheckResult(
+                    name,
+                    False,
+                    f"{db_name}: {label} reads {value!r} (expected {expected!r} "
+                    f"— the volume predates v1.2.75; reinit or apply "
+                    f"scripts/apply_p233_rung.py host-side)",
+                )
+    return CheckResult(
+        name,
+        True,
+        f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry the literal "
+        f"prefix test, the LIKE form retired (v1.2.75+)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -779,6 +840,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_lineage_seal_body(client))
     report.results.append(_p229_rung_probes(client))
     report.results.append(_p232_rung_probes(client))
+    report.results.append(_p233_rung_probes(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
@@ -801,6 +863,7 @@ class FakeContainer:
         append_event_refuses: bool | None = None,
         p229_column: str | None = None,
         p229_grants: str | None = None,
+        rung_probes: dict[str, str] | None = None,
     ) -> None:
         state: dict[str, Any] = {"Status": status}
         if health is not None:
@@ -815,6 +878,7 @@ class FakeContainer:
         self._append_event_refuses = append_event_refuses
         self._p229_column = p229_column
         self._p229_grants = p229_grants
+        self._rung_probes = rung_probes
 
     def exec_run(self, cmd: Any) -> tuple[int, bytes]:
         # the probes dispatch on the SQL the real health check sends:
@@ -857,6 +921,23 @@ class FakeContainer:
                 else "f|f|f|f|f|f|f|f|f|f"
             )
             return 0, (answer + "\n").encode()
+        if "prevent_filed_return_mutation" in joined:
+            # the P232/P233 rung probes: the healthy answers are the
+            # per-SQL expected values (the evidence clause 1, the
+            # widened CHECK 1, the sole FK 1, the literal prefix 1,
+            # the LIKE residue 0); a fake can set _rung_probes to a
+            # dict of substring->answer to prove the stale-volume
+            # path for any single probe.
+            overrides = self._rung_probes or {}
+            for needle, answer in overrides.items():
+                if needle in joined:
+                    return 0, (answer + "\n").encode()
+            if "left(NEW.notes, length(COALESCE" in joined:
+                return 0, b"1\n"
+            if "NEW.notes LIKE" in joined:
+                return 0, b"0\n"
+            # the P232 family: the evidence clause, the CHECK, the FK
+            return 0, b"1\n"
         if "audit.append_event" in joined:
             # the P223 existence probe: the fixed writer RAISES (exit 1
             # with the 'audit append' refusal); a fake carrying the

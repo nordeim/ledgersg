@@ -265,25 +265,51 @@ def main() -> int:
         # the RESET OK line is deterministic on every host state.
         from apps.core.models import Contact as _Contact
 
+        # P233: the marker payloads must mirror the SPECS' own
+        # beforeAll shapes — the P80-era find-or-create minted
+        # name+type only, but the credit-notes spec's P129 payload
+        # carries the ADDRESS ("the address keeps the >S$1,000
+        # original approvable under the full tax-invoice gate"): on a
+        # fresh host the reset's address-less marker made the spec's
+        # reuse-branch approve REFUSE (the full tax-invoice gate) —
+        # a fresh-host landmine that surfaced live at P233 (the first
+        # full dev-DB rebuild since P129; established hosts carried
+        # the spec-minted addressed row across sessions, hiding it).
+        # The restore is idempotent: an already-canonical row is a
+        # no-op (the compactor's P77 precedent).
         MARKER_CONTACTS = [
             # (p10's picker helper, quotes' converted marker, credit
             # notes' original marker — each spec's own payload shape;
             # contact_type mirrors what the API layer sets: the DB's
             # contact_contact_type_check forbids a blank value even
             # though the model's CharField does not)
-            ("E2E Picked Customer", "CUSTOMER"),
-            ("E2E-P41-CONVERTED", "CUSTOMER"),
-            ("E2E-P45-ORIGINAL", "CUSTOMER"),
+            ("E2E Picked Customer", "CUSTOMER", {}),
+            ("E2E-P41-CONVERTED", "CUSTOMER", {}),
+            (
+                "E2E-P45-ORIGINAL",
+                "CUSTOMER",
+                {"address_line_1": "1 Raffles Place", "city": "Singapore"},
+            ),
         ]
-        for marker_name, marker_type in MARKER_CONTACTS:
-            _Contact.objects.get_or_create(
+        for marker_name, marker_type, marker_payload in MARKER_CONTACTS:
+            marker_row, _ = _Contact.objects.get_or_create(
                 org=org,
                 name=marker_name,
                 defaults={
                     "contact_type": marker_type,
                     "is_customer": True,
+                    **marker_payload,
                 },
             )
+            marker_drift = {
+                f: getattr(marker_row, f)
+                for f, v in marker_payload.items()
+                if getattr(marker_row, f) != v
+            }
+            if marker_drift:
+                for f, v in marker_payload.items():
+                    setattr(marker_row, f, v)
+                marker_row.save(update_fields=list(marker_payload))
 
         CANONICAL_CONTACTS = [
             "Demo Trading Pte Ltd",
@@ -316,8 +342,14 @@ def main() -> int:
         # bootstrap's 519234567K (verified live — false in fact on the
         # profile surface). The compactor's P77 restore brings the row
         # back to the bootstrap's shape; this assertion keeps the gate
-        # honest about it. The non-minted fields (phone/address/postal
-        # — p11's additions) must be blank, the bootstrap's own shape.
+        # honest about it. P233: the address joins the canonical shape
+        # — the P129 bootstrap mints it (the full tax-invoice gate
+        # above S$1,000 needs the address) and the compactor's P129
+        # restore carries it; this checker was never re-aimed at P129
+        # (the latent drift surfaced live at P233 — the first FULL
+        # reset since P129: the gate refused the compactor's own
+        # canonical restore). phone + postal stay the model blank
+        # (still unminted).
         canonical_row = demo_contacts.filter(name="Demo Trading Pte Ltd").first()
         if canonical_row is not None:
             CANONICAL_PROFILE = {
@@ -326,7 +358,7 @@ def main() -> int:
                 "peppol_id": "0195:519234567K",
                 "email": "billing@demotrading.example.sg",
                 "phone": "",
-                "address_line_1": "",
+                "address_line_1": "1 Raffles Place",
                 "postal_code": "",
             }
             profile_drift = {
@@ -340,8 +372,9 @@ def main() -> int:
                     f"{profile_drift} (canonical: the bootstrap's mint "
                     "— uen 519234567K · gst_reg_number M9123456X · "
                     "peppol_id 0195:519234567K · email "
-                    "billing@demotrading.example.sg · blank phone/"
-                    "address/postal; the compactor's P77 restore)"
+                    "billing@demotrading.example.sg · address 1 Raffles "
+                    "Place · blank phone/postal; the compactor's P129 "
+                    "restore)"
                 )
 
     # the probe set (P75/TOOLING-P75-M3: the SAME union as the GC — the

@@ -1,3 +1,105 @@
+## Session 471 / P233 — the terminality-and-truth wave (2026-12-16)
+
+**The task:** the owner's continuation session (session 470's
+prompt) — the workspace refreshed (the remote's `486f036c` = the
+session-470 log commit on top of the P232 push `bd2253ed`; the
+code tree unchanged since P232), the environment verified (the
+processes survived the recycle: PG 17.12 rootless with the v1.2.74
+rung verified on BOTH live DBs — the evidence-append clause, the
+EXPIRED CHECK, the sole named FK; Redis; the :8000/:8001/:3000
+trio), the baseline matrix BEFORE any change: pytest 4061/4061
+(8:10, zero failures) · vitest 1314/1314 (160 files) · tsc 0 ·
+eslint 0 · census 42/141 · schema v1.2.74.
+
+**The verdict (two read-only fresh-eyes legs + the operator's
+source verification + the three independent reports
+re-validated):** the P232 EXPIRED tombstone was RESURRECTABLE via
+the force-recompute seam (generate_f5's immutable family refused
+FILED/AMENDED only — force un-died the row to COMPUTED; with a
+successor minted the resurrection UPDATE violated
+uq_gst_return_f7_active as an unhandled 500; the P232 remedy
+chain itself advertised the path) (Z1); the create-f8 degenerate
+same-day segment 500ed (the strict > clamp; the rederive seam
+carried the same off-by-one — an F5 filed under a live F8 500ed
+the F5's own filing) (Z2/Z2b); the create race answered 500 to the
+loser (Z3); the declaration-gate void read an UNLOCKED row (the
+TOCTOU) (Z4); the a6 viewer pin was unattributable (the
+force_authenticate shape never set request.org_id — IsOrgMember
+403'd before CanFileGST ran) (Z5); the v1.2.74 LIKE prefix test
+admitted a wildcard-region rewrite of the historical notes (Z6);
+the unpinned-corpus drift family (six surfaces: the README
+breakdown rows 1242/151 + 85/70, the README exec block 795/97/38/
+53, the setup-SKILL header 4036, the Hostinger arithmetic 4016,
+the AGENTS/PAD version cells 3.99.49) (Z7/Z8); the p232 bump
+script's internal 4060/5460 inconsistency (Z9). The mobile-nav
+verdict at source: CLEAN (the component, the three-tier defense,
+the Tailwind v4 posture 4.2.1 CSS-first — one benign shadcn
+dark: residue). The vitest/playwright configs verified current
+(vitest 4.1.12 + the coverage ratchet; playwright 1.58.2, serial
+live runs, 160 test files, 86 e2e rows).
+
+**The fix (TDD RED-first, +20 backend tests → 4081, schema rung
+v1.2.75):** the gates tests/gst/test_expired_terminality_p233.py
+(4 rows) + tests/gst/test_f8_segment_repairs_p233.py (10 rows) +
+tests/security/test_corpus_pins_p233.py (5 rows) + the P232 route
+module's a5b attributability control measured 14 RED + 6 controls
+on the P232 tree; then — generate_f5's immutable family widens to
+("FILED", "AMENDED", "EXPIRED"); the typed f8_degenerate_segment
+refusal (the create seam, after the idempotence filter) + the
+rederive clamp's >= (the F5-filing 500 closed); the create race's
+savepoint + IntegrityError catch + re-read (the loser answers 201
+with the winner's row); _get_f8_for_declaration's
+select_for_update (the file_return lock's own doctrine, one seam
+up); the v1.2.75 rung (the trigger's evidence-append clause
+hardens from the LIKE prefix test to the LITERAL prefix test —
+left()/IS NOT DISTINCT FROM; the NULL-to-text introduction stays
+sanctioned as the zero-length prefix) applied + verified on BOTH
+live DBs + fresh-install-proven on a scratch DB (the census HOLDS
+42/141); the viewer fixture re-pointed to a Bearer-minted client
+(the middleware admits them — the 403 is CanFileGST's alone);
+the corpus re-aim (six surfaces + the version cells 3.99.66) +
+the p233 corpus-pins gate (the drift class dies — the README
+breakdown rows, the exec block, DEPLOYMENT §9, the setup-SKILL
+header, the AGENTS/PAD cells all manifest-pinned now).
+
+**The live finds beyond the plan (the substrate recovery's own
+trio — all PRE-EXISTING latent defects, none P233 fallout):** (1)
+the GC's surgical disable list predated P119's entry-level no-delete
+trigger (trg_journal_entry_no_delete — the GC's explicit
+JournalEntry deletes refused; the accumulated 28 probe orgs proved
+no collection had run since) — the disable/enable pair widened
+in-step, proven live (28 orgs / 3787 rows / 11921 audit orphans
+collected); (2) the reset gate's canonical-profile checker was
+never re-aimed at P129 (the bootstrap mints the address; the gate
+asserted blank — it refused the compactor's own canonical restore)
+— the checker aligned with the P129 shape; (3) the reset's
+find-or-create marker mint predated P129's spec payload (the
+E2E-P45-ORIGINAL marker minted ADDRESS-LESS; the credit-notes
+spec's reuse-branch approve then refused under the full
+tax-invoice gate — a FRESH-HOST LANDMINE that only a full dev-DB
+rebuild exposes) — the marker minting now mirrors the specs' own
+payloads with an idempotent restore.
+
+**The final matrix:** pytest **4081/4081** · vitest 1314/1314 ·
+tsc/eslint/ruff ×3 0 · mypy 0/0 + the tests-tree ratchet HOLDS at
+3441 (the three new gate modules mypy-clean) · e2e:full **86/86**
+(85 passed + 1 documented skip; mobile-nav 17/17 — the 24TH
+consecutive proof, NO Tailwind v4 bug) · rls_smoke 17/17 · RESET
+OK (the canonical 12/0/0/1/4 world; the full dev-DB rebuild at
+v1.2.75 + the bootstrap + the gated reset re-proven end-to-end) ·
+census 42/141 · schema **v1.2.75** · badge **5481** · screenshots
+**2794-2803** (the mobile-nav pair's dimming signature captured).
+The corpus pins green everywhere; the .env.example parity holds
+(zero new env vars); the API guide 3.99.38 (the
+f8_degenerate_segment + the terminality semantics).
+
+Key documents: [P233 plan](docs/REMEDIATION_PLAN_2026-12-16_P233.md) · [session_471](docs/session_471.md) · [CHANGELOG 3.99.66](CHANGELOG.md)
+
+**Next:** the M04 deeper pieces (exact-box compute,
+cross-cancellation supplies), M05 payment reconciliation, M06 UEN
+verification, M07 governance defaults — each its own rung+ADR
+wave.
+
 ## Session 469 / P232 — the F8-creation-route wave (2026-12-16)
 
 **The task:** the owner's continuation session (session 468's

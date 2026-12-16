@@ -137,7 +137,7 @@ class TestTheKindRung:
         """The header pin + the VERSION CHANGELOG row (the p91 doc-drift
         gate derives from the same pair)."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.74" in text, (
+        assert "Version:    1.2.75" in text, (
             "the schema header carries the v1.2.65 pin"
         )
         assert "v1.2.65 (2026-12-14)" in text, (

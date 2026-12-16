@@ -291,10 +291,18 @@ def _rederive_f8_segment_if_stale(org_id: UUID, filed_f5: GSTReturn) -> None:
     )
     for f8 in live_f8s:
         new_start = filed_f5.period_end + timedelta(days=1)
-        if new_start > f8.period_end:
+        if new_start >= f8.period_end:
             # the degenerate tail — the creation clamp mirrored: the
             # newly-filed F5 IS the bounded set's latest row, so its
-            # own period_start is the clamp the creation formula reads
+            # own period_start is the clamp the creation formula reads.
+            # P233/Z2b: the >= (was >) — an F5 ending dereg − 1 day
+            # derives new_start == f8.period_end (a one-day segment
+            # chk_return_dates refuses); the pre-P233 shape saved the
+            # degenerate pair and the F5's OWN filing transaction died
+            # as an unhandled 500. The clamp reuses the F5's start;
+            # when that equals the F8's current start the boundary
+            # continue below skips the save entirely (no mutation, no
+            # crash — the honest no-op).
             new_start = filed_f5.period_start
         if new_start == f8.period_start:
             continue  # the boundary: the F5 ends at the segment's eve
@@ -1137,7 +1145,16 @@ class GSTReturnService:
             # flow (P153's honest semantics: AMENDED is the status MARKER;
             # the revised figures ride the F7 proposal flow), never a
             # silent recompute of the filed row.
-            if gst_return.status in ("FILED", "AMENDED"):
+            # P233/Z1: EXPIRED joins the immutable family — the P232
+            # tombstone (the IRAS deleted-request semantics) must never
+            # resurrect through this seam: the force branch previously
+            # un-died the row to COMPUTED (with a successor minted, the
+            # resurrection UPDATE violated uq_gst_return_f7_active → the
+            # unhandled-500 class; without one, force-compute → extend →
+            # file walked the whole un-death chain). The successor F7 is
+            # the period's live request; a fresh request is the operator's
+            # path after a retirement.
+            if gst_return.status in ("FILED", "AMENDED", "EXPIRED"):
                 raise ValidationError(
                     f"Cannot recalculate F5 for status '{gst_return.status}': the "
                     "filed return is the statutory record and is immutable. "
@@ -3006,6 +3023,30 @@ class GSTReturnService:
             if existing is not None:
                 return existing
 
+            # P233/Z2: the degenerate segment — the derived period cannot
+            # satisfy chk_return_dates (period_end > period_start). Two
+            # shapes reach here: a same-day registration (gst_reg_date ==
+            # gst_dereg_date, no filed F5 — the fallback start IS the end)
+            # and the one-day remainder (the last FILED F5 ending
+            # dereg − 1 day — segment_start == dereg). A one-day final
+            # period is not a prescribed accounting period; the honest
+            # answer is the typed refusal (never the raw IntegrityError
+            # 500 the pre-P233 shape died as). The operator's remedy:
+            # correct the dates, or the F5's own correction — the
+            # empty-tail clamp above already handles the F5-ends-ON-dereg
+            # shape (the reused bounds).
+            if segment_start >= org.gst_dereg_date:
+                raise ValidationError(
+                    "The final return's derived segment "
+                    f"({segment_start} → {org.gst_dereg_date}) is degenerate: "
+                    "a one-day final period is not a prescribed accounting "
+                    "period (the period must span at least one full day). "
+                    "Correct the registration/deregistration dates, or the "
+                    "last filed return's period, so the final segment spans "
+                    "a valid period.",
+                    code="f8_degenerate_segment",
+                )
+
             # P195/M-07: due ONE CALENDAR MONTH after the period end
             # (the deregistration date is the prescribed accounting
             # period's end), the day preserved, month-length clamped —
@@ -3015,27 +3056,47 @@ class GSTReturnService:
             due_date = _one_calendar_month_later(org.gst_dereg_date)
 
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
-            f8 = GSTReturn.objects.create(
-                org_id=org_id,
-                return_type="F8",
-                period_start=segment_start,
-                period_end=org.gst_dereg_date,
-                filing_due_date=due_date,
-                status="DRAFT",
-                notes=(
-                    f"[{timestamp}] F8 final return — the registration segment "
-                    f"{segment_start} → {org.gst_dereg_date}, due "
-                    f"{due_date} (one month from the period end). Output tax "
-                    "is due on retained business assets whose input tax was "
-                    "claimed, or which were obtained as part of a going-concern "
-                    "transfer from a GST-registered person, when their total "
-                    "open market value exceeds $10,000 (a going-concern "
-                    "transfer TO a GST-registered person is the exempt "
-                    "exception); apply to cancel the registration within 30 "
-                    "days of cessation (IRAS Cancelling GST Registration)."
-                ),
-            )
-            return f8
+            # P233/Z3: the concurrent-world idempotence — the
+            # filter-then-create is not serialized; a simultaneous POST
+            # whose insert lands second blocks on the winner's
+            # uncommitted unique entry (uq_gst_return_f5_f8_period is
+            # exactly the backstop). The savepoint keeps the outer
+            # filing transaction usable after the violation; the
+            # re-read answers with the winner's row (the 201 the route
+            # returns — never the transient 500 the pre-P233 shape
+            # died as under a deliberate double-submit).
+            try:
+                with transaction.atomic():
+                    f8 = GSTReturn.objects.create(
+                        org_id=org_id,
+                        return_type="F8",
+                        period_start=segment_start,
+                        period_end=org.gst_dereg_date,
+                        filing_due_date=due_date,
+                        status="DRAFT",
+                        notes=(
+                            f"[{timestamp}] F8 final return — the registration segment "
+                            f"{segment_start} → {org.gst_dereg_date}, due "
+                            f"{due_date} (one month from the period end). Output tax "
+                            "is due on retained business assets whose input tax was "
+                            "claimed, or which were obtained as part of a going-concern "
+                            "transfer from a GST-registered person, when their total "
+                            "open market value exceeds $10,000 (a going-concern "
+                            "transfer TO a GST-registered person is the exempt "
+                            "exception); apply to cancel the registration within 30 "
+                            "days of cessation (IRAS Cancelling GST Registration)."
+                        ),
+                    )
+                    return f8
+            except IntegrityError:
+                winner = GSTReturn.objects.filter(
+                    org_id=org_id,
+                    return_type="F8",
+                    period_end=org.gst_dereg_date,
+                ).first()
+                if winner is not None:
+                    return winner
+                raise
 
     # ------------------------------------------------------------------
     # P189 (audit 2's M-08): the F8 retained-asset schedule + the
@@ -3052,8 +3113,19 @@ class GSTReturnService:
     def _get_f8_for_declaration(org_id: UUID, return_id: UUID) -> GSTReturn:
         """The shared gate: the org-scoped row, the F8-only typed
         refusal, the DRAFT/REVIEWED-only window (a FILED/AMENDED F8
-        is the statutory record — immutable, the P151 doctrine)."""
-        gst_return = GSTReturn.objects.filter(org_id=org_id, id=return_id).first()
+        is the statutory record — immutable, the P151 doctrine).
+        P233/Z4: the row is LOCKED (``select_for_update`` — the
+        ``file_return`` lock's own doctrine, one seam up): every
+        caller (add/remove_retained_asset, declare_final_return)
+        runs inside a transaction, and the staleness-closure void
+        decision reads a LOCKED row — a declaration committed by a
+        concurrent request can no longer land between the read and
+        the void."""
+        gst_return = (
+            GSTReturn.objects.select_for_update()
+            .filter(org_id=org_id, id=return_id)
+            .first()
+        )
         if gst_return is None:
             raise ResourceNotFound(f"GST return {return_id} not found.")
         if gst_return.return_type != "F8":

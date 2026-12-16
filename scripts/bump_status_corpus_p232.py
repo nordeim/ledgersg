@@ -1,5 +1,14 @@
 # ruff: noqa: E501
-"""P232 corpus bump — the honest arithmetic: 4036 + 24 = 4060;
+"""[HISTORICAL ARTIFACT — P233 correction note] The figures below
+(4060/5460) are the PRE-INVARIANT counts: the +1 p228
+code-identity row (added after this script was written) moved the
+final P232 counts to 4061/5461 — the constants in this script were
+hand-corrected (BACKEND = 4061) but the docstring, P232_NOTE and
+the sweep literals below still carry the 4060-era figures. The
+script has already run; do NOT re-run it (the successor is
+scripts/bump_status_corpus_p233.py).
+
+P232 corpus bump — the arithmetic: 4036 + 24 = 4060;
 badge 4060 + 1314 + 86 = 5460. Schema rung v1.2.74 (the F8
 creation route + the P231-regression repairs); the census HOLDS at
 42/141. The manifest note carries the P232 tail. The living corpus

@@ -6,6 +6,82 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.66] — 2026-12-16 — P233: the terminality-and-truth wave (the session's own fresh-eyes audit over P232: the EXPIRED-tombstone resurrection closed + the F8 segment/race/lock hygiene + the literal-prefix trigger rung + the unpinned-corpus gate), closed by the P233 gate family (20 rows)
+
+This session's own fresh-eyes audit of the P232 changes (two
+read-only legs — one walking the F8/F7 statutory seam at source
+with live DB probes, one re-walking the ~30 corpus surfaces + the
+frontend mobile-nav/Tailwind v4 posture — plus the operator's
+source verification; the plan:
+`docs/REMEDIATION_PLAN_2026-12-16_P233.md`; the session log:
+`docs/session_471.md`). Schema rung **v1.2.75** (the trigger's
+literal-prefix hardening; the census HOLDS 42/141). FIVE
+consumer-visible changes:
+
+- **The EXPIRED tombstone is terminal at EVERY seam.** The P232
+  retirement ("never a resurrection path") was enforceable only at
+  `file_return` — `generate_f5`'s immutable family refused
+  FILED/AMENDED but let an EXPIRED row through the force branch
+  (`force_recalculate=true` → `status="COMPUTED"`), and the P232
+  remedy chain itself advertised the path ("compute the return
+  first" → "use force_recalculate"). With a successor minted (the
+  normal post-retirement state) the resurrection UPDATE violated
+  `uq_gst_return_f7_active` as an unhandled 500; without one, the
+  whole un-death chain (force-compute → extend → file) walked. The
+  immutable family widens to `("FILED", "AMENDED", "EXPIRED")` —
+  the successor F7 is the period's live request.
+- **The F8 degenerate segment refuses typed.** The empty-segment
+  clamp fired only on `segment_start > dereg` (strict): a same-day
+  registration (`gst_reg_date == gst_dereg_date`) or a last FILED
+  F5 ending `dereg − 1 day` derived a one-day period that
+  `chk_return_dates` refuses — the raw IntegrityError 500 (the
+  audit's finding), and the SAME off-by-one lived in the rederive
+  seam (`_rederive_f8_segment_if_stale` — an F5 filed under a live
+  F8 500ed the F5's own filing transaction). Both closed: the
+  create answers the typed 400 `f8_degenerate_segment` (the
+  operator's remedy: the dates, or the last return's correction);
+  the rederive clamp widens to `>=` (the degenerate tail skips the
+  save via the boundary continue — the honest no-op).
+- **The create-f8 race answers with the winner.** The
+  filter-then-create was not serialized: a concurrent double-POST
+  answered one 201 and one 500 (the partial unique
+  `uq_gst_return_f5_f8_period` was exactly the backstop — no
+  corruption). The create now wraps in a savepoint, catches the
+  unique violation, re-reads, and returns the WINNER's row (the
+  201 both callers see — never the transient 500).
+- **The declaration/schedule gate locks.** The P232
+  staleness-closure void decision read an UNLOCKED row — a
+  declaration committed between the read and the asset insert was
+  never voided (the TOCTOU: a contradictory declaration could
+  reach FILED via deliberately interleaved requests).
+  `_get_f8_for_declaration` takes `select_for_update` (the
+  `file_return` lock's own doctrine, one seam up).
+- **The trigger's append-only evidence clause is LITERALLY
+  append-only (schema rung v1.2.75).** The v1.2.74 notes test
+  (`NEW.notes LIKE (COALESCE(OLD.notes,'') || '%')`) treated a
+  wildcard character inside the HISTORICAL notes (operator override
+  text lands in notes at filing) as a pattern wildcard — a rewrite
+  of the wildcard region passed. The literal prefix test
+  (`left(NEW.notes, length(COALESCE(OLD.notes,''))) IS NOT
+  DISTINCT FROM COALESCE(OLD.notes,'')`) refuses any rewrite; the
+  NULL→text introduction stays sanctioned (the zero-length prefix
+  — the service stamp's own zero-notes shape, previously a `'%'`
+  pattern accident, now an explicit argument). The P232 rung's
+  re-application site moved forward to the P233 rung (the p228
+  identical-bodies invariant holds: §11e + the LATEST rung).
+
+Plus the unpinned-corpus re-aim (the AUDIT-2 surface-by-surface
+walk: the README breakdown rows' P183-era figures, the README exec
+block's P73/P83-era figures, the setup-SKILL header, the Hostinger
+arithmetic line, the AGENTS/PAD version cells) — and the standing
+gate `tests/security/test_corpus_pins_p233.py` (5 rows) that pins
+them all to the manifest: the drift class dies. The M04 deeper
+pieces (exact-box compute, cross-cancellation supplies), M05
+(payment reconciliation), M06 (UEN verification), M07 (governance
+defaults) stay REGISTERED — each its own rung+ADR wave. The
+dev/demo posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.65] — 2026-12-16 — P232: the F8-creation-route wave (the register's head statutory item LSG9-M04 — the publicly-unreachable final return + the filing-completeness gate + the P231-regression repairs: the AMENDED-source stamp crash, the expired-request retirement, the extension validation), closed by the P232 gate family (24 rows)
 
 This session's own fresh-eyes audit of the P231 changes (two

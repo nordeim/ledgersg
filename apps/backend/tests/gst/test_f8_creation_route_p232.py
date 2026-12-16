@@ -122,9 +122,14 @@ def _post_create_f8(client: APIClient, org: Organisation) -> Any:
 
 def _viewer_client(org: Organisation) -> APIClient:
     """A member WITHOUT can_file_gst (the Viewer — the permission
-    pin's own actor, force_authenticate: the permission class is the
-    contract under test, not the token seam)."""
+    pin's own actor). P233/Z5: the client is BEARER-minted — the
+    force_authenticate shape never set request.org_id (the tenant
+    middleware takes the anonymous branch without a Bearer), so the
+    403 was IsOrgMember's, never CanFileGST's — the pin was not
+    attributable (the a5b control now proves it: the SAME client
+    reads the returns list 200 while create-f8 refuses 403)."""
     from apps.core.models import AppUser, Role, UserOrganisation
+    from apps.core.services.auth_service import generate_tokens
 
     viewer = AppUser.objects.create(
         id=uuid_mod.uuid4(),
@@ -157,9 +162,13 @@ def _viewer_client(org: Organisation) -> APIClient:
         org=org,
         role=viewer_role,
         is_default=False,
+        accepted_at=dj_timezone.now(),  # P233/Z5: an ACCEPTED member —
+        # the middleware's verify_membership requires it (a PENDING
+        # member is denied at the RLS seam, before CanFileGST runs)
     )
     client = APIClient()
-    client.force_authenticate(user=viewer)
+    tokens = generate_tokens(viewer)
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
     return client
 
 
@@ -179,9 +188,7 @@ class TestCreateF8RouteP232:
         registered-date fallback when no F5 was ever filed)."""
         _dereg_ready(test_organisation, date(2026, 6, 30))
         response = _post_create_f8(auth_client, test_organisation)
-        assert response.status_code == status.HTTP_201_CREATED, (
-            response.content
-        )
+        assert response.status_code == status.HTTP_201_CREATED, response.content
         body = response.json()["return"]
         assert body["return_type"] == "F8"
         assert body["status"] == "DRAFT"
@@ -215,22 +222,14 @@ class TestCreateF8RouteP232:
             return str(pyotp.TOTP(secret).at(next_step))
 
         _dereg_ready(test_organisation, date(2026, 6, 30))
-        secret = mfa_service.begin_enrollment(
-            test_user, "testpassword123"
-        )["secret"]
-        mfa_service.confirm_enrollment(
-            test_user, pyotp.TOTP(secret).now(), "testpassword123"
-        )
+        secret = mfa_service.begin_enrollment(test_user, "testpassword123")["secret"]
+        mfa_service.confirm_enrollment(test_user, pyotp.TOTP(secret).now(), "testpassword123")
         client = APIClient()
         tokens = generate_tokens(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
-        sid = pyjwt.decode(
-            tokens["access"], options={"verify_signature": False}
-        )["sid"]
+        sid = pyjwt.decode(tokens["access"], options={"verify_signature": False})["sid"]
         response = _post_create_f8(client, test_organisation)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, (
-            response.content
-        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN, response.content
         body: dict[str, Any] = response.json()
         error = body.get("error", body)
         assert error.get("code") == "mfa_step_up_required"
@@ -246,9 +245,7 @@ class TestCreateF8RouteP232:
             scope="gst_registration",
         )
         response = _post_create_f8(client, test_organisation)
-        assert response.status_code == status.HTTP_201_CREATED, (
-            response.content
-        )
+        assert response.status_code == status.HTTP_201_CREATED, response.content
 
     def test_a4_the_dereg_date_precondition_surfaces(
         self,
@@ -258,9 +255,7 @@ class TestCreateF8RouteP232:
         """No ``gst_dereg_date`` → the typed refusal (the service's
         own gate, surfaced through the route)."""
         response = _post_create_f8(auth_client, test_organisation)
-        assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            response.content
-        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
 
     def test_a5_the_outstanding_f5s_refusal_surfaces(
         self,
@@ -279,9 +274,7 @@ class TestCreateF8RouteP232:
             status="DRAFT",
         )
         response = _post_create_f8(auth_client, test_organisation)
-        assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            response.content
-        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
         body: dict[str, Any] = response.json()
         error = body.get("error", body)
         assert error.get("code") == "outstanding_returns_unfiled"
@@ -291,13 +284,28 @@ class TestCreateF8RouteP232:
         test_organisation: Organisation,
     ) -> None:
         """A member WITHOUT ``can_file_gst`` → 403 (the GST-surface
-        convention — the retained-assets/declare-final posture)."""
+        convention — the retained-assets/declare-final posture).
+        P233/Z5: the Bearer-minted viewer (the middleware sets
+        org_id/org_role — IsOrgMember ADMITS them), so the 403 is
+        CanFileGST's alone."""
         client = _viewer_client(test_organisation)
         _dereg_ready(test_organisation, date(2026, 6, 30))
         response = _post_create_f8(client, test_organisation)
-        assert response.status_code == status.HTTP_403_FORBIDDEN, (
-            response.content
-        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN, response.content
+
+    def test_a5b_the_viewer_reaches_the_org_surface(
+        self,
+        test_organisation: Organisation,
+    ) -> None:
+        """P233/Z5 — the attributability control: the SAME Bearer
+        viewer READS the returns list 200 (the middleware set
+        org_id, IsOrgMember admitted them) while ``create-f8``
+        refuses 403 → the refusal is attributable to CanFileGST
+        ALONE (the pre-P233 force_authenticate shape 403'd both —
+        the pin was a tautology)."""
+        client = _viewer_client(test_organisation)
+        response = client.get(f"/api/v1/{test_organisation.id}/gst/returns/")
+        assert response.status_code == status.HTTP_200_OK, response.content
 
     def test_a7_the_idempotence_returns_the_same_f8(
         self,
@@ -311,9 +319,9 @@ class TestCreateF8RouteP232:
         assert first.status_code == status.HTTP_201_CREATED, first.content
         second = _post_create_f8(auth_client, test_organisation)
         assert second.status_code == status.HTTP_201_CREATED, second.content
-        assert (
-            first.json()["return"]["id"] == second.json()["return"]["id"]
-        ), "the create route is idempotent over the period"
+        assert first.json()["return"]["id"] == second.json()["return"]["id"], (
+            "the create route is idempotent over the period"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -360,9 +368,7 @@ class TestF8DeclarationGateP232:
             going_concern_exception=False,
         )
         f8.refresh_from_db()
-        filed = _file(
-            test_organisation, _stamp_fileable_boxes(f8), test_user
-        )
+        filed = _file(test_organisation, _stamp_fileable_boxes(f8), test_user)
         assert filed.status == "FILED"
 
     def test_b3_a_schedule_mutation_voids_the_standing_declaration(
@@ -440,9 +446,7 @@ class TestF8DeclarationGateP232:
         )
         f8.refresh_from_db()
         assert f8.retained_asset_declaration is not None
-        filed = _file(
-            test_organisation, _stamp_fileable_boxes(f8), test_user
-        )
+        filed = _file(test_organisation, _stamp_fileable_boxes(f8), test_user)
         assert filed.status == "FILED"
 
 
@@ -465,14 +469,11 @@ class TestF8SchemaSourcePinsP232:
                 r"source_return_id\s+UUID\s*,",
             ),
             (
-                "the immutability trigger sanctions the AMENDED-row "
-                "evidence append",
+                "the immutability trigger sanctions the AMENDED-row evidence append",
                 r"OLD\.status\s*=\s*'AMENDED'[\s\S]{0,200}?AND\s+NEW\.status\s*=\s*'AMENDED'",
             ),
         ],
     )
     def test_b5_the_schema_source_pins(self, label: str, pattern: str) -> None:
         source = SCHEMA.read_text(encoding="utf-8")
-        assert re.search(pattern, source) is not None, (
-            f"the v1.2.74 rung pin failed: {label}"
-        )
+        assert re.search(pattern, source) is not None, f"the v1.2.74 rung pin failed: {label}"
