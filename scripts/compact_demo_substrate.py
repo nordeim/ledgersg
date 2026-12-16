@@ -312,11 +312,14 @@ def compact(org, dry_run: bool) -> int:
         #      restore rides the P75 "Demo Operating" precedent: the
         #      bootstrap's mint IS the canonical state; the reset
         #      restores it. Idempotent: an already-canonical row is a
-        #      no-op. The fields the bootstrap does NOT mint (phone,
-        #      address_line_1, postal_code — p11's additions) reset to
-        #      the model's blank default, the bootstrap's own shape.
-        #      (The row resolves HERE, in compact()'s scope — the
-        #      collection's canonical_contacts lives in collect_fodder.)
+        #      no-op. The fields the bootstrap mints are restored to
+        #      the bootstrap's own shape; phone + postal_code (still
+        #      unminted) reset to the model's blank default. (The row
+        #      resolves HERE, in compact()'s scope — the collection's
+        #      canonical_contacts lives in collect_fodder.) P234: this
+        #      comment's pre-P129 sentence (the address among the
+        #      unminted) contradicted the P129 restore below it —
+        #      re-aimed.
         canonical_row = Contact.objects.filter(
             org=org, name="Demo Trading Pte Ltd"
         ).first()

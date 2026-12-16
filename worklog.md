@@ -1,3 +1,97 @@
+## Session 473 / P234 — the remedy-truth and env-parity wave (2026-12-16)
+
+**The task:** the owner's continuation session (session 472's
+prompt) — the workspace refreshed (the remote's `f672b54c` = the
+session-472 log commit on top of the P233 push `2b621f62`; the
+code tree unchanged since P233), the environment verified (the
+processes survived the recycle: PG 17.12 rootless with the v1.2.75
+rung verified on BOTH live DBs — the literal-prefix clause; Redis;
+the :8000/:8001/:3000 trio), the baseline matrix BEFORE any
+change: pytest 4081/4081 (8:25, zero failures) · vitest 1314/1314
+(160 files) · tsc 0 · eslint 0 · census 42/141 · schema v1.2.75.
+
+**The verdict (two read-only fresh-eyes legs + the operator's
+source verification + the three independent reports re-validated
+— all 55 findings dispositioned, zero orphans):** the P233 EXPIRED
+closure left DEAD-END remedy copy at two seams (generate_f5's
+"Use the amendment flow" — request_f7 refuses the tombstone as a
+source; file_return's "compute the return first" — the compute
+seam refuses EXPIRED post-P233) (Y1/Y2); the create-f8 race catch
+was a BARE except IntegrityError (a non-unique violation + a
+concurrent winner = a wrong 201) (Y3); the f8_degenerate_segment
+route envelope + the rung script's body identity unpinned (Y4/Y5);
+the declaration window omitted EXPIRED (Y6); the compactor's
+pre-P129 stale comment (Y7); the env/docs parity family —
+DEPLOYMENT §9's e2e row (74/15+59 vs 86/15+71), the z-sandbox
+SKILL's mislabeled target sentence (P232/v1.2.74 on the 4081
+figures), the web template's "48 of the 63", the root .env.example
+index's NINE missing backend vars, the inert WEBAUTHN_RATELIMIT_*
+template rows, the three undocumented e2e tooling vars (Y8-Y13).
+The mobile-nav verdict at source: CLEAN (the 25th consecutive live
+proof re-earned in the final matrix — 17/17, no Tailwind v4 bug).
+
+**The fix (TDD, 19 gate rows across 4 modules — 11 RED first; NO
+schema rung, the first rungless wave since P216):** the two EXPIRED
+branches with their own typed codes (return_expired_immutable /
+return_expired_unfileable) naming the successor F7 + the
+fresh-request path on the FILED source; the race catch narrowed
+via _integrity_error_is_f8_period_race (SQLSTATE 23505 +
+uq_gst_return_f5_f8_period — the P219 doctrine; every other
+violation surfaces the typed f8_create_refused refusal); the
+declaration window widened to EXPIRED; the WEBAUTHN_RATELIMIT pair
+wired through config() with today's literals as the defaults (the
+P215/CR default-parity shape, the str() wrap keeping the product
+ratchet green); the corpus re-aim + the p234 pins gate (the
+manifest 4100/1314/86/5500; the README's dated milestone entry
+PROTECTED — specific sweeps only); the env-parity family (the root
+index's nine vars, the web template's three tooling vars, the
+template rows retired to the dev-quickstart shape — the sweep
+SWEEP OK).
+
+**The two in-flight test-design lessons (the P233 f3 class):** the
+n1/n2 idempotence-filter tautology (the winner-present world
+returns at the filter — the honest shape makes the filter STALE
+for one read, verified by reverting the catch: RED for the right
+reason) and the regex shapes (the plain-label form, the line-wrap
+tolerance, the early-split marker).
+
+**The pre-existing latent tooling finding (REGISTERED, proven by
+the stash test):** the tests-tree mypy ratchet reads 3564 vs the
+pinned 3441 (+123) on the PRE-CHANGE tree — the full-tree ratchet
+has not been RUN since the P203-era pin (the intervening sessions'
+claims were carried, not measured; the per-module cleanliness
+checks ran instead). The product ratchet GREEN 0/0 (this wave's
+own +2 closed in-step by the str() wrap). The ratchet's policy
+refuses upward re-pins; the mechanical annotators are exhausted —
+the +123 semantic tail joins the forward register as its head row
+(the P199/P200/P202 class).
+
+**The substrate recovery:** the pre-e2e reset REFUSED on the
+drifted demo book (17 documents vs the canonical 12 — bills and
+fodder the compactor does not own, stray PDPA-probe contacts);
+the SKILL's recovery path executed end-to-end: the full dev-DB
+reload at v1.2.75 (ON_ERROR_STOP clean, census 141, the
+fresh-install re-proven) → migrate → the §9 bootstrap → RESET OK
+(the canonical 12/0/0/1/4 world, probe set 0/0, 0 orphans,
+1417.00).
+
+**Final matrix:** pytest **4100/4100 ×2** · vitest 1314/1314 ·
+tsc/eslint/ruff ×3 0 · mypy product 0/0 + the tests-tree ratchet
+RED at the REGISTERED pre-existing 3564 (this wave's modules:
+ZERO, proven per-file) · e2e:full **86/86** (mobile-nav 17/17 —
+the 25th consecutive proof, no Tailwind v4 bug) · rls_smoke 17/17
+as ledgersg_app · census 42/141 · schema v1.2.75 (rungless) ·
+badge **5500** · the corpus pins green · the env sweep SWEEP OK ·
+screenshots **2804-2813** (the canonical 10-page set + the
+mobile-nav pair). API guide 3.99.39 (the three new typed codes);
+CHANGELOG 3.99.67; the AGENTS/PAD version cells re-aimed.
+
+**Next:** the tests-tree mypy annotation slice (the +123 semantic
+tail — the register's head row), then the M04 deeper pieces
+(exact-box compute, cross-cancellation supplies), M05 payment
+reconciliation, M06 UEN verification, M07 governance defaults —
+each its own rung+ADR wave.
+
 ## Session 471 / P233 — the terminality-and-truth wave (2026-12-16)
 
 **The task:** the owner's continuation session (session 470's

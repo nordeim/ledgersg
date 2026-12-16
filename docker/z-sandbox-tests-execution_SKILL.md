@@ -39,11 +39,15 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
    `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
-   the P232 upstream brief (see the refresh summary) moves the target
-   to **4081 / 1314 / 86** at v1.2.74 (the F8-creation-route rung:
-   the trigger's append-only evidence clause + the 'EXPIRED' status
-   widening + the fresh-install FK dedup; the P231 brief's 4036 target
-   at v1.2.73 and the P230 brief's 4017 at v1.2.72 are superseded).
+   the P234 upstream brief (see the refresh summary) moves the target
+   to **4100 / 1314 / 86** at **v1.2.75** (the remedy-truth and
+   env-parity wave: NO schema rung — v1.2.75 holds; the EXPIRED
+   tombstone's refusals name the honest remedy at both seams + the
+   create-f8 race catch narrows to the P219 doctrine + the webauthn
+   ratelimit pair becomes live env knobs; the P232 brief's 4061 at
+   v1.2.74 and the P233's 4081 at v1.2.75 are superseded; the
+   sentence is pinned to the manifest by the p234 corpus-pins
+   gate).
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**

@@ -200,6 +200,10 @@ census. The mirror target moves to **4017 / 1314 / 86** at schema
 v1.2.72 (NO rung — no wipe requirement beyond the standing P226
 note).
 
+# Execution addendum — 2026-12-16 P234 upstream brief
+
+The mirror target moves to **4100 / 1314 / 86** at schema **v1.2.75** — **NO schema rung this wave** (v1.2.75 holds; a fresh build and an existing mirror both run unchanged): the remedy-truth wave (the EXPIRED tombstone's refusals name the honest remedy at both seams — the typed codes `return_expired_immutable` / `return_expired_unfileable`; the create-f8 race catch narrows to the DDL's own unique violation, every other integrity failure surfacing the typed `f8_create_refused` refusal) + the env-parity wave (the `WEBAUTHN_RATELIMIT_IP`/`_USER` pair becomes a live env knob — default-parity, env unset = the byte-identical budgets; the compose passes neither so the container defaults hold). The runner expect-lines read 4100/1314/86; the census gate (42/141) is unchanged.
+
 # Execution addendum — 2026-12-16 P233 upstream brief
 
 The mirror target moves to **4081 / 1314 / 86** at schema **v1.2.75** (the terminality-and-truth rung: the immutability trigger's evidence-append clause hardens from the LIKE prefix test to the LITERAL prefix test — `left() IS NOT DISTINCT FROM`; the service level: the EXPIRED tombstone refuses force-recompute, the F8 degenerate segment refuses typed, the create race answers with the winner). A fresh build picks the rung up from the schema file; an existing mirror applies it idempotently via `python3 scripts/apply_p233_rung.py` (the apply_p232 precedent). The runner expect-lines and the census gate (42/141) are unchanged in form.

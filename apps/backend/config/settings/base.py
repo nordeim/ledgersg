@@ -447,8 +447,14 @@ WEBAUTHN_ORIGIN = config("WEBAUTHN_ORIGIN", default="http://localhost:3000")
 # posture — the endpoint takes email+password). The register/assertion
 # begins ride the authenticated budget already; the step-up sibling's
 # brute-force surface is the challenge TTL itself (120s, single-use).
-WEBAUTHN_RATELIMIT_IP = "10/minute"
-WEBAUTHN_RATELIMIT_USER = "5/minute"
+# P234/Y12: the pair honours the env seam (the P215/CR default-parity
+# shape) — env unset: byte-identical to the pre-P234 literals.
+WEBAUTHN_RATELIMIT_IP = str(config(
+    "WEBAUTHN_RATELIMIT_IP", default="10/minute"
+))
+WEBAUTHN_RATELIMIT_USER = str(config(
+    "WEBAUTHN_RATELIMIT_USER", default="5/minute"
+))
 
 # Refresh endpoint throttle (P6/E-1) — same knob pattern. The full e2e
 # suite legitimately issues ~37 refreshes against the local dev server

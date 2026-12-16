@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4081/0F/0S — the P233 count; the corpus re-aims with
+backend pytest (4100/0F/0S — the P234 count; the corpus re-aims with
 every wave), web vitest (1314/1314), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2305,3 +2305,11 @@ own lessons:
 - The version-gate sweep: `python3 scripts/reaim_version_gates_p233.py` re-aimed 42 assertion literals across 37 test files (the header/changelog pins 1.2.74 → 1.2.75) — run it BEFORE the gate modules, never after.
 - The tests-tree mypy ratchet (`scripts/.mypy_tests_baseline`, 3441) counts NEW test files' findings: the P233 gate modules were written mypy-clean (typed dict returns, `cast` for the managed=False nullable-notes divergence, Optional-guarded `first()` results, a dict-state closure instead of function attributes) — a new test file that adds findings fails `make -C apps/backend lint-mypy-tests`.
 - The fallout run's expected corpus failures: the p84/p213/p214/p216/p225 family fails until the corpus bump lands (the counts 4081/5481 + the poster P233 re-aim) — bump FIRST, then the final matrix.
+
+### P234 session notes (2026-12-16 — the remedy-truth and env-parity wave)
+
+- **NO schema rung this wave** (v1.2.75 holds on both live DBs; the census HOLDS 42/141) — the first rungless wave since P216: the changes are service-copy, a catch-narrowing, an env-seam wiring, and the pin/docs family. The version-gate sweep is NOT needed (no schema version change); the p234 gates pin the rung SCRIPT's body identity to §11e instead (the drift-guard the operator audit ran by hand).
+- **The p215/CR default-parity pattern for the WEBAUTHN_RATELIMIT pair:** wire BOTH profiles through `config()`/`_cors_config()` with today's literals as the defaults (base "10/minute"/"5/minute"; dev "60/minute" both — env unset: byte-identical). The template rows carry the DEV-relaxed values (the template's own DEBUG=true convention — the canonical `cp .env.example .env` copy flow must never silently tighten the dev e2e budgets). The parity rows are CHAIN-AWARE (the p215 re-scope lesson): the subprocess probe expects the `.env` row when a host deliberately carries one, else the code default. The sandbox's own `.env` rows (the inert pre-P234 copies) were REMOVED (they were never read; leaving them would have tightened dev to 10/5 post-wiring).
+- **The monkeypatch lesson (the P233 f3 class again):** a race-catch test whose fixture pre-creates the "winner" row dies at the IDEMPOTENCE FILTER (the filter finds the winner and returns before the create ever runs — the test passes/fails for the wrong reason). The honest shape: make the idempotence filter STALE for exactly one read (the f4 `_stale_once` pattern), THEN the fabricated IntegrityError actually exercises the catch. Verified by temporarily reverting the catch to the bare form and re-running (RED for the right reason).
+- **The corpus-bump protection class:** the README's P233 milestone entry carries "backend **4081 ×2** · badge **5481**" as DATED history — a plain 4081→4100 sweep over README falsifies it. The P234 bump uses SPECIFIC sweeps for README's five living rows (the badge line, the breakdown row, the exec summary, the suite table, the expected-output line) and never the plain count sweep on that file.
+- The fallout run's expected corpus failures: the p84/p213/p214/p216/p225/p233 family fails until the corpus bump lands (the counts 4100/5500 + the poster P234 re-aim) — bump FIRST, then the final matrix.

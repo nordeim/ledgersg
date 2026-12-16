@@ -581,6 +581,23 @@ def _integrity_error_is_retained_asset_duplicate(exc: Exception) -> bool:
     )
 
 
+def _integrity_error_is_f8_period_race(exc: Exception) -> bool:
+    """P234: only the DDL's own UNIQUE-per-period violation (SQLSTATE
+    23505 + ``uq_gst_return_f5_f8_period``) is the concurrent-create
+    race; every other integrity violation is a different fact and
+    must surface the honest typed refusal (the P219 doctrine, applied
+    to the create-f8 seam)."""
+    cause = getattr(exc, "__cause__", None) or exc
+    sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", "") or ""
+    constraint = (
+        getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
+    )
+    return sqlstate == "23505" and constraint in (
+        "",
+        "uq_gst_return_f5_f8_period",
+    )
+
+
 def _violation_text(exc: Exception) -> str:
     """The diagnostic-safe violation text for the honest refusal (the
     constraint's own name — never the row values, never a secret)."""
@@ -1154,7 +1171,25 @@ class GSTReturnService:
             # file walked the whole un-death chain). The successor F7 is
             # the period's live request; a fresh request is the operator's
             # path after a retirement.
-            if gst_return.status in ("FILED", "AMENDED", "EXPIRED"):
+            if gst_return.status == "EXPIRED":
+                # P234/Y1: the tombstone's refusal is its OWN copy —
+                # the FILED/AMENDED message's "Use the amendment flow"
+                # is a dead end on a tombstone row (request_f7 refuses
+                # non-FILED/AMENDED sources), and the tombstone was
+                # never filed in the first place.
+                raise ValidationError(
+                    "Cannot recalculate F5 for status 'EXPIRED' — the "
+                    "IRAS request was deleted (expired) and this row is "
+                    "a retired tombstone, immutable and never a live "
+                    "request: it never recomputes, never extends, never "
+                    "files. The successor F7 (minted at the retirement) "
+                    "is the period's live request; if none was minted, "
+                    "request a fresh F7 on the period's FILED record "
+                    "(the request-f7 seam — the FILED source, never the "
+                    "tombstone).",
+                    code="return_expired_immutable",
+                )
+            if gst_return.status in ("FILED", "AMENDED"):
                 raise ValidationError(
                     f"Cannot recalculate F5 for status '{gst_return.status}': the "
                     "filed return is the statutory record and is immutable. "
@@ -1641,6 +1676,25 @@ class GSTReturnService:
                         "{org_id}/gst/returns/{id}/request-f7/) and file "
                         "the correction as its own record.",
                         code="return_already_filed",
+                    )
+                if gst_return.status == "EXPIRED":
+                    # P234/Y2: the tombstone never files, and the
+                    # generic branch's "compute the return first" is a
+                    # dead path post-P233 (generate_f5 refuses EXPIRED)
+                    # — the exact remedy-chain residue class the P233
+                    # Z1 finding condemned, on this seam.
+                    raise ValidationError(
+                        "Cannot file return with status 'EXPIRED' — the "
+                        "IRAS request was deleted (expired) and this row "
+                        "is a retired tombstone: the tombstone never "
+                        "files. The successor F7 (minted at the "
+                        "retirement) is the period's live request — file "
+                        "the correction as its own record; if none was "
+                        "minted, request a fresh F7 on the period's "
+                        "FILED record (POST /api/v1/{org_id}/gst/"
+                        "returns/{id}/request-f7/ — the FILED source, "
+                        "never the tombstone).",
+                        code="return_expired_unfileable",
                     )
                 raise ValidationError(
                     f"Cannot file return with status '{gst_return.status}' — "
@@ -3088,15 +3142,28 @@ class GSTReturnService:
                         ),
                     )
                     return f8
-            except IntegrityError:
-                winner = GSTReturn.objects.filter(
-                    org_id=org_id,
-                    return_type="F8",
-                    period_end=org.gst_dereg_date,
-                ).first()
-                if winner is not None:
-                    return winner
-                raise
+            except IntegrityError as exc:
+                # P234/Y3: the catch narrows to the DDL's own named
+                # violation (the P219 doctrine 60 lines away —
+                # _integrity_error_is_retained_asset_duplicate): only
+                # the unique-race class returns the winner; every
+                # other integrity failure surfaces the honest typed
+                # refusal, never a wrong 201 "race won" masking a
+                # genuine failure.
+                if _integrity_error_is_f8_period_race(exc):
+                    winner = GSTReturn.objects.filter(
+                        org_id=org_id,
+                        return_type="F8",
+                        period_end=org.gst_dereg_date,
+                    ).first()
+                    if winner is not None:
+                        return winner
+                    raise
+                raise ValidationError(
+                    "The F8 final return was refused by the database: "
+                    f"{_violation_text(exc)}",
+                    code="f8_create_refused",
+                ) from exc
 
     # ------------------------------------------------------------------
     # P189 (audit 2's M-08): the F8 retained-asset schedule + the
@@ -3135,7 +3202,11 @@ class GSTReturnService:
                 "the $10,000 rule applies at deregistration only.",
                 code="retained_assets_f8_only",
             )
-        if gst_return.status in ("FILED", "AMENDED"):
+        if gst_return.status in ("FILED", "AMENDED", "EXPIRED"):
+            # P234/Y6: EXPIRED joins the immutable window (the P233
+            # widen's straggler — no production seam mints an EXPIRED
+            # F8 today, but a tombstone row must never admit a
+            # schedule/declaration mutation).
             raise ValidationError(
                 f"Cannot change the retained-asset schedule or declarations "
                 f"on the '{gst_return.status}' return — the filed return is "

@@ -162,9 +162,17 @@ LOGIN_RATELIMIT_USER = "120/minute"
 
 # P139/H-02: the webauthn login/begin budgets raised for the local e2e
 # suite (the passkey spec's ceremony round-trips — the same knob
-# pattern as the login pair above).
-WEBAUTHN_RATELIMIT_IP = "60/minute"
-WEBAUTHN_RATELIMIT_USER = "60/minute"
+# pattern as the login pair above). P234/Y12: the pair honours the
+# env seam in the base profile's own idiom (the P215/CR-1 lesson:
+# a dev literal silently ignoring the base profile's env knob is
+# the CR-1 bug shape) — env unset: byte-identical to the pre-P234
+# dev literals.
+WEBAUTHN_RATELIMIT_IP = str(
+    _cors_config("WEBAUTHN_RATELIMIT_IP", default="60/minute")
+)
+WEBAUTHN_RATELIMIT_USER = str(
+    _cors_config("WEBAUTHN_RATELIMIT_USER", default="60/minute")
+)
 
 # P140: the P136 MFA-trio budgets raised for the local e2e suite — the
 # mfa spec drives the full enrollment/confirm/deactivate lifecycle per

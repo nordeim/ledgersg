@@ -6,6 +6,83 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.67] — 2026-12-16 — P234: the remedy-truth and env-parity wave (the session's own fresh-eyes audit over P233: the EXPIRED tombstone's dead-end remedy copy at two seams closed + the create-f8 race catch narrowed to the P219 doctrine + the route/rung pin gaps + the env-example parity family), closed by the P234 gate family (19 rows)
+
+This session's own fresh-eyes audit of the P233 changes (two
+read-only legs — one walking the P233 statutory seam at source
+with live DB probes, one re-walking the ~30 corpus surfaces + the
+env-example parity + the frontend mobile-nav/Tailwind v4 posture —
+plus the operator's source verification; the plan:
+`docs/REMEDIATION_PLAN_2026-12-16_P234.md`; the session log:
+`docs/session_473.md`). **NO schema rung this wave** (v1.2.75
+holds; the census HOLDS 42/141). FOUR consumer-visible changes:
+
+- **The EXPIRED tombstone's refusals name the honest remedy (the
+  P233 closure's copy residue).** P233 made the tombstone terminal
+  at every seam, but the refusals the closure left behind
+  advertised DEAD ENDS: `generate_f5`'s widened gate reused the
+  FILED/AMENDED message verbatim ("Use the amendment flow to
+  correct it" — but `request_f7` on the EXPIRED row itself
+  refuses: the source must be FILED/AMENDED; the tombstone was
+  never filed), and `file_return`'s generic branch told an EXPIRED
+  row to "compute the return first" — a path that dead-ends at the
+  immutable refusal post-P233 (the exact remedy-chain residue
+  class the P233 Z1 finding condemned, on the file seam). Both
+  seams branch EXPIRED to its OWN typed refusal —
+  `return_expired_immutable` (the compute seam) and
+  `return_expired_unfileable` (the file seam) — whose copy names
+  the successor F7 as the period's live request and the
+  fresh-request path on the FILED source. The FILED/AMENDED
+  contracts ride unchanged (the r3/r4 controls).
+- **The create-f8 race catch narrows to the DDL's own violation
+  (the P219 doctrine).** The P233 catch was a BARE
+  `except IntegrityError` → re-read → return winner; a NON-unique
+  violation on the insert (a CHECK/NOT-NULL/FK class) coinciding
+  with a concurrently-committed F8 would answer a WRONG 201 "race
+  won", masking a genuine failure. The catch now matches
+  SQLSTATE 23505 + `uq_gst_return_f5_f8_period` exactly (the
+  `_integrity_error_is_f8_period_race` helper, the
+  `_integrity_error_is_retained_asset_duplicate` pattern 60 lines
+  away): the race class returns the winner, every other violation
+  surfaces the honest typed `f8_create_refused` refusal carrying
+  the constraint's own name.
+- **The retained-asset declaration window widens to the
+  tombstone.** `_get_f8_for_declaration`'s immutable window
+  refused only FILED/AMENDED — an EXPIRED-status F8 (no production
+  seam mints one; the retirement is F7-only) would have passed the
+  schedule/declaration window. The window widens to
+  `("FILED", "AMENDED", "EXPIRED")` — the P233 widen's straggler
+  (defense-in-depth, ORM-pinned like every immutable-window row).
+- **The webauthn rate-limit pair becomes LIVE env knobs (the
+  P215/CR default-parity shape).** `apps/backend/.env.example`
+  documented `WEBAUTHN_RATELIMIT_IP`/`_USER` but the settings
+  HARDCODED the values — the rows did nothing. Both profiles now
+  wire the pair through `config()` with today's literals as the
+  defaults (env unset: byte-identical values, the canonical/CI/
+  docker behaviour unchanged by construction; the template rows
+  carry the DEV-relaxed values the copied `.env` always resolved
+  — the template's own DEBUG=true convention). Pinned by the
+  `tests/security/test_env_seams_p234.py` suite (the p215/CR
+  pattern: source pin + chain-aware parity subprocesses + the
+  honour proof).
+
+The env-parity family (the owner's standing
+`.env.example`-matches-the-codebase deliverable): the root
+`.env.example` index map REGAINED the nine P134-P193 backend vars
+it had drifted below the app template (`MFA_ENCRYPTION_KEY` +
+`_PREVIOUS`, the `BREACH_*` corpus trio, `HEALTH_DETAIL_TOKEN`,
+`TRUSTED_PROXIES`, the `WEBAUTHN_RP_ID`/`_ORIGIN` pair) + the web
+template's e2e section gained the three tooling vars the runner
+reads (`E2E_BACKEND_LOG`, `E2E_FORCED_RESET_EMAIL`,
+`E2E_FORCED_RESET_PASSWORD` — the P141/P199-era additions). The
+pin coverage: the `f8_degenerate_segment` route-level 400 envelope
+(the P233 service rows never pinned it), the rung script's
+trigger-body identity (§11e vs `scripts/apply_p233_rung.py` — the
+hand-run mechanical diff becomes a standing row), and four more
+corpus surfaces join the pinned set (DEPLOYMENT §9's e2e row, the
+z-sandbox SKILL target sentence, the web template's e2e header,
+the root index's completeness — the p234 corpus-pins gate).
+
 ## [3.99.66] — 2026-12-16 — P233: the terminality-and-truth wave (the session's own fresh-eyes audit over P232: the EXPIRED-tombstone resurrection closed + the F8 segment/race/lock hygiene + the literal-prefix trigger rung + the unpinned-corpus gate), closed by the P233 gate family (20 rows)
 
 This session's own fresh-eyes audit of the P232 changes (two
