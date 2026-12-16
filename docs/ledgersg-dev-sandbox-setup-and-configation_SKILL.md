@@ -134,6 +134,31 @@ first — they are the mistakes that repeat.
    `tests/security/test_definer_privileges_p226.py` census). Never
    apply one half of the pair.
 
+13. **The changelog-ladder ordering trap (the P227/session-459
+   CRITICAL find — countable-green validations are not body
+   validations)**: the schema's VERSION CHANGELOG ladder is
+   NEWEST-FIRST, so on a fresh top-to-bottom `psql -f` load any
+   `CREATE OR REPLACE` an OLDER rung carries executes LAST and WINS.
+   The v1.2.68 rung still defined the clock-based
+   `journal.seal_line_insert` below the v1.2.69 txid rewrite — every
+   fresh deployment, fresh Docker volume, and volume-wiping sandbox
+   refresh loaded the DEFEATED clock seal while every countable gate
+   stayed green (exit 0, census 42/141, 0 PUBLIC-EXECUTE definers —
+   the P226 fresh-load validation checked COUNTS, never the seal
+   BODY; the clobber was only caught by reading
+   `pg_get_functiondef` on a scratch load). The doctrine: an older
+   rung must NEVER define an object a newer rung rewrites (the
+   canonical definition lives in ONE place), a fresh-load validation
+   must probe the BODIES of every rewritten object (the
+   `test_schema_ladder_order_p227.py` file-order rows + the
+   `02-test-db.sh`/`check_docker_health.py` seal-body probes), and
+   the same class applies to any future multi-definition object —
+   check `grep -c "CREATE OR REPLACE FUNCTION <name>"` per function
+   before shipping a rung that rewrites one. The scratch-load
+   recipe: `bash scripts/p227_scratch_load_check.sh` (create scratch
+   DB, load the file, assert the census + definer + seal body +
+   guard, drop).
+
 ## 1. Survey what survived the recycle (the P39/P63 doctrine)
 
 The sandbox can be recycled between messages; different layers survive

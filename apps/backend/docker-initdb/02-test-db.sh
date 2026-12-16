@@ -154,9 +154,32 @@ verify_writer_or_die() {
         exit 1
     fi
     echo "[02-test-db] ${label}: 0 PUBLIC-EXECUTE SECURITY DEFINER functions (the P226 hygiene)"
+    # P227 (the fresh-load seal truth, initdb-time — this session's own
+    # CRITICAL find): the LOADED seal_line_insert body must be the
+    # v1.2.69+ txid version. On the newest-first changelog ladder the
+    # pre-P227 file's v1.2.68 rung re-defined the function BELOW the
+    # v1.2.69 rewrite — a fresh top-to-bottom load executed the older
+    # clock body LAST and silently clobbered the txid seal (exit 0,
+    # census green, the DEFEATED seal). The canonical definition now
+    # lives in ONE place; this probe asserts the loaded body.
+    local seal_body
+    seal_body=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT pg_get_functiondef('journal.seal_line_insert()'::regprocedure)" 2>/dev/null || true)
+    if ! printf '%s' "$seal_body" | grep -q 'posting_txid'; then
+        echo "[02-test-db] ERROR: ${label}'s seal_line_insert is not the txid version" >&2
+        echo "[02-test-db] (no posting_txid in the loaded body — the fresh load landed a" >&2
+        echo "[02-test-db] stale clock-based seal; the schema file predates the P227" >&2
+        echo "[02-test-db] fresh-load fix). Aborting." >&2
+        exit 1
+    fi
+    if printf '%s' "$seal_body" | grep -q 'xact_start'; then
+        echo "[02-test-db] ERROR: ${label}'s seal still carries the retired clock comparison" >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: the lineage seal is the txid version (the P227 fresh-load truth)"
 }
 
 verify_writer_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_writer_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers"
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal"

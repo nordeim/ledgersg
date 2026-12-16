@@ -271,9 +271,12 @@ class TestSchemaFreshBootOrderingP110:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.69" in text, "the header must carry v1.2.35"
+        assert "Version:    1.2.70" in text, "the header must carry v1.2.35"
+        assert "v1.2.70 (2026-12-16)" in text, (
+            "the changelog must carry the P227 row"
+        )
         assert "v1.2.69 (2026-12-16)" in text, (
-            "the changelog must carry the P224 row"
+            "the changelog must carry the P226 row"
         )
         assert "v1.2.67 (2026-12-15)" in text, (
             "the changelog must carry the P221 row"
@@ -474,7 +477,7 @@ class TestOrchestratorAgentErgonomicsP110:
         # the db image joins the dev sandbox and the docker/ z-sandbox
         # mirror at postgres:17-trixie, the glibc base; the db
         # healthcheck's start_period moves to the mirror's 180s).
-        assert "v2.13.0" in script, "the orchestrator version banner must read 2.13.0"
+        assert "v2.14.0" in script, "the orchestrator version banner must read 2.14.0"
 
     def test_the_colour_constants_carry_styling_sequences(self) -> None:
         """P142 (the display-mangling trap's structural closure): the

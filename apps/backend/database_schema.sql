@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.69                                                      ║
+-- ║   Version:    1.2.70                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2517,13 +2517,20 @@ BEGIN
         AND je.entry_date BETWEEN p_period_start AND p_period_end
         AND COALESCE(at.code, a.account_type) = 'REVENUE';
 
-    v_box13_gl_variance := v_box13 - v_box13_document_basis - v_box13_out_of_scope;
     -- P226 (v1.2.69, report 2's LSG10-L03): the out-of-scope
     -- document-sum — the SALES-side lines whose tax code carries NO
     -- supply box (the OS family; NULL boxes never enter the
     -- document-sum basis above). Revenue to the GL, invisible to the
     -- F5 boxes: the KNOWN reconciling item. Credit notes net it
     -- identically (the same sign convention the basis carries).
+    -- P227 (V3+V4): the SELECT INTO moved ABOVE the variance
+    -- assignment (the pre-P227 order computed the variance while
+    -- v_box13_out_of_scope was still its := 0 initializer — the OOS
+    -- subtraction was dead code and the stored variance read the OOS
+    -- revenue as UNEXPLAINED), and the tc.is_output filter DROPPED
+    -- (the Python compute's document-side definition is the one truth:
+    -- a SALES line mis-coded with an input-side code is a reconciling
+    -- item on BOTH sides alike — calculation_service.py's own arm).
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
@@ -2538,12 +2545,13 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
         AND tc.f5_supply_box IS NULL
-        AND tc.is_output = TRUE
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND dl.is_bcrs_deposit = FALSE;
+
+    v_box13_gl_variance := v_box13 - v_box13_document_basis - v_box13_out_of_scope;
 
     -- Box 14: Reverse charge supplies — P148 (v1.2.37): the RC
     -- aggregation computes BOTH the value (Box 14) and the output tax
@@ -3230,6 +3238,18 @@ BEGIN
        OR OLD.fiscal_period_id IS DISTINCT FROM NEW.fiscal_period_id
        OR OLD.org_id IS DISTINCT FROM NEW.org_id
        OR OLD.reversal_of_id IS DISTINCT FROM NEW.reversal_of_id
+       -- P227 (V2): the txid lineage seal's identity column joins the
+       -- immutable family — an app-role actor must not re-stamp
+       -- posting_txid = txid_current() in the same transaction as a
+       -- line INSERT (the re-stamp defeats the v1.2.69 seal). The
+       -- NULL-allowance arm keeps the v1.2.69 rung's fresh-load
+       -- backfill (NULL -> sentinel 0) legal: the ONLY UPDATE on
+       -- journal.entry in this file is that backfill, and it runs
+       -- after the column exists (the fresh-load window carries no
+       -- other entry UPDATE); post-rung rows are NOT NULL, so live
+       -- databases get the full guard.
+       OR (OLD.posting_txid IS NOT NULL
+           AND OLD.posting_txid IS DISTINCT FROM NEW.posting_txid)
     THEN
         RAISE EXCEPTION 'Journal entry % is immutable. Create a reversal instead.', OLD.id;
     END IF;
@@ -8583,6 +8603,51 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.70 (2026-12-16) — the P227 fresh-eyes-audit rung (this
+-- session's own findings, validated at source + on the live DBs):
+-- the fresh-load seal-clobber fix + the posting_txid immutability
+-- arm + the compute_f5_return OOS truth. FUNCTION-BODY ONLY (no new
+-- tables/columns/constraints/policies — the census HOLDS at 42/141).
+--   (a) §11c journal.prevent_mutation — the posting_txid guard (V2):
+--       a NON-NULL posting_txid may never change (the NULL-allowance
+--       arm keeps the v1.2.69 backfill NULL -> sentinel 0 legal on a
+--       fresh load). An app-role re-stamp
+--       (UPDATE journal.entry SET posting_txid = txid_current() in
+--       the same transaction as a line INSERT) previously defeated
+--       the v1.2.69 seal — the identity column was NOT in the
+--       immutability guard list (a tamper-resistance regression vs
+--       the v1.2.68 clock seal, which guarded posted_at).
+--   (b) gst.compute_f5_return — the OOS SELECT INTO moves ABOVE the
+--       variance assignment (V3: the pre-v1.2.70 order computed
+--       v_box13_gl_variance while v_box13_out_of_scope was still its
+--       := 0 initializer — the OOS subtraction was dead code and the
+--       stored variance read OOS revenue as UNEXPLAINED, the exact
+--       LSG10-L03 false positive on the twin side) and the
+--       tc.is_output filter drops from the OOS sum (V4: the Python
+--       compute's document-side definition is the one truth).
+--   (c) the v1.2.68 rung block's seal_line_insert + trigger DDL
+--       REMOVED (V1 — the CRITICAL fresh-load find): the newest-first
+--       changelog ladder executed the older rung's clock-seal
+--       definition LAST on a fresh top-to-bottom load, silently
+--       clobbering the v1.2.69 txid seal (reproduced on a scratch
+--       load: exit 0, census 42/141, 0 PUBLIC-EXECUTE definers — and
+--       the DEFEATED clock body). The canonical definition lives in
+--       the v1.2.69 block alone. The ladder-ordering lesson: an
+--       older rung must NEVER define an object a newer rung
+--       rewrites.
+-- Live-database application (the §13 ladder discipline — the P226
+-- twin precedent: the canonical bodies live in §11c + the
+-- compute_f5_return definition; re-apply BOTH on upgrade):
+--   v1.2.69  -> apply v1.2.70 (P227 — re-run the §11c
+--               journal.prevent_mutation body (CREATE OR REPLACE)
+--               + the gst.compute_f5_return body (CREATE OR
+--               REPLACE) on BOTH databases; the (c) edit is
+--               file-order only — the live DBs already carry the
+--               txid seal via the incremental path).
+-- The gates: tests/security/test_schema_ladder_order_p227.py +
+-- tests/security/test_posting_txid_immutability_p227.py + the
+-- p148 twin rows (the pin flip + the pure-OS + mis-coded rows).
+
 -- v1.2.69 (2026-12-16) — the P226 P224-doctrine-completion rung (the
 -- 2026-12-16 audit reports 1+2: LSG9-M01/LSG9-M02 + LSG10-M02/LSG10-M03,
 -- validated live by report 2 and at source this session): the
@@ -8755,41 +8820,19 @@ ALTER TABLE journal.line   VALIDATE CONSTRAINT fk_line_entry_org;
 ALTER TABLE journal.line   VALIDATE CONSTRAINT fk_line_account_org;
 ALTER TABLE journal.entry VALIDATE CONSTRAINT fk_entry_fiscal_period_org;
 
--- (e) the insert seal: the parent's posting must live in the CURRENT
--- transaction. tx_start (the transaction's own start) is the seal's
--- clock: the service layer INSERTs the entry and all its lines in ONE
--- transaction (posted_at = now() == tx_start), so posting passes; an
--- append in a LATER transaction reads posted_at < tx_start and is
--- refused. A NULL posted_at (a DRAFT-then-post-later service shape, if
--- any) is refused — a line may only join an entry AT its posting.
-CREATE OR REPLACE FUNCTION journal.seal_line_insert()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_posted_at timestamptz;
-    v_tx_start  timestamptz;
-BEGIN
-    SELECT e.posted_at INTO v_posted_at
-      FROM journal.entry e WHERE e.id = NEW.entry_id;
-    IF v_posted_at IS NULL THEN
-        -- a never-posted entry: no seal yet (the posting transaction
-        -- itself will insert these lines; a pre-posting append is the
-        -- service layer's own shape, allowed)
-        RETURN NEW;
-    END IF;
-    SELECT a.xact_start INTO v_tx_start
-      FROM pg_stat_activity a WHERE a.pid = pg_backend_pid();
-    IF v_posted_at < v_tx_start THEN
-        RAISE EXCEPTION 'Journal entry % is posted (%); lines may only be added in the posting transaction. Create a reversal entry instead.', NEW.entry_id, v_posted_at;
-    END IF;
-    RETURN NEW;
-END;
-$$;
-DROP TRIGGER IF EXISTS trg_journal_line_insert_seal ON journal.line;
-CREATE TRIGGER trg_journal_line_insert_seal
-    BEFORE INSERT ON journal.line
-    FOR EACH ROW EXECUTE FUNCTION journal.seal_line_insert();
+-- (e) the insert seal: P227 — this rung's ORIGINAL body carried the
+-- seal here as a clock comparison (posted_at vs the posting
+-- transaction's start), and the v1.2.69 rung above REWROTE the same
+-- function as the posting_txid IDENTITY seal. On the newest-first
+-- changelog ladder a fresh top-to-bottom load executed THIS block's
+-- older definition LAST — silently clobbering the v1.2.69 seal with
+-- the retired clock body (the P227 CRITICAL find, reproduced on a
+-- scratch load: exit 0, census 42/141, 0 PUBLIC-EXECUTE definers —
+-- and the DEFEATED seal). The function + trigger DDL now lives in
+-- the v1.2.69 block ALONE (its canonical home — the newest body).
+-- The ladder-ordering lesson (pinned by
+-- tests/security/test_schema_ladder_order_p227.py): an older rung
+-- must NEVER define an object a newer rung rewrites.
 
 -- v1.2.67 (2026-12-15) — the P221 IGDS evidence rung (report 3 A3-M05 /
 -- report 2 M-03 / the register LSG-04, held since P217): the approval
@@ -10176,5 +10219,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.69 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.70 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

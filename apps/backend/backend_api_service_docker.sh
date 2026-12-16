@@ -9,7 +9,7 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.13.0 (P226 — the definer EXECUTE-hygiene probe joins the
+# Version : 2.14.0 (P227 — the lineage-seal body probe joins the
 #            health check + the initdb chain; P223 — the audit-writer truth pair joins the
 #           health contract: check_docker_health.py now probes BOTH the
 #           merged-audit-vocabulary class [the P221/P222 missing-comma
@@ -550,7 +550,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.13.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.14.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]

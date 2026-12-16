@@ -131,10 +131,12 @@ class TestTheQuantizeRoundingGate:
         # explicit at base) + the P195 reconciliation observation's
         # 9% × Box-1 figure + the P203 regime monitors' two display
         # helpers (the _money + the _quantized_pct, both explicit
-        # ROUND_HALF_UP in-step) — the honest measured denominator,
-        # re-pin in-step when a rung adds one
-        assert total == 79, (
-            f"the production quantize population moved ({total} != 79) — "
+        # ROUND_HALF_UP in-step) + the P227 derived-OOS disclosure's
+        # one site (the detail read's GL − basis − variance figure) —
+        # the honest measured denominator, re-pin in-step when a rung
+        # adds one
+        assert total == 80, (
+            f"the production quantize population moved ({total} != 80) — "
             "re-pin this row in-step when a rung adds one"
         )
 

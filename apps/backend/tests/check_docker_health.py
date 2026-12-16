@@ -505,6 +505,58 @@ def _definer_execute_hygiene(client: Any) -> CheckResult:
     )
 
 
+def _lineage_seal_body(client: Any) -> CheckResult:
+    """P227 (this session's own CRITICAL find): the LOADED
+    journal.seal_line_insert body must be the txid version. On the
+    newest-first changelog ladder the pre-P227 schema file's v1.2.68
+    rung re-defined the function BELOW the v1.2.69 rewrite — a fresh
+    top-to-bottom load executed the older clock body LAST and
+    silently clobbered the txid seal (exit 0, census green, the
+    DEFEATED seal: the N4 interleaving + N5 future-posted_at
+    bypasses). The canonical definition now lives in ONE place; this
+    probe asserts the RUNNING database's body — a stale volume or a
+    regressed schema file surfaces UNHEALTHY."""
+    name = "the lineage seal is the txid version (the P227 fresh-load truth)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probe = (
+        "SELECT pg_get_functiondef('journal.seal_line_insert()'::regprocedure)"
+    )
+    try:
+        code, out = container.exec_run(
+            ["psql", "-U", "ledgersg", "-d", "ledgersg_dev", "-tAc", probe]
+        )
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+    if isinstance(out, (bytes, bytearray)):
+        text = (out or b"").decode(errors="replace")
+    else:
+        text = str(out or "")
+    if "posting_txid" not in text:
+        return CheckResult(
+            name,
+            False,
+            "the loaded seal_line_insert is NOT the txid version (no "
+            "posting_txid in the body — a stale clock-based seal; apply "
+            "the §13 ladder to v1.2.70 or reinit: database_schema.sql at "
+            "v1.2.70 carries the single-definition fix)",
+        )
+    if "xact_start" in text:
+        return CheckResult(
+            name,
+            False,
+            "the loaded seal still carries the retired clock comparison "
+            "(xact_start) — apply the §13 ladder to v1.2.70",
+        )
+    return CheckResult(
+        name,
+        True,
+        "the same-transaction lineage seal is live (posting_txid identity)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -576,6 +628,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_app_role_posture(client))
     report.results.append(_append_event_org_existence(client))
     report.results.append(_definer_execute_hygiene(client))
+    report.results.append(_lineage_seal_body(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report

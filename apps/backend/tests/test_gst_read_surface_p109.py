@@ -54,6 +54,12 @@ def _return(test_organisation, **kwargs) -> GSTReturn:
         "box7_input_tax_claimable": Decimal("0"),
         "box8_net_gst": Decimal("90.00"),
         "box13_total_revenue": Decimal("1000.00"),
+        # P227: the honest basis a REAL computed return carries (the
+        # compute writes basis + variance together — the basis-unset
+        # synthetic shape never occurs in production, and the P227
+        # derived-OOS disclosure reads the identity GL − basis −
+        # variance; the tie shape keeps the warnings quiet)
+        "box13_document_basis": Decimal("1000.00"),
         "box18_net_gst_copy": Decimal("90.00"),
         "box20_total_tax": Decimal("90.00"),
         "residual_input_tax": Decimal("0.0000"),

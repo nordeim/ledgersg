@@ -6,6 +6,85 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.60] — 2026-12-16 — P227: the fresh-eyes-audit wave (schema rung v1.2.70 — the fresh-load seal clobber + the txid re-stamp hole + the twin's dead OOS arm), closed by the P227 gate family (36 rows across 9 modules)
+
+This session's own audit of the P226 changes (three read-only legs:
+the schema-rung review, the Python-rows review, the three-report
+closure validation — every P226-closed row re-verified present,
+12/12). The findings, validated at source + on the live DBs:
+
+- **The CRITICAL fresh-load find (V1)** — the changelog ladder is
+  newest-first, so the v1.2.68 rung's clock-based
+  ``seal_line_insert`` definition executed LAST on every fresh
+  top-to-bottom ``psql -f`` load and silently CLOBBERED the v1.2.69
+  txid seal (reproduced on a scratch load: exit 0, census 42/141, 0
+  PUBLIC-EXECUTE definers — and the DEFEATED clock body). Every
+  fresh deployment, fresh Docker volume, and volume-wiping refresh
+  shipped the N4/N5 bypasses with every countable gate green. The
+  fix: the v1.2.68 block's function + trigger DDL removed (the
+  canonical definition lives in the v1.2.69 block ALONE) + the
+  seal-body probes (the Docker initdb chain + the health contract +
+  the ``test_schema_ladder_order_p227.py`` file-order rows — the
+  doctrine: an older rung must never define an object a newer rung
+  rewrites).
+- **V2** — ``journal.entry.posting_txid`` was app-role-mutable (the
+  ``prevent_mutation`` guard list omitted it): a re-stamp +
+  same-transaction line INSERT defeated the seal. The v1.2.70 §11c
+  guard: a NON-NULL ``posting_txid`` may never change (the
+  NULL-allowance keeps the fresh-load backfill legal).
+- **V3+V4** — the ``gst.compute_f5_return`` twin's OOS subtraction
+  was DEAD CODE (the variance assignment ran while
+  ``v_box13_out_of_scope`` was still 0 — the stored variance read
+  OOS revenue as UNEXPLAINED, the exact LSG10-L03 false positive on
+  the twin side; the p148 gate even pinned the divergent 50.0000
+  against the Python 0.00) + the ``is_output`` predicate drifted
+  from the Python document-side definition. The fix: the SELECT INTO
+  moved above the variance + the filter dropped; the p148 pin flips
+  to the one-truth 0.0000 + the pure-OS + mis-coded rows.
+- **V5** — the router's CORE org-scoped include still swallowed
+  ImportError silently (the residual of the LSG10-L05 class): the
+  core include rides the ``_include_org_module`` semantics + the
+  census pins the core ``""`` prefix.
+- **V6** — the dashboard's "GST Filing Approaching" alert was
+  mathematically unreachable (the current period's due date is
+  always >= 28 days out; the 14-day window never fired — dead logic
+  pre- AND post-P226). The alert re-keys to
+  ``last_ended_prescribed_period`` (the filing actually upcoming).
+- **V7** — the settings PATCH refused ``semi_annual`` writes (the
+  frequency the create path rejects with the P201 typed conflict and
+  the dashboard degrades silently; the DB CHECK stays permissive for
+  legacy rows — the P201 doctrine).
+- **V8** — ``box13_out_of_scope`` finally reaches the API consumer:
+  the return DETAIL's ``apportionment`` block derives it from the
+  stored identity (GL − basis − variance) + the review-note line
+  names it when non-zero.
+- **V9** — the tax-code refusal messages re-aimed to honest remedies
+  (no more advertising the blocked new-band and shadow-code paths).
+- **V11 (report 2's LSG10-I02, dropped by the P226 triage)** — the
+  output-encoding pins: the invoice/quote/email templates escape a
+  hostile contact name (the autoescape contract pinned; the
+  structural safety gets its evidence).
+- **V10 (report 3's LSG9-L01, dropped by the P226 triage)** — the
+  access-token-TTL-after-MFA-arm row joins the four-eyes/
+  privileged-MFA register (PR-23) with an explicit disposition.
+- **V12 (report 3's LSG9-L03)** — closed as already-documented (the
+  explanatory comment pre-dates P226; P206 validated no rung
+  needed).
+
+The final matrix: pytest **3947/3947** (+36) · vitest 1314/1314 ·
+tsc 0 · eslint 0 · ruff ×2 0 · rls_smoke 17/17 · mobile-nav 7/7 live
+(the FIFTEENTH consecutive proof, NO TailwindCSS v4 bug — re-proven
+BEFORE the rung landed) · the census HOLDS 42/141 on both live DBs ·
+**the fresh scratch load: exit 0, census 42/141, 0 PUBLIC-EXECUTE
+definers, AND the seal body IS the txid version** (the new probe —
+the P226 validation's blind spot closed) · badge 5311 → 5347 ·
+schema v1.2.69 → v1.2.70. The corpus re-aimed in-step (the p227 bump
+script); the Docker initdb/health contracts gain the seal-body probe
+(orchestrator v2.14.0); the dev/demo posture family stays IGNORED
+per the owner's standing instruction; the four statutory redesigns +
+the filing-governance defaults + the GitHub branch-protection owner
+action + the V10 row stay REGISTERED.
+
 ## [3.99.59] — 2026-12-16 — P226: the 2026-12-16 three-report wave (schema rung v1.2.69 — the P224 doctrine completion + the report-2 code-level rows), closed by the P226 gate family (32 rows across 8 modules)
 
 The three independent audit reports (2026-12-16 _1/_2/_3) reviewed,

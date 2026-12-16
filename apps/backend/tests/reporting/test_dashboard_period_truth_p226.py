@@ -164,26 +164,36 @@ class TestDashboardPeriodTruthP226:
 
     def test_the_deadline_alert_carries_the_same_due_date(self) -> None:
         """The compliance-alerts block (the second hard-coded site)
-        reads the SAME window — one truth, two consumers."""
+        reads the SAME prescribed-period arithmetic — one truth, two
+        consumers. P227 (V6) re-aimed the alert to the LAST ENDED
+        period's due date (the filing actually upcoming — the current
+        period's due date is always >= 28 days out, so the pre-P227
+        keying never fired inside the 14-day window); when the alert
+        fires, its message names the upcoming filing's own due date."""
+        from apps.gst.services.return_service import GSTReturnService
+
         org = _make_org("MONTHLY", None)
         cache.clear()
-        alerts = DashboardService().get_dashboard_data(str(org.id))[
-            "compliance_alerts"
-        ]
+        data = DashboardService().get_dashboard_data(str(org.id))
+        alerts = data["compliance_alerts"]
         gst_alert = next(
             (a for a in alerts if "gst_filing" in str(a.get("id", ""))), None
         )
-        # the alert only fires inside the 14-day window — when it
-        # fires, its message must name the SAME due date the period
-        # block carries (never a day-30 figure)
-        period_due = date.fromisoformat(_period(org)["filing_due_date"])
+        # the alert's own truth: the LAST ENDED period's due date (the
+        # filing actually upcoming), derived through the same anchor
+        # arithmetic — never a day-30 figure
+        today = timezone.localdate()
+        _, _, upcoming_due = GSTReturnService.last_ended_prescribed_period(
+            "MONTHLY", None, today
+        )
         if gst_alert is not None:
-            assert period_due.strftime("%d %b %Y") in gst_alert["message"], (
-                f"the alert must name the period block's own due date "
-                f"{period_due}, got: {gst_alert['message']}"
+            assert upcoming_due.strftime("%d %b %Y") in gst_alert["message"], (
+                f"the alert must name the upcoming filing's due date "
+                f"{upcoming_due} (the last-ended period's — the P227 "
+                f"re-key), got: {gst_alert['message']}"
             )
         # and the period block itself never lies about the month end
-        today = timezone.localdate()
+        # (the CURRENT window — the card keeps its own truth)
         assert _period(org)["filing_due_date"] == _last_day_of_next_month(
             today
         ).isoformat()

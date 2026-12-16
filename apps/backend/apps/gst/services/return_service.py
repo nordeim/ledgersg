@@ -658,6 +658,52 @@ class GSTReturnService:
         return period_start, period_end, filing_due_date
 
     @staticmethod
+    def last_ended_prescribed_period(
+        filing_frequency: str | None,
+        prescribed_offset_months: int | None,
+        today: date | None = None,
+    ) -> tuple[date, date, date]:
+        """P227 (V6, this session's fresh-eyes audit): the most recent
+        prescribed period whose end date is BEFORE ``today`` — the
+        filing ACTUALLY upcoming (its due date is the deadline the
+        dashboard's filing-deadline alert watches; the CURRENT
+        period's due date is always >= 28 days out, so keying the
+        alert on it made the 14-day window mathematically
+        unreachable — dead logic both pre- and post-P226).
+
+        The arithmetic is ``current_prescribed_period``'s own anchor
+        shifted back ONE period (MONTHLY: one calendar month;
+        QUARTERLY: one anchor window) — the same single source of
+        truth, the other direction.
+
+        Returns:
+            (period_start, period_end, filing_due_date) of the last
+            ENDED period.
+        """
+        start, _end, _due = GSTReturnService.current_prescribed_period(
+            filing_frequency, prescribed_offset_months, today
+        )
+        frequency = (filing_frequency or "").strip().upper()
+        step = 1 if frequency == "MONTHLY" else 3
+        # shift the START back one period, then re-derive the window
+        # end (the last day of the period's final month) through the
+        # same month arithmetic
+        back_m = (start.year * 12 + (start.month - 1)) - step
+        period_start = date(back_m // 12, (back_m % 12) + 1, 1)
+        period_end_m = back_m + step - 1
+        period_end = date(
+            period_end_m // 12,
+            (period_end_m % 12) + 1,
+            monthrange(period_end_m // 12, (period_end_m % 12) + 1)[1],
+        )
+        due_m = (period_end.year * 12 + (period_end.month - 1)) + 1
+        due_year, due_month = due_m // 12, (due_m % 12) + 1
+        filing_due_date = date(
+            due_year, due_month, monthrange(due_year, due_month)[1]
+        )
+        return period_start, period_end, filing_due_date
+
+    @staticmethod
     def list_returns(
         org_id: UUID, status: str | None = None, year: int | None = None
     ) -> models.QuerySet[GSTReturn]:

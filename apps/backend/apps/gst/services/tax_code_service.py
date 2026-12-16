@@ -322,8 +322,10 @@ class TaxCodeService:
         if tax_code.org_id is None:
             raise ValidationError(
                 "System tax codes are maintained globally and cannot be "
-                "updated. Create an organisation-specific tax code to "
-                "shadow it (same code, your own effective window)."
+                "updated. Correct a wrong-rate catalogue row through the "
+                "tax-code catalogue process (operator escalation) — the "
+                "editable family on your OWN rows is name/description/"
+                "is_active."
             )
 
         # P226 (LSG10-M01): the write-once guard — the SERVICE seam (not
@@ -341,11 +343,12 @@ class TaxCodeService:
             ):
                 raise ValidationError(
                     f"'{key}' is a statutory tax-code field and cannot be "
-                    "changed in place — IRAS rates and F5 box mappings "
-                    "change by new effective-dated rows, never by "
-                    "mutation (every FILED return computed under the "
-                    "old value would silently disagree). The editable "
-                    "family is name/description/is_active.",
+                    "changed in place — every FILED return computed under "
+                    "the old value would silently disagree. A wrong-rate "
+                    "row is corrected by creating a NEW code entry under "
+                    "your own code string (or escalating through the "
+                    "tax-code catalogue process); the editable family is "
+                    "name/description/is_active.",
                     code="statutory_field_immutable",
                 )
 

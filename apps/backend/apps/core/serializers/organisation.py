@@ -453,13 +453,19 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
         "CASH",
         "MARGIN",
     )
+    # P227 (V7): semi_annual drops from the WRITABLE vocabulary —
+    # create_return_periods refuses it with the typed
+    # filing_frequency_conflict (the P201 legacy doctrine) and
+    # current_prescribed_period silently degrades it to calendar
+    # quarters; an org POSTed into that state is unservable. The DB
+    # CHECK stays permissive for PRE-EXISTING legacy rows (the P201
+    # doctrine — its own gate writes one directly to prove the typed
+    # conflict), and the model's legacy label entries stay for reads.
     GST_FILING_FREQUENCY_CHOICES = (
         "monthly",
         "quarterly",
-        "semi_annual",
         "MONTHLY",
         "QUARTERLY",
-        "SEMI_ANNUAL",
     )
 
     gst_scheme = serializers.ChoiceField(choices=GST_SCHEME_CHOICES, required=False)

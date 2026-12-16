@@ -46,11 +46,18 @@ class DashboardService:
         cache.delete(cache_key)
         logger.info(f"Invalidated dashboard cache for org:{org_id}")
 
-    def get_dashboard_data(self, org_id: str) -> dict[str, Any]:
+    def get_dashboard_data(
+        self, org_id: str, today: date | None = None
+    ) -> dict[str, Any]:
         """
         Get dashboard data with 5-minute Redis caching.
 
         Phase 4 TDD Implementation - Uses cache with fallback to database queries.
+
+        P227 (V6): the optional ``today`` anchor makes the date-dependent
+        surfaces (the filing-deadline alert) testable — the
+        ``current_prescribed_period`` precedent; production callers omit
+        it and get the SGT date line.
         """
         # Try to get from cache
         cache_key = self._get_cache_key(org_id)
@@ -65,7 +72,7 @@ class DashboardService:
         logger.debug(f"Cache miss for dashboard:{org_id}")
 
         # Compute from database
-        data = self._compute_dashboard_data(org_id)
+        data = self._compute_dashboard_data(org_id, today)
 
         # Cache for 5 minutes
         try:
@@ -76,7 +83,9 @@ class DashboardService:
 
         return data
 
-    def _compute_dashboard_data(self, org_id: str) -> dict[str, Any]:
+    def _compute_dashboard_data(
+        self, org_id: str, today: date | None = None
+    ) -> dict[str, Any]:
         """
         Compute dashboard data from database (original logic).
 
@@ -88,7 +97,8 @@ class DashboardService:
             logger.error(f"Invalid org_id: {org_id}")
             return self._get_empty_dashboard()
 
-        today = timezone.localdate()
+        if today is None:
+            today = timezone.localdate()
 
         # P226 (LSG10-M06, the 2026-12-16 report 2): the prescribed-period
         # truth — the org's OWN filing frequency + prescribed offset
@@ -129,7 +139,7 @@ class DashboardService:
             cash_on_hand = self.calculate_cash_on_hand(org_id)
 
             threshold_status = self.query_gst_threshold_status(org_id)
-            compliance_alerts = self.generate_compliance_alerts(org_id)
+            compliance_alerts = self.generate_compliance_alerts(org_id, today)
 
             invoice_counts = self._get_invoice_counts(org_uuid)
 
@@ -416,13 +426,16 @@ class DashboardService:
             "amount": amount,
         }
 
-    def generate_compliance_alerts(self, org_id: str) -> list[dict[str, Any]]:
+    def generate_compliance_alerts(
+        self, org_id: str, today: date | None = None
+    ) -> list[dict[str, Any]]:
         """Generate compliance alerts based on business rules."""
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
         alerts = []
+        if today is None:
+            today = timezone.localdate()
 
         # Check for overdue invoices
-        today = timezone.localdate()
         overdue_invoices = (
             InvoiceDocument.objects.filter(
                 org_id=org_uuid,
@@ -445,9 +458,17 @@ class DashboardService:
                 }
             )
 
-        # Check for GST filing deadline — P226: the SAME prescribed-period
-        # truth the period block carries (one truth, two consumers; the
-        # pre-P226 block re-computed its own calendar quarter + day 30)
+        # Check for GST filing deadline — P227 (V6): the alert watches
+        # the filing ACTUALLY upcoming — the LAST ENDED period's due
+        # date — not the current in-progress window. The P226 rewrite
+        # correctly re-aimed the period arithmetic but keyed the alert
+        # to the CURRENT period's due date, which is always >= 28 days
+        # out (the current period has just begun): the 14-day window
+        # was mathematically unreachable — dead logic both pre-P226
+        # (the constant day-30 shape) and post-P226. The current-period
+        # CARD above keeps the in-progress window (one truth, two
+        # consumers: the card shows the period, the alert watches the
+        # deadline).
         from apps.core.models import Organisation
         from apps.gst.services.return_service import GSTReturnService
 
@@ -456,7 +477,7 @@ class DashboardService:
         prescribed_offset = (
             getattr(org_row, "gst_prescribed_offset_months", None) if org_row else None
         )
-        _, _, filing_due_date = GSTReturnService.current_prescribed_period(
+        _, _, filing_due_date = GSTReturnService.last_ended_prescribed_period(
             filing_frequency,
             prescribed_offset,
             today,

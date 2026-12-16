@@ -1,3 +1,45 @@
+## Session 459 / P227 — the fresh-eyes-audit wave (2026-12-16)
+
+The full-survival recycle shape (the whole stack up — the §1 survey
++ the §8 readiness probe alone, zero rebuild; `git pull` brought
+only the owner's session-log commit). The baseline: pytest 3911/3911
+· vitest 1314/1314 · tsc/eslint/ruff 0 · rls_smoke 17/17 ·
+mobile-nav 7/7 live (the FIFTEENTH consecutive proof, NO TailwindCSS
+v4 bug). The mandated fresh-eyes audit of the recent changes (three
+read-only legs; the P226 closures re-verified 12/12) found the
+CRITICAL fresh-load seal clobber — the newest-first changelog ladder
+executed the v1.2.68 rung's clock-based seal_line_insert LAST on
+every fresh top-to-bottom load, silently defeating the v1.2.69 txid
+seal (reproduced on a scratch load: every countable gate green, the
+DEFEATED body) — plus the posting_txid re-stamp hole (the guard list
+omitted the seal's own identity column), the compute_f5_return
+twin's dead OOS arm (the variance assignment ran before the OOS
+SELECT INTO — the p148 gate pinned the divergent value), the
+is_output predicate drift, the router's residual core-seam swallow,
+the mathematically-unreachable dashboard filing alert, the
+unservable semi_annual settings write, the missing OOS consumer
+disclosure, the dead-end remedy texts, and the three report rows the
+P226 triage dropped. All closed TDD-first (36 gate rows across 9
+modules, RED first): schema rung v1.2.70 (FUNCTION-BODY ONLY — the
+§11c posting_txid guard + the twin's OOS ordering/is_output fix +
+the v1.2.68 block's DDL removal, the canonical definition in ONE
+place; both live DBs re-applied via the extract-and-apply twin
+precedent), the router core seam loud, `last_ended_prescribed_period`
++ the alert re-key, the settings vocabulary refusal (the P201 legacy
+doctrine preserved), the derived OOS disclosure + review note, the
+honest remedy texts, and the output-encoding pins. The seal-body
+probes joined the Docker initdb chain + the health contract
+(orchestrator v2.14.0) + the file-order gate rows; the fresh
+scratch-load validation now asserts the txid seal end-to-end. The
+fallout re-aimed in-step (the p148 flip, the version-pin sweep, the
+p187 quantize census 79→80, the p108/p109 honest-basis fixtures, the
+p207 window 10000→12000, the corpus bump badge 5311→5347, the
+poster, the Hostinger figures). Final: pytest 3947/3947 · vitest
+1314/1314 · e2e 86/86 · rls_smoke 17/17 · census HOLDS 42/141 · the
+fresh scratch load PASSES with the txid seal · schema v1.2.70 · the
+session-459 screenshot set 2734-2743 (pixel-verified) · the
+`.env.example` zero-drift check green.
+
 ## Session 457 / P226 — the 2026-12-16 three-report wave (2026-12-16)
 
 The environment was rebuilt from scratch (PG 17 rootless, Redis 7.2.5

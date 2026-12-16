@@ -297,15 +297,36 @@ def _append_include(prefix: str, module_urls: str) -> None:
 
 
 # Core module org-scoped URLs (org detail, gst, fiscal-years, summary)
-try:
-    from apps.core.urls import org_scoped_urlpatterns as core_org_urls
+# P227 (V5): the core include rides the SAME loud/tolerant seam as the
+# seven module includes — the pre-P227 shape (a bare
+# ``except ImportError: logger.exception`` swallow) left the whole
+# core org-scoped API (org-detail/settings/policies/members/pdpa/
+# audit-log/fiscal) unmountable behind a green /health/ if a refactor
+# lost the ``org_scoped_urlpatterns`` name — the residual of the exact
+# silent-partial-outage class LSG10-L05 targeted. Outside tests the
+# failure re-raises (a loud boot); the tolerant profile logs at ERROR
+# and continues.
+def _load_core_org_patterns():
+    try:
+        from apps.core.urls import org_scoped_urlpatterns as core_org_urls
+    except ImportError as exc:
+        logger.error(
+            "org-scoped core module include FAILED (%s) — the core API "
+            "is NOT mounted%s",
+            exc,
+            " (tolerant profile: continuing — the boot stays up)"
+            if getattr(settings, "URLCONF_TOLERANT_IMPORTS", False)
+            else "",
+        )
+        if not getattr(settings, "URLCONF_TOLERANT_IMPORTS", False):
+            raise
+        return None
+    return path("", include(core_org_urls))
 
-    # Include core org-scoped URLs at root of org_id path
-    org_scoped_urlpatterns.append(path("", include(core_org_urls)))
-except ImportError:
-    logger.exception(
-        "org-scoped core module include FAILED — the core API is NOT mounted"
-    )
+
+_core_entry = _load_core_org_patterns()
+if _core_entry is not None:
+    org_scoped_urlpatterns.append(_core_entry)
 
 # The module includes (P226/LSG10-L05: the suppress blocks became the
 # logging + fail-loud seam above — a broken module import now fails the

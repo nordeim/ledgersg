@@ -665,6 +665,25 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 "period-window differences) before filing; pass the "
                 "REVIEWED transition to attest the figures."
             )
+        # P227 (V8): the OOS disclosure line — a QUIET variance explained
+        # by out-of-scope revenue still needs its explanation (the filer
+        # sees WHY the variance is 0: the OOS figure, derived from the
+        # stored identity GL − basis − variance). The P208 REVIEWED gate
+        # never fires on it (the variance is 0); this line is the
+        # consumer-facing half of the P226 LSG10-L03 close.
+        oos = (
+            (obj.box13_total_revenue or Decimal("0"))
+            - (obj.box13_document_basis or Decimal("0"))
+            - (obj.box13_gl_variance or Decimal("0"))
+        )
+        if oos != 0:
+            warnings.append(
+                f"Box 13 includes {oos:.2f} of out-of-scope supplies "
+                "(revenue outside the GST system, no F5 supply box) — "
+                "a known reconciling item between the P&L basis and the "
+                "document-sum basis, disclosed here; no review action "
+                "required for this amount."
+            )
         # P160 (audit 1's L-05): the cross-box containment checks —
         # additive WARNINGS, never refusals (the IRAS forms permit
         # legitimate edge cases the filer must attest; the warning is
@@ -821,6 +840,18 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 (obj.box13_document_basis or Decimal("0")).quantize(
                     Decimal("0.01")
                 , rounding=ROUND_HALF_UP)
+            ),
+            # P227 (V8): the OOS figure finally reaches the API consumer —
+            # DERIVED from stored values (the identity the Python compute
+            # wrote: variance = GL − basis − OOS, so OOS = GL − basis −
+            # variance), no schema change. A filer seeing variance 0.00
+            # now sees WHY: the out-of-scope revenue that explained it.
+            "box13_out_of_scope": str(
+                (
+                    (obj.box13_total_revenue or Decimal("0"))
+                    - (obj.box13_document_basis or Decimal("0"))
+                    - (obj.box13_gl_variance or Decimal("0"))
+                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             ),
             "box13_gl_variance": str(
                 (obj.box13_gl_variance or Decimal("0")).quantize(

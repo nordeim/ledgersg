@@ -231,8 +231,14 @@ class TestTwinAlignmentP148:
         # accounting revenue (Box 13 is NOT gated by the supply-box
         # mapping; IRAS's revenue figure includes non-GST revenue). The
         # out-of-scope EXCLUSION was the document-basis rule — it rides
-        # the disclosed reconciliation key (100.00 vs the GL 150.00,
-        # variance 50.00).
+        # the disclosed reconciliation key (100.00 vs the GL 150.00).
+        # P227 (V3): the OOS figure is the KNOWN reconciling item — the
+        # variance reads the UNEXPLAINED divergence only (150 − 100 −
+        # 50 = 0), the same basis the Python compute carries (the
+        # p226 gate's own pin for this shape: variance 0.00). The
+        # pre-P227 twin pinned 50.0000 — the ordering bug's stale
+        # value (the OOS SELECT INTO ran after the variance read its
+        # := 0 initializer).
         assert row.box13_total_revenue == Decimal("150.0000"), (
             "the P&L basis carries BOTH sales — the out-of-scope sale is "
             "revenue in the books (posted to 4000)"
@@ -241,7 +247,92 @@ class TestTwinAlignmentP148:
             "the document-sum keeps the supply-box gating — the "
             "out-of-scope line stays out of the document basis"
         )
-        assert row.box13_gl_variance == Decimal("50.0000")
+        assert row.box13_gl_variance == Decimal("0.0000"), (
+            "the OOS sale is the KNOWN reconciling item — the variance "
+            "is the UNEXPLAINED divergence only (the Python compute's "
+            "own basis, one truth)"
+        )
+
+    def test_a_pure_os_period_carries_zero_variance(
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: object,
+        test_user: AppUser,
+    ) -> None:
+        """P227 (V3): the pure-OS period — the twin's own LSG10-L03
+        false-positive shape. Pre-P227 the twin stored variance
+        50.0000 for a period whose every dollar is out-of-scope
+        revenue (the dead OOS subtraction); the Python compute
+        already answers 0.00 (the p226 gate). One truth."""
+        org = test_organisation
+        contact = create_test_contact(org)
+        account = test_accounts["4000"]
+        _sale(org, contact, _os_code(org), account,
+              Decimal("50.00"), Decimal("0.00"), user_id=test_user.id)
+
+        row = _twin(org)
+        assert row.box13_total_revenue == Decimal("50.0000")
+        assert row.box13_document_basis == Decimal("0.0000")
+        assert row.box13_gl_variance == Decimal("0.0000"), (
+            "a pure out-of-scope period is EXPLAINED divergence — the "
+            "twin must never force the REVIEWED detour the Python "
+            "side already retired"
+        )
+
+    def test_a_miscoded_input_line_on_a_sales_document_is_oos_on_both_sides(
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: object,
+        test_user: AppUser,
+    ) -> None:
+        """P227 (V4): the is_output alignment — a SALES line coded
+        with an input-side code (no supply box, is_output FALSE) is a
+        reconciling item on BOTH sides. Python's arm is the
+        document-side shape (side == SALES + supply_box IS NULL, no
+        is_output filter); the twin's `tc.is_output = TRUE` filter
+        diverged — the mis-coded line counted as OOS in Python but
+        not in the twin."""
+        from apps.gst.services.calculation_service import (
+            GSTCalculationService,
+        )
+
+        org = test_organisation
+        contact = create_test_contact(org)
+        account = test_accounts["4000"]
+        # an input-side code with NO supply box (the TX family's
+        # shape — is_input TRUE, is_output FALSE, f5_supply_box NULL)
+        miscoded = TaxCode.objects.create(
+            org=org, code=f"MC{_hex()}", name="MC", description="miscoded",
+            rate=Decimal("0.0900"), is_gst_charged=True, is_input=True,
+            is_output=False, is_claimable=True, is_active=True,
+            effective_from=date(2024, 1, 1), f5_supply_box=None,
+        )
+        _sale(org, contact, miscoded, account,
+              Decimal("80.00"), Decimal("7.20"), user_id=test_user.id)
+
+        row = _twin(org)
+        assert row.box13_total_revenue == Decimal("80.0000"), (
+            "the mis-coded line is revenue in the books"
+        )
+        assert row.box13_document_basis == Decimal("0.0000"), (
+            "no supply box — the document-sum basis never carries it"
+        )
+        assert row.box13_gl_variance == Decimal("0.0000"), (
+            "the mis-coded sales line is the KNOWN reconciling item "
+            "(OOS) on the twin side — the same classification the "
+            "Python compute carries"
+        )
+        # and the Python compute agrees (one truth, both sides)
+        boxes = GSTCalculationService.get_f5_box_amounts(
+            org.id, "2024-01-01", "2024-01-31"
+        )
+        assert Decimal(boxes["box13_out_of_scope"]) == Decimal("80.00"), (
+            "the Python side's OOS figure carries the mis-coded line "
+            "(the document-side definition)"
+        )
+        assert Decimal(boxes["box13_gl_variance"]) == Decimal("0.00")
 
     def test_box9_stays_manual(
         self,
@@ -399,5 +490,8 @@ class TestTwinSourceGatesP148:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.69" in sql, "the header rung"
-        assert "v1.2.67 (2026-12-15)" in sql, "the changelog row"
+# P226 in-step: v1.2.68 -> v1.2.69 (the P224-doctrine-completion rung).
+# P227 in-step: v1.2.69 -> v1.2.70 (the fresh-eyes-audit rung — the OOS
+# ordering fix + the is_output alignment THIS suite pins).
+        assert "Version:    1.2.70" in sql, "the header rung"
+        assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"
