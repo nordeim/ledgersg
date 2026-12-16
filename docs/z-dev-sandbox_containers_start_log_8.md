@@ -189,3 +189,50 @@ Run 1 exposed two defects, both fixed in-step:
 2. A runner bug that would have killed every future run: the upstream tee-logging capture rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]} dies under set -u — the first assignment is itself a command and resets PIPESTATUS, so [1] is unbound. The script died after the backend leg; web/e2e never ran. Fixed at all three suite sites (one-expansion array snapshot). This one matters beyond this refresh — worth knowing it was latent in the runner since that upstream edit.
 Post-load probes: census 42/141 both DBs, P235 tombstone trigger arms present, chk_event_log_action words intact, parity + vocab gates 17/17 in-mirror.
 Uncommitted: 5 docker docs + docker/run_z_sandbox_tests.sh (PIPESTATUS fix) + scripts/verify-screenshots-session475.py (lint fix). Standing note: builds refill ~3GB/cycle — run the system prune whenever free space drops under ~12G.
+
+---
+
+Same drill as last time — verifying live against the current P235 stack:
+−4 commands
+$ echo ---WEB-ROOT---; curl -sI -m 20 https://ledgersg.jesspete.shop/ | head -3; curl -sI -m 20 https://ledgersg.jesspete.shop/ | grep -i '^content-security-policy' | grep -o 'connect-src[^;]*'; echo ---API-HEALTH---; curl -s -m 20 https://ledgersg-api.jesspete.shop/api/…
+(7 earlier lines)
+---CONTAINERS---
+z_sandbox_web Up 22 minutes (healthy)
+z_sandbox_api Up 22 minutes (healthy)
+z_sandbox_db Up About an hour (healthy)
+z_sandbox_redis Up About an hour (healthy)
+Ledger Demo Pte Ltd|Owner
+$ agent-browser --session sanityp235 open "https://ledgersg.jesspete.shop/login/?redirect=%2Fdashboard%2F" 2>&1 | grep -v "Chrome 159" | head -2; agent-browser --session sanityp235 wait 3000 >/dev/null 2>&1; agent-browser --session sanityp235 snapshot -i 2>&1 | grep -E '…
+[agent-browser] launched browser
+✓ LedgerSG — IRAS F5-Ready Accounting for Singapore SMBs
+- heading "LEDGERSG" [level=1, ref=e2]
+- textbox "Email" [required, ref=e7]
+- textbox "Password" [required, ref=e8]
+- button "Sign In" [ref=e3]
+$ agent-browser --session sanityp235 fill @e7 "demo@ledgersg.sg" >/dev/null 2>&1; agent-browser --session sanityp235 fill @e8 "demo1234pass" >/dev/null 2>&1; agent-browser --session sanityp235 click @e3 >/dev/null 2>&1; agent-browser --session sanityp235 wait 4000 >/dev/…
+(8 earlier lines)
+- heading "GST Threshold" [level=3, ref=e25]
+---RELOAD---
+https://ledgersg.jesspete.shop/dashboard/
+- heading "Command Center" [level=1, ref=e47]
+---ERRORS---
+✓ Browser closed
+$ agent-browser --session sanityapi235 open "https://ledgersg-api.jesspete.shop/api/v1/health/" 2>&1 | grep -v "Chrome 159" | head -2; agent-browser --session sanityapi235 wait 2500 >/dev/null 2>&1; agent-browser --session sanityapi235 snapshot 2>&1 | grep "StaticText" |…
+[agent-browser] launched browser
+✓ 
+- StaticText "{\"status\": \"healthy\", \"database\": \"connected\", \"version\": \"1.0.0\", \"build_sha\": \"a19e9a7ef3bfaf156a1709349b049f657627f70f\"}"
+    - StaticText "Pretty-print"
+✓ Browser closed
+me: Demo User | verified: True
+Confirmed live — yes, still demo@ledgersg.sg / demo1234pass
+Verified just now against the current P235 stack (fresh volumes at schema v1.2.76): the membership row reads Ledger Demo Pte Ltd | Owner, and /auth/me/ returns "Demo User", email_verified: true.
+Sanity checks performed (this session, via agent-browser + curl)
+Check	Result
+https://ledgersg.jesspete.shop/ (web :3000 via tunnel)	HTTP 307 → login; CSP connect-src 'self' https://ledgersg-api.jesspete.shop correct
+Your exact URL …/login/?redirect=%2Fdashboard%2F	Renders sign-in form (Email / Password / Sign In)
+Login with demo@ledgersg.sg / demo1234pass	✅ Lands on /dashboard/ — Command Center with real data (GST Payable, F5 Breakdown, Outstanding Receivables, Cash on Hand, Revenue MTD/YTD, GST Threshold)
+Full page reload after login	✅ Stays on /dashboard/ (split-host session persists)
+Browser page errors	None
+https://ledgersg-api.jesspete.shop/api/v1/health/ (API :8000 via tunnel)	✅ In-browser: {"status":"healthy","database":"connected","version":"1.0.0","build_sha":"a19e9a7e…"} — the P235 build
+Containers	All four z_sandbox_* healthy (db/redis ~1h, api/web ~22m, external config intact)
+Same standing caveat as before: this credential is in the repo docs and the demo org is internet-reachable via the tunnel — fine for demo/testing, but rotate it and/or gate with Cloudflare Access before real data.
