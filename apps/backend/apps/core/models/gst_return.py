@@ -261,6 +261,46 @@ class GSTReturn(TenantModel):
     # CRITICAL FIX: SQL has iras_confirmation, not filing_reference
     iras_confirmation = models.CharField(max_length=50, blank=True, db_column="iras_confirmation")
     notes = models.TextField(blank=True, db_column="notes")
+    # P231 (v1.2.73): the F7 supersession lineage — the amendment-
+    # request lifecycle's own triple (the LSG9-M03 redesign; the
+    # design record: docs/ADR-P231-F7-supersession.md).
+    # source_return: the FILED record this F7 corrects (an F5, F7 or
+    # F8 — the period's latest filed record, myTax's own lineage
+    # truth; NULL = a pre-rung row, the honest legacy state). The
+    # successor-owned link keeps the statutory source row immutable
+    # post-filing (the write-once doctrine).
+    # requested_at: the request clock's anchor — the IRAS 14-day
+    # expiry runs from the REQUEST, never the row's created_at.
+    # revision_no: the period's F7 sequence (1-based, stamped under
+    # the source row lock — the successive-supersession identity:
+    # F5→F7→F7 produces revisions 1 and 2 as DISTINCT linked records).
+    source_return = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        db_column="source_return_id",
+        related_name="successor_requests",
+    )
+    requested_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="requested_at",
+        help_text=(
+            "the F7 amendment request's own clock anchor (the IRAS "
+            "14-day filing window runs from the request — "
+            "docs/ADR-P231-F7-supersession.md)"
+        ),
+    )
+    revision_no = models.IntegerField(
+        null=True,
+        blank=True,
+        db_column="revision_no",
+        help_text=(
+            "the period's F7 amendment sequence (1-based — the "
+            "successive-supersession identity)"
+        ),
+    )
 
     class Meta:
         managed = False

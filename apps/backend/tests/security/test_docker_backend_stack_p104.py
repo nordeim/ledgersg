@@ -11,8 +11,10 @@ interact with or without going through the frontend web service":
   db + redis), the dev dependency group installed in the throw-away
   layer (the lean production image stays dev-dep-free), and the two
   DB overrides that make it SAFE and CORRECT:
-  ``DB_NAME=test_ledgersg_dev`` (the P62 doctrine — the anchor's
-  ledgersg_dev must NEVER be the pytest target) and
+  ``DB_NAME="${POSTGRES_TEST_DB:-test_ledgersg_dev}"`` (the P62
+  doctrine — the anchor's ledgersg_dev must NEVER be the pytest
+  target; the P230 re-aim parameterised the literal — a renamed test
+  DB now provisions db-side AND rides the suite) and
   ``DB_USER=ledgersg`` (the suite's own superuser posture — the app
   role force-RLSes every write);
 - the orchestrator's ``shell`` subcommand — the interactive bash path

@@ -296,8 +296,12 @@ class TestTheViewThreadingP174:
         (before the fix the view dropped the sid and the gate refused
         every MFA caller — the only pinned arm was the refusal)."""
         fx = payment_world
-        client, sid = _client_with_sid(fx["user"])
+        # P231 (C3 — the flake closure): the arm-first order — the TOTP
+        # arm STAMPS the P229 cutoff, so the client token is minted
+        # AFTER it (the p173 sibling's own coin flip; the P230
+        # _enroll_passkey doctrine applied to the TOTP family).
         secret = _enabled_device(fx["user"])
+        client, sid = _client_with_sid(fx["user"])
         mfa_service.step_up(fx["user"], _fresh_step_code(secret), sid=sid, scope="payments")
         response = client.post(
             f"/api/v1/{fx['org'].id}/banking/payments/receive/",

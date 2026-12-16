@@ -1,3 +1,90 @@
+## Session 467 / P231 — the F7-supersession wave (2026-12-16)
+
+**The task:** the owner's continuation session (session 466's prompt)
+— the workspace refreshed (the remote's `56a8458f` = the session-466
+log on top of the P230 push `ba414cec`; the code tree unchanged
+since P230), the environment verified (the processes survived the
+recycle: PG 17, Redis, the :8000/:8001/:3000 trio), the baseline
+matrix BEFORE any change: pytest 4016/4017 — the single failure the
+p173 view-threads-sid row, the SAME second-boundary coin-flip class
+P230 root-caused for the `_enroll_passkey` family, LIVE root-caused
+this session (the `_enabled_device` TOTP-arm helper the P230 sweep
+never covered; 6/6 pass isolated) · vitest 1314/1314 · tsc 0 ·
+eslint 0 · e2e:full 86/86 with the mobile-nav family inside (the
+TWENTY-FIRST consecutive proof, NO TailwindCSS v4 bug) · rls_smoke
+17/17 · census 42/141 · schema v1.2.72.
+
+**The verdict (two read-only Explore legs + the operator's source
+verification + the three independent reports re-validated):** the
+register's head statutory item is real at source — the F7
+amendment-request lifecycle had NO successive supersession (the
+table-level UNIQUE blocked every second F7; the idempotence returned
+the terminal FILED UUID), NO source lineage (a notes string; the
+proposal sourced the OLDEST F5), NO filing-time expiry, and NO
+supersession stamping (Z1/LSG9-M03); the refresh rotation's
+row-read→mint TOCTOU (Z2); the tenant middleware's cutoff-free
+decode (Z3); the flake family extends to the TOTP-arm harnesses
+(Z4 — the baseline's own live find); the label-truth set (Z5-Z9 —
+the poster's "sprint P229" prov line under P230 figures with the
+p213 gate capturing the sprint number WITHOUT asserting it, the
+sandbox SKILL intro's 3998, DEPLOYMENT's 35/117 pair, two era
+labels, two gate-hygiene rows). The F8 route + the payment
+one-shot + the UEN + the governance defaults re-validated as
+REGISTERED (each its own rung+ADR wave).
+
+**The fix (TDD RED-first, +19 backend tests → 4036, schema rung
+v1.2.73):** the gates `tests/gst/test_f7_supersession_p231.py` (15
+rows) + `tests/security/test_seam_hardening_p231.py` (4 rows)
+measured 16 RED + 3 controls on the P230 tree; then — the rung
+(`scripts/apply_p231_rung.py`, applied + verified on BOTH live DBs:
+the lineage triple source_return_id/requested_at/revision_no + the
+unique-constraint SPLIT — uq_gst_return_f5_f8_period [the old F5/F8
+semantics exactly] + uq_gst_return_f7_active [one ACTIVE F7 per
+period, unlimited historical]; the census HOLDS 42/141; the design
+record docs/ADR-P231-F7-supersession.md); the service seam
+(request_f7's successor mint + the stale-source refusal +
+active-only idempotence; file_return's expiry gate [day 14 files,
+day 15 refuses] + the supersession stamping in the same transaction;
+extend_f7_deadline + its route; the any-type proposal source; the
+serializer's read-only lineage triple); the seam hardening (the
+refresh mint-time re-read via _mint_time_cutoff + the extracted
+_pre_cutoff predicate; the tenant-middleware cutoff pin — a
+pre-cutoff token is anonymous in-process); the flake closure (the
+five at-risk sites: p173 ×2, p174 ×1, p179 ×1 arm-first reorders +
+the p139 register-journey helper re-mint; six consecutive stress
+runs clean); the label truth (the poster prov + the p213 sprint-pin
+assertion, the SKILL intro, DEPLOYMENT 42/141 + the §13 ladder row,
+the orchestrator/runner labels, the p104/p110 hygiene) + the corpus
+bump (the manifest + every living surface via
+scripts/bump_status_corpus_p231.py; CHANGELOG 3.99.64; the API guide
+3.99.36) + the version-gate sweep
+(scripts/reaim_version_gates_p231.py — 41 literals across 36 files).
+
+**The fallout run (10 → 0):** the p201 fixture's frozen 2026-02-28
+due date (now an expired request — re-aimed); six doc-truth surfaces
+the plain sweeps missed (the Database rows' bare v1.2.72, the
+backend README line, the §13 ladder, the poster's meta + comma
+forms); the two lint rows (ten ruff findings in the gate modules);
+the p207 sweep-note window (16000 → 20000). One mypy redundant cast
+closed in-step.
+
+**The final matrix:** pytest 4036/4036 · vitest 1314/1314 · tsc 0 ·
+eslint 0 · ruff 0 · e2e:full 86/86 on the remediated tree ·
+mobile-nav 17/17 live (the TWENTY-SECOND consecutive proof, NO
+TailwindCSS v4 bug) · rls_smoke 17/17 · census HOLDS 42/141 ·
+schema v1.2.73 · the corpus pins green · the env parity holds (zero
+new env vars) · the screenshots 2774-2783 (the mobile-nav pair's
+right-band dimming 16.2 → 6.9 — the proven signature) · badge
+5417 → 5436.
+
+**The register after:** the F8 public route (the P232 candidate) +
+the payment reconciliation + the UEN claim-verification + the
+filing-governance defaults + the branch-protection owner action +
+the UX/scope notes + the revoke_session rider + the mypy pin + the
+daemon-equipped Docker run + Y17 + Y18 + the two straddle residuals
+stay REGISTERED. The dev/demo posture family stays IGNORED per the
+owner's standing instruction.
+
 ## Session 465 / P230 — the seam-completion wave (2026-12-16)
 
 **The task:** the owner's continuation session (session 464's prompt)

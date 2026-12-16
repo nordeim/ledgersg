@@ -162,8 +162,13 @@ class TestTheViewThreadingP173:
         token's lineage records the payment (before the fix the view
         dropped the sid and the gate refused every MFA caller)."""
         gst_return = _filed_return(test_organisation)
-        client, sid = _client_with_sid(test_user)
+        # P231 (C3 — the flake closure): the TOTP arm STAMPS the P229
+        # cutoff — the client token must be minted AFTER it (the
+        # second-boundary coin flip the session-467 baseline run landed
+        # on; the P230 _enroll_passkey doctrine applied to the TOTP
+        # family — the arm first, then the lineage).
         secret = _enabled_device(test_user)
+        client, sid = _client_with_sid(test_user)
         mfa_service.step_up(
             test_user, _fresh_step_code(secret), sid=sid, scope="gst_payment"
         )
@@ -189,8 +194,10 @@ class TestTheViewThreadingP173:
         the token does not carry is a typed 403 (the refusal body IS
         the disclosure — the web prompt's own contract)."""
         gst_return = _filed_return(test_organisation)
-        client, _sid = _client_with_sid(test_user)
+        # P231 (C3 — the flake closure): the arm-first order (the
+        # token minted post-arm — the sibling row's own comment).
         secret = _enabled_device(test_user)
+        client, _sid = _client_with_sid(test_user)
         mfa_service.step_up(
             test_user, _fresh_step_code(secret), sid="p173-foreign-lineage"
         )

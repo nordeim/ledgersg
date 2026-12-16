@@ -18,7 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (3998/0F/0S), web vitest (1314/1314), the Playwright e2e
+backend pytest (4036/0F/0S — the P231 count; the corpus re-aims with
+every wave), web vitest (1314/1314), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -2280,3 +2281,10 @@ own lessons:
    applies the rung to BOTH live DBs (the apply_p228 precedent) and
    asserts the column + the grant shape on each; the census HOLDS at
    42/141 (a column and REVOKEs move neither count).
+
+### P231 session notes (2026-12-16 — the F7-supersession wave)
+
+- The schema rung **v1.2.73** (the F7 amendment-request lifecycle) applied to BOTH live DBs via `python3 scripts/apply_p231_rung.py` (the apply_p229 precedent — idempotent ADD COLUMN/DROP CONSTRAINT/CREATE UNIQUE INDEX/ guarded FK; the verify pass prints `3 columns, 2 partial uniques, 0 old constraint` on each DB).
+- The version-gate sweep: `python3 scripts/reaim_version_gates_p231.py` re-aimed 41 assertion literals across 36 test files (the header/changelog pins 1.2.72 → 1.2.73) — run it BEFORE the gate modules, never after (the gates then assert the new header).
+- The flake-closure doctrine extended: the TOTP-arm family (`_enabled_device`) rides the same second-boundary coin flip the P230 `_enroll_passkey` fix closed — the fix is the ARM-FIRST REORDER (the client token minted after the arm), not a helper signature change. The at-risk classification: only the sites where a client token minted BEFORE the arm is ridden AFTER it through an authenticated surface (p173 ×2, p174 ×1, p179 ×1, p139 ×1 — the register journey needed the helper re-mint because the register ceremony itself rides the client).
+- The fallout run's expected corpus failures: the p84/p213/p216 family fails until the corpus bump lands (the counts 4036/5436 + the poster P231 re-aim) — bump FIRST, then the final matrix.

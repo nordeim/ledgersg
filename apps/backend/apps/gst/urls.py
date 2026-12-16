@@ -13,6 +13,7 @@ from .views import (
     GSTReturnDeadlinesView,
     GSTReturnDeclareFinalView,
     GSTReturnDetailView,
+    GSTReturnExtendF7DeadlineView,
     GSTReturnF7ProposalView,
     GSTReturnFileView,
     GSTReturnIncidentalExemptView,
@@ -69,6 +70,14 @@ urlpatterns = [
         "returns/<uuid:return_id>/f7-proposal/",
         GSTReturnF7ProposalView.as_view(),
         name="gst-return-f7-proposal",
+    ),
+    # P231/LSG9-M03: the IRAS officer's deadline extension — the
+    # auditor exception to the F7 request's 14-day window (recorded
+    # BEFORE filing, on an ACTIVE F7, with the evidence trail)
+    path(
+        "returns/<uuid:return_id>/extend-f7-deadline/",
+        GSTReturnExtendF7DeadlineView.as_view(),
+        name="gst-return-extend-f7-deadline",
     ),
     # P156/M-09 (audit 1): the partial-exemption completion pair — the
     # reg 29(3) incidental-exempt declaration (the DENOMINATOR

@@ -271,8 +271,8 @@ class TestSchemaFreshBootOrderingP110:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.72" in text, "the header must carry v1.2.35"
-        assert "v1.2.72 (2026-12-16)" in text, (
+        assert "Version:    1.2.73" in text, "the header must carry v1.2.73"
+        assert "v1.2.73 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )
         assert "v1.2.70 (2026-12-16)" in text, (
@@ -467,7 +467,7 @@ class TestOrchestratorAgentErgonomicsP110:
             "stack_test must call ensure_docker_env before reading .docker.env"
         )
 
-    def test_the_version_banner_moved_to_2_6_0(self) -> None:
+    def test_the_version_banner_reads_2_15_0(self) -> None:
         # P119 in-step: 2.6.0 -> 2.7.0 (the cloud-ergonomics batch);
         # P128 in-step: 2.7.0 -> 2.8.0 (the colour-code repair — all six
         # log colours carried only the ESC escape text, no styling

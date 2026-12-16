@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.72                                                      ║
+-- ║   Version:    1.2.73                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -867,6 +867,13 @@ CREATE TABLE gst.return (
     filed_at            TIMESTAMPTZ,
     filed_by            UUID REFERENCES core.app_user(id),
     iras_confirmation   VARCHAR(50),                       -- IRAS acknowledgement number
+    -- P231 (v1.2.73): the F7 supersession lineage — the amendment-
+    -- request lifecycle's own triple (LSG9-M03; ADR-P231). The
+    -- successor-owned link keeps the statutory source row immutable
+    -- post-filing; NULL = a pre-rung row (the honest legacy state).
+    source_return_id    UUID REFERENCES gst."return"(id),  -- the FILED record this F7 corrects (F5/F7/F8 — the period's latest filing)
+    requested_at        TIMESTAMPTZ,                       -- the F7 request's own clock anchor (the 14-day window runs from the request)
+    revision_no         INTEGER,                           -- the period's F7 amendment sequence (1-based, stamped under the source row lock)
     -- P149 (v1.2.38): the payment rung (audit 1's M-10 / audit report
     -- _3's F-13, the registered completion) — the settlement evidence
     -- on the FILED statutory record; one-shot (NULL = unpaid), the
@@ -910,9 +917,31 @@ CREATE TABLE gst.return (
     -- para 7.2 — "rounded off to the nearest whole number")
     CONSTRAINT chk_apportionment_rate CHECK (
         apportionment_rate IS NULL OR (apportionment_rate >= 0 AND apportionment_rate <= 100)
-    ),
-    UNIQUE(org_id, return_type, period_start, period_end)
+    )
 );
+
+-- P231 (v1.2.73): the unique-constraint SPLIT (LSG9-M03 — the F7
+-- supersession redesign). The pre-P231 table-level UNIQUE(org_id,
+-- return_type, period_start, period_end) blocked successive F7s
+-- outright: the historical FILED F7 and the next correction's ACTIVE
+-- draft could never coexist, and the service's idempotence returned
+-- the TERMINAL row on a second request (the audit's live
+-- reproduction). The split preserves the old semantics for F5/F8
+-- byte-for-byte and frees the F7 to one-ACTIVE-per-period:
+--   (a) uq_gst_return_f5_f8_period — one F5 (or F8) per period per
+--       type, ANY status (the pre-P231 behaviour exactly);
+--   (b) uq_gst_return_f7_active — ONE ACTIVE (DRAFT/COMPUTED/
+--       REVIEWED) F7 per period, unlimited historical (FILED/
+--       AMENDED) F7s: the successive-supersession contract
+--       (F5→F7→F7 produces distinct linked records).
+-- The P201 overlap trigger needs no change (non-F5 rows pass
+-- through by design — F7s share the amended source's window).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_gst_return_f5_f8_period
+    ON gst."return" (org_id, return_type, period_start, period_end)
+    WHERE return_type IN ('F5', 'F8');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_gst_return_f7_active
+    ON gst."return" (org_id, period_start, period_end)
+    WHERE return_type = 'F7' AND status IN ('DRAFT', 'COMPUTED', 'REVIEWED');
 
 COMMENT ON TABLE gst.return
     IS 'GST F5/F7/F8 return data per IRAS specification. All 21 boxes of the current F5 form mapped as typed columns (boxes 16-21 added v1.2.8/P99).';
@@ -8733,9 +8762,101 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_type FROM ledgersg_app;
 REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P231. The F7 supersession rung (v1.2.73 — the register's first statutory
+-- redesign; LSG9-M03, validated at source session 467; ADDITIVE columns +
+-- ONE constraint swap; the census HOLDS at 42/141: no new tables, no new
+-- policies — columns and indexes move neither count; the design record:
+-- docs/ADR-P231-F7-supersession.md).
+-- (a) The lineage triple on gst."return": source_return_id (the FILED
+--     record this F7 corrects — an F5, F7 or F8, the period's latest
+--     filing, myTax's own lineage truth; the successor-owned link keeps
+--     the statutory source row immutable post-filing), requested_at
+--     (the request clock's anchor — the IRAS 14-day expiry runs from
+--     the REQUEST, never the row's created_at), revision_no (the
+--     period's F7 amendment sequence, 1-based, stamped under the
+--     source row lock — the successive-supersession identity).
+-- (b) The unique-constraint SPLIT: the table-level UNIQUE(org_id,
+--     return_type, period_start, period_end) — the auto-named
+--     return_org_id_return_type_period_start_period_end_key — is
+--     DROPPED and replaced by the two partial uniques (the fresh-load
+--     shape at the CREATE TABLE): uq_gst_return_f5_f8_period (the
+--     old semantics for F5/F8 byte-for-byte) + uq_gst_return_f7_active
+--     (ONE ACTIVE F7 per period, unlimited historical — F5→F7→F7
+--     produces distinct linked records). No existing data can violate
+--     either partial (both are strictly more permissive than the
+--     dropped constraint).
+-- (c) The FK on source_return_id is added idempotently (the DO-block
+--     guard) — a self-reference; ON DELETE SET NULL mirrors the
+--     model's own on_delete (a source row's deletion never cascades
+--     into the correction's lineage record).
+-- Idempotence: ADD COLUMN IF NOT EXISTS, DROP CONSTRAINT IF EXISTS,
+-- CREATE UNIQUE INDEX IF NOT EXISTS, and the guarded ADD CONSTRAINT
+-- are all natively idempotent; the rung re-applies to BOTH live
+-- databases via scripts/apply_p231_rung.py (the apply_p229
+-- precedent).
+-- The gates: tests/gst/test_f7_supersession_p231.py (the statutory
+-- family) + tests/security/test_seam_hardening_p231.py (the
+-- hardening family).
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS source_return_id UUID;
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS requested_at TIMESTAMPTZ;
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS revision_no INTEGER;
+
+ALTER TABLE gst."return"
+    DROP CONSTRAINT IF EXISTS return_org_id_return_type_period_start_period_end_key;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_gst_return_f5_f8_period
+    ON gst."return" (org_id, return_type, period_start, period_end)
+    WHERE return_type IN ('F5', 'F8');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_gst_return_f7_active
+    ON gst."return" (org_id, period_start, period_end)
+    WHERE return_type = 'F7' AND status IN ('DRAFT', 'COMPUTED', 'REVIEWED');
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_gst_return_source_return'
+          AND conrelid = 'gst."return"'::regclass
+    ) THEN
+        ALTER TABLE gst."return"
+            ADD CONSTRAINT fk_gst_return_source_return
+            FOREIGN KEY (source_return_id)
+            REFERENCES gst."return"(id)
+            ON DELETE SET NULL;
+    END IF;
+END $$;
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.73 (2026-12-16) — the P231 F7-supersession rung (the register's
+-- first statutory redesign; LSG9-M03, validated at source session 467):
+-- the amendment-request lifecycle's own lineage + the unique-constraint
+-- split. THREE ADDITIVE COLUMNS + ONE CONSTRAINT SWAP (the census HOLDS
+-- at 42/141).
+--   (a) gst."return".source_return_id / requested_at / revision_no —
+--       the F7's lineage triple: the corrected record (an F5/F7/F8),
+--       the request clock's anchor (the IRAS 14-day expiry runs from
+--       the request), the period's amendment sequence (F5→F7→F7
+--       produces distinct linked records).
+--   (b) The table-level UNIQUE(org, return_type, period) is replaced
+--       by uq_gst_return_f5_f8_period (the old F5/F8 semantics
+--       exactly) + uq_gst_return_f7_active (one ACTIVE F7 per period,
+--       unlimited historical — the successive-supersession contract).
+-- Consumer-visible: request_f7 mints a SUCCESSOR after a terminal F7
+-- (never reuses the FILED UUID); filing an F7 marks its source
+-- AMENDED (the amend_return shape, same transaction); file_return
+-- refuses an expired request (typed f7_request_expired — day 14
+-- files, day 15 refuses) with the IRAS-officer extension seam
+-- (extend-f7-deadline); the detail serializer exposes the lineage
+-- triple (read-only). The design record: ADR-P231-F7-supersession.
 
 -- v1.2.72 (2026-12-16) — the P229 register-retirement rung (the session
 -- 463 findings, validated at source + on the live DBs): the
@@ -10398,5 +10519,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.72 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.73 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

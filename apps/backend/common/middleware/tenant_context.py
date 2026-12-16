@@ -295,7 +295,31 @@ class TenantContextMiddleware:
                 # experiment broke the UUID pk lookup: reverted,
                 # verified against the RLS suite.
                 user_id: uuid.UUID = access_token["user_id"]
-                return AppUser.objects.get(id=user_id)
+                user = AppUser.objects.get(id=user_id)
+                # P231 (C2 — the audit's Z3): the cutoff pin. The same
+                # floored STRICT-< semantics the project auth class
+                # (CORSJWTAuthentication, P229/P230) enforces on every
+                # DRF view — the row is ALREADY loaded, the check is a
+                # free attribute read. A pre-cutoff token authenticates
+                # as NOBODY here (fail-closed ANONYMOUS: no request.user,
+                # no RLS GUC — the DRF layer owns the typed 401s; the
+                # middleware is a context seam, not an authn surface).
+                # The iat coercion is guarded fail-closed inside the
+                # predicate (the P230 d1 class: a garbage claim is
+                # never a working session).
+                from apps.core.services.auth_service import _pre_cutoff
+
+                if user.access_revoked_before is not None and _pre_cutoff(
+                    access_token.get("iat"), user.access_revoked_before
+                ):
+                    logger.debug(
+                        "tenant_context: pre-cutoff token (user=%s) — "
+                        "the security event killed this session; "
+                        "treating as anonymous",
+                        user_id,
+                    )
+                    return None
+                return user
             except Exception as exc:  # noqa: BLE001 — any token/user rejection here is the anonymous 401 path (the view's own gate); the debug line makes the reason visible
                 # Invalid token - let the view handle it (the 401 path);
                 # the debug line makes the rejection reason visible.

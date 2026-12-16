@@ -73,6 +73,45 @@ EMAIL_VERIFICATION_REQUIRED_MESSAGE = (
 REMINT_GUARD_MINUTES = 15
 
 
+def _pre_cutoff(iat_claim: Any, cutoff: datetime) -> bool:
+    """P231/C1 — the pure cutoff predicate (the P229/P230 gate's own
+    logic, extracted once for both consult sites): a token whose iat
+    names a second STRICTLY BEFORE the cutoff's whole second is
+    pre-cutoff (the floored STRICT-< semantics; a same-second mint
+    survives — the JWT iat claim carries whole seconds). A missing or
+    non-coercible iat is refused outright (fail-closed — SimpleJWT
+    always sets it; a garbage claim is never a working session).
+    """
+    if iat_claim is None:
+        return True
+    try:
+        minted_at = datetime.fromtimestamp(int(iat_claim), tz=UTC)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return True
+    return minted_at < cutoff.replace(microsecond=0)
+
+
+def _mint_time_cutoff(user_pk: Any) -> datetime | None:
+    """P231/C1 — the mint-time re-read: the caller's CURRENT cutoff,
+    fetched as a single indexed PK read immediately before a successor
+    mint. The rotation's first gate reads the row ONCE at the top (the
+    whole gate block runs on that snapshot); a six-event stamp
+    committing between that read and the successor mint would pass the
+    gate and resurrect a full lineage. This fetch is the second
+    consult — the window shrinks from the gate-block span to the mint
+    span (the full linearisation — a select_for_update on the app_user
+    row + the stamp-order analysis — is REGISTERED, not taken: the
+    deadlock surface vs the stamp's sweep is a heavier change than the
+    residual it closes).
+    """
+    row = (
+        AppUser.objects.filter(pk=user_pk)
+        .values_list("access_revoked_before", flat=True)
+        .first()
+    )
+    return row
+
+
 def register_user(
     email: str, password: str, full_name: str, phone: str = ""
 ) -> AppUser | None:
@@ -582,36 +621,58 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         # first (the P194 shape — the sweep should already hold it;
         # the straggler dies here).
         cutoff = user_row.access_revoked_before
-        if cutoff is not None:
-            iat = refresh.get("iat")
-            refused = iat is None
-            if not refused:
-                try:
-                    minted_at = datetime.fromtimestamp(int(iat), tz=UTC)
-                except (TypeError, ValueError, OverflowError, OSError):
-                    refused = True
-                else:
-                    refused = minted_at < cutoff.replace(microsecond=0)
-            if refused:
-                try:
-                    refresh.blacklist()
-                except (AttributeError, TokenError):
-                    # the revocation store being unavailable (or the
-                    # token already listed) never un-refuses the
-                    # rotation — the P134 fail-closed precedent
-                    logger.warning(
-                        "cutoff refresh refusal could not blacklist "
-                        "(revocation store state) — rotation refused"
-                    )
+        if cutoff is not None and _pre_cutoff(refresh.get("iat"), cutoff):
+            try:
+                refresh.blacklist()
+            except (AttributeError, TokenError):
+                # the revocation store being unavailable (or the
+                # token already listed) never un-refuses the
+                # rotation — the P134 fail-closed precedent
                 logger.warning(
-                    "refresh refused (pre-cutoff lineage user=%s) — "
-                    "the security event killed this session",
-                    user_row.pk,
+                    "cutoff refresh refusal could not blacklist "
+                    "(revocation store state) — rotation refused"
                 )
-                raise ValidationError(
-                    "Session revoked by a security event; sign in again.",
-                    code="access_revoked",
-                ) from None
+            logger.warning(
+                "refresh refused (pre-cutoff lineage user=%s) — "
+                "the security event killed this session",
+                user_row.pk,
+            )
+            raise ValidationError(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            ) from None
+
+        # P231/C1 (the audit's Z2 — the row-read→mint window): the
+        # gate above consulted the row fetched ONCE at the top of the
+        # rotation; a six-event stamp committing between that read and
+        # this point would pass the gate and mint a successor whose
+        # own lineage outlives the stamp. The re-read — one indexed PK
+        # fetch, immediately before the mint — consults the CURRENT
+        # cutoff with the SAME floored STRICT-< semantics and the SAME
+        # typed refusal (the best-effort blacklist first, the P194
+        # shape). The straddle residual shrinks to the mint span
+        # itself; the full linearisation is REGISTERED (see
+        # _mint_time_cutoff's own record).
+        mint_cutoff = _mint_time_cutoff(refresh["user_id"])
+        if mint_cutoff is not None and _pre_cutoff(
+            refresh.get("iat"), mint_cutoff
+        ):
+            try:
+                refresh.blacklist()
+            except (AttributeError, TokenError):
+                logger.warning(
+                    "mint-time cutoff re-read could not blacklist "
+                    "(revocation store state) — rotation refused"
+                )
+            logger.warning(
+                "refresh refused (mint-time re-read: pre-cutoff "
+                "lineage user=%s) — a security event landed mid-rotation",
+                user_row.pk,
+            )
+            raise ValidationError(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            ) from None
 
     try:
         # Preserve the org context claims across rotation

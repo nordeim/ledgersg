@@ -20,6 +20,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import models, transaction
+from django.db.models.functions import Coalesce
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
@@ -1608,6 +1609,33 @@ class GSTReturnService:
                     "filed)."
                 )
 
+            # P231 (b1 — LSG9-M03): the F7 request-expiry gate. IRAS:
+            # "submit your GST F7 within 14 days" of the request — the
+            # request is DELETED if the F7 is not submitted in the
+            # window (an IRAS officer may provide a different deadline
+            # — the auditor exception rides the EXTENSION seam before
+            # filing, never a filing-time parameter: the deadline is a
+            # property of the request, and the person extending it is
+            # not the filer). Filing ON the due date is inside the
+            # window; the day after refuses. F5/F8 statutory due dates
+            # are NOT request expiries (a late F5 files with its late
+            # evidence — the filed_late disclosure family) — the gate
+            # is F7-only by construction.
+            if (
+                gst_return.return_type == "F7"
+                and timezone.localdate() > gst_return.filing_due_date
+            ):
+                raise ValidationError(
+                    f"The F7 request expired on {gst_return.filing_due_date} — "
+                    "IRAS deletes an F7 request not submitted within 14 days "
+                    "of the request. Request a fresh F7 for the period, or "
+                    "record the IRAS officer's extended deadline first "
+                    "(POST /api/v1/{org_id}/gst/returns/{id}/"
+                    "extend-f7-deadline/ — the extension seam's own "
+                    "evidence trail).",
+                    code="f7_request_expired",
+                )
+
             # P154 (audit 1's M-07): the segregation-of-duties gate —
             # the reviewer and the filer must be different people when
             # the org has a second accepted filing-capable member: the
@@ -2011,15 +2039,29 @@ class GSTReturnService:
             # additive and F7-only (outside the snapshot: the sha256
             # pins the computed snapshot, not this trail).
             if gst_return.return_type == "F7":
+                # P231 (e1 — LSG9-M03): the confirm trail's source is
+                # the F7's OWN lineage link first (the true corrected
+                # record — an F8 or an earlier F7 included, never only
+                # an F5); the legacy fallback (a pre-rung row with no
+                # link) is the period's latest filed return of ANY
+                # type. The F5-centred .order_by("created_at").first()
+                # is gone — the myTax lineage is not F5-only, and the
+                # OLDEST F5 was never the honest source anyway.
                 source_row = (
                     GSTReturn.objects.filter(
                         org_id=org_id,
-                        return_type="F5",
+                        id=gst_return.source_return_id,
+                    ).first()
+                    if gst_return.source_return_id
+                    else GSTReturn.objects.filter(
+                        org_id=org_id,
                         period_start=gst_return.period_start,
                         period_end=gst_return.period_end,
                         status__in=("FILED", "AMENDED"),
                     )
-                    .order_by("created_at")
+                    .exclude(id=gst_return.id)
+                    .annotate(_latest_at=Coalesce("filed_at", "created_at"))
+                    .order_by("-_latest_at", "-created_at")
                     .first()
                 )
                 if source_row is not None:
@@ -2059,6 +2101,56 @@ class GSTReturnService:
             gst_return.filing_declaration = declaration
 
             gst_return.save()
+
+            # P231 (c1 — LSG9-M03): the supersession stamp. The F7's
+            # FILED transition marks its SOURCE return AMENDED — the
+            # amend_return shape (the status, the notes line, the
+            # declaration's amendments append), under the source's row
+            # lock, in the SAME transaction: the correction and the
+            # supersession commit together or not at all. The FILED→
+            # AMENDED transition is the immutability trigger's own
+            # sanctioned write (status/notes/declaration only — the
+            # §11e doctrine). A legacy NULL-source F7 (a pre-rung row)
+            # stamps nothing (c2's own tolerance contract).
+            if gst_return.return_type == "F7" and gst_return.source_return_id:
+                superseded = (
+                    GSTReturn.objects.select_for_update()
+                    .filter(
+                        org_id=org_id,
+                        id=gst_return.source_return_id,
+                    )
+                    .first()
+                )
+                if superseded is not None and superseded.status in (
+                    "FILED",
+                    "AMENDED",
+                ):
+                    superseded.status = "AMENDED"
+                    amend_stamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+                    superseded.notes = (
+                        f"{superseded.notes}\n" if superseded.notes else ""
+                    ) + (
+                        f"[{amend_stamp}] Amendment: superseded by the F7 "
+                        f"revision {gst_return.revision_no} ({gst_return.id}) "
+                        "— its revised figures replace this filing."
+                    )
+                    if superseded.filing_declaration is not None:
+                        source_declaration = dict(superseded.filing_declaration)
+                        source_declaration.setdefault("amendments", []).append(
+                            {
+                                "reason": (
+                                    "superseded by the F7 amendment "
+                                    f"{gst_return.id}"
+                                ),
+                                "filer": str(filed_by_id),
+                                "at": timezone.now().isoformat(),
+                                "previous_status": "FILED",
+                                "superseded_by_f7": str(gst_return.id),
+                                "f7_revision": gst_return.revision_no,
+                            }
+                        )
+                        superseded.filing_declaration = source_declaration
+                    superseded.save()
 
             # P196 (the P195-registered edge): an F5's filing moves the
             # F8's world — a live (DRAFT/COMPUTED/REVIEWED) F8 whose
@@ -2207,13 +2299,52 @@ class GSTReturnService:
                     "An amendment reason is required — the F7's evidence trail"
                 )
 
-            # the idempotence: the UNIQUE(org, return_type, period_start,
-            # period_end) — a second request RETURNS the existing DRAFT F7
+            # P231 (d1 — LSG9-M03): the stale-source refusal. The
+            # lineage tracks myTax's LATEST filed record for the
+            # period: the F7 replaces the LATEST filing (an F5, F7 or
+            # F8 — IRAS: "the F7 replaces the previously filed F5, F7
+            # or F8"), so a request naming an older record refuses
+            # instead of silently forking the lineage off a superseded
+            # one. The latest-filed resolution is COALESCE(filed_at,
+            # created_at) (legacy direct-ORM rows carry no filed_at).
+            latest_filed = (
+                GSTReturn.objects.filter(
+                    org_id=org_id,
+                    period_start=source.period_start,
+                    period_end=source.period_end,
+                    status__in=("FILED", "AMENDED"),
+                )
+                .annotate(_latest_at=Coalesce("filed_at", "created_at"))
+                .order_by("-_latest_at", "-created_at")
+                .first()
+            )
+            if latest_filed is not None and latest_filed.id != source.id:
+                raise ValidationError(
+                    "This record is not the period's latest filing — the F7 "
+                    f"must source the latest filed record (the "
+                    f"{latest_filed.return_type} filed "
+                    f"{_filed_at_iso(latest_filed) or 'for this window'}): "
+                    "IRAS replaces the LATEST F5/F7/F8, never a record an "
+                    "amendment already superseded. Request the F7 against "
+                    "the period's current filed record.",
+                    code="stale_f7_source",
+                )
+
+            # P231 (a1 — LSG9-M03): the ACTIVE-only idempotence. The
+            # pre-fix shape returned ANY existing F7 for the period —
+            # including a terminal FILED one (the audit's live
+            # reproduction: a second request returned the already-FILED
+            # UUID). The successive-supersession contract: the request
+            # returns the existing F7 only while it is ACTIVE
+            # (DRAFT/COMPUTED/REVIEWED — the partial unique
+            # uq_gst_return_f7_active's own set); a terminal F7 mints
+            # the SUCCESSOR (F5→F7→F7 produces distinct linked records).
             existing = GSTReturn.objects.filter(
                 org_id=org_id,
                 return_type="F7",
                 period_start=source.period_start,
                 period_end=source.period_end,
+                status__in=("DRAFT", "COMPUTED", "REVIEWED"),
             ).first()
             if existing is not None:
                 return existing
@@ -2223,6 +2354,20 @@ class GSTReturnService:
             # days"). timezone-aware → SGT-honest (the P107 doctrine).
             due_date = (timezone.localdate() + timedelta(days=14))
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+            # P231 (a2): the revision identity — the period's F7
+            # sequence, 1-based, stamped under the source row lock
+            # (race-free: the active-only idempotence above holds the
+            # unique, and the count runs inside the same transaction).
+            revision_no = (
+                GSTReturn.objects.filter(
+                    org_id=org_id,
+                    return_type="F7",
+                    period_start=source.period_start,
+                    period_end=source.period_end,
+                ).count()
+                + 1
+            )
+            requested_at = timezone.now()
             f7 = GSTReturn.objects.create(
                 org_id=org_id,
                 return_type="F7",
@@ -2230,11 +2375,91 @@ class GSTReturnService:
                 period_end=source.period_end,
                 filing_due_date=due_date,
                 status="DRAFT",
+                # P231 (a2 — the lineage triple): the corrected record,
+                # the request clock's own anchor, the revision identity.
+                source_return_id=source.id,
+                requested_at=requested_at,
+                revision_no=revision_no,
                 notes=(
                     f"[{timestamp}] F7 requested for the filed period "
                     f"{source.period_start} → {source.period_end}: {reason.strip()}"
                 ),
             )
+            return f7
+
+    @staticmethod
+    def extend_f7_deadline(
+        *,
+        org_id: UUID,
+        f7_return_id: UUID,
+        new_deadline: date,
+        reason: str,
+    ) -> GSTReturn:
+        """P231/B4 (LSG9-M03) — the IRAS officer's different deadline.
+
+        The F7 request's ``filing_due_date`` IS the deadline (the
+        request sets it to localdate()+14; ``file_return``'s P231 gate
+        refuses the day after). The auditor exception ("an IRAS
+        officer may provide a different deadline") is a property of
+        the REQUEST, recorded BEFORE filing with its own evidence
+        trail — never a filing-time parameter (the person extending
+        the deadline is not the filer). The extension seam:
+
+        - only an ACTIVE F7 (DRAFT/COMPUTED/REVIEWED) — a terminal
+          (FILED/AMENDED) row is the statutory record and never
+          moves;
+        - the reason is the evidence trail (the P179 doctrine — the
+          correspondence reference, the officer's name);
+        - the previous deadline + the reason land in the notes (the
+          amend_return display shape) — the audit trail survives the
+          deadline's own mutation.
+        """
+        with transaction.atomic():
+            f7 = (
+                GSTReturn.objects.select_for_update()
+                .filter(org_id=org_id, id=f7_return_id)
+                .first()
+            )
+            if f7 is None or f7.return_type != "F7":
+                raise ValidationError(
+                    "The deadline extension is for an F7 amendment "
+                    "request (the error-disclosure vehicle).",
+                    code="not_an_f7",
+                )
+            if f7.status not in ("DRAFT", "COMPUTED", "REVIEWED"):
+                raise ValidationError(
+                    f"Cannot extend the deadline of a '{f7.status}' F7 — "
+                    "the statutory record is terminal and never moves. "
+                    "A filed correction's own remedy is the next F7 "
+                    "request (the successive-supersession flow).",
+                    code="f7_not_active",
+                )
+            if not reason or len(reason.strip()) < 10:
+                raise ValidationError(
+                    "An extension reason is required (at least 10 "
+                    "characters) — the IRAS correspondence's evidence "
+                    "trail (the case reference, the officer's direction).",
+                    code="extension_reason_required",
+                )
+            try:
+                new_deadline = date.fromisoformat(str(new_deadline))
+            except (TypeError, ValueError) as exc:
+                raise ValidationError(
+                    f"The new deadline must be an ISO date — {new_deadline!r} "
+                    "is not.",
+                    code="invalid_deadline",
+                ) from exc
+            previous_deadline = f7.filing_due_date
+            f7.filing_due_date = new_deadline
+            timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+            f7.notes = (
+                f"{f7.notes}\n" if f7.notes else ""
+            ) + (
+                f"[{timestamp}] Deadline extended {previous_deadline} → "
+                f"{new_deadline} by the IRAS officer's direction: "
+                f"{reason.strip()}"
+            )
+            f7.save()
             return f7
 
 
@@ -2262,20 +2487,33 @@ class GSTReturnService:
                 f"Cannot propose figures for status '{f7.status}' — only a "
                 "DRAFT F7 (never computed, never filed) can carry a proposal."
             )
+        # P231 (e1/e2 — LSG9-M03): the proposal's source is the F7's
+        # OWN lineage link first (the true corrected record — an F8 or
+        # an earlier F7 included); the legacy fallback (a pre-rung row
+        # with no link) is the period's LATEST filed return of ANY
+        # type. The F5-centred .order_by("created_at").first() is gone
+        # — the myTax lineage is not F5-only (an F8→F7 request
+        # proposed against "no FILED F5 exists" was the audit's own
+        # reproduction).
         source = (
             GSTReturn.objects.filter(
                 org_id=org_id,
-                return_type="F5",
+                id=f7.source_return_id,
+            ).first()
+            if f7.source_return_id
+            else GSTReturn.objects.filter(
+                org_id=org_id,
                 period_start=f7.period_start,
                 period_end=f7.period_end,
                 status__in=("FILED", "AMENDED"),
             )
-            .order_by("created_at")
+            .annotate(_latest_at=Coalesce("filed_at", "created_at"))
+            .order_by("-_latest_at", "-created_at")
             .first()
         )
         if source is None:
             raise ValidationError(
-                "No FILED (or AMENDED) F5 exists for this period — the "
+                "No FILED (or AMENDED) return exists for this period — the "
                 "proposal needs the figures it corrects."
             )
         live = GSTCalculationService.get_f5_box_amounts(

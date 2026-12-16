@@ -135,6 +135,11 @@ class TestTheAmendStepUpP179:
         from apps.core.services.auth_service import generate_tokens
 
         filed_return = _filed_return(test_organisation)
+        # P231 (C3 — the flake closure): the arm-first order — the TOTP
+        # arm STAMPS the P229 cutoff, so the client token is minted
+        # AFTER it (the p173/p174 siblings' own coin flip; the P230
+        # _enroll_passkey doctrine applied to the TOTP family).
+        secret = _enabled_device(test_user)
         tokens = generate_tokens(test_user)
         payload = pyjwt.decode(
             tokens["access"], options={"verify_signature": False}
@@ -143,7 +148,6 @@ class TestTheAmendStepUpP179:
         assert isinstance(sid, str)
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
-        secret = _enabled_device(test_user)
         mfa_service.step_up(test_user, _fresh_step_code(secret), sid=sid, scope="gst_amend")
         response = client.post(
             f"/api/v1/{test_organisation.id}/gst/returns/"

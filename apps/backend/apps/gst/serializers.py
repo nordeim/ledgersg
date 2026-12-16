@@ -356,6 +356,14 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "period_end",
             "filing_due_date",
             "status",
+            # P231 (LSG9-M03): the F7 supersession lineage — the
+            # amendment-request lifecycle's own triple, READ-ONLY (the
+            # service seam is the sole writer — the P229 cutoff
+            # doctrine's own shape). NULL = a pre-rung row (the honest
+            # legacy state).
+            "source_return_id",
+            "requested_at",
+            "revision_no",
             "filing_late",
             "filed_late",
             "days_late",
@@ -1109,4 +1117,13 @@ class GSTReturnRequestF7Serializer(serializers.Serializer[dict[str, Any]]):
     """P153: the F7 request's payload — the amendment reason (the
     evidence trail, >= 1 char per the service's validation)."""
 
+    reason = serializers.CharField(max_length=500)
+
+
+class GSTReturnExtendF7DeadlineSerializer(serializers.Serializer[dict[str, Any]]):
+    """P231 (LSG9-M03): the IRAS officer's deadline extension — the
+    payload is the new deadline + the correspondence evidence (the
+    service's own validation carries the >= 10-char trail rule)."""
+
+    new_deadline = serializers.DateField()
     reason = serializers.CharField(max_length=500)

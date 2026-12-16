@@ -355,7 +355,7 @@ stack_reset() {
     local compactor="/repo-scripts/compact_demo_substrate.py"
     if ! docker exec "$API_CONTAINER" test -f "$compactor"; then
         log_error "the compactor is not mounted at $compactor — the stack must be"
-        log_error "rebuilt with the P229 compose (../../scripts:/repo-scripts:ro): $SCRIPT_NAME down && $SCRIPT_NAME up"
+        log_error "rebuilt with the P230 compose (../../scripts:/repo-scripts:ro): $SCRIPT_NAME down && $SCRIPT_NAME up"
         exit 1
     fi
     docker exec \

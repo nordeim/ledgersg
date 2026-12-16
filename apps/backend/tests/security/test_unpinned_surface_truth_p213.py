@@ -272,6 +272,17 @@ class TestThePosterEraSurfaces:
             "the poster's prov line (the 'Figures as of sprint …' row) "
             "is missing"
         )
+        # P231 (the audit's Z5 — the unpinned capture): the sprint
+        # number was regex-captured as group 1 but never asserted —
+        # the prov line read 'sprint P229' under P230 figures while
+        # this gate stayed green (the green-gate-over-stale-surface
+        # class the mounts wave just closed). The pin derives from
+        # the docs/ register's latest plan (the tile's own source).
+        assert int(prov.group(1)) == _latest_plan(), (
+            f"the poster's prov-line sprint reads P{prov.group(1)} "
+            f"— the docs/ register's latest plan is P{_latest_plan()} "
+            "(the figures the poster carries are the latest wave's own)"
+        )
         assert prov.group(2) == expected, (
             f"the poster's prov-line schema version reads "
             f"{prov.group(2)} — the schema header says {expected}"

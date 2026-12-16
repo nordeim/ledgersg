@@ -6,6 +6,64 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.64] — 2026-12-16 — P231: the F7-supersession wave (the register's first statutory redesign — the amendment-request lifecycle: source lineage, successive supersession, the 14-day expiry + the auditor extension), closed by the P231 gate family (19 rows)
+
+This session's own fresh-eyes audit of the P230 changes (two
+read-only legs + the operator's source verification + the live
+baseline's own find; the plan:
+`docs/REMEDIATION_PLAN_2026-12-16_P231.md`; the session log:
+`docs/session_467.md`; the design record:
+`docs/ADR-P231-F7-supersession.md`). Schema rung **v1.2.73**. FIVE
+consumer-visible changes:
+
+- **The successive-supersession contract (LSG9-M03's headline).**
+  `POST /api/v1/{org_id}/gst/returns/{return_id}/request-f7/` now
+  mints a SUCCESSOR F7 when the period's previous F7 is terminal
+  (FILED/AMENDED) — never reuses the terminal UUID (the audit's live
+  reproduction: a second request returned the already-FILED row);
+  returns the existing ACTIVE draft while one is open (the
+  idempotence, now active-only); and REFUSES a stale source with the
+  typed 400 `stale_f7_source` (the named return is not the period's
+  latest filing — the lineage tracks myTax's latest F5/F7/F8).
+- **The lineage triple on every return detail read:**
+  `source_return_id` (the FILED record this F7 corrects), 
+  `requested_at` (the request clock's anchor), `revision_no` (the
+  period's F7 sequence — F5→F7→F7 produces revisions 1 and 2 as
+  DISTINCT linked records). NULL = a pre-rung row.
+- **The 14-day request expiry.** IRAS deletes an F7 request not
+  submitted within 14 days: filing an F7 whose `filing_due_date` is
+  before today answers the typed 400 `f7_request_expired` (filing ON
+  the due date passes). The auditor exception is its own seam:
+  **`POST /api/v1/{org_id}/gst/returns/{return_id}/extend-f7-deadline/`**
+  (CanFileGST; `{new_deadline, reason}` — the correspondence evidence
+  ≥10 chars; ACTIVE F7s only) records the IRAS officer's different
+  deadline BEFORE filing.
+- **The supersession stamping.** Filing an F7 marks its SOURCE return
+  AMENDED in the same transaction (the status, the notes line, the
+  declaration's amendments entry naming the F7 — the amend_return
+  shape). The corrected record never keeps a bare FILED status.
+- **The proposal + confirm trail source ANY filed type.** The F7
+  proposal (`GET .../f7-proposal/`) and the filing's confirm trail
+  now resolve the F8→F7 and F7→F7 lineages (the F7's own
+  `source_return_id` first; the legacy fallback is the period's
+  latest filed return of ANY type — the F5-centred `.first()` is
+  gone).
+- The seam-hardening set rides along: the refresh rotation re-reads
+  the cutoff immediately before the successor mint (the row-read→mint
+  TOCTOU window closes to the mint span); the tenant middleware pins
+  the cutoff in-process too (a pre-cutoff token is anonymous before
+  any RLS GUC); the flake-closure family extends to the TOTP-arm
+  harnesses (the p173/p174/p179 reorders + the p139 register-journey
+  re-mint — the baseline run's own live find).
+
+Pinned shut by `tests/gst/test_f7_supersession_p231.py` (15 rows) +
+`tests/security/test_seam_hardening_p231.py` (4 rows): 16 RED first
+on the P230 tree, then GREEN. Schema rung v1.2.73 (the lineage
+triple + the unique-constraint split:
+`uq_gst_return_f5_f8_period` keeps the old F5/F8 semantics exactly;
+`uq_gst_return_f7_active` allows ONE ACTIVE F7 per period with
+unlimited historical); the census HOLDS at 42/141.
+
 ## [3.99.63] — 2026-12-16 — P230: the seam-completion wave (the P229 cutoff extended to EVERY business view + the refresh-rotation cutoff + the compose mount-truth landing), closed by the P230 gate family (19 rows)
 
 This session's own fresh-eyes audit of the P229 changes (two

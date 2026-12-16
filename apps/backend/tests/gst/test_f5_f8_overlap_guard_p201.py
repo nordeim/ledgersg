@@ -33,7 +33,7 @@ The contract (this module's rows + the v1.2.58 rung):
 """
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -168,7 +168,12 @@ class TestF5OverFiledF8P201:
             return_type="F7",
             period_start=jan_filed.period_start,
             period_end=jan_filed.period_end,
-            filing_due_date=date(2026, 2, 28),
+            # P231 in-step: the request-expiry gate consults the F7's
+            # own filing_due_date (day-14 files, day-15 refuses) — the
+            # fixture's frozen 2026-02-28 date is now an EXPIRED
+            # request; the overlap-exemption pin keeps a CURRENT
+            # request window (the P231 rung's own doctrine).
+            filing_due_date=dj_timezone.localdate() + timedelta(days=14),
             status="COMPUTED",
             computed_at=dj_timezone.now(),
             legacy_fallback_rows=0,

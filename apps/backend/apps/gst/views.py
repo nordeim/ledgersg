@@ -27,6 +27,7 @@ from apps.gst.serializers import (
     GSTReturnAmendSerializer,
     GSTReturnCreateSerializer,
     GSTReturnDetailSerializer,
+    GSTReturnExtendF7DeadlineSerializer,
     GSTReturnFileSerializer,
     GSTReturnListSerializer,
     GSTReturnPaymentSerializer,
@@ -643,6 +644,40 @@ class GSTReturnF7ProposalView(APIView):
         return Response(GSTReturnService.propose_f7_figures(
             org_id=UUID(str(org_id)), f7_return_id=UUID(str(return_id))
         ))
+
+
+class GSTReturnExtendF7DeadlineView(APIView):
+    """
+    POST: record the IRAS officer's extended F7 deadline (P231 /
+    LSG9-M03 — the auditor exception to the 14-day request window).
+
+    The deadline is a property of the REQUEST: the extension lands
+    BEFORE filing, with its own evidence trail (the correspondence
+    reference), on an ACTIVE F7 only — never a filing-time parameter
+    (the person extending the deadline is not the filer).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        serializer = GSTReturnExtendF7DeadlineSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        gst_return = GSTReturnService.extend_f7_deadline(
+            org_id=UUID(str(org_id)),
+            f7_return_id=UUID(str(return_id)),
+            new_deadline=serializer.validated_data["new_deadline"],
+            reason=serializer.validated_data["reason"],
+        )
+        return Response(
+            {
+                "message": "F7 request deadline extended",
+                "return": GSTReturnDetailSerializer(gst_return).data,
+            },
+        )
 
 
 class GSTReturnLPAProposalView(APIView):

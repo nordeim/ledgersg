@@ -133,6 +133,18 @@ def _register_passkey(user: AppUser, authed_client) -> dict:
     payload = authenticator.registration_response(challenge)
     finish = authed_client.post(REGISTER_FINISH, {**payload, "password": _OLD_PW}, format="json")
     assert finish.status_code == status.HTTP_200_OK, finish.data
+    # P231 (C3 — the flake closure): the registration STAMPS the P229
+    # cutoff — the caller's fixture token was minted BEFORE the arm,
+    # and a second-boundary crossing between the fixture mint and the
+    # finish kills it (the coin flip the P230 fix closed for the
+    # _enroll_passkey family; the register journey rode the same
+    # shape — the session-467 audit's own find). The re-mint is the
+    # P230 doctrine: every post-arm authenticated call rides a fresh
+    # lineage.
+    from apps.core.services.auth_service import generate_tokens
+
+    tokens = generate_tokens(user)
+    authed_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
     return dict(finish.data)
 
 
@@ -178,7 +190,7 @@ class TestSchemaRung:
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
-        assert "Version:    1.2.72" in text, "the header version is stale"
+        assert "Version:    1.2.73" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
