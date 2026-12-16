@@ -33,19 +33,24 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from apps.core.models import GSTReturn
 from apps.gst.serializers import GSTReturnDetailSerializer
 
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
+
 pytestmark = pytest.mark.django_db
 
 
-def _return(test_organisation, **boxes) -> GSTReturn:
+# P235: the typed shape (the tests-tree mypy slice)
+def _return(test_organisation: Organisation, **boxes: Decimal) -> GSTReturn:
     """A COMPUTED return with the caller's box figures (the p108
     shape — the derived identities hold at status COMPUTED)."""
-    defaults: dict = {
+    defaults: dict[str, Any] = {
         "org_id": test_organisation.id,
         "period_start": date(2024, 1, 1),
         "period_end": date(2024, 1, 31),
@@ -83,7 +88,7 @@ class TestBox13OutOfScopeDisclosureP227:
     """V8: the derived disclosure reaches the API consumer."""
 
     def test_the_oos_figure_rides_the_boxes_payload(
-        self, test_organisation
+        self, test_organisation: Organisation
     ) -> None:
         row = _return(
             test_organisation, box13_out_of_scope=Decimal("10.0000")
@@ -95,7 +100,7 @@ class TestBox13OutOfScopeDisclosureP227:
         )
 
     def test_the_review_note_names_the_oos_figure_when_nonzero(
-        self, test_organisation
+        self, test_organisation: Organisation
     ) -> None:
         """The Box-13 warning line names the OOS reconciling item —
         the filer's explanation for a quiet variance."""
@@ -114,7 +119,7 @@ class TestBox13OutOfScopeDisclosureP227:
         assert "10.00" in oos_notes[0]
 
     def test_a_zero_oos_shape_carries_no_oos_noise(
-        self, test_organisation
+        self, test_organisation: Organisation
     ) -> None:
         """GL 100 / basis 100 / variance 0 with no OOS — the figure
         reads 0.00 and no OOS warning line appears."""
@@ -129,7 +134,7 @@ class TestBox13OutOfScopeDisclosureP227:
         ]
 
     def test_an_unexplained_divergence_still_warns(
-        self, test_organisation
+        self, test_organisation: Organisation
     ) -> None:
         """The P183 teeth: an UNEXPLAINED variance (GL 120 / basis
         100 / variance 20, OOS 0) still carries the reconciliation

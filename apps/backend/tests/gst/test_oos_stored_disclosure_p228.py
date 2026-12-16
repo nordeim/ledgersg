@@ -31,7 +31,8 @@ import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from uuid import uuid4
+from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 from django.db import connection
@@ -91,7 +92,7 @@ def _sale(
     account: Account,
     net: Decimal,
     gst: Decimal,
-    user_id=None,
+    user_id: UUID | None = None,
 ) -> InvoiceDocument:
     """The p148 fixture shape: the sale posts through the production
     journal path (Box 13 is the P&L basis — the books must carry it)."""
@@ -115,10 +116,11 @@ def _sale(
     return doc
 
 
-def _return(test_organisation, **boxes) -> GSTReturn:
+# P235: the typed shape (the tests-tree mypy slice)
+def _return(test_organisation: Organisation, **boxes: Decimal) -> GSTReturn:
     """A COMPUTED return with the caller's box figures (the p227
     fixture shape — the derived identities hold at status COMPUTED)."""
-    defaults: dict = {
+    defaults: dict[str, Any] = {
         "org_id": test_organisation.id,
         "period_start": date(2024, 1, 1),
         "period_end": date(2024, 1, 31),
@@ -155,7 +157,9 @@ def _return(test_organisation, **boxes) -> GSTReturn:
 class TestStoredOosDisclosureP228:
     """W1: the OOS figure rides the ROW — stored, not derived."""
 
-    def test_the_stored_oos_figure_rides_the_payload(self, test_organisation) -> None:
+    def test_the_stored_oos_figure_rides_the_payload(
+        self, test_organisation: Organisation
+    ) -> None:
         """A computed return with a STORED OOS of 10.00 — the detail
         payload's apportionment block carries it verbatim (the read
         is a field read, not an identity derivation)."""
@@ -167,7 +171,9 @@ class TestStoredOosDisclosureP228:
             "must carry exactly that"
         )
 
-    def test_the_review_note_names_the_stored_figure(self, test_organisation) -> None:
+    def test_the_review_note_names_the_stored_figure(
+        self, test_organisation: Organisation
+    ) -> None:
         row = _return(test_organisation, box13_out_of_scope=Decimal("10.0000"))
         data = GSTReturnDetailSerializer(row).data
         oos_notes = [w for w in data["warnings"] if "out-of-scope" in w.lower()]
@@ -176,7 +182,9 @@ class TestStoredOosDisclosureP228:
         )
         assert "10.00" in oos_notes[0]
 
-    def test_the_legacy_shape_discloses_no_false_oos(self, test_organisation) -> None:
+    def test_the_legacy_shape_discloses_no_false_oos(
+        self, test_organisation: Organisation
+    ) -> None:
         """THE W1 ROW: a pre-P183 legacy row — box13 = 10000 (the old
         document-sum semantics), basis = 0, variance = 0 (the DEFAULT-0
         columns the v1.2.49 rung added with no backfill). The
@@ -202,7 +210,9 @@ class TestStoredOosDisclosureP228:
             f"was served: {data['warnings']})"
         )
 
-    def test_a_computed_pure_os_row_discloses_the_true_figure(self, test_organisation) -> None:
+    def test_a_computed_pure_os_row_discloses_the_true_figure(
+        self, test_organisation: Organisation
+    ) -> None:
         """The complement: a COMPUTED pure-OS row (all revenue OOS —
         basis 0 / variance 0 / OOS 100, the shape the derivation
         could not distinguish from legacy) discloses its TRUE figure

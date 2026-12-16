@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING, cast
 from uuid import uuid4
 
 import pytest
@@ -50,6 +51,11 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
 from apps.core.services import webauthn_service
+
+if TYPE_CHECKING:
+    from rest_framework.response import Response
+
+    from tests.security.software_authenticator import SoftwareAuthenticator
 
 pytestmark = pytest.mark.django_db
 
@@ -131,7 +137,8 @@ def _access(user: AppUser) -> str:
     return str(RefreshToken.for_user(user).access_token)
 
 
-def _assert_revoked_401(response) -> None:
+# P235: the typed shape (the tests-tree mypy slice)
+def _assert_revoked_401(response: Response) -> None:
     """The typed 401 contract (the p229 idiom): the envelope carries
     the re-login remedy whichever renderer wrapped it."""
     assert response.status_code == status.HTTP_401_UNAUTHORIZED, (
@@ -143,7 +150,8 @@ def _assert_revoked_401(response) -> None:
     assert "sign in again" in text.lower(), f"unexpected 401 body: {body!r}"
 
 
-def _call(token: str, path: str):
+# P235: the typed shape (the tests-tree mypy slice)
+def _call(token: str, path: str) -> Response:
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
     return client.get(path)
@@ -230,19 +238,22 @@ class TestTheSixEventFamilyP230:
     the same seam (the six-event family the living docs understate;
     the stamping itself landed with P229 — these rows PIN it)."""
 
-    def _authenticator(self, user: AppUser):
+    # P235: the typed shape (the tests-tree mypy slice)
+    def _authenticator(self, user: AppUser) -> SoftwareAuthenticator:
         from tests.security.software_authenticator import SoftwareAuthenticator
 
         return SoftwareAuthenticator(
             rp_id=RP_ID, origin=ORIGIN, user_id=user.id.bytes
         )
 
-    def _enroll(self, user: AppUser):
+    # P235: the typed shape (the tests-tree mypy slice)
+    def _enroll(self, user: AppUser) -> SoftwareAuthenticator:
         from tests.security.software_authenticator import b64url_decode
 
         authenticator = self._authenticator(user)
         begin = webauthn_service.begin_registration(user, PW)
-        challenge = b64url_decode(begin["public_key"]["challenge"])
+        options = cast("dict[str, object]", begin["public_key"])
+        challenge = b64url_decode(cast("str", options["challenge"]))
         payload = authenticator.registration_response(challenge)
         webauthn_service.finish_registration(user, payload, PW)
         return authenticator
@@ -273,7 +284,8 @@ class TestTheSixEventFamilyP230:
         time.sleep(1.1)  # the removal's stamp must land in a LATER second
         # the P194 step-up window opens through the passkey itself
         begin = webauthn_service.begin_step_up(user)
-        challenge = b64url_decode(begin["public_key"]["challenge"])
+        options = cast("dict[str, object]", begin["public_key"])
+        challenge = b64url_decode(cast("str", options["challenge"]))
         payload = authenticator.assertion_response(challenge, sign_count=1)
         webauthn_service.finish_assertion(
             payload, sid="p230-removal-sid", scope="passkey_removal"
@@ -306,7 +318,7 @@ class TestTheIatCoercionGuardP230:
         user, org = _user_with_org("p230-garbage@ledgersg.sg")
         token = AccessToken()
         token.payload["user_id"] = str(user.pk)
-        token.payload["iat"] = -(10**20)  # type: ignore[assignment]
+        token.payload["iat"] = -(10**20)
         response = _call(str(token), f"/api/v1/{org.pk}/accounts/")
         _assert_revoked_401(response)
 
@@ -319,6 +331,6 @@ class TestTheIatCoercionGuardP230:
         user, org = _user_with_org("p230-str-iat@ledgersg.sg")
         token = AccessToken()
         token.payload["user_id"] = str(user.pk)
-        token.payload["iat"] = "not-a-timestamp"  # type: ignore[assignment]
+        token.payload["iat"] = "not-a-timestamp"
         response = _call(str(token), f"/api/v1/{org.pk}/accounts/")
         assert response.status_code == status.HTTP_401_UNAUTHORIZED

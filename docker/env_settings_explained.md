@@ -200,6 +200,10 @@ census. The mirror target moves to **4017 / 1314 / 86** at schema
 v1.2.72 (NO rung — no wipe requirement beyond the standing P226
 note).
 
+# Execution addendum — 2026-12-17 P235 upstream brief
+
+The mirror target moves to **4117 / 1314 / 86** at schema **v1.2.76** (the tombstone-backstop rung — the immutability trigger's EXPIRED terminality; the census gate 42/141 unchanged): a mirror refresh runs `python3 scripts/apply_p235_rung.py` (both live DBs) or a plain rebuild (the schema file carries the P235 rung section). The pay seam's EXPIRED refusal is the new typed `return_expired_unpayable`; the declare seam's is `return_expired_undeclarable`. The tests-tree mypy pin re-pins 3441 → 3432 (the annotation slice); the runner expect-lines read 4117/1314/86.
+
 # Execution addendum — 2026-12-16 P234 upstream brief
 
 The mirror target moves to **4100 / 1314 / 86** at schema **v1.2.75** — **NO schema rung this wave** (v1.2.75 holds; a fresh build and an existing mirror both run unchanged): the remedy-truth wave (the EXPIRED tombstone's refusals name the honest remedy at both seams — the typed codes `return_expired_immutable` / `return_expired_unfileable`; the create-f8 race catch narrows to the DDL's own unique violation, every other integrity failure surfacing the typed `f8_create_refused` refusal) + the env-parity wave (the `WEBAUTHN_RATELIMIT_IP`/`_USER` pair becomes a live env knob — default-parity, env unset = the byte-identical budgets; the compose passes neither so the container defaults hold). The runner expect-lines read 4100/1314/86; the census gate (42/141) is unchanged.

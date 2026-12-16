@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[4]
 README = REPO / "README.md"
@@ -29,8 +30,10 @@ MANIFEST = REPO / "scripts" / "status_manifest.json"
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 
 
-def _manifest() -> dict:
-    return json.loads(MANIFEST.read_text(encoding="utf-8"))
+# P235: the typed shape (the tests-tree mypy slice)
+def _manifest() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    return data
 
 
 def _schema_version() -> str:

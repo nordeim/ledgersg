@@ -226,6 +226,17 @@ The text you provided is a meticulously researched and factually sound summary o
 
 ## Appendix — Project Trap Log (bugs found in THIS codebase)
 
+> **P235 provenance note (2026-12-17):** this appendix documents the
+> reference port's own component set (CourseCatalog/MyCourses/
+> AIAssistantChat/NewsletterForm — components that do not exist in
+> the ledgersg tree) and carries the `@theme inline` +
+> `--shadow-sm` pins of THAT port; this repo's `globals.css` has no
+> `@theme inline` block. The general v4 conclusions and **Trap 5(b)
+> — the standalone `translate` property** — DO apply here (applied
+> at `apps/web/src/components/layout/shell.tsx:282-290`, which cites
+> this report); the component-specific traps are the reference
+> project's own record, kept for the pattern library.
+
 Three engine-level v3→v4 differences were found and fixed during the build (see
 `AGENTS.md` gotchas + `Project_Architecture_Document.md` ADR-004/005 and §4.4):
 

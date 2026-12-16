@@ -109,7 +109,8 @@ def _org(
     # P221 in-step: an approved org is born WITH its evidence (the
     # chk_igds_evidence CHECK fires at INSERT — the approval without
     # a reference is the A3-M05 finding itself).
-    _kw: dict = {}
+    # P235: the typed shape (the tests-tree mypy slice)
+    _kw: dict[str, str | date] = {}
     if igds:
         _kw = {
             "igds_approval_reference": "IGDS-P207-0001",

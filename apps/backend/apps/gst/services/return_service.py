@@ -1184,9 +1184,9 @@ class GSTReturnService:
                     "request: it never recomputes, never extends, never "
                     "files. The successor F7 (minted at the retirement) "
                     "is the period's live request; if none was minted, "
-                    "request a fresh F7 on the period's FILED record "
-                    "(the request-f7 seam — the FILED source, never the "
-                    "tombstone).",
+                    "request a fresh F7 on the period's FILED/AMENDED "
+                    "record (the request-f7 seam — the FILED/AMENDED "
+                    "source, never the tombstone).",
                     code="return_expired_immutable",
                 )
             if gst_return.status in ("FILED", "AMENDED"):
@@ -1453,6 +1453,27 @@ class GSTReturnService:
         gst_return = GSTReturn.objects.filter(org_id=org_id, id=return_id).first()
         if gst_return is None:
             raise ResourceNotFound(f"GST return {return_id} not found.")
+        if gst_return.status == "EXPIRED":
+            # P235/W2: the tombstone never takes a reg 29(3)
+            # declaration — the P233 terminality doctrine at the
+            # declaration seam (the window previously refused only
+            # FILED/AMENDED, so a computed-then-expired F7 with a
+            # live pool admitted the exempt_incidental_supplies
+            # write + a post-retirement notes append). The pool
+            # copy's "Declare after computing" is ALSO a dead path
+            # on a tombstone (generate_f5 refuses EXPIRED
+            # post-P233) — the branch fires BEFORE the pool check.
+            raise ValidationError(
+                "Cannot declare on the 'EXPIRED' return — the IRAS "
+                "request was deleted (expired) and this row is a "
+                "retired tombstone: the reg 29(3) declaration rides "
+                "a live request, never a retired one. The successor "
+                "F7 (minted at the retirement) is the period's live "
+                "request — declare on it after computing; if none "
+                "was minted, request a fresh F7 on the period's "
+                "FILED/AMENDED record.",
+                code="return_expired_undeclarable",
+            )
         if gst_return.status in ("FILED", "AMENDED"):
             raise ValidationError(
                 f"Cannot declare on the '{gst_return.status}' return — the "
@@ -1691,9 +1712,9 @@ class GSTReturnService:
                         "retirement) is the period's live request — file "
                         "the correction as its own record; if none was "
                         "minted, request a fresh F7 on the period's "
-                        "FILED record (POST /api/v1/{org_id}/gst/"
-                        "returns/{id}/request-f7/ — the FILED source, "
-                        "never the tombstone).",
+                        "FILED/AMENDED record (POST /api/v1/{org_id}/gst/"
+                        "returns/{id}/request-f7/ — the FILED/AMENDED "
+                        "source, never the tombstone).",
                         code="return_expired_unfileable",
                     )
                 raise ValidationError(
@@ -3569,11 +3590,31 @@ class GSTReturnService:
             )
 
             if gst_return.status not in ("FILED", "AMENDED"):
+                # P235/W1: the tombstone's refusal is its OWN copy —
+                # the generic branch's "file the return first" is a
+                # dead path on a tombstone row (file_return refuses
+                # EXPIRED with return_expired_unfileable, the P234
+                # closure): the payment rides the period's FILED
+                # statutory record, never the retired request.
+                if gst_return.status == "EXPIRED":
+                    raise ValidationError(
+                        "Cannot record a payment on a return with "
+                        "status 'EXPIRED' — the IRAS request was "
+                        "deleted (expired) and this row is a retired "
+                        "tombstone: the tombstone never takes payment "
+                        "evidence. The payment rides the period's "
+                        "FILED/AMENDED statutory record (its own "
+                        "return id — the pay seam); the successor F7 "
+                        "(minted at the retirement) takes its own "
+                        "payment once it files.",
+                        code="return_expired_unpayable",
+                    )
                 raise ValidationError(
                     f"Cannot record a payment on a return with status "
                     f"'{gst_return.status}' — the payment is evidence "
-                    "against the FILED statutory record (file the return "
-                    "first: POST /gst/returns/{id}/file/)."
+                    "against the FILED statutory record (file the "
+                    "return first: POST /api/v1/{org_id}/gst/"
+                    "returns/{id}/file/)."
                 )
             if gst_return.paid_at is not None:
                 # P226 (LSG10-L02): the recorded date renders in the

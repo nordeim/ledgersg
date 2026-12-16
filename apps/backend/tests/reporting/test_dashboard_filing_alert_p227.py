@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import Any
 
 import pytest
 from django.core.cache import cache
@@ -51,14 +52,16 @@ def _make_org(frequency: str, offset: int | None) -> Organisation:
     )
 
 
-def _gst_alert(org: Organisation, today: date) -> dict | None:
+# P235: the typed shape (the tests-tree mypy slice)
+def _gst_alert(org: Organisation, today: date) -> dict[str, Any] | None:
     cache.clear()
     alerts = DashboardService().get_dashboard_data(
         str(org.id), today=today
     )["compliance_alerts"]
-    return next(
+    alert: dict[str, Any] | None = next(
         (a for a in alerts if "gst_filing" in str(a.get("id", ""))), None
     )
+    return alert
 
 
 class TestLastEndedPrescribedPeriodP227:

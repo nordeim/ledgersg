@@ -302,7 +302,8 @@ class TestTheCoherenceP221:
 
 
 class TestTheAuditEmissionP221:
-    def _last_rows(self, org: Organisation, action: str) -> list:
+    # P235: the typed shape (the tests-tree mypy slice)
+    def _last_rows(self, org: Organisation, action: str) -> list[AuditEventLog]:
         return list(
             AuditEventLog.objects.filter(
                 action=action,

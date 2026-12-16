@@ -36,7 +36,9 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from django.http import HttpResponse
 from django.test import RequestFactory
+from django.utils import timezone
 
 from apps.core.models.app_user import AppUser
 from apps.core.services import auth_service
@@ -52,7 +54,7 @@ def _stamp_cutoff(user: AppUser) -> None:
     P229/P230 gate-module shape — the security event's own seam
     minus the ceremony)."""
     AppUser.objects.filter(pk=user.pk).update(
-        access_revoked_before=auth_service.timezone.now()
+        access_revoked_before=timezone.now()
     )
 
 
@@ -72,7 +74,7 @@ class TestTheMintTimeRereadP231:
         tokens = generate_tokens(test_user)
         # the concurrent stamp surfaces ONLY at the re-read (the row
         # object the gate read first still carries the epoch value)
-        post_iat_cutoff = auth_service.timezone.now() + timedelta(seconds=5)
+        post_iat_cutoff = timezone.now() + timedelta(seconds=5)
         with (
             mock.patch.object(
                 auth_service,
@@ -117,7 +119,7 @@ class TestTheTenantMiddlewareCutoffP231:
         tokens = generate_tokens(test_user)
         time.sleep(1.1)  # clear the stamp's whole second (the p230 doctrine)
         _stamp_cutoff(test_user)
-        middleware = TenantContextMiddleware(lambda request: None)
+        middleware = TenantContextMiddleware(lambda request: HttpResponse("ok"))
         user = middleware._get_authenticated_user(
             self._bearer_request(tokens["access"])
         )
@@ -133,7 +135,7 @@ class TestTheTenantMiddlewareCutoffP231:
         _stamp_cutoff(test_user)
         time.sleep(1.1)  # the fresh mint lands in a LATER whole second
         tokens = generate_tokens(test_user)
-        middleware = TenantContextMiddleware(lambda request: None)
+        middleware = TenantContextMiddleware(lambda request: HttpResponse("ok"))
         user = middleware._get_authenticated_user(
             self._bearer_request(tokens["access"])
         )

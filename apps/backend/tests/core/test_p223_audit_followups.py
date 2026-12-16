@@ -130,7 +130,7 @@ class TestNegativeJournalAmountsP223:
         body = (
             response.json()
             if hasattr(response, "json")
-            else dict(response.data)  # type: ignore[arg-type]
+            else dict(response.data)
         )
         assert body.get("error", {}).get("code") != "internal_error", (
             "the 500-class internal_error shape must never answer a "
@@ -441,7 +441,7 @@ class TestEmitSavepointP223:
             # the deliberately-invalid action — the CHECK refuses the
             # word; the non-critical emission must swallow it AT ITS
             # OWN savepoint
-            AuditEventLog.emit(  # type: ignore[call-overload]
+            AuditEventLog.emit(
                 user_id=test_user.id,
                 action="NOT_A_REAL_ACTION_WORD",
                 entity_schema="gst",

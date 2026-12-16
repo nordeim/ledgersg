@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.75                                                      ║
+-- ║   Version:    1.2.76                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3420,11 +3420,30 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF OLD.status = 'EXPIRED' AND pg_trigger_depth() <= 1 THEN
+            RAISE EXCEPTION
+                'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it cannot be deleted — the tombstone preserves the revision history (the successor F7 is the live request for the period).';
+        END IF;
         IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
             RAISE EXCEPTION
                 'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
         END IF;
         RETURN OLD;
+    END IF;
+
+    -- P235 (v1.2.76): the EXPIRED tombstone is TERMINAL at the DB
+    -- level too (the P233 service-gate doctrine, backed at the DB level): the
+    -- retired row never mutates — never recomputed, never extended,
+    -- never filed, never declared-on, never paid. The retirement
+    -- write itself is untouched (it lands while OLD.status is still
+    -- DRAFT/COMPUTED/REVIEWED — the guard reads OLD, never NEW); the
+    -- successor F7 mint is an INSERT. The service gates
+    -- (P233/P234/P235) refuse EXPIRED at every seam; this arm closes
+    -- the SQL-level-actor hole (any UPDATE on the tombstone passes
+    -- every arm below on the pre-rung body).
+    IF OLD.status = 'EXPIRED' THEN
+        RAISE EXCEPTION
+            'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it is terminal and never mutates — the successor F7 is the live request for the period.';
     END IF;
 
     -- UPDATE on a statutory row: the amendment transition only. The
@@ -8810,34 +8829,35 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- P233. The terminality-and-truth rung (v1.2.75 — the session-471
--- fresh-eyes audit over the P232 changes, validated at source;
--- ONE piece: the evidence-append clause hardens from the LIKE
--- prefix test to the LITERAL prefix test; the census HOLDS at 42/141: no
--- new tables, no policies, no constraints — a trigger body moves no count).
--- (a) The LIKE escape hatch, closed: the v1.2.74 clause tested the
---     append-only notes shape with a LIKE prefix PATTERN (the
---     historical notes concatenated with a % wildcard — a wildcard
---     character (% or _) inside the HISTORICAL notes (operator
---     override text lands in notes at filing) acted as a pattern
---     wildcard, so a REWRITE of the wildcard region passed (the
---     literal tail still matched after the forged text). The
---     literal prefix test —
---     left(NEW.notes, length(COALESCE(OLD.notes, '')))
---         IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
---     — refuses any rewrite whatever the historical region carries;
---     the NULL→text introduction stays sanctioned (the zero-length
---     prefix — the zero-notes shape of the service stamp; previously
---     a '%' pattern accident, now an explicit argument). The JSONB
---     containment half is untouched (sound by inspection).
--- Consumer-visible: the force-recompute resurrection of the EXPIRED
--- tombstone refused (the generate_f5 immutable family); the F8
--- degenerate segment refused typed (f8_degenerate_segment); the
--- create-f8 race answers with the winner; the declaration/schedule
--- gate locks. The gates: tests/gst/test_expired_terminality_p233.py
--- + test_f8_segment_repairs_p233.py.
+-- P235. The tombstone-backstop rung (v1.2.76 — the session-475
+-- fresh-eyes audit over the P234 changes, validated at source + live
+-- DB; ONE piece: the immutability trigger widens its terminality to the
+-- EXPIRED tombstone; the census HOLDS at 42/141: no new tables, no
+-- policies, no constraints — a trigger body moves no count).
+-- (a) The tombstone DB-level terminality (the W3 finding): the §11e
+--     body guarded FILED/AMENDED only — any UPDATE on an EXPIRED
+--     tombstone passed every arm (the service gates were the only
+--     defense), and a direct DELETE erased the revision history the
+--     retirement code doctrine preserves. The DELETE arm
+--     guard widens to ('FILED','AMENDED','EXPIRED') with the
+--     own message, and a new UPDATE arm refuses
+--     OLD.status = 'EXPIRED' outright: the retired row never
+--     recomputes, never extends, never files, never declares, never
+--     pays. The retirement write itself is untouched (it lands while
+--     OLD.status is still DRAFT/COMPUTED/REVIEWED — the guard reads
+--     OLD, never NEW); the successor F7 mint is an INSERT; the
+--     supersession stamp never touches EXPIRED sources (its own
+--     status filter). Verified: every EXPIRED test fixture is an
+--     INSERT (one occurrence repo-wide) — the widening is safe by
+--     construction.
+-- Consumer-visible: pay_return refuses an EXPIRED row typed
+-- (return_expired_unpayable, naming the FILED record as the pay
+-- seam); declare_incidental_exempt refuses an EXPIRED row typed
+-- (return_expired_undeclarable, before the pool check). The gates:
+-- tests/security/test_tombstone_backstop_p235.py +
+-- tests/gst/test_tombstone_seams_p235.py.
 -- ─────────────────────────────────────────────────────────────────────────────
--- (a) the literal-prefix hardening of the immutability trigger (the full
+-- (a) the immutability trigger EXPIRED terminality (the full
 -- function is CREATE OR REPLACE — §11e above carries the same body;
 -- this re-application upgrades a live host without a reload).
 CREATE OR REPLACE FUNCTION gst.prevent_filed_return_mutation()
@@ -8846,11 +8866,20 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF OLD.status = 'EXPIRED' AND pg_trigger_depth() <= 1 THEN
+            RAISE EXCEPTION
+                'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it cannot be deleted — the tombstone preserves the revision history (the successor F7 is the live request for the period).';
+        END IF;
         IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
             RAISE EXCEPTION
                 'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
         END IF;
         RETURN OLD;
+    END IF;
+
+    IF OLD.status = 'EXPIRED' THEN
+        RAISE EXCEPTION
+            'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it is terminal and never mutates — the successor F7 is the live request for the period.';
     END IF;
 
     IF OLD.status IN ('FILED', 'AMENDED') THEN
@@ -8914,6 +8943,44 @@ CREATE TRIGGER trg_gst_return_statutory_immutable
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P233. The terminality-and-truth rung (v1.2.75 — the session-471
+-- fresh-eyes audit over the P232 changes, validated at source;
+-- ONE piece: the evidence-append clause hardens from the LIKE
+-- prefix test to the LITERAL prefix test; the census HOLDS at 42/141: no
+-- new tables, no policies, no constraints — a trigger body moves no count).
+-- (a) The LIKE escape hatch, closed: the v1.2.74 clause tested the
+--     append-only notes shape with a LIKE prefix PATTERN (the
+--     historical notes concatenated with a % wildcard — a wildcard
+--     character (% or _) inside the HISTORICAL notes (operator
+--     override text lands in notes at filing) acted as a pattern
+--     wildcard, so a REWRITE of the wildcard region passed (the
+--     literal tail still matched after the forged text). The
+--     literal prefix test —
+--     left(NEW.notes, length(COALESCE(OLD.notes, '')))
+--         IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
+--     — refuses any rewrite whatever the historical region carries;
+--     the NULL→text introduction stays sanctioned (the zero-length
+--     prefix — the zero-notes shape of the service stamp; previously
+--     a '%' pattern accident, now an explicit argument). The JSONB
+--     containment half is untouched (sound by inspection).
+-- Consumer-visible: the force-recompute resurrection of the EXPIRED
+-- tombstone refused (the generate_f5 immutable family); the F8
+-- degenerate segment refused typed (f8_degenerate_segment); the
+-- create-f8 race answers with the winner; the declaration/schedule
+-- gate locks. The gates: tests/gst/test_expired_terminality_p233.py
+-- + test_f8_segment_repairs_p233.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+-- (a) the immutability trigger evidence-append clause — P233
+--     (v1.2.75): the trigger re-application site moved FORWARD to
+--     the P235 rung above (the EXPIRED-terminality widening landed
+--     there; the §11e canonical body + the re-application of the
+--     LATEST rung stay code-identical — the p228 invariant). A live
+--     host upgrades via scripts/apply_p235_rung.py; a fresh load
+--     executes §11e then the P235 rung — both carry the widened
+--     body (the p228 identical-bodies row pins the sync).
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P232. The F8-creation-route rung (v1.2.74 — the register head statutory
 -- item LSG9-M04 + the P231-regression repairs, validated at source session
 -- 469; the trigger evidence-append clause + the status-CHECK widening +
@@ -8950,8 +9017,8 @@ CREATE TRIGGER trg_gst_return_statutory_immutable
 -- window); extend_f7_deadline refuses a past date. The gates:
 -- tests/gst/test_f8_creation_route_p232.py + test_f7_repairs_p232.py.
 -- ─────────────────────────────────────────────────────────────────────────────
--- (a) the immutability trigger's evidence-append clause — P233
---     (v1.2.75): the trigger's re-application site moved FORWARD to
+-- (a) the immutability trigger evidence-append clause — P233
+--     (v1.2.75): the trigger re-application site moved FORWARD to
 --     the P233 rung above (the literal-prefix hardening landed
 --     there; the §11e canonical body + the re-application of the
 --     LATEST rung stay code-identical — the p228 invariant). A
@@ -9045,6 +9112,13 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.76 (2026-12-17) — the P235 tombstone-backstop rung (the
+-- session-475 fresh-eyes audit over the P234 changes, validated at
+-- source + live DB): the immutability trigger EXPIRED terminality
+-- — the DELETE guard widens with the tombstone own message
+-- + the NEW UPDATE arm refuses OLD.status = 'EXPIRED' outright —
+-- ONE piece, the census HOLDS at 42/141 (a trigger body moves no
+-- count).
 -- v1.2.75 (2026-12-16) — the P233 terminality-and-truth rung (the
 -- session-471 fresh-eyes audit over the P232 changes, validated at
 -- source): the evidence-append clause hardens from the LIKE prefix

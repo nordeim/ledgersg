@@ -27,7 +27,7 @@ The fix this wave: the typed ``f8_degenerate_segment`` refusal (the
 create seam) + the ``>=`` clamp (the rederive seam) + the
 IntegrityError catch-and-re-read (the race) + the
 ``select_for_update`` lock (the TOCTOU) + the literal-prefix rung
-(schema v1.2.75, all three bodies).
+(schema v1.2.76, all three bodies).
 """
 
 from __future__ import annotations

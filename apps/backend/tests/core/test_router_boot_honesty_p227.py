@@ -39,18 +39,23 @@ _CORE_ORG_ROUTE_NAMES = (
 
 def _named_routes() -> set[str]:
     """Every named route across the resolver tree."""
-    from django.urls import get_resolver
+    from django.urls import URLPattern, URLResolver, get_resolver
 
     named: set[str] = set()
 
-    def walk(res) -> None:
-        for pattern in res.url_patterns:
+    # P235: the typed shape (the tests-tree mypy slice — the p207
+    # resolver-walk idiom)
+    def walk(patterns: list[URLPattern | URLResolver]) -> None:
+        for pattern in patterns:
             if hasattr(pattern, "url_patterns"):
-                walk(pattern)
+                walk(pattern.url_patterns)
             elif getattr(pattern, "name", None):
+                # the hasattr guard above narrowed pattern to
+                # URLPattern; the truthy elif guarantees the str arm
+                assert pattern.name is not None
                 named.add(pattern.name)
 
-    walk(get_resolver())
+    walk(get_resolver().url_patterns)
     return named
 
 

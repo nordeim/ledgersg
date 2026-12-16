@@ -26,6 +26,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from django.template.loader import render_to_string
@@ -47,7 +48,10 @@ def _hostile_contact(org: Organisation) -> Contact:
     )
 
 
-def _pdf_context(test_organisation, doc_type: str) -> dict:
+# P235: the typed shape (the tests-tree mypy slice)
+def _pdf_context(
+    test_organisation: Organisation, doc_type: str
+) -> dict[str, Any]:
     """The production context shape for the invoice/quote PDF
     templates (``DocumentService._get_pdf_context``'s own keys — the
     minimal fixture the templates interpolate)."""
@@ -88,7 +92,7 @@ class TestHTMLOutputEncodingP227:
         "template", ["invoicing/invoice_pdf.html", "invoicing/quote_pdf.html"]
     )
     def test_the_pdf_templates_escape_the_hostile_name(
-        self, test_organisation, template: str
+        self, test_organisation: Organisation, template: str
     ) -> None:
         doc_type = (
             "SALES_QUOTE" if "quote" in template else "SALES_INVOICE"
@@ -105,7 +109,7 @@ class TestHTMLOutputEncodingP227:
         )
 
     def test_the_email_template_escapes_the_hostile_name(
-        self, test_organisation
+        self, test_organisation: Organisation
     ) -> None:
         # the production context shape (apps/invoicing/tasks.py's own
         # keys)

@@ -161,6 +161,22 @@ P233_LIKE_RESIDUE_SQL = (
     "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
     "AND p.prosrc LIKE '%NEW.notes LIKE%'"
 )
+# P235 (the v1.2.76 rung probes): the immutability trigger's
+# tombstone terminality — the UPDATE arm refuses an EXPIRED row
+# outright and the DELETE arm widens to ('FILED','AMENDED','EXPIRED')
+# with the tombstone's own message. A stale volume carrying the
+# v1.2.75 body silently admits both a tombstone mutation and a
+# tombstone DELETE (the revision history erased).
+P235_UPDATE_ARM_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
+    "AND p.prosrc LIKE '%it is terminal and never mutates%'"
+)
+P235_DELETE_ARM_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
+    "AND p.prosrc LIKE '%tombstone preserves the revision history%'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -766,6 +782,55 @@ def _p233_rung_probes(client: Any) -> CheckResult:
     )
 
 
+def _p235_rung_probes(client: Any) -> CheckResult:
+    """P235 (the tombstone-backstop rung, v1.2.76): the immutability
+    trigger carries the EXPIRED terminality arms — the UPDATE arm
+    refuses a tombstone outright and the DELETE arm widens to the
+    EXPIRED status with the tombstone's own message, asserted on BOTH
+    databases — a stale volume carrying the v1.2.75 body silently
+    admits both a tombstone mutation and a tombstone DELETE (the
+    revision history erased; the app-layer refusal was the only
+    guard)."""
+    name = "the v1.2.76 rung (the tombstone terminality arms)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probes = (
+        ("the UPDATE-refusal arm", P235_UPDATE_ARM_SQL, "1"),
+        ("the DELETE-refusal arm", P235_DELETE_ARM_SQL, "1"),
+    )
+    for db_name in BOTH_DATABASES:
+        for label, sql, expected in probes:
+            try:
+                code, out = container.exec_run(
+                    ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", sql]
+                )
+            except Exception as exc:
+                return CheckResult(
+                    name, False, f"{db_name} {label}: {exc.__class__.__name__}"
+                )
+            if isinstance(out, (bytes, bytearray)):
+                text = (out or b"").decode(errors="replace")
+            else:
+                text = str(out or "")
+            value = text.strip()
+            if code != 0 or value != expected:
+                return CheckResult(
+                    name,
+                    False,
+                    f"{db_name}: {label} reads {value!r} (expected {expected!r} "
+                    f"— the volume predates v1.2.76; reinit or apply "
+                    f"scripts/apply_p235_rung.py host-side)",
+                )
+    return CheckResult(
+        name,
+        True,
+        f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry the tombstone "
+        f"terminality arms (v1.2.76+)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -841,6 +906,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_p229_rung_probes(client))
     report.results.append(_p232_rung_probes(client))
     report.results.append(_p233_rung_probes(client))
+    report.results.append(_p235_rung_probes(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
@@ -922,12 +988,12 @@ class FakeContainer:
             )
             return 0, (answer + "\n").encode()
         if "prevent_filed_return_mutation" in joined:
-            # the P232/P233 rung probes: the healthy answers are the
-            # per-SQL expected values (the evidence clause 1, the
+            # the P232/P233/P235 rung probes: the healthy answers are
+            # the per-SQL expected values (the evidence clause 1, the
             # widened CHECK 1, the sole FK 1, the literal prefix 1,
-            # the LIKE residue 0); a fake can set _rung_probes to a
-            # dict of substring->answer to prove the stale-volume
-            # path for any single probe.
+            # the LIKE residue 0, the tombstone arms 1+1); a fake can
+            # set _rung_probes to a dict of substring->answer to
+            # prove the stale-volume path for any single probe.
             overrides = self._rung_probes or {}
             for needle, answer in overrides.items():
                 if needle in joined:
@@ -936,7 +1002,8 @@ class FakeContainer:
                 return 0, b"1\n"
             if "NEW.notes LIKE" in joined:
                 return 0, b"0\n"
-            # the P232 family: the evidence clause, the CHECK, the FK
+            # the P232/P235 family: the evidence clause, the CHECK,
+            # the FK, and the two tombstone arms
             return 0, b"1\n"
         if "audit.append_event" in joined:
             # the P223 existence probe: the fixed writer RAISES (exit 1
@@ -1083,6 +1150,28 @@ def self_test() -> bool:
     rung = [r for r in report.results if "v1.2.72 rung" in r.name]
     if len(rung) != 1 or rung[0].ok is not False or "reference grants" not in rung[0].detail:
         print("self-test FAIL: broad reference grants must fail the P229 probe")
+        return False
+
+    # P235: the tombstone rung probes — a stale volume (the v1.2.75
+    # body without the EXPIRED arms) must fail the probe naming
+    # v1.2.76; the healthy default answers pass.
+    stale_p235 = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer(
+                "running",
+                "healthy",
+                rung_probes={"it is terminal and never mutates": "0"},
+            ),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(stale_p235, api_url="http://127.0.0.1:9")
+    rung = [r for r in report.results if "v1.2.76 rung" in r.name]
+    if len(rung) != 1 or rung[0].ok is not False or "v1.2.76" not in rung[0].detail:
+        print("self-test FAIL: a stale volume must fail the P235 rung probe naming v1.2.76")
         return False
 
     # P110: the env-driven pair — POSTGRES_TEST_DB renames the probed

@@ -21,7 +21,7 @@ keys still create · the error names the key.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from rest_framework import status
@@ -36,7 +36,8 @@ pytestmark = pytest.mark.django_db
 _URL = "/api/v1/organisations/"
 
 
-def _payload(**extra) -> dict:
+# P235: the typed shape (the tests-tree mypy slice)
+def _payload(**extra: Any) -> dict[str, Any]:
     base = {
         "name": "P226 Create Org",
         "entity_type": "PRIVATE_LIMITED",

@@ -25,6 +25,7 @@ import uuid
 from datetime import date
 
 import pytest
+from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
 
@@ -87,8 +88,8 @@ def _owner_and_org() -> tuple[AppUser, Organisation]:
     return user, org
 
 
-def _auth_client(user: AppUser):
-    from rest_framework.test import APIClient
+# P235: the typed shape (the tests-tree mypy slice)
+def _auth_client(user: AppUser) -> APIClient:
     from rest_framework_simplejwt.tokens import RefreshToken
 
     token = str(RefreshToken.for_user(user).access_token)
@@ -142,7 +143,7 @@ class TestSettingsVocabularyP227:
             assert response.status_code == 200, (
                 f"{value} is a served frequency — the PATCH must "
                 f"accept it (got {response.status_code}: "
-                f"{getattr(response, 'content', b'')[:200]})"
+                f"{getattr(response, 'content', b'')[:200].decode(errors='replace')})"
             )
 
     def test_the_p201_legacy_row_doctrine_survives(self) -> None:

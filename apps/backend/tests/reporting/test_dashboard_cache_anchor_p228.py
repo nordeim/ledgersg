@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import Any
 
 import pytest
 from django.core.cache import cache
@@ -71,11 +72,13 @@ def _make_org() -> Organisation:
     return org
 
 
-def _gst_alert(data: dict) -> dict | None:
-    return next(
+# P235: the typed shape (the tests-tree mypy slice)
+def _gst_alert(data: dict[str, Any]) -> dict[str, Any] | None:
+    alert: dict[str, Any] | None = next(
         (a for a in data["compliance_alerts"] if a.get("id", "").startswith("gst_filing")),
         None,
     )
+    return alert
 
 
 class TestDashboardCacheAnchorP228:

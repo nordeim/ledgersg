@@ -45,7 +45,9 @@ pytestmark = pytest.mark.django_db
 class TestCoreSeamBehaviorP228:
     """W9b: the core seam's both arms, DRIVEN."""
 
-    def test_a_lost_name_re_raises_outside_the_tolerant_profile(self, monkeypatch) -> None:
+    def test_a_lost_name_re_raises_outside_the_tolerant_profile(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The lost-``org_scoped_urlpatterns`` shape: a module that
         imports but lacks the name raises ImportError at the
         from-import — outside the tolerant profile the seam must
@@ -61,7 +63,9 @@ class TestCoreSeamBehaviorP228:
             logger = logging.getLogger("ledgersg")
             events: list[str] = []
             handler = logging.Handler()
-            handler.emit = lambda record: events.append(record.getMessage())
+            monkeypatch.setattr(
+                handler, "emit", lambda record: events.append(record.getMessage())
+            )
             logger.addHandler(handler)
             try:
                 with pytest.raises(ImportError):
@@ -72,7 +76,9 @@ class TestCoreSeamBehaviorP228:
             finally:
                 logger.removeHandler(handler)
 
-    def test_a_lost_name_is_tolerated_inside_the_tolerant_profile(self, monkeypatch) -> None:
+    def test_a_lost_name_is_tolerated_inside_the_tolerant_profile(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Inside the tolerant profile (config.settings.testing), the
         lost-name failure logs at ERROR and returns None — the boot
         stays up, the census gate carries the detection."""
@@ -86,7 +92,9 @@ class TestCoreSeamBehaviorP228:
             logger = logging.getLogger("ledgersg")
             events: list[str] = []
             handler = logging.Handler()
-            handler.emit = lambda record: events.append(record.getMessage())
+            monkeypatch.setattr(
+                handler, "emit", lambda record: events.append(record.getMessage())
+            )
             logger.addHandler(handler)
             try:
                 entry = config_urls._load_core_org_patterns()

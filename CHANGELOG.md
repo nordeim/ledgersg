@@ -6,7 +6,85 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
-## [3.99.67] — 2026-12-16 — P234: the remedy-truth and env-parity wave (the session's own fresh-eyes audit over P233: the EXPIRED tombstone's dead-end remedy copy at two seams closed + the create-f8 race catch narrowed to the P219 doctrine + the route/rung pin gaps + the env-example parity family), closed by the P234 gate family (19 rows)
+## [3.99.68] — 2026-12-17 — P235: the tombstone-backstop and ratchet-truth wave (the session's own fresh-eyes audit over P234: the remedy-truth sweep's two missed seams closed + the EXPIRED tombstone's missing DB backstop + the tests-tree mypy ratchet's +123 drift closed — the register's head row), closed by the P235 gate family (17 rows)
+
+This session's own fresh-eyes audit of the P234 changes (two
+read-only legs — one walking the P234 statutory seam at source with
+live DB probes and re-executing the 19 gate rows, one re-walking the
+~30 corpus surfaces + the env-example parity + the frontend
+mobile-nav/Tailwind v4 posture + the three independent audit reports
+re-validated finding-by-finding — plus the operator's source
+verification; the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P235.md`; the session log:
+`docs/session_475.md`). Schema rung **v1.2.76** (the trigger-body
+rung: the EXPIRED tombstone's DB-level terminality; the census HOLDS
+at 42/141 — no tables, no policies). FOUR consumer-visible changes:
+
+- **The EXPIRED tombstone's terminality is enforced at the DB level
+  (the v1.2.76 rung — the W3 finding).** The §11e immutability
+  trigger guarded FILED/AMENDED only: any UPDATE on a retired
+  tombstone passed every arm (the service gates were the only
+  defense) and a direct DELETE erased the revision history the
+  retirement code's own doctrine preserves. The DELETE arm widens
+  with the tombstone's own message and a new UPDATE arm refuses
+  `OLD.status = 'EXPIRED'` outright — the retired row never
+  recomputes, never extends, never files, never declares, never
+  pays. The retirement write itself is untouched (the guard reads
+  OLD — the row being retired is still DRAFT/COMPUTED/REVIEWED at
+  the write); the successor F7 mint is an INSERT; every EXPIRED
+  test fixture is an INSERT (verified — the widening is safe by
+  construction). The three bodies in step: §11e, the P235 rung
+  section, and `scripts/apply_p235_rung.py` (applied to both live
+  DBs; the p234 n5 pin re-aimed at the new script, the P233
+  moved-forward convention).
+- **The remedy-truth sweep's two missed seams close (W1/W2).**
+  `pay_return`'s non-FILED refusal told an EXPIRED row to "file the
+  return first" — a dead path post-P234 (`file_return` refuses the
+  tombstone with `return_expired_unfileable`); the seam branches
+  EXPIRED to its own typed `return_expired_unpayable` naming the
+  FILED statutory record as the pay seam (and the generic branch's
+  URL gains the `/api/v1/{org_id}` prefix every other seam message
+  carries). `declare_incidental_exempt`'s immutable window refused
+  only FILED/AMENDED — a computed-then-expired F7 with a live
+  box3-minus-reg33 pool ADMITTED the reg 29(3) write (the
+  terminality violation); the seam branches EXPIRED to its own
+  typed `return_expired_undeclarable` BEFORE the pool check (the
+  pool copy's "Declare after computing" is a dead path on a
+  tombstone — `generate_f5` refuses EXPIRED post-P233).
+- **The P234 EXPIRED copies name the FILED/AMENDED record (W8).**
+  `request_f7` accepts FILED **or AMENDED** sources; the copies
+  said "the period's FILED record" — one remedy named where two
+  exist. Both seams widen (the r1/r2 contracts otherwise
+  unchanged).
+- **The tests-tree mypy ratchet's +123 drift is CLOSED — the
+  register's head row (W4/W5), and the gate becomes a standing
+  pytest row.** The P203 tree measured exactly 3441 (the pin was
+  honest); the drift was purely the post-P204 modules (+124/−1
+  across 35 files, fully mapped by a (file, message) multiset
+  diff). The annotation slice fixed every added finding honestly
+  (real types per the P199 doctrine — helpers annotated at the
+  definition, `fetchone()` narrowed by assertion, generics
+  parametrised, middleware dummies made to conform, stale ignores
+  deleted); the pin re-pins DOWNWARD 3441 → 3432 (the shrink
+  headroom zero — the drift can never silently re-inflate), and
+  the ratchet itself joins the suite as a standing pytest row (the
+  "carried, not measured" failure mode — 31 waves of claims that
+  were never run — dies structurally). The false-green "3441/3441
+  (tests)" cells on the three status headers re-aim at the honest
+  manifest-pinned count (the corpus gate now enforces it).
+
+The gates: `tests/gst/test_tombstone_seams_p235.py` (6 rows),
+`tests/security/test_tombstone_backstop_p235.py` (5 rows),
+`tests/security/test_mypy_slice_p235.py` (2 rows),
+`tests/security/test_corpus_pins_p235.py` (4 rows) — 13 RED first,
+then GREEN; the mypy slice verified by the ratchet itself (0 added
+findings remaining vs the P203 baseline). The corpus bump:
+`scripts/bump_status_corpus_p235.py` (backend 4100 → 4117, badge
+5500 → 5517; the manifest gains `mypy_tests` 3432, `wave` P235 and
+`session_log` session_475 — the c-rows pin the headers' mypy cell,
+the ruff ×3 convention, the z-summary pointer and the wave label).
+
+
 
 This session's own fresh-eyes audit of the P233 changes (two
 read-only legs — one walking the P233 statutory seam at source

@@ -27,7 +27,13 @@ from apps.gst.services.calculation_service import GSTCalculationService
 from apps.invoicing.services import DocumentService
 
 if TYPE_CHECKING:
-    from apps.core.models import Account, AppUser, Organisation, TaxCode
+    from apps.core.models import (
+        Account,
+        AppUser,
+        InvoiceDocument,
+        Organisation,
+        TaxCode,
+    )
 
 
 @pytest.fixture
@@ -101,7 +107,9 @@ def _make_document(org, accounts, tax_codes, user, document_type, related_docume
     )
 
 
-def _approve(org, document, user):
+# P235: the typed shape (the tests-tree mypy slice — the helper was
+# untyped, tripping no-untyped-call at its ten call sites)
+def _approve(org: Organisation, document: InvoiceDocument, user: AppUser) -> None:
     """DRAFT -> SENT -> APPROVED (STATUS_TRANSITIONS applies to all types)."""
     DocumentService.transition_status(
         org_id=org.id, document_id=document.id, new_status="SENT", user_id=user.id

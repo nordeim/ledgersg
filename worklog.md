@@ -1,3 +1,126 @@
+## Session 475 / P235 — the tombstone-backstop and ratchet-truth wave (2026-12-17)
+
+**The task:** the owner's continuation session (session 474's
+prompt) — the workspace refreshed (the remote brought
+`docs/session_474.md`; the code tree unchanged since the P234 push
+`1bb809c6`), the environment verified (the processes survived the
+recycle: PG 17.12 rootless — the census verified at 141 policies
+on BOTH live DBs; Redis; the :8000/:8001/:3000 trio), the baseline
+matrix BEFORE any change: pytest 4100/4100 (8:32, zero failures) ·
+vitest 1314/1314 (160 files) · tsc 0 · eslint 0 · mypy product
+0/0 (executed) · the tests-tree ratchet RED at 3564 vs the pinned
+3441 (+123) — the P234 session's registered drift, re-measured.
+
+**The verdict (two read-only fresh-eyes legs + the operator's
+source verification + the three independent reports re-validated —
+all 55 findings dispositioned, zero orphans):** the P234
+remedy-truth sweep missed TWO seams (W1: pay_return's non-FILED
+refusal advertises the dead "file the return first" path on a
+tombstone + the URL omits the /api/v1/{org_id} prefix; W2:
+declare_incidental_exempt's window admits EXPIRED — a
+computed-then-expired F7 with a live box3-minus-reg33 pool takes
+the reg 29(3) write, the terminality violation); the tombstone
+has NO DB-level backstop (W3: the §11e trigger guards
+FILED/AMENDED only — any UPDATE on a tombstone passes, a direct
+DELETE erases the revision history); the tests-tree mypy ratchet
+reads 3564 vs the 3441 pin (W4 — the register's head row; the P203
+tree measured FIRST via a clean git worktree: exactly 3441, the
+pin was honest — the delta is purely the post-P204 modules,
++124/−1 across 35 files fully mapped by a (file, message)
+MULTISET diff); the three status headers carry the FALSE-GREEN
+"3441/3441 (tests)" cell (W5); ruff ×2 vs ×3 (W6); the z-summary's
+session_469 pointer two waves stale (W7); the P234 copies say
+"FILED record" where request_f7 accepts FILED/AMENDED (W8); the
+Tailwind report's appendix documents a different codebase's port
+(W9); the p2 label-pin gap (W10); the stale-DRAFT-F7 gate order
+(W11 — REGISTERED, its own wave). The mobile-nav verdict at
+source: CLEAN (the 26th consecutive live proof re-earned in the
+final matrix — 17/17, no Tailwind v4 bug).
+
+**The fix (TDD, 17 gate rows across 4 modules — 13 RED first;
+schema rung v1.2.76):** the immutability trigger's EXPIRED
+terminality (the DELETE arm widens with the tombstone's own
+message + the new UPDATE arm refuses OLD.status = 'EXPIRED'
+outright — the retired row never recomputes, never extends, never
+files, never declares, never pays; the retirement write itself is
+untouched — the guard reads OLD; the successor mint is an INSERT;
+every EXPIRED test fixture is an INSERT — safe by construction;
+the three bodies in step: §11e, the P235 rung section,
+scripts/apply_p235_rung.py, applied to both live DBs; the p234 n5
+pin re-aimed at the new script, the P233 moved-forward
+convention); the pay seam branches EXPIRED to its own typed
+return_expired_unpayable (naming the FILED statutory record as the
+pay seam; the generic URL gains the /api/v1/{org_id} prefix); the
+declare seam branches to return_expired_undeclarable BEFORE the
+pool check; both P234 copies widen to "FILED/AMENDED record"; THE
+ANNOTATION SLICE (the register's head row closed: the three
+mechanical annotators first, then every added finding fixed
+honestly across the 35 files — real types per the P199 doctrine;
+helpers annotated at the definition, fetchone() narrowed by
+assertion, generics parametrised, middleware dummies made to
+conform, stale ignores deleted; the one honest deviation:
+test_credit_note_posting_p11.py's _approve helper fix cascaded to
+its pre-existing rows too, −11 not −3); **the pin re-pins DOWNWARD
+3441 → 3432** and **the ratchet joins the suite as a standing
+pytest row** (m1 — the "carried, not measured" failure mode dies
+structurally); the corpus family (the manifest gains mypy_tests
+3432 + wave P235 + session_log session_475; the false-green cells
+re-aim; ruff ×3; the z-summary pointer; the wave-label pin; the
+Tailwind provenance note; the README's first LIVING mypy cell in
+the new standing-gate line).
+
+**The mid-flight catches (the P233 f3 class, three):** the b1
+chk_box4_total false-match (the Django-wrapped IntegrityError's
+str() includes the DETAIL's failing-row dump — the row's own
+"EXPIRED" status value false-matched the regex; the honest shape:
+the box-consistent mutation isolates the trigger + the exact
+message phrase pinned); the t5 FILED-fixture mutation trap (the
+pool boxes ride the row's INSERT — the trigger refuses any
+non-sanctioned write on a FILED row); the t6 source-text copy pin
+(the phrase spans string-literal lines — the row asserts the
+RENDERED messages). AND the p158 apostrophe-parity class: the
+RS-AT description row's whole-file regex pairs quote characters
+positionally — my new trigger messages' '' escapes and my comment
+text's possessive apostrophes ("doctrine's") shifted the pairing
+cascade so the RS-AT literal run stopped matching; the fix rewords
+every stray apostrophe out of the new comments and messages (the
+house lesson: schema comments and RAISE messages avoid unbalanced
+quote characters — the p158 regex reads the file as one stream).
+
+**The substrate recovery:** the pre-e2e reset REFUSED on the
+drifted demo book (41 documents vs the canonical 12 — the e2e and
+probe residue); the SKILL's recovery path executed end-to-end: the
+full dev-DB reload at v1.2.76 (ON_ERROR_STOP clean, the census
+141) → the framework migrate → the §9 bootstrap → **RESET OK**
+(the canonical 12/0/0/1/4 world, probe set 0/0, 0 orphans,
+1417.00 — the v1.2.76 fresh-install re-proven on the recovery
+path).
+
+**The final matrix:** pytest **4117/4117** (run 2 the
+certification re-run, 11:28 under the e2e contention; the m1 row
+runs the full mypy ratchet inside the suite) · vitest **1314/1314**
+(160 files) · tsc/eslint 0 · ruff ×3 0 · mypy product **0/0** +
+the tests-tree ratchet **GREEN 3432/3432** (the +123 drift closed,
+zero added findings vs the P203 baseline — proven by the multiset
+diff) · rls_smoke 17/17 LIVE as ledgersg_app on :8001 ·
+e2e:full **86/86** (mobile-nav 17/17 — the 26th consecutive
+proof) · census **HOLDS 42/141** on both DBs · schema **v1.2.76**
+· badge **5517** · the corpus pins green (the manifest
+4117/1314/86/5517; the env sweep SWEEP OK) · the Docker
+deliverables UPGRADED (the four files parse; 02-test-db.sh
+reads the version dynamically; and `check_docker_health.py`
+GAINS the P235 rung probe — the tombstone terminality arms on
+BOTH databases with the stale-volume message naming
+`apply_p235_rung.py`, the FakeContainer dispatch extended, and
+the self-test's own stale-volume leg; `--self-test` PASS ·
+mypy/ruff clean on the file · the docker-stack pin families
+**125 passed**) · the screenshots **the session-475 set
+2814-2823** (the canonical 10-page captures + the mobile-nav
+pair — the 11 frames pixel-verified non-blank, the
+balance-sheet vs trial-balance frames DISTINCT, and every frame
+hash-matching the session-473 set: the deterministic
+substrate's rendering-stability proof post-P235).
+
 ## Session 473 / P234 — the remedy-truth and env-parity wave (2026-12-16)
 
 **The task:** the owner's continuation session (session 472's

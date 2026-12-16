@@ -32,6 +32,7 @@ from __future__ import annotations
 import uuid
 from calendar import monthrange
 from datetime import date
+from typing import Any
 
 import pytest
 from django.core.cache import cache
@@ -75,9 +76,13 @@ def _make_org(frequency: str, offset: int | None) -> Organisation:
     return org
 
 
-def _period(org: Organisation) -> dict:
+# P235: the typed shape (the tests-tree mypy slice)
+def _period(org: Organisation) -> dict[str, Any]:
     cache.clear()
-    return DashboardService().get_dashboard_data(str(org.id))["current_gst_period"]
+    data: dict[str, Any] = DashboardService().get_dashboard_data(str(org.id))[
+        "current_gst_period"
+    ]
+    return data
 
 
 def _last_day_of_next_month(d: date) -> date:

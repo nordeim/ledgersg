@@ -36,6 +36,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import pytest
 
@@ -45,7 +46,15 @@ from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
-    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
+    from apps.core.models import (
+        Account,
+        AppUser,
+        Contact,
+        FiscalPeriod,
+        InvoiceDocument,
+        Organisation,
+        TaxCode,
+    )
 
 pytestmark = pytest.mark.django_db
 
@@ -57,9 +66,20 @@ def _hex() -> str:
     return uuid.uuid4().hex[:6]
 
 
+# P235: the typed shape (the tests-tree mypy slice — the helper was
+# untyped, tripping no-untyped-def here and no-untyped-call at its
+# three call sites)
 def _posted_sale(
-    org, contact, tax_code, account, net, gst, *, user_id=None, on=ON,
-):
+    org: Organisation,
+    contact: Contact,
+    tax_code: TaxCode,
+    account: Account,
+    net: Decimal,
+    gst: Decimal,
+    *,
+    user_id: UUID | None = None,
+    on: date = ON,
+) -> InvoiceDocument:
     """A sales document posted through the production path (the p183
     convention — the posting is the P&L truth)."""
     doc = create_test_invoice(
@@ -73,7 +93,8 @@ def _posted_sale(
     InvoiceLine.objects.create(
         org=org, document=doc, line_number=1, description="p226 oos",
         account=account, quantity=Decimal("1"), unit_price=net,
-        tax_code=tax_code, tax_rate=tax_code.rate,
+        tax_code=tax_code,
+        tax_rate=tax_code.rate if tax_code.rate is not None else Decimal("0"),
         line_amount=net, gst_amount=gst, total_amount=net + gst,
         base_line_amount=net, base_gst_amount=gst,
     )

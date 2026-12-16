@@ -75,7 +75,9 @@ def _user(email: str) -> AppUser:
     return user
 
 
-def _enroll_passkey(user: AppUser, client=None):
+# P235: the typed shape (the tests-tree mypy slice — the P230
+# re-mint param; the return row stays the P199-era pin's own)
+def _enroll_passkey(user: AppUser, client: APIClient | None = None):
     """The registration through the service seam — returns the bound
     software authenticator (the P139 helper's own shape)."""
     from apps.core.services import webauthn_service

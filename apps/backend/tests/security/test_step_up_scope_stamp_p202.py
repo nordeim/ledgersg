@@ -308,7 +308,9 @@ class TestTheLoudRegistryP202:
 # ---------------------------------------------------------------------------
 
 
-def _enroll_passkey(user: AppUser, client=None):
+# P235: the typed shape (the tests-tree mypy slice — the P230
+# re-mint param; the return row stays the P199-era pin's own)
+def _enroll_passkey(user: AppUser, client: APIClient | None = None):
     from apps.core.services import webauthn_service
     from tests.security.software_authenticator import b64url_decode
 

@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from django.http import HttpResponse
 from django.utils import timezone as dj_timezone
 
 from apps.core.models import GSTReturn, Organisation
@@ -135,7 +136,9 @@ class TestAmendedSourceStampingP232:
         assert filed.status == "FILED"
         amended.refresh_from_db()
         assert amended.status == "AMENDED"
-        amendments = amended.filing_declaration["amendments"]
+        declaration = amended.filing_declaration
+        assert declaration is not None, "the source row carries its declaration"
+        amendments = declaration["amendments"]
         supersede = [
             entry
             for entry in amendments
@@ -162,7 +165,9 @@ class TestAmendedSourceStampingP232:
         assert filed.status == "FILED"
         jan_filed.refresh_from_db()
         assert jan_filed.status == "AMENDED"
-        amendments = jan_filed.filing_declaration["amendments"]
+        declaration = jan_filed.filing_declaration
+        assert declaration is not None, "the source row carries its declaration"
+        amendments = declaration["amendments"]
         supersede = [
             entry
             for entry in amendments
@@ -332,7 +337,7 @@ class TestMiddlewareSessionPathPinP232:
         request.user = test_user  # the session-authenticated shape
         assert request.user.is_authenticated
         middleware = TenantContextMiddleware(
-            lambda r: None  # the get_response callable — unused here
+            lambda r: HttpResponse("ok")  # the get_response callable — unused here
         )
         assert middleware._get_authenticated_user(request) is None
 
@@ -352,7 +357,7 @@ class TestMiddlewareSessionPathPinP232:
         ), "the fresh user carries the epoch default (no event ever)"
         request = HttpRequest()
         request.user = test_user
-        middleware = TenantContextMiddleware(lambda r: None)
+        middleware = TenantContextMiddleware(lambda r: HttpResponse("ok"))
         assert middleware._get_authenticated_user(request) == test_user
 
 

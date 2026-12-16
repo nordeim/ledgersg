@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
@@ -113,7 +114,7 @@ def _foreign_violation(sqlstate: str, constraint: str) -> Exception:
         pgcode = sqlstate
         diag = type("diag", (), {"constraint_name": constraint})()
 
-        def __init__(self):
+        def __init__(self) -> None:
             super().__init__(f'violation {constraint} [{sqlstate}]')
 
     err.__cause__ = _Pgcause()
@@ -126,7 +127,9 @@ def _foreign_violation(sqlstate: str, constraint: str) -> Exception:
 
 
 class TestTheDuplicateContractP219:
-    def test_the_named_violation_keeps_the_typed_refusal(self, draft_f8) -> None:
+    def test_the_named_violation_keeps_the_typed_refusal(
+        self, draft_f8: GSTReturn
+    ) -> None:
         """The standing contract, pinned: the DDL's own
         UNIQUE(return_id, description) violation answers the typed
         ``retained_asset_duplicate`` refusal whose message carries the
@@ -146,14 +149,16 @@ class TestTheDuplicateContractP219:
 
 class TestTheIntegrityTruthP219:
     def test_a_foreign_check_violation_is_honest(
-        self, draft_f8, monkeypatch
+        self,
+        draft_f8: GSTReturn,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """The truth row: a NON-unique violation (a CHECK-class
         refusal) surfaces the honest ``retained_asset_refused``
         carrying the violation's own text — never the misleading
         duplicate remedy (RED on the P218 tree: today everything maps
         to the duplicate refusal)."""
-        def _raising_create(**kwargs):
+        def _raising_create(**kwargs: Any) -> None:
             raise _foreign_violation("23514", "chk_retained_asset_inputs")
 
         monkeypatch.setattr(
@@ -168,12 +173,16 @@ class TestTheIntegrityTruthP219:
         )
         assert "chk_retained_asset_inputs" in str(exc.value)
 
-    def test_a_foreign_unique_violation_is_honest(self, draft_f8, monkeypatch) -> None:
+    def test_a_foreign_unique_violation_is_honest(
+        self,
+        draft_f8: GSTReturn,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """The narrowing invariant: a 23505 from a DIFFERENT unique
         constraint also refuses honestly — the sqlstate ALONE is never
         sufficient (the belt-and-braces row; the L04 lesson from the
         organisation seam applied verbatim)."""
-        def _raising_create(**kwargs):
+        def _raising_create(**kwargs: Any) -> None:
             raise _foreign_violation("23505", "uq_retained_asset_some_future_key")
 
         monkeypatch.setattr(

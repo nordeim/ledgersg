@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import IntegrityError, connection
@@ -40,6 +41,9 @@ from apps.gst.serializers import GSTReturnDetailSerializer
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError as LedgerSGValidationError
 from tests.conftest import create_test_contact
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser
 
 pytestmark = pytest.mark.django_db
 
@@ -303,9 +307,14 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
     assert "OVERRIDE REASON" in (persisted.notes or "")
 
 
+# P235: the typed shape (the tests-tree mypy slice — the P206 row
+# the post-pin sessions added unannotated)
 def test_non_igds_box19_box21_filing_is_refused_p206(
-    test_user, test_organisation, f5_fixture, gst_return_period
-):
+    test_user: AppUser,
+    test_organisation: Organisation,
+    f5_fixture: dict[str, TaxCode],
+    gst_return_period: GSTReturn,
+) -> None:
     """P206 (audits 2026-12-13: R1-F-01 / R2-R9-L3 / R4-R8-M1): a
     NON-IGDS org's box19/box21 override filing is the typed
     ``igds_section_requires_approval`` refusal — the pre-P206 shape

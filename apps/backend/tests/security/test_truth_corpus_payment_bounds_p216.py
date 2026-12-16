@@ -83,7 +83,7 @@ class TestTruthCorpusSurfaces(TestCase):
         self.assertIn(f"e2e {m['e2e']}", sentence, msg=sentence)
         self.assertIn(f"badge {m['badge_total']}", sentence, msg=sentence)
         # P226 in-step: the schema figure rides the header (v1.2.69)
-        self.assertIn("v1.2.75", sentence, msg=sentence)
+        self.assertIn("v1.2.76", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -106,7 +106,7 @@ class TestTruthCorpusSurfaces(TestCase):
         self.assertIn("**42 domain objects**", text)
         # the header block of the PAD copy carries the same status sentence
         head = "\n".join(text.splitlines()[:20])
-        self.assertIn("v1.2.75", head)
+        self.assertIn("v1.2.76", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -124,7 +124,7 @@ class TestTruthCorpusSurfaces(TestCase):
             if ln.startswith("| **Database** |")
         )
         # P226 in-step: the CLAUDE Database row (v1.2.69)
-        self.assertIn("v1.2.75", db_row, msg=db_row[:200])
+        self.assertIn("v1.2.76", db_row, msg=db_row[:200])
         self.assertIn("41 domain tables", db_row, msg=db_row[:200])
 
     def test_readme_roadmap_mfa_row_is_checked_and_annotated(self) -> None:

@@ -142,7 +142,11 @@ def _connect_as_app() -> psycopg.Connection:
     )
 
 
-def _consult(conn: psycopg.Connection, user_id_str: str) -> list[tuple]:
+# P235: the typed shape (the tests-tree mypy slice — the resolver's
+# RETURNS TABLE(org_id UUID, org_name VARCHAR, role_name VARCHAR))
+def _consult(
+    conn: psycopg.Connection, user_id_str: str
+) -> list[tuple[uuid.UUID, str, str]]:
     return conn.execute(
         "SELECT org_id, org_name, role_name "  # noqa: S608 — constant FN
         f"FROM {RESOLVER_FN}(%s)",

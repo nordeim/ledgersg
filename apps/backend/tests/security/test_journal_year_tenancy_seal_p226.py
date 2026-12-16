@@ -50,7 +50,8 @@ from __future__ import annotations
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
+from uuid import UUID
 
 import pytest
 from django.db import connection, transaction
@@ -62,6 +63,8 @@ from tests.invariants.test_journal_insert_seal_p224 import (  # noqa: F401 — t
 )
 
 if TYPE_CHECKING:
+    import psycopg
+
     from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 # the committed-substrate DSN (the P224 T11 shape — genuinely-later
@@ -107,50 +110,56 @@ def _committed_substrate(marker: str) -> dict[str, str]:
                VALUES (%s, %s, 'pbkdf2-placeholder', %s)""",
             [user_id, f"{marker.lower()}@ledgersg.sg", marker],
         )
-        fy_2024 = conn.execute(
+        fy_2024 = _returning_id(
+            conn,
             """INSERT INTO core.fiscal_year
                (org_id, label, start_date, end_date, is_closed)
                VALUES (%s, 'FY2024', '2024-01-01', '2024-12-31',
                        false) RETURNING id""",
             [str(org_id)],
-        ).fetchone()[0]
-        fy_2025 = conn.execute(
+        )
+        fy_2025 = _returning_id(
+            conn,
             """INSERT INTO core.fiscal_year
                (org_id, label, start_date, end_date, is_closed)
                VALUES (%s, 'FY26', '2025-07-01', '2026-06-30',
                        false) RETURNING id""",
             [str(org_id)],
-        ).fetchone()[0]
-        period_2024 = conn.execute(
+        )
+        period_2024 = _returning_id(
+            conn,
             """INSERT INTO core.fiscal_period
                (org_id, fiscal_year_id, label, period_number,
                 start_date, end_date, is_open)
                VALUES (%s, %s, 'Jan 2024', 1, '2024-01-01', '2024-01-31',
                        true) RETURNING id""",
             [str(org_id), str(fy_2024)],
-        ).fetchone()[0]
-        period_2026 = conn.execute(
+        )
+        period_2026 = _returning_id(
+            conn,
             """INSERT INTO core.fiscal_period
                (org_id, fiscal_year_id, label, period_number,
                 start_date, end_date, is_open)
                VALUES (%s, %s, 'Jan 2026', 7, '2026-01-01', '2026-01-31',
                        true) RETURNING id""",
             [str(org_id), str(fy_2025)],
-        ).fetchone()[0]
-        acct_dr = conn.execute(
+        )
+        acct_dr = _returning_id(
+            conn,
             """INSERT INTO coa.account
                (org_id, code, name, account_type, is_active)
                VALUES (%s, '1410', 'AR', 'ASSET', true)
                RETURNING id""",
             [str(org_id)],
-        ).fetchone()[0]
-        acct_cr = conn.execute(
+        )
+        acct_cr = _returning_id(
+            conn,
             """INSERT INTO coa.account
                (org_id, code, name, account_type, is_active)
                VALUES (%s, '4000', 'REV', 'REVENUE', true)
                RETURNING id""",
             [str(org_id)],
-        ).fetchone()[0]
+        )
     return {
         "org": str(org_id),
         "user": str(user_id),
@@ -161,6 +170,16 @@ def _committed_substrate(marker: str) -> dict[str, str]:
         "acct_dr": str(acct_dr),
         "acct_cr": str(acct_cr),
     }
+
+
+def _returning_id(
+    conn: psycopg.Connection[Any], sql: str, params: list[Any]
+) -> UUID:
+    """INSERT ... RETURNING id on a SECOND connection — the
+    fetchone() tuple asserted before indexing (the P235 mypy slice)."""
+    row = conn.execute(sql, params).fetchone()
+    assert row is not None, f"the INSERT must RETURN a row: {sql[:60]}"
+    return cast("UUID", row[0])
 
 
 def _teardown_substrate(org_id: str) -> None:
@@ -178,7 +197,7 @@ def _teardown_substrate(org_id: str) -> None:
         conn.execute("RESET session_replication_role")
 
 
-def _raw(sql: str, params: list | None = None) -> None:
+def _raw(sql: str, params: list[Any] | None = None) -> None:
     """Raw DML in its own atomic block on the suite's connection."""
     with (
         transaction.atomic(),
@@ -198,7 +217,7 @@ class TestTheYearTenancyProbesP226:
         test_accounts: dict[str, Account],
         test_user: AppUser,
         test_fiscal_period: FiscalPeriod,
-        other_organisation,  # noqa: F811 — the pytest fixture param (module-level import registers it)
+        other_organisation: Organisation,  # noqa: F811 — the pytest fixture param (module-level import registers it)
     ) -> None:
         """N1: an org-A entry carrying org B's fiscal_year_id must be
         refused by the composite year FK. (RED on the unfixed tree —
@@ -289,7 +308,8 @@ class TestTheLineageSealProbesP226:
                     "SELECT set_config('app.current_org_id', %s, false)",
                     [sub["org"]],
                 )
-                entry_id = conn_b.execute(
+                entry_id = _returning_id(
+                    conn_b,
                     """INSERT INTO journal.entry
                        (org_id, entry_number, entry_date, fiscal_year_id,
                         fiscal_period_id, posted_by, source_type, narration)
@@ -297,7 +317,7 @@ class TestTheLineageSealProbesP226:
                                'MANUAL', %s) RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],
-                ).fetchone()[0]
+                )
                 conn_b.execute(
                     """INSERT INTO journal.line
                        (entry_id, org_id, line_number, account_id,
@@ -343,7 +363,8 @@ class TestTheLineageSealProbesP226:
                     "SELECT set_config('app.current_org_id', %s, false)",
                     [sub["org"]],
                 )
-                entry_id = conn.execute(
+                entry_id = _returning_id(
+                    conn,
                     """INSERT INTO journal.entry
                        (org_id, entry_number, entry_date, fiscal_year_id,
                         fiscal_period_id, posted_by, source_type,
@@ -353,7 +374,7 @@ class TestTheLineageSealProbesP226:
                        RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],
-                ).fetchone()[0]
+                )
             # the LATER append — refused by IDENTITY, clock irrelevant
             with pytest.raises(psycopg.errors.DatabaseError), psycopg.connect(_DSN) as conn:
                 conn.execute(
@@ -473,7 +494,8 @@ class TestTheControlsP226:
                     "SELECT set_config('app.current_org_id', %s, false)",
                     [sub["org"]],
                 )
-                entry_id = conn.execute(
+                entry_id = _returning_id(
+                    conn,
                     """INSERT INTO journal.entry
                        (org_id, entry_number, entry_date, fiscal_year_id,
                         fiscal_period_id, posted_by, source_type,
@@ -482,7 +504,7 @@ class TestTheControlsP226:
                                'MANUAL', %s, 0) RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],
-                ).fetchone()[0]
+                )
             with pytest.raises(psycopg.errors.DatabaseError), psycopg.connect(_DSN) as conn:
                 conn.execute(
                     "SELECT set_config('app.current_org_id', %s, false)",

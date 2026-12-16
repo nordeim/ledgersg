@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone
@@ -37,11 +38,14 @@ from apps.gst.serializers import GSTReturnDetailSerializer
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
 
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
+
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def filed_return(test_organisation) -> GSTReturn:
+def filed_return(test_organisation: Organisation) -> GSTReturn:
     """A FILED F5 return for Jan 2026 (the p149 substrate shape)."""
     return GSTReturn.objects.create(
         org=test_organisation,
@@ -61,7 +65,7 @@ def filed_return(test_organisation) -> GSTReturn:
 
 class TestPaymentDateHonestyP226:
     def test_the_nested_payment_surface_renders_the_declared_date(
-        self, filed_return, test_user
+        self, filed_return: GSTReturn, test_user: AppUser
     ) -> None:
         """The audit's own repro: a payment declared for 2026-12-10
         must read back ``paid_at: "2026-12-10"`` on the nested payment
@@ -85,7 +89,7 @@ class TestPaymentDateHonestyP226:
         )
 
     def test_the_already_recorded_message_names_the_declared_date(
-        self, filed_return, test_user
+        self, filed_return: GSTReturn, test_user: AppUser
     ) -> None:
         """The refusal message must print the org-zone date of the
         recorded payment (2026-12-10), never the UTC date
@@ -117,7 +121,7 @@ class TestPaymentDateHonestyP226:
         )
 
     def test_the_top_level_surface_keeps_the_timestamp_contract(
-        self, filed_return, test_user
+        self, filed_return: GSTReturn, test_user: AppUser
     ) -> None:
         """The top-level ``paid_at`` keeps its aware-timestamp shape
         (the DRF render — ``+08:00`` midnight SGT), the API contract

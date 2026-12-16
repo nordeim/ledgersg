@@ -17,17 +17,22 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from apps.core.models import GSTReturn
 from apps.gst.serializers import GSTReturnDetailSerializer
 
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
+
 pytestmark = pytest.mark.django_db
 
 
-def _return(test_organisation, **boxes) -> GSTReturn:
-    defaults: dict = {
+# P235: the typed shape (the tests-tree mypy slice)
+def _return(test_organisation: Organisation, **boxes: Decimal) -> GSTReturn:
+    defaults: dict[str, Any] = {
         "org_id": test_organisation.id,
         "period_start": date(2024, 1, 1),
         "period_end": date(2024, 1, 31),
@@ -57,7 +62,9 @@ def _return(test_organisation, **boxes) -> GSTReturn:
 class TestOosWarningRoundingP228:
     """W4: the x.xx50 shape rounds HALF_UP at BOTH consumer surfaces."""
 
-    def test_the_warning_line_rounds_half_up(self, test_organisation) -> None:
+    def test_the_warning_line_rounds_half_up(
+        self, test_organisation: Organisation
+    ) -> None:
         """THE W4 ROW: a stored OOS of 10.1250 renders "10.13" in the
         review-note warning (the f-string's HALF_EVEN gave "10.12" —
         the last-cent disagreement with the apportionment block)."""
@@ -79,7 +86,9 @@ class TestOosWarningRoundingP228:
             "the HALF_EVEN figure leaked — the two consumer surfaces disagree on the last cent"
         )
 
-    def test_the_apportionment_field_agrees(self, test_organisation) -> None:
+    def test_the_apportionment_field_agrees(
+        self, test_organisation: Organisation
+    ) -> None:
         """The companion surface: the apportionment field renders the
         same HALF_UP figure — the two surfaces never disagree."""
         row = _return(

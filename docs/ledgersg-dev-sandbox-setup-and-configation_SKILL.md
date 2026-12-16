@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4100/0F/0S — the P234 count; the corpus re-aims with
+backend pytest (4117/0F/0S — the P235 count; the corpus re-aims with
 every wave), web vitest (1314/1314), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2313,3 +2313,10 @@ own lessons:
 - **The monkeypatch lesson (the P233 f3 class again):** a race-catch test whose fixture pre-creates the "winner" row dies at the IDEMPOTENCE FILTER (the filter finds the winner and returns before the create ever runs — the test passes/fails for the wrong reason). The honest shape: make the idempotence filter STALE for exactly one read (the f4 `_stale_once` pattern), THEN the fabricated IntegrityError actually exercises the catch. Verified by temporarily reverting the catch to the bare form and re-running (RED for the right reason).
 - **The corpus-bump protection class:** the README's P233 milestone entry carries "backend **4081 ×2** · badge **5481**" as DATED history — a plain 4081→4100 sweep over README falsifies it. The P234 bump uses SPECIFIC sweeps for README's five living rows (the badge line, the breakdown row, the exec summary, the suite table, the expected-output line) and never the plain count sweep on that file.
 - The fallout run's expected corpus failures: the p84/p213/p214/p216/p225/p233 family fails until the corpus bump lands (the counts 4100/5500 + the poster P234 re-aim) — bump FIRST, then the final matrix.
+
+### P235 session notes (2026-12-17 — the tombstone-backstop and ratchet-truth wave)
+
+- **The schema rung v1.2.76** (the immutability trigger's EXPIRED terminality) applied to BOTH live DBs via `python3 scripts/apply_p235_rung.py` — the three-body identity (§11e + the rung section + the script) is pinned by the b4 row; the p234 n5 pin re-aimed at the new script (the P233 moved-forward convention: the re-application site moves to the LATEST rung each rung wave).
+- **The tests-tree mypy ratchet closure (the register's head row):** measure the P203 pin tree itself first (a clean git worktree + the same venv + the same `.env` — the P203 tree reads exactly 3441; the drift is purely the post-P204 modules). The delta maps by a (file, message) MULTISET diff (sets undercount duplicate messages) — the +124/−1 across 35 files. Fix every ADDED finding honestly (real types per the P199 doctrine); re-pin DOWNWARD at the measured count (the shrink-only policy's own honest-shrink path); and make the ratchet a standing pytest row (the m1 subprocess gate — the "carried, not measured" failure mode dies structurally).
+- **The fetchone()-narrowing house pattern:** never a blind `[0]` on `tuple | None` — assert the row before indexing (a small `_returning_id` helper for INSERT...RETURNING sites, `cast(UUID, row[0])` as the return). The Django-wrapped IntegrityError's `str()` includes the DETAIL's failing-row dump — a regex match on "expired|tombstone" can FALSE-MATCH the row's own status value (the b1 tautology, caught mid-RED: keep the mutation box-consistent so the trigger is the only possible refusal, and pin the exact message phrase).
+- **The corpus-bump protection class (the P234 lesson holds):** the README's P234 milestone entry carries "backend **4100 ×2** · badge **5500**" as DATED history — SPECIFIC sweeps only on that file; the version-pin sweep (v1.2.75 → v1.2.76) targets ASSERTION-shaped needles in the tests tree only (the attribution comments keep their era).

@@ -54,7 +54,7 @@ pytestmark = pytest.mark.django_db
 
 BACKEND = Path(__file__).resolve().parents[2]
 SCHEMA = BACKEND / "database_schema.sql"
-RUNG_SCRIPT = BACKEND.parent.parent / "scripts" / "apply_p233_rung.py"
+RUNG_SCRIPT = BACKEND.parent.parent / "scripts" / "apply_p235_rung.py"
 SERVICE_SOURCE = (
     BACKEND / "apps" / "gst" / "services" / "return_service.py"
 )
@@ -265,8 +265,11 @@ class TestRouteEnvelopePinsP234:
 class TestRungScriptBodyPinP234:
     def test_n5_the_rung_script_body_matches_the_schema_body(self) -> None:
         """Y5b — the drift-guard the operator audit ran by hand
-        becomes a standing row: the trigger body inside
-        ``scripts/apply_p233_rung.py`` is code-identical to the
+        becomes a standing row: the trigger body inside the LATEST
+        rung script (``scripts/apply_p235_rung.py`` — the re-aim
+        from the P234-era ``apply_p233_rung.py``: the v1.2.76
+        EXPIRED-terminality widening moved the re-application site
+        FORWARD, the P233 convention) is code-identical to the
         §11e body in ``database_schema.sql`` (the p228
         two-definitions invariant's script-side twin — a drift
         between the rung script and the schema would silently

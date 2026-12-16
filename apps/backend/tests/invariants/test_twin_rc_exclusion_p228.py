@@ -27,7 +27,7 @@ import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from django.db import connection
@@ -86,7 +86,9 @@ def _sale(
     account: Account,
     net: Decimal,
     gst: Decimal,
-    user_id=None,
+    # P235: the typed shape (the tests-tree mypy slice — the
+    # post_invoice pass-through)
+    user_id: UUID | None = None,
 ) -> InvoiceDocument:
     doc = create_test_invoice(
         org,

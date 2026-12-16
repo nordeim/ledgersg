@@ -24,9 +24,14 @@ profile keeps the suite's own shape.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from django.test import override_settings
 from django.urls import get_resolver
+
+if TYPE_CHECKING:
+    from django.urls.resolvers import URLResolver
 
 pytestmark = pytest.mark.django_db
 
@@ -43,7 +48,8 @@ _EXPECTED_ORG_PREFIXES = {
 }
 
 
-def _org_prefixes(resolver) -> set[str]:
+# P235: the typed shape (the tests-tree mypy slice)
+def _org_prefixes(resolver: URLResolver) -> set[str]:
     """Walk the /api/v1/{org_id}/ resolver's children and collect the
     literal prefixes mounted under it."""
     prefixes: set[str] = set()
@@ -70,7 +76,9 @@ class TestRouterBootHonestyP226:
             f"was silently suppressed?): {sorted(missing)}"
         )
 
-    def test_a_broken_import_fails_the_boot_outside_tests(self, monkeypatch) -> None:
+    def test_a_broken_import_fails_the_boot_outside_tests(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The re-raise contract: in a NON-tolerant profile (the
         production/development posture), an ImportError inside a
         module include propagates — the boot fails loudly instead of
@@ -85,7 +93,9 @@ class TestRouterBootHonestyP226:
             logger = logging.getLogger("ledgersg")
             events: list[str] = []
             handler = logging.Handler()
-            handler.emit = lambda record: events.append(record.getMessage())
+            monkeypatch.setattr(
+                handler, "emit", lambda record: events.append(record.getMessage())
+            )
             logger.addHandler(handler)
             try:
                 with pytest.raises(ImportError):
@@ -99,7 +109,9 @@ class TestRouterBootHonestyP226:
             finally:
                 logger.removeHandler(handler)
 
-    def test_the_tolerant_profile_keeps_the_suite_shape(self) -> None:
+    def test_the_tolerant_profile_keeps_the_suite_shape(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """In the tolerant profile (``config.settings.testing``), the
         broken include logs at ERROR but does NOT raise — the suite's
         own module-swapping patterns keep working."""
@@ -111,7 +123,9 @@ class TestRouterBootHonestyP226:
             logger = logging.getLogger("ledgersg")
             events: list[str] = []
             handler = logging.Handler()
-            handler.emit = lambda record: events.append(record.getMessage())
+            monkeypatch.setattr(
+                handler, "emit", lambda record: events.append(record.getMessage())
+            )
             logger.addHandler(handler)
             try:
                 # must NOT raise

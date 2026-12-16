@@ -47,15 +47,20 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_urlsafe
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, PasswordResetToken
 from apps.core.services import auth_service, mfa_service
+
+if TYPE_CHECKING:
+    from rest_framework.response import Response
 
 pytestmark = pytest.mark.django_db
 
@@ -83,7 +88,8 @@ def _access(user: AppUser) -> tuple[str, int]:
     return str(access), int(access.payload["iat"])
 
 
-def _assert_revoked_401(response) -> None:
+# P235: the typed shape (the tests-tree mypy slice)
+def _assert_revoked_401(response: Response) -> None:
     """The 401 contract: the DRF/custom-handler envelope carries the
     remedy text (the custom_exception_handler wraps APIExceptions into
     the {error: {code, message, details}} shape; the plain SimpleJWT
@@ -94,7 +100,8 @@ def _assert_revoked_401(response) -> None:
     assert "sign in again" in text.lower(), f"unexpected 401 body: {body!r}"
 
 
-def _call_me(token: str):
+# P235: the typed shape (the tests-tree mypy slice)
+def _call_me(token: str) -> Response:
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
     return client.get(ME)
@@ -172,7 +179,7 @@ class TestTheFourEventRevocationP229:
         PasswordResetToken.objects.create(
             user=user,
             token_hash=_hash_token(raw),
-            expires_at=auth_service.timezone.now() + timedelta(minutes=30),
+            expires_at=timezone.now() + timedelta(minutes=30),
         )
         auth_service.confirm_password_reset(raw, "p229-new-pass-reset")
         _assert_revoked_401(_call_me(token))

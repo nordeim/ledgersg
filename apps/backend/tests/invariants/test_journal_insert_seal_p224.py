@@ -47,8 +47,10 @@ from __future__ import annotations
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
+from uuid import UUID
 
+import psycopg
 import pytest
 from django.db import connection, transaction
 from django.db.utils import IntegrityError, InternalError, ProgrammingError
@@ -56,7 +58,15 @@ from django.db.utils import IntegrityError, InternalError, ProgrammingError
 from apps.journal.services import JournalService
 
 if TYPE_CHECKING:
-    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
+    import psycopg
+
+    from apps.core.models import (
+        Account,
+        AppUser,
+        FiscalPeriod,
+        JournalEntry,
+        Organisation,
+    )
 
 # ---------------------------------------------------------------------------
 # the cross-tenant fixture (self-contained: the second org + its own CoA
@@ -131,7 +141,16 @@ def other_organisation(test_user: AppUser) -> Organisation:
 # ---------------------------------------------------------------------------
 
 
-def _entry(org_id, accounts, user_id, period_id=None, **kwargs):
+def _entry(
+    org_id: UUID,
+    accounts: dict[str, Account],
+    user_id: UUID,
+    period_id: UUID | None = None,
+    **kwargs: Any,
+) -> JournalEntry:
+    # P235: the typed shape (the tests-tree mypy slice — the helper
+    # was untyped, tripping no-untyped-def here and no-untyped-call
+    # at its six call sites).
     return JournalService.create_entry(
         org_id=org_id,
         entry_date=kwargs.pop("entry_date", date(2024, 1, 15)),
@@ -155,7 +174,7 @@ def _entry(org_id, accounts, user_id, period_id=None, **kwargs):
     )
 
 
-def _raw(sql: str, params: list | None = None) -> None:
+def _raw(sql: str, params: list[Any] | None = None) -> None:
     """Raw DML in its own atomic block: a RAISE'd trigger surfaces as
     ProgrammingError/InternalError and aborts only this block."""
     with (
@@ -165,7 +184,18 @@ def _raw(sql: str, params: list | None = None) -> None:
         cursor.execute(sql, params or [])
 
 
-def _raw_later_transaction(sql: str, params: list | None = None) -> None:
+def _returning_id(
+    conn: psycopg.Connection[Any], sql: str, params: list[Any]
+) -> UUID:
+    """INSERT ... RETURNING id on a SECOND connection — the
+    fetchone() tuple asserted before indexing (the P235 mypy slice:
+    never a blind [0] on ``tuple | None``)."""
+    row = conn.execute(sql, params).fetchone()
+    assert row is not None, f"the INSERT must RETURN a row: {sql[:60]}"
+    return cast("UUID", row[0])
+
+
+def _raw_later_transaction(sql: str, params: list[Any] | None = None) -> None:
     """Raw DML on a SEPARATE connection — a genuinely LATER
     transaction. The pytest test transaction wraps every fixture write
     and the probe in ONE database transaction (xact_start == the test's
@@ -230,12 +260,13 @@ class TestTheFourProbesP224:
         #    suite on a fresh test DB carries none and the row died
         #    with TypeError before reaching its own probe)
         with psycopg.connect(dsn) as conn:
-            p224_user_id = conn.execute(
+            p224_user_id = _returning_id(
+                conn,
                 """INSERT INTO core.app_user (id, email, password, full_name)
                    VALUES (%s, %s, 'pbkdf2-placeholder', 'P224 T11 probe user')
                    RETURNING id""",
                 [uuid.uuid4(), marker_user],
-            ).fetchone()[0]
+            )
             conn.execute(
                 """INSERT INTO core.organisation
                    (id, name, legal_name, uen, entity_type, gst_registered,
@@ -249,36 +280,41 @@ class TestTheFourProbesP224:
                 "SELECT set_config('app.current_org_id', %s, false)",
                 [str(marker_uuid)],
             )
-            fy = conn.execute(
+            fy = _returning_id(
+                conn,
                 """INSERT INTO core.fiscal_year
                    (org_id, label, start_date, end_date, is_closed)
                    VALUES (%s, 'FY2024', '2024-01-01', '2024-12-31',
                            false) RETURNING id""",
                 [str(marker_uuid)],
-            ).fetchone()[0]
-            period = conn.execute(
+            )
+            period = _returning_id(
+                conn,
                 """INSERT INTO core.fiscal_period
                    (org_id, fiscal_year_id, label, period_number,
                     start_date, end_date, is_open)
                    VALUES (%s, %s, 'Jan', 1, '2024-01-01', '2024-01-31',
                            true) RETURNING id""",
                 [str(marker_uuid), str(fy)],
-            ).fetchone()[0]
-            acct_dr = conn.execute(
+            )
+            acct_dr = _returning_id(
+                conn,
                 """INSERT INTO coa.account
                    (org_id, code, name, account_type, is_active)
                    VALUES (%s, '1410', 'AR', 'ASSET', true)
                    RETURNING id""",
                 [str(marker_uuid)],
-            ).fetchone()[0]
-            acct_cr = conn.execute(
+            )
+            acct_cr = _returning_id(
+                conn,
                 """INSERT INTO coa.account
                    (org_id, code, name, account_type, is_active)
                    VALUES (%s, '4000', 'REV', 'REVENUE', true)
                    RETURNING id""",
                 [str(marker_uuid)],
-            ).fetchone()[0]
-            entry_id = conn.execute(
+            )
+            entry_id = _returning_id(
+                conn,
                 """INSERT INTO journal.entry
                    (org_id, entry_number, entry_date, fiscal_year_id,
                     fiscal_period_id, posted_by, source_type, narration)
@@ -286,7 +322,7 @@ class TestTheFourProbesP224:
                            'MANUAL', %s) RETURNING id""",
                 [str(marker_uuid), str(fy), str(period), str(p224_user_id),
                  marker],
-            ).fetchone()[0]
+            )
             conn.execute(
                 """INSERT INTO journal.line
                    (entry_id, org_id, line_number, account_id, description,

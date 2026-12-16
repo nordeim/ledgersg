@@ -203,11 +203,14 @@ class TestTheCeremonyStampsTheRequestedScopeP218:
 
 def _locked_device(user: AppUser) -> TotpDevice:
     """A device row in the locked state (the unlock command's subject)."""
+    from datetime import timedelta
+
     from django.utils import timezone as dj_tz
 
     device = TotpDevice.objects.filter(user=user).first()
+    assert device is not None, "the unlock subject needs an enrolled device"
     TotpDevice.objects.filter(pk=device.pk).update(
-        locked_until=dj_tz.now() + dj_tz.timedelta(minutes=30),
+        locked_until=dj_tz.now() + timedelta(minutes=30),
         lock_count=5,
         failed_attempts=5,
     )

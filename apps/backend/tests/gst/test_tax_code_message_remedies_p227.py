@@ -91,7 +91,9 @@ class TestTaxCodeMessageRemediesP227:
             "(V9: the message's remedy is a dead end)"
         )
 
-    def test_the_editable_family_is_still_named(self, test_organisation) -> None:
+    def test_the_editable_family_is_still_named(
+        self, test_organisation: Organisation
+    ) -> None:
         """The refusal text keeps naming the family that IS editable
         (name/description/is_active) — the live remedy."""
         from apps.gst.services.tax_code_service import TaxCodeService
