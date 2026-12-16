@@ -238,7 +238,7 @@ def test_the_version_header_is_v11213(schema_sql):
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-    assert header and header.group(1) == "1.2.70", (
+    assert header and header.group(1) == "1.2.71", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -250,5 +250,5 @@ def test_the_version_header_is_v11213(schema_sql):
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
-    assert "v1.2.70" in changelog_head, "the changelog's newest row must be v1.2.70"
+    assert "v1.2.71" in changelog_head, "the changelog's newest row must be v1.2.71"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

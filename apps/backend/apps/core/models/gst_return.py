@@ -191,6 +191,24 @@ class GSTReturn(TenantModel):
             "document lines, the tax-point/entry-date window difference)"
         ),
     )
+    # P228 (W1, v1.2.71): the STORED out-of-scope figure — the compute's
+    # own OOS accumulation, persisted (the legacy_fallback_rows
+    # precedent). The P227 read-time derivation was FALSE on legacy
+    # pre-P183 rows (the basis/variance pair landed as DEFAULT 0 with
+    # no backfill — a legacy row derived its ENTIRE revenue as
+    # out-of-scope, and the legacy/computed-pure-OS shapes are
+    # stored-identical); legacy rows keep DEFAULT 0, computed rows
+    # disclose the true figure.
+    box13_out_of_scope = models.DecimalField(
+        max_digits=19,
+        decimal_places=4,
+        default=0,
+        db_column="box13_out_of_scope",
+        help_text=(
+            "the out-of-scope supplies figure (SALES-side, no F5 supply "
+            "box — the LSG10-L03 reconciling item, stored at compute)"
+        ),
+    )
     de_minimis_satisfied = models.BooleanField(
         default=False, db_column="de_minimis_satisfied"
     )

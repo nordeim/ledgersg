@@ -346,9 +346,9 @@ class TaxCodeService:
                     "changed in place — every FILED return computed under "
                     "the old value would silently disagree. A wrong-rate "
                     "row is corrected by creating a NEW code entry under "
-                    "your own code string (or escalating through the "
-                    "tax-code catalogue process); the editable family is "
-                    "name/description/is_active.",
+                    "a NEW (non-reserved) code string (or escalating "
+                    "through the tax-code catalogue process); the "
+                    "editable family is name/description/is_active.",
                     code="statutory_field_immutable",
                 )
 

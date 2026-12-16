@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.70                                                      ║
+-- ║   Version:    1.2.71                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -834,6 +834,16 @@ CREATE TABLE gst.return (
     -- legacy_fallback_rows disclosure pattern).
     box13_document_basis    NUMERIC(19,4) NOT NULL DEFAULT 0,  -- The pre-P183 document-sum basis (the sales-side supply-box aggregation — the disclosed reconciliation figure)
     box13_gl_variance       NUMERIC(19,4) NOT NULL DEFAULT 0,  -- box13_total_revenue − box13_document_basis (the disclosed divergence: journal-only revenue, non-REVENUE document lines, the tax-point/entry-date window difference)
+    -- P228 (W1, v1.2.71): the STORED out-of-scope figure — the compute-side
+    -- OOS accumulation, persisted (the legacy_fallback_rows precedent).
+    -- The P227 read-time derivation (OOS = GL − basis − variance) was FALSE
+    -- on legacy pre-P183 rows (the v1.2.49 rung added the basis/variance
+    -- pair as DEFAULT 0 with no backfill — a legacy row derived its ENTIRE
+    -- revenue as out-of-scope); a legacy row and a computed pure-OS row are
+    -- stored-shape-identical, so only the compute can know, and only if it
+    -- persists. Legacy rows keep DEFAULT 0 (the honest never-computed
+    -- posture); computed rows disclose the true figure.
+    box13_out_of_scope      NUMERIC(19,4) NOT NULL DEFAULT 0,  -- The out-of-scope supplies figure (SALES-side, no F5 supply box — the P226 LSG10-L03 reconciling item, stored at compute)
 
     -- STATUS & AUDIT
     status              VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
@@ -2415,17 +2425,28 @@ BEGIN
     -- and the reg 29(3) incidental-exempt declaration leaves the
     -- DENOMINATOR (the formula's N2/N3) in BOTH branches. The ratio
     -- still rounds to the nearest WHOLE percent (para 7.2).
+    -- P228 (W3, v1.2.71): the ORDERING INVARIANT — v_box1 here is the
+    -- PRE-RC document sum (the RC deemed-supply joins Box 1 AFTER this
+    -- block, at the P95 step below), which is exactly the RC-EXCLUDED
+    -- basis the P145 N1 rule demands. The pre-P228 body subtracted
+    -- v_rc_value from v_box1 five times here — the variable was still
+    -- its := 0 initializer at this point (its only assignment is the
+    -- later SELECT INTO), so the terms were always 0 and the result
+    -- was correct only by symmetric staleness; a future edit moving
+    -- only one of the two RC statements would have silently
+    -- double-excluded or double-included RC. The dead terms are gone;
+    -- the pre-RC reading is the explicit intent.
     v_non_reg33 := v_box3 - v_exempt_reg33;
     v_reg35 := (
-        (v_box1 - v_rc_value) + v_box2 + v_box3 > 0
-        AND v_non_reg33 <= 0.05 * ((v_box1 - v_rc_value) + v_box2 + v_box3)
+        v_box1 + v_box2 + v_box3 > 0
+        AND v_non_reg33 <= 0.05 * (v_box1 + v_box2 + v_box3)
     );
     IF v_reg35 THEN
-        v_taxable := (v_box1 - v_rc_value) + v_box2 + v_exempt_reg33;
+        v_taxable := v_box1 + v_box2 + v_exempt_reg33;
     ELSE
-        v_taxable := (v_box1 - v_rc_value) + v_box2;
+        v_taxable := v_box1 + v_box2;
     END IF;
-    v_total   := (v_box1 - v_rc_value) + v_box2 + v_box3 - p_incidental_exempt;
+    v_total   := v_box1 + v_box2 + v_box3 - p_incidental_exempt;
     IF v_total > 0 THEN
         v_rate := ROUND(v_taxable / v_total * 100);
         v_apportioned := ROUND(v_residual * v_rate / 100, 2);
@@ -2638,6 +2659,7 @@ BEGIN
         box13_total_revenue,
         box13_document_basis,
         box13_gl_variance,
+        box13_out_of_scope,
         box14_reverse_charge_supplies,
         box15_electronic_marketplace,
         box18_net_gst_copy,
@@ -2668,6 +2690,7 @@ BEGIN
         v_box13,
         v_box13_document_basis,
         v_box13_gl_variance,
+        v_box13_out_of_scope,                    -- P228: the STORED OOS truth
         v_box14,
         v_box15,
         CASE WHEN v_igds THEN v_box6 - v_box7 ELSE 0 END,
@@ -8598,10 +8621,62 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
     IS 'P204 (v1.2.61): the class monitor ladder word for the org regime (the P182 vocabulary) — the DOMESTIC alert_level column keeps the domestic monitor word for every org (zero drift)';
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P228. The stored-OOS rung (v1.2.71 — the session 461 find W1,
+-- validated at source; ADDITIVE-ONLY, the census HOLDS at 42/141:
+-- no new tables/policies, ONE column + the compute_f5_return body
+-- edit + the apportionment dead-term removal). gst."return" gains
+-- box13_out_of_scope (the compute-side OOS accumulation, persisted
+-- — the legacy_fallback_rows precedent): the P227 read-time
+-- derivation (OOS = GL − basis − variance) was FALSE on legacy
+-- pre-P183 rows (the v1.2.49 rung added the basis/variance pair as
+-- DEFAULT 0 with no backfill — a legacy row derived its ENTIRE
+-- revenue as out-of-scope; a legacy row and a computed pure-OS row
+-- are stored-shape-identical, so no read-time heuristic can
+-- separate them). Legacy rows keep DEFAULT 0 (the honest
+-- never-computed posture); computed rows disclose the true figure.
+-- The compute_f5_return body: the INSERT column list gains
+-- box13_out_of_scope (the v_box13_out_of_scope figure the P227
+-- ordering fix already computes) + the five dead
+-- `(v_box1 - v_rc_value)` apportionment terms REMOVED (W3 — the
+-- variable is always 0 at that point; the pre-RC reading is the
+-- explicit P145 N1-excluded intent; numerically identity-preserving,
+-- pinned by the p148 rate-50 row + the P228 gate).
+-- Idempotence: ADD COLUMN IF NOT EXISTS is natively idempotent; the
+-- function body re-apply rides the §13 extract-and-apply twin
+-- precedent (BOTH live databases).
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS box13_out_of_scope NUMERIC(19,4) NOT NULL DEFAULT 0;
+
 
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.71 (2026-12-16) — the P228 P227-residuals rung (the session
+-- 461 findings, validated at source + on the live DBs):
+-- the STORED box-13 out-of-scope column + the twin RC dead-term
+-- removal. ONE ADDITIVE COLUMN + FUNCTION-BODY EDITS (the census
+-- HOLDS at 42/141).
+--   (a) gst."return".box13_out_of_scope (W1) — the compute-side OOS
+--       figure, persisted (the P227 V8 read-time derivation was
+--       FALSE on legacy pre-P183 rows: the v1.2.49 rung added the
+--       basis/variance pair as DEFAULT 0 with no backfill, so a
+--       legacy row derived its ENTIRE revenue as out-of-scope; the
+--       legacy and computed-pure-OS shapes are stored-identical —
+--       only the compute can know, and only if it persists). Legacy
+--       rows keep DEFAULT 0; the serializer reads the stored value.
+--   (b) gst.compute_f5_return — the INSERT gains box13_out_of_scope
+--       (v_box13_out_of_scope, the figure the P227 ordering fix
+--       already computes) + the five dead `(v_box1 - v_rc_value)`
+--       apportionment terms REMOVED (W3 — the RC deemed-supply joins
+--       Box 1 AFTER the apportionment block; the dead subtraction
+--       was always 0 and the pre-RC reading is the explicit P145
+--       N1-excluded intent; numerically identity-preserving).
+-- The gates: tests/gst/test_oos_stored_disclosure_p228.py,
+-- tests/invariants/test_twin_rc_exclusion_p228.py, and the p148
+-- family (the rate-50 RC parity row holds through the edit).
 
 -- v1.2.70 (2026-12-16) — the P227 fresh-eyes-audit rung (this
 -- session's own findings, validated at source + on the live DBs):
@@ -10219,5 +10294,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.70 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.71 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

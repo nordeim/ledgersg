@@ -109,7 +109,7 @@ class TestTheQuantizeRoundingGate:
         )
 
     def test_the_pinned_call_count_holds(self) -> None:
-        """The corpus pin: the production quantize population is 79
+        """The corpus pin: the production quantize population is 81
         total — the honest count for the next drift."""
         total = 0
         for root in PROD_ROOTS:
@@ -127,16 +127,17 @@ class TestTheQuantizeRoundingGate:
                         and node.func.attr == "quantize"
                     ):
                         total += 1
-        # 79 = the 77 P216-era sites + the 2 P217 _netted-outstanding money() sites
+        # 81 = the 77 P216-era sites + the 2 P217 _netted-outstanding money() sites
         # explicit at base) + the P195 reconciliation observation's
         # 9% × Box-1 figure + the P203 regime monitors' two display
         # helpers (the _money + the _quantized_pct, both explicit
         # ROUND_HALF_UP in-step) + the P227 derived-OOS disclosure's
-        # one site (the detail read's GL − basis − variance figure) —
-        # the honest measured denominator, re-pin in-step when a rung
-        # adds one
-        assert total == 80, (
-            f"the production quantize population moved ({total} != 80) — "
+        # one site (the detail read's apportionment figure — the P228
+        # stored-value re-aim keeps it) + the P228 W4 warning-line
+        # HALF_UP site (the f-string's HALF_EVEN died) — the honest
+        # measured denominator, re-pin in-step when a rung adds one
+        assert total == 81, (
+            f"the production quantize population moved ({total} != 81) — "
             "re-pin this row in-step when a rung adds one"
         )
 

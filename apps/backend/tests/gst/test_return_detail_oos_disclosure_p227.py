@@ -17,6 +17,16 @@ box13_gl_variance`` (the exact identity the Python compute wrote:
 variance = GL − basis − OOS) — and the Box-13 review-note site names
 it when non-zero. No schema change; the disclosure rides the
 existing ``boxes`` payload.
+
+P228 (W1) re-aim, in-step: the derivation was FALSE on legacy
+pre-P183 rows (the v1.2.49 rung added the basis/variance pair as
+DEFAULT 0 with no backfill — a legacy row derived its ENTIRE revenue
+as out-of-scope, and the legacy/computed-pure-OS shapes are
+stored-identical). The v1.2.71 rung STORES the compute's own OOS
+figure (``gst."return".box13_out_of_scope``); this gate's fixtures
+carry the stored field now (the same consumer assertions, the stored
+truth), and the legacy false-positive class is pinned by the P228
+gate (``tests/gst/test_oos_stored_disclosure_p228.py``).
 """
 
 from __future__ import annotations
@@ -75,7 +85,9 @@ class TestBox13OutOfScopeDisclosureP227:
     def test_the_oos_figure_rides_the_boxes_payload(
         self, test_organisation
     ) -> None:
-        row = _return(test_organisation)
+        row = _return(
+            test_organisation, box13_out_of_scope=Decimal("10.0000")
+        )
         data = GSTReturnDetailSerializer(row).data
         assert data["apportionment"]["box13_out_of_scope"] == "10.00", (
             "the OOS figure is the consumer-facing explanation of a "
@@ -87,7 +99,9 @@ class TestBox13OutOfScopeDisclosureP227:
     ) -> None:
         """The Box-13 warning line names the OOS reconciling item —
         the filer's explanation for a quiet variance."""
-        row = _return(test_organisation)
+        row = _return(
+            test_organisation, box13_out_of_scope=Decimal("10.0000")
+        )
         data = GSTReturnDetailSerializer(row).data
         oos_notes = [
             w for w in data["warnings"] if "out-of-scope" in w.lower()

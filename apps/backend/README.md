@@ -100,7 +100,7 @@ apps/backend/
 │   ├── banking/           # Bank accounts, payments
 │   ├── peppol/            # InvoiceNow integration
 │   └── reporting/         # Reports
-└── database_schema.sql    # PostgreSQL schema v1.2.70 (the sole schema authority — the header's own figure)
+└── database_schema.sql    # PostgreSQL schema v1.2.71 (the sole schema authority — the header's own figure)
 ```
 
 ## Architecture
@@ -110,7 +110,7 @@ apps/backend/
 1. **Unmanaged Models**: Django models use `managed = False` — schema is DDL-managed
 2. **Service Layer**: Business logic in `services/`, thin views as controllers
 3. **RLS Security**: Row-Level Security via PostgreSQL session variables
-4. **Decimal Precision**: All money as `NUMERIC(19,4)` with `ROUND_HALF_UP` (61 columns across the schema — the DB-derived census)
+4. **Decimal Precision**: All money as `NUMERIC(19,4)` with `ROUND_HALF_UP` (62 columns across the schema — the DB-derived census)
 5. **Atomic Requests**: Every view in single transaction for RLS
 
 ### Database Schema

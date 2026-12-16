@@ -1175,6 +1175,12 @@ class GSTReturnService:
             # variance are the honest reconciliation.
             gst_return.box13_document_basis = Decimal(boxes["box13_document_basis"])
             gst_return.box13_gl_variance = Decimal(boxes["box13_gl_variance"])
+            # P228 (W1): the OOS figure persists (the compute's own
+            # accumulation — the payload key always existed; the P227
+            # read-time derivation could not distinguish a legacy
+            # pre-P183 row from a computed pure-OS one, so it claimed
+            # legacy rows' ENTIRE revenue as out-of-scope).
+            gst_return.box13_out_of_scope = Decimal(boxes["box13_out_of_scope"])
             gst_return.box14_reverse_charge_supplies = Decimal(boxes["box14"])
 
             # P99/A11 + P111/D (R1-M-08): the derived pair of the F5's

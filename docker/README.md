@@ -38,7 +38,7 @@ differences, stated plainly:
 > the relay's bind under load — hardened to a bounded
 > listen-wait; with the relay confirmed listening the p224 file
 > runs 8/8 and the backend-leg re-run is clean). Final:
-> backend **3947 passed** (532s), web **1314 passed (160 files)**,
+> backend **3980 passed** (532s), web **1314 passed (160 files)**,
 > e2e **86 passed** (7.6m). Post-load probes verified: the P224
 > composite FKs + seal trigger present on both databases, the
 > `chk_event_log_action` census intact (the P222 gate green
@@ -474,7 +474,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3947 passed** · web **1314
+Expected suite totals: backend **3980 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -558,7 +558,7 @@ seam). The standing gate
 pins all four families. **A mirror refresh at THIS rung needs NO
 schema work and NO venv work** — v1.2.66 and Django 6.0.11 both
 hold; the rebuild simply bakes the new tree (the runner's
-expect-lines read **3947/1314/86**, badge 5347 — the count-bump
+expect-lines read **3980/1314/86**, badge 5380 — the count-bump
 edit rides the standing `run_z_sandbox_tests.sh` expect-lines
 convention). The dev/demo posture family deliberately untouched per
 the owner's standing instruction.
@@ -591,7 +591,7 @@ by construction (the mirror itself never sets any of the four env
 names; the e2e readiness probe still reuses the running :3000 dev
 server). A mirror refresh needs ONLY the image rebuild (the baked
 tree picks up the new gate module + the re-aimed expect-lines). The
-runner's expect-lines read **3947/1314/86** (badge 5347).
+runner's expect-lines read **3980/1314/86** (badge 5380).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code

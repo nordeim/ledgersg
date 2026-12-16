@@ -36,9 +36,19 @@ class DashboardService:
     GST_THRESHOLD_WARNING = Decimal("0.90")
     CACHE_TIMEOUT = 300  # 5 minutes
 
-    def _get_cache_key(self, org_id: str) -> str:
-        """Generate cache key for dashboard data."""
-        return f"dashboard:{org_id}"
+    def _get_cache_key(self, org_id: str, today: date | None = None) -> str:
+        """Generate cache key for dashboard data.
+
+        P228 (W6): the optional ``today`` anchor rides the key — an
+        injected-anchor compute lives in its own keyspace
+        (``dashboard:{org_id}:{iso}``) and can never poison the
+        production row. ``today=None`` (every production caller)
+        keeps the byte-identical legacy key — no deploy-time
+        invalidation.
+        """
+        if today is None:
+            return f"dashboard:{org_id}"
+        return f"dashboard:{org_id}:{today.isoformat()}"
 
     def invalidate_dashboard_cache(self, org_id: str) -> None:
         """Invalidate dashboard cache for organization."""
@@ -60,7 +70,7 @@ class DashboardService:
         it and get the SGT date line.
         """
         # Try to get from cache
-        cache_key = self._get_cache_key(org_id)
+        cache_key = self._get_cache_key(org_id, today)
         try:
             cached_data: dict[str, Any] | None = cache.get(cache_key)
             if cached_data is not None:

@@ -540,15 +540,15 @@ def _lineage_seal_body(client: Any) -> CheckResult:
             False,
             "the loaded seal_line_insert is NOT the txid version (no "
             "posting_txid in the body — a stale clock-based seal; apply "
-            "the §13 ladder to v1.2.70 or reinit: database_schema.sql at "
-            "v1.2.70 carries the single-definition fix)",
+            "the §13 ladder to v1.2.71 or reinit: database_schema.sql at "
+            "v1.2.71 carries the single-definition fix)",
         )
     if "xact_start" in text:
         return CheckResult(
             name,
             False,
             "the loaded seal still carries the retired clock comparison "
-            "(xact_start) — apply the §13 ladder to v1.2.70",
+            "(xact_start) — apply the §13 ladder to v1.2.71",
         )
     return CheckResult(
         name,

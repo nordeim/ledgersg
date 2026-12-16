@@ -6,6 +6,89 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.61] — 2026-12-16 — P228: the P227-residuals wave (schema rung v1.2.71 — the STORED box-13 OOS column + the twin's RC dead-term removal), closed by the P228 gate family (33 rows across 8 modules)
+
+This session's own audit of the P227 changes (three read-only legs:
+the schema-rung review, the Python-rows review, the register/
+Docker/corpus + three-report closure validation — every register
+item confirmed still open; the three reports' 55 rows fully
+re-mapped, six previously-un dispositioned Informational rows
+recorded). The findings, validated at source + on the live DBs:
+
+- **W1 (the headline)** — the P227 V8 OOS disclosure DERIVED the
+  figure at read time (``OOS = GL − basis − variance``), an identity
+  that assumes the P183 columns were written by the compute. But the
+  v1.2.49 rung added ``box13_document_basis`` /
+  ``box13_gl_variance`` as ``NOT NULL DEFAULT 0`` with NO backfill:
+  a pre-P183 FILED row (box13 = the old document-sum, basis = 0,
+  variance = 0) derived ``OOS = box13`` and rendered "Box 13
+  includes {entire revenue} of out-of-scope supplies" — a FALSE
+  compliance disclosure on the in-place-upgrade path. A legacy row
+  and a legitimately-computed pure-OS row are stored-shape-IDENTICAL
+  (basis 0 / variance 0), so no read-time heuristic can separate
+  them — only the compute can know, and only if it persists what it
+  already accumulates. The v1.2.71 rung: the STORED
+  ``gst."return".box13_out_of_scope`` column (the
+  ``legacy_fallback_rows`` precedent — the compute persists it, the
+  twin's INSERT writes it, the serializer reads it; legacy rows keep
+  DEFAULT 0, the honest never-computed posture).
+- **W3** — the twin's apportionment block carried five dead
+  ``(v_box1 - v_rc_value)`` terms (the variable is always 0 at that
+  point — its only assignment is the later SELECT INTO; the RC
+  deemed-supply joins Box 1 AFTER the block). Correct today only by
+  symmetric staleness; a future edit moving one RC statement would
+  silently double-exclude or double-include RC. The terms REMOVED
+  (numerically identity-preserving — the p148 rate-50 row holds) +
+  the ordering-invariant lesson comment.
+- **W2** — the P227 ladder-order gate's census row did not implement
+  its documented promise (nothing failed for an unknown
+  multi-definition; ``gst.enforce_gst_period_overlap`` — defined
+  twice, P193 + P201, code-identical modulo comments — passed
+  silently). The hardened census: the enumerated allow-list
+  (functions + trigger names), an unlisted multi-definition FAILS,
+  the overlap family pinned (last-is-newest + code-identical).
+- **W4** — the OOS warning line rounded HALF_EVEN (the f-string
+  default) while the apportionment field rounded HALF_UP — the two
+  consumer surfaces could disagree on the last cent (x.xx50). Both
+  HALF_UP now (the p187 population re-pinned 80 → 81).
+- **W5** — the tax-code statutory-refusal remedy phrase "under your
+  own code string" read as the blocked same-string path (the
+  duplicate guard refuses it); re-aimed to "a NEW (non-reserved)
+  code string".
+- **W6** — the dashboard cache was blind to the injected ``today``
+  anchor (a hit served the wrong-anchor payload; an injected compute
+  poisoned the 5-minute production key). The anchor rides the key
+  (``dashboard:{org}:{iso}`` for injected anchors; the production
+  key byte-identical).
+- **W7** — four corpus surfaces the prior sweeps missed re-aimed +
+  pinned (the poster's stat-note "3,777 backend" → the manifest
+  figure, the poster's foot-prov "P182" → the current wave, the
+  poster's top-comment figures, the README frontend row's e2e split
+  15+66 → 15+71): ``tests/security/test_corpus_pins_p228.py``.
+- **W8** — the three 2026-12-16 reports' six previously-
+  undispositioned Informational rows recorded (five no-action:
+  meta/by-knob/already-satisfied; **R2 LSG10-I04 REGISTERED** — the
+  column-grant tightening family for the four RLS-absent reference
+  tables).
+- **W9/W10** — the test-debt rows (the p226 alert gate's vacuous
+  conditional tightened date-deterministically; the P227 core seam's
+  missing behavioral rows driven; the p154 gate's stale assert
+  message re-aimed; the p187 docstring re-pinned with the count).
+
+The final matrix: pytest **3980/3980** (3947 + 33) · vitest
+1314/1314 · tsc 0 · eslint 0 · ruff ×2 0 · rls_smoke 17/17 (re-proven
+after the twin body change) · the census HOLDS 42/141 · **the fresh
+scratch load carries the v1.2.71 truth** (seal = txid, guard
+present, the OOS column, the twin writes it, the dead RC terms gone
+— ``scripts/p228_scratch_load_check.sh``) · badge 5347 → 5380 ·
+schema v1.2.69 → v1.2.70 → **v1.2.71**. The standing register after
+this wave: the four statutory redesigns (F7 supersession, the F8
+final-return creation route, payment reconciliation, UEN
+claim-verification) + the filing-governance defaults + the GitHub
+branch-protection owner action + V10 (the access-token TTL row) +
+**LSG10-I04 (the column-grant tightening family)**; the dev/demo
+posture family stays IGNORED per the owner's standing instruction.
+
 ## [3.99.60] — 2026-12-16 — P227: the fresh-eyes-audit wave (schema rung v1.2.70 — the fresh-load seal clobber + the txid re-stamp hole + the twin's dead OOS arm), closed by the P227 gate family (36 rows across 9 modules)
 
 This session's own audit of the P226 changes (three read-only legs:

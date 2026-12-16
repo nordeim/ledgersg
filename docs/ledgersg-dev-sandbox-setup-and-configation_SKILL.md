@@ -157,7 +157,31 @@ first — they are the mistakes that repeat.
    before shipping a rung that rewrites one. The scratch-load
    recipe: `bash scripts/p227_scratch_load_check.sh` (create scratch
    DB, load the file, assert the census + definer + seal body +
-   guard, drop).
+   guard, drop; the P228 extension `bash
+   scripts/p228_scratch_load_check.sh` adds the stored-OOS column +
+   the twin-body probes — every NEW body a rung writes joins the
+   probe list).
+14. **Two schema-editing traps (the P228/session-461 finds)**:
+   (a) **comment apostrophes flip the literal-run parity** — the
+   schema file is scanned by gates that concatenate ADJACENT SQL
+   string literals (`test_rc_attribution_p158.py`'s VARCHAR(150)
+   check: `'...' '...'` runs joined and measured). An apostrophe in
+   a NEW comment ("the compute's own…") starts a bogus quote context
+   that re-pairs every `'` after it — one new apostrophe before a
+   seed section silently breaks the RS-AT description run a
+   thousand lines later. The rule: NO apostrophes in schema COMMENT
+   text (write "the compute-side figure", never "the compute's"); a
+   literal-run gate failing right after a comment-only edit means
+   the parity flipped, not the literals moved.
+   (b) **a read-time derivation is not a stored truth** — the P227
+   `box13_out_of_scope` was DERIVED at serialization time from an
+   identity the compute wrote; legacy rows (columns that landed as
+   DEFAULT 0 with no backfill) silently satisfied the same identity
+   shape and got a FALSE disclosure. When a disclosure depends on
+   PROVENANCE (who wrote these values, under which rung), persist
+   what the producer already computes — the
+   `legacy_fallback_rows`/P120 precedent: a stored DEFAULT 0 is the
+   honest "never computed"; a derivation cannot know.
 
 ## 1. Survey what survived the recycle (the P39/P63 doctrine)
 

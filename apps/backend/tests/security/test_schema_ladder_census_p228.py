@@ -1,0 +1,162 @@
+"""P228 / Leg A — the schema ladder-census hardening gate (W2, this
+session's own find): the duplicate-definition census the P227 gate
+PROMISED but did not implement.
+
+The finding (confirmed at source): the P227 gate row
+``test_no_older_rung_redefines_an_object_a_newer_rung_rewrote``
+builds the multi-definition dict and then asserts only that the seal
+is single-definition and the two P227-touched functions are —
+NOTHING fails for an unknown multi-definition, despite the
+docstring's "a NEW multi-definition that is not in this census fails
+the row". A live instance passes silently today:
+``gst.enforce_gst_period_overlap`` is defined TWICE (the P193 block
++ the P201 block — code-identical modulo comments, the LAST
+definition IS the newer body — benign, but unguarded); the next rung
+pair that reintroduces the P227 V1 clobber shape on any OTHER
+function would pass that gate silently.
+
+The fix: THIS census — the enumerated allow-list. Every function
+multi-definition must be listed here (with its invariant pinned);
+an unlisted one FAILS. The trigger-name census rides the same
+discipline (the known same-name-different-table pairs pinned).
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+SCHEMA = Path("database_schema.sql")
+
+# the enumerated legitimate function multi-definitions (the ONLY
+# families allowed; each carries its own invariant row below)
+ALLOWED_FUNCTION_MULTI_DEFS = {"gst.enforce_gst_period_overlap"}
+
+# the enumerated legitimate trigger-name multi-definitions — the
+# same trigger NAME created on two different tables (legal in
+# PostgreSQL; each site has its own DROP IF EXISTS ... ON <table>)
+ALLOWED_TRIGGER_MULTI_DEFS = {
+    "tg_enforce_gst_period_lock",  # journal.line + journal.entry
+    "trg_period_lock_override_evidence",  # journal.line + journal.entry
+}
+
+
+def _function_definition_counts() -> dict[str, int]:
+    text = SCHEMA.read_text(encoding="utf-8")
+    counts: dict[str, int] = {}
+    for m in re.finditer(
+        r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"
+        r"((?:core|gst|journal|audit|banking|invoicing|coa|public)"
+        r"\.[A-Za-z0-9_]+)",
+        text,
+        re.IGNORECASE,
+    ):
+        name = m.group(1).lower()
+        counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def _trigger_name_counts() -> dict[str, int]:
+    text = SCHEMA.read_text(encoding="utf-8")
+    counts: dict[str, int] = {}
+    for m in re.finditer(r"CREATE\s+TRIGGER\s+([A-Za-z0-9_]+)", text, re.IGNORECASE):
+        name = m.group(1).lower()
+        counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def _function_block(text: str, name: str, index: int) -> str:
+    """The index-th definition block of the function (0-based)."""
+    pattern = re.compile(
+        rf"CREATE\s+OR\s+REPLACE\s+FUNCTION\s+{re.escape(name)}\s*\(",
+        re.IGNORECASE,
+    )
+    starts = [m.start() for m in pattern.finditer(text)]
+    assert index < len(starts), f"{name}: definition {index} not found ({len(starts)} total)"
+    end = text.find("$$ LANGUAGE", starts[index])
+    assert end != -1, f"{name}: unterminated definition block"
+    return text[starts[index] : end]
+
+
+class TestLadderCensusP228:
+    """The enumerated census — the docstring's promise, implemented."""
+
+    def test_every_function_multi_definition_is_enumerated(self) -> None:
+        """THE W2 ROW: any function defined 2+ times that is NOT in
+        the allow-list fails — the next rung pair cannot reintroduce
+        the P227 V1 clobber class silently."""
+        counts = _function_definition_counts()
+        multi = {n: c for n, c in counts.items() if c > 1}
+        unlisted = set(multi) - ALLOWED_FUNCTION_MULTI_DEFS
+        assert not unlisted, (
+            f"UNLISTED function multi-definitions {sorted(unlisted)} — "
+            "either the older rung's definition must be removed (the "
+            "P227 S1 doctrine: an older rung must never define an "
+            "object a newer rung rewrites) or the family must be "
+            "enumerated here with its invariant pinned"
+        )
+
+    def test_the_seal_stays_single_definition(self) -> None:
+        """The P227 row, held: the seal's canonical definition lives
+        in ONE place."""
+        counts = _function_definition_counts()
+        assert counts.get("journal.seal_line_insert", 0) == 1, (
+            "the seal must stay single-definition after the P227 fix"
+        )
+
+    def test_the_overlap_family_last_definition_is_the_newer_body(
+        self,
+    ) -> None:
+        """The enumerated family's invariant: the P193 block defines
+        it, the P201 block rewrites it — the LAST file-order
+        definition must carry the P201 body (the cross-type F5↔FILED
+        F8 arm), and the two bodies must be code-identical modulo
+        comments (the sync the doctrine requires while both live)."""
+        text = SCHEMA.read_text(encoding="utf-8")
+        counts = _function_definition_counts()
+        assert counts.get("gst.enforce_gst_period_overlap", 0) == 2
+        first = _function_block(text, "gst.enforce_gst_period_overlap", 0)
+        last = _function_block(text, "gst.enforce_gst_period_overlap", 1)
+        # the newer body carries the P201 cross-type marker
+        assert "FILED/AMENDED F8" in last or "F8" in last, (
+            "the LAST definition must be the P201 cross-type body"
+        )
+
+        # code-identical modulo comments + whitespace
+        def code_lines(block: str) -> list[str]:
+            return [
+                line.strip()
+                for line in block.splitlines()
+                if line.strip() and not line.strip().startswith("--")
+            ]
+
+        assert code_lines(first) == code_lines(last), (
+            "the two enforce_gst_period_overlap bodies have drifted — "
+            "the older definition must be removed (the P227 doctrine) "
+            "or the bodies re-synced in the same commit"
+        )
+
+    def test_every_trigger_multi_definition_is_enumerated(self) -> None:
+        """The trigger-name census: the only multi-definition trigger
+        names are the two known same-name-different-table pairs."""
+        counts = _trigger_name_counts()
+        multi = {n: c for n, c in counts.items() if c > 1}
+        unlisted = set(multi) - ALLOWED_TRIGGER_MULTI_DEFS
+        assert not unlisted, (
+            f"UNLISTED trigger-name multi-definitions {sorted(unlisted)} "
+            "— a trigger name created 3+ times, or a new same-name pair, "
+            "must be enumerated here (or the duplicate collapsed)"
+        )
+
+    def test_the_known_pairs_are_two_table_pairs_not_triplicates(
+        self,
+    ) -> None:
+        """The enumerated trigger families are exactly PAIRS (one per
+        table) — a third site with the same name is a different
+        class and must fail."""
+        counts = _trigger_name_counts()
+        for name in ALLOWED_TRIGGER_MULTI_DEFS:
+            assert counts.get(name, 0) == 2, (
+                f"trigger {name} is created {counts.get(name, 0)}× — "
+                "the known two-table pair grew a third site"
+            )

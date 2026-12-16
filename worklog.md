@@ -1,3 +1,56 @@
+## Session 461 / P228 — the P227-residuals wave (2026-12-16)
+
+The full-survival recycle shape again (PG 17 with the v1.2.70 rung
+verified live on both DBs, Redis, the venv, node_modules, the
+:8000/:8001/:3000 trio; `git pull` brought only the owner's
+session-460 log commit). The baseline: pytest 3947/3947 · vitest
+1314/1314 · tsc/eslint/ruff 0 · rls_smoke 17/17 · mobile-nav 7/7
+live (the SIXTEENTH consecutive proof, NO TailwindCSS v4 bug). The
+mandated fresh-eyes audit of the P227 changes (three read-only legs;
+the register re-verified open; the three 2026-12-16 reports' 55 rows
+fully re-mapped with the six undispositioned Informational rows
+recorded) found the P227 derived-OOS disclosure's legacy false
+positive — the v1.2.49 rung's DEFAULT-0-no-backfill posture made a
+legacy pre-P183 row derive its ENTIRE revenue as out-of-scope, and
+the legacy/computed-pure-OS shapes are stored-identical (reproduced
+by the gate: the '10000.00' false claim) — plus the twin's five
+dead RC apportionment terms (the V3 class missed — correct today
+only by symmetric staleness), the P227 ladder-census row's
+unimplemented promise (the enforce_gst_period_overlap double
+definition passing silently), the HALF_EVEN warning rounding, the
+ambiguous tax-code remedy phrase, the cache/today blind key, four
+corpus surfaces the prior sweeps missed (the poster's 3,777
+stat-note / P182 foot-prov / stale top comment, the README's 15+66
+split), and the test-debt rows. All closed TDD-first (33 gate rows
+across 8 modules, 20 RED first): schema rung v1.2.71 (the STORED
+`box13_out_of_scope` column — the compute persists what it already
+accumulates, the twin's INSERT writes it, the dead RC terms REMOVED
+with the ordering-invariant lesson comment; both live DBs re-applied
+via scripts/apply_p228_rung.py), the serializer reads the stored
+value (legacy rows keep DEFAULT 0 — the honest never-computed
+posture), the HALF_UP warning (p187 re-pin 80 → 81), the honest
+remedy phrase, the anchor-suffixed cache key (the production key
+byte-identical), the enumerated ladder census (unlisted
+multi-definitions FAIL), the core-seam behavioral rows + the
+date-deterministic alert row, and the four corpus pins. Two
+mid-wave catches: the lesson comment's apostrophe flipped the
+schema's literal-run parity (the p158 RS-AT row broke a thousand
+lines away — convention 14: no apostrophes in SQL comments) and the
+extract-and-apply regex over-match (the `$$;` precedent). Final:
+pytest 3980/3980 · vitest 1314/1314 · e2e 86/86 (the mobile-nav
+family the SEVENTEENTH consecutive live proof) · rls_smoke 17/17 ·
+census HOLDS 42/141 · the fresh scratch load carries the v1.2.71
+truth (the OOS column, the twin writes it, the dead terms gone) ·
+badge 5347 → 5380 · schema v1.2.71 · the session-461 screenshot set
+2744-2753 (pixel-verified, the flat reports duplicate caught and
+dropped) · the .env.example parity holds · the docs batch (CHANGELOG
+3.99.61, the API guide 3.99.33, the poster, DEPLOYMENT §13, the
+sandbox SKILL convention 14, the docker/ mirror addendum). The
+register: the four statutory redesigns + the filing-governance
+defaults + the branch-protection owner action + V10 + LSG10-I04
+(the column-grant tightening family); the dev/demo posture family
+IGNORED per the owner's standing instruction.
+
 ## Session 459 / P227 — the fresh-eyes-audit wave (2026-12-16)
 
 The full-survival recycle shape (the whole stack up — the §1 survey

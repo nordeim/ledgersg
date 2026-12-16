@@ -665,20 +665,28 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 "period-window differences) before filing; pass the "
                 "REVIEWED transition to attest the figures."
             )
-        # P227 (V8): the OOS disclosure line — a QUIET variance explained
-        # by out-of-scope revenue still needs its explanation (the filer
-        # sees WHY the variance is 0: the OOS figure, derived from the
-        # stored identity GL − basis − variance). The P208 REVIEWED gate
-        # never fires on it (the variance is 0); this line is the
-        # consumer-facing half of the P226 LSG10-L03 close.
-        oos = (
-            (obj.box13_total_revenue or Decimal("0"))
-            - (obj.box13_document_basis or Decimal("0"))
-            - (obj.box13_gl_variance or Decimal("0"))
+        # P227 (V8) → P228 (W1): the OOS disclosure line — a QUIET
+        # variance explained by out-of-scope revenue still needs its
+        # explanation (the filer sees WHY the variance is 0). The
+        # figure is the STORED compute truth (v1.2.71): the P227
+        # read-time derivation (GL − basis − variance) was FALSE on
+        # legacy pre-P183 rows (their DEFAULT-0 basis/variance pair
+        # derived the ENTIRE revenue as out-of-scope — and the legacy
+        # and computed-pure-OS shapes are stored-identical, so no
+        # read-time heuristic can separate them). Legacy rows keep
+        # the DEFAULT 0 (silent — the honest never-computed posture);
+        # computed rows disclose the true figure. The P208 REVIEWED
+        # gate never fires on it (the variance is 0); this line is
+        # the consumer-facing half of the P226 LSG10-L03 close.
+        # P228 (W4): the figure quantizes HALF_UP (the p187 money
+        # doctrine) — the f-string's HALF_EVEN could disagree with
+        # the apportionment field on the last cent.
+        oos = (obj.box13_out_of_scope or Decimal("0")).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
         )
         if oos != 0:
             warnings.append(
-                f"Box 13 includes {oos:.2f} of out-of-scope supplies "
+                f"Box 13 includes {oos} of out-of-scope supplies "
                 "(revenue outside the GST system, no F5 supply box) — "
                 "a known reconciling item between the P&L basis and the "
                 "document-sum basis, disclosed here; no review action "
@@ -841,17 +849,18 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                     Decimal("0.01")
                 , rounding=ROUND_HALF_UP)
             ),
-            # P227 (V8): the OOS figure finally reaches the API consumer —
-            # DERIVED from stored values (the identity the Python compute
-            # wrote: variance = GL − basis − OOS, so OOS = GL − basis −
-            # variance), no schema change. A filer seeing variance 0.00
-            # now sees WHY: the out-of-scope revenue that explained it.
+            # P227 (V8) → P228 (W1): the OOS figure reaches the API
+            # consumer as the STORED compute truth (v1.2.71) — the
+            # P227 read-time derivation (GL − basis − variance) was
+            # FALSE on legacy pre-P183 rows (the DEFAULT-0 pair
+            # derived the ENTIRE revenue as out-of-scope; the legacy
+            # and computed-pure-OS shapes are stored-identical). A
+            # filer seeing variance 0.00 still sees WHY: the stored
+            # out-of-scope revenue that explained it.
             "box13_out_of_scope": str(
-                (
-                    (obj.box13_total_revenue or Decimal("0"))
-                    - (obj.box13_document_basis or Decimal("0"))
-                    - (obj.box13_gl_variance or Decimal("0"))
-                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                (obj.box13_out_of_scope or Decimal("0")).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
             ),
             "box13_gl_variance": str(
                 (obj.box13_gl_variance or Decimal("0")).quantize(
