@@ -1,3 +1,93 @@
+## Session 465 / P230 — the seam-completion wave (2026-12-16)
+
+**The task:** the owner's continuation session (session 464's prompt)
+— the workspace refreshed (the remote's `2b8b381f` = the session-464
+log; the code tree byte-identical to the pushed P229 state), the
+environment verified (the full-survival recycle: even the PROCESSES
+survived), the baseline matrix green BEFORE any change (pytest
+3998/3998 on the clean second run — the first run's 2 failures
+passed isolated + in the re-run: concurrent-load jitter, the p186
+family documented since P221 · vitest 1314/1314 · tsc 0 · eslint 0 ·
+rls_smoke 17/17 · e2e:full 86/86 with the mobile-nav family inside —
+the NINETEENTH consecutive live proof, NO TailwindCSS v4 bug ·
+census 42/141 · schema v1.2.72), then the mandated fresh-eyes audit
+of the P229 changes.
+
+**The verdict (two read-only Explore legs + the operator's source
+verification):** the P229 wave's core objective was unfulfilled for
+the majority of the API — TWELVE view modules (101 classes) rode
+STOCK SimpleJWT and accepted pre-cutoff access tokens on every
+business surface (Y1, High); the refresh rotation never consulted
+the cutoff (Y2 — a straddling rotation resurrected a full lineage);
+the webauthn arm/remove stamped OUTSIDE their atomic blocks (Y3);
+and the P229-claimed compose `../../scripts` mount fix had NEVER
+LANDED — the stack was still dead as written while four doc
+surfaces claimed the repair and the static gates pinned the BROKEN
+literal green (Y9, Critical — the green-gate-over-broken-state
+class). Plus the shell-dispatch dead code, the stack_test hardcode,
+the banner debt, the malformed glob, the sentinel-only grant probes,
+and the contradictory historical addenda (Y10-Y16).
+
+**The fix (TDD RED-first, +19 backend tests → 4017, NO schema rung —
+v1.2.72 holds, the census HOLDS at 42/141):** the gate
+`tests/security/test_access_revocation_p230.py` measured 14 RED + 4
+controls on the P229 tree; then — (B1) the 12 modules repointed to
+the project `CORSJWTAuthentication` (101 sites; the OPTIONS-skip
+contract identical to the auth namespace every e2e test exercises);
+(B2) the refresh-rotation cutoff gate (the same floored STRICT-<
+semantics; best-effort blacklist first — the P194 shape); (B3/B4)
+the webauthn + change_password atomic tails; (B5) the iat coercion
+guard (the RED run's own find: PyJWT 2.15.1 rejects the non-int and
+future iat at decode — the reachable hazard is the huge NEGATIVE
+integer); (B6/B7) the six-event doc truth + the §15
+operator-warning comment. The Docker truth: the compose mounts
+landed + the p154/p176/p104/p110 gate literals re-aimed to the
+FIXED shapes; the shell dispatch forwards args; stack_test honours
+POSTGRES_TEST_DB; the banner v2.15.0; the exhaustive
+TEN-privilege grant census (the health check + 02-test-db.sh + the
+version probe). The docker/README historical addenda restored to
+their own era figures + the PG row 16 → 17-trixie.
+
+**The live flake closure (the final runs' own find):** the
+p139/p202/p178 service-path webauthn rows rode the P229 same-second
+grace (the fixture token minted at setup, the enrollment stamping
+the cutoff, a second-boundary crossing killing the pre-arm token —
+a ~30% coin flip, pre-existing since P229 and proven on the
+PRE-CHANGE baseline run). `_enroll_passkey` gains the client
+re-mint param (the session-463 e2e doctrine applied to the service
+path); eleven post-arm call sites re-minted; six consecutive stress
+runs clean.
+
+**The matrix after:** pytest **4017/4017** · vitest 1314/1314 ·
+tsc 0 · eslint 0 · ruff 0 (two in-step catches: the module import
+order + the 12 modules' first-party re-sort) · rls_smoke 17/17 ·
+e2e:full 86/86 on the remediated tree · mobile-nav 17/17 (the
+TWENTIETH proof) · census 42/141 · schema v1.2.72 · the Docker
+static family green over the FIXED literals · badge 5398 → 5417
+(the manifest via `scripts/bump_status_corpus_p230.py`; the six
+corpus surfaces + the poster + TESTING.md + the docker/ runner
+expect-lines + the Hostinger skill + the z-sandbox suite re-aimed).
+
+**The docs batch:** CHANGELOG 3.99.63 · the API guide 3.99.35 (the
+widened 401 surface + the refresh refusal contract) · the poster
+(P230 tiles/stat-note/foot-prov/register-line) · DEPLOYMENT §7 ·
+the sandbox-setup SKILL's P230 notes (the concurrent-load jitter
+lesson, the gate-module discipline for a class-unification wave,
+the PyJWT decode boundary, the never-landed-fix audit class, the
+b2-control discipline) · the docker/ mirror suite (the P230 brief +
+the SKILL baselines + the env addendum) · the screenshots 2764-2773
+(the P229 surface mirrored; the pairs verified distinct) ·
+docs/session_465.md · this worklog entry · the P230 plan's
+execution record.
+
+**The standing register after:** the four statutory redesigns + the
+filing-governance defaults + the branch-protection owner action +
+the UX/scope notes + the revoke_session rider + the tests-tree mypy
+debt + the daemon-equipped up && onboard run + the e2e cascade
+exposure + the P194 breach-flag TTL residual (now bounded by the
+business-surface cutoff) stay REGISTERED. The dev/demo posture
+family stays IGNORED per the owner's standing instruction.
+
 ## Session 463 / P229 — the register-retirement wave (2026-12-16)
 
 The full-recycle shape (PG 17 with the v1.2.71 rung on both DBs,

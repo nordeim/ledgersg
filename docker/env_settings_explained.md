@@ -185,6 +185,21 @@ Volumes wiped by instruction → fresh initdb at schema **v1.2.68** (the P224 jo
 
 ---
 
+# Execution addendum — 2026-12-16 P230 upstream brief
+
+The seam-completion wave adds NO environment variable (the class
+unification + the refresh gate are code changes; no knob moves) —
+but it LANDS the compose scripts-mount fix the P229 addendum below
+claimed and the tree never carried: the mounts read
+`../../scripts:/repo-scripts:ro` as of P230 (verify with
+`grep 'scripts:/repo-scripts' apps/backend/docker-compose.yml`).
+The orchestrator's `shell` now forwards args (`shell -c 'pwd'`
+works), `stack_test` honours `POSTGRES_TEST_DB`, and the health
+check + 02-test-db.sh carry the exhaustive ten-privilege grant
+census. The mirror target moves to **4017 / 1314 / 86** at schema
+v1.2.72 (NO rung — no wipe requirement beyond the standing P226
+note).
+
 # Execution addendum — 2026-12-16 P229 upstream brief
 
 The register-retirement wave adds NO environment variable — the resource-layer revocation (`core.app_user.access_revoked_before`) and the §15 reference-grant rung are schema/service changes; no knob moves. The `Z_SANDBOX_*` family is unchanged; the dev/demo posture stays IGNORED per the owner's standing instruction. In-step backend-Docker repairs the next rebuild picks up: the compose scripts mount `../scripts` → `../../scripts` (the stack was dead as written — the repo root scripts), the orchestrator's seed/reset paths + the `shell` no-arg repair + `restart --wait`, `POSTGRES_TEST_DB` wired into the compose db env, and the health check's P229 rung probes (the cutoff column + the read-only reference grants on both DBs) + the orchestrator `version` markers. The mirror target moves to **3998 / 1314 / 86** at schema v1.2.72 (the standing wipe requirement from the P226 brief carries).

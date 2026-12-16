@@ -11,8 +11,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import Account
 from apps.core.permissions import CanViewReports, IsOrgMember
 from common.views import wrap_response
@@ -32,7 +32,7 @@ class AccountListCreateView(APIView):
     POST: Create new custom account
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -123,7 +123,7 @@ class AccountDetailView(APIView):
     DELETE: Archive account
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -182,7 +182,7 @@ class AccountBalanceView(APIView):
     GET: Get account balance
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -212,7 +212,7 @@ class AccountHierarchyView(APIView):
     GET: Get account hierarchy tree
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -232,7 +232,7 @@ class AccountTypesView(APIView):
     GET: List all valid account types
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     @wrap_response
@@ -258,7 +258,7 @@ class TrialBalanceView(APIView):
     GET: Get trial balance
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -302,7 +302,7 @@ class AccountSearchView(APIView):
     Quick search endpoint for autocomplete/typeahead.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

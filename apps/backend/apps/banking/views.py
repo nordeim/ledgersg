@@ -12,7 +12,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.banking.serializers import (
     BankAccountCreateSerializer,
@@ -29,6 +28,7 @@ from apps.banking.serializers import (
     PaymentVoidSerializer,
 )
 from apps.banking.services import BankAccountService, PaymentService, ReconciliationService
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.permissions import CanManageBanking, IsOrgMember
 from apps.core.services import mfa_service
 from common.exceptions import PermissionDenied
@@ -44,7 +44,7 @@ class BankAccountListView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -103,7 +103,7 @@ class BankAccountDetailView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -208,7 +208,7 @@ class PaymentListView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -290,7 +290,7 @@ class ReceivePaymentView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -332,7 +332,7 @@ class MakePaymentView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -372,7 +372,7 @@ class PaymentDetailView(APIView):
     SEC-001 Remediation: Uses validated services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -398,7 +398,7 @@ class PaymentAllocateView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -461,7 +461,7 @@ class PaymentVoidView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -495,7 +495,7 @@ class BankTransactionListView(APIView):
     SEC-001 Remediation: Uses validated services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -554,7 +554,7 @@ class BankTransactionImportView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -597,7 +597,7 @@ class BankTransactionReconcileView(APIView):
     SEC-001 Remediation: Uses validated serializers and services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -636,7 +636,7 @@ class BankTransactionUnreconcileView(APIView):
     SEC-001 Remediation: Uses validated services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -666,7 +666,7 @@ class BankTransactionSuggestMatchesView(APIView):
     SEC-001 Remediation: Uses validated services.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

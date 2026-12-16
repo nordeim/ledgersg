@@ -15,7 +15,7 @@ differences, stated plainly:
 |---|---|---|
 | Purpose | contained backend serving | independent test mirroring |
 | Services | db + redis + api + celery + beat | db + redis + api + **web** |
-| PostgreSQL | 16 (production contract) | **17-trixie** (the sandbox's own: Debian 13 + PG 17) |
+| PostgreSQL | **17-trixie** (P179: the same live-verified digest as the mirror — the pre-P179 16 contract retired) | **17-trixie** (the sandbox's own: Debian 13 + PG 17) |
 | Code | bind-mounted (live editing) | **COPIED at build** (image = repo); the repo root is additionally mounted **read-only at `/repo`** in api+web (and at `/repo-scripts` in api) since P170 — the suites' repo-relative tests need the monorepo layout |
 | Schema | initdb chain | same initdb chain, **both DBs verified** |
 | Settings | production (least-privilege) | **development** (the sandbox's own) |
@@ -188,7 +188,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 > tail-3 truncation" can never recur (report 1's LSG9-L02). The manual
 > per-suite sections below keep their short console tails.
 
-### Backend (expect 3998 passed — the manifest's own count, see below)
+### Backend (expect 4017 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -474,7 +474,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3998 passed** · web **1314
+Expected suite totals: backend **4017 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -558,9 +558,12 @@ seam). The standing gate
 pins all four families. **A mirror refresh at THIS rung needs NO
 schema work and NO venv work** — v1.2.66 and Django 6.0.11 both
 hold; the rebuild simply bakes the new tree (the runner's
-expect-lines read **3998/1314/86**, badge 5398 — the count-bump
-edit rides the standing `run_z_sandbox_tests.sh` expect-lines
-convention). The dev/demo posture family deliberately untouched per
+expect-lines read **3791/1314/86**, badge 5191 at THIS rung — the
+count-bump edit rides the standing `run_z_sandbox_tests.sh`
+expect-lines convention; the living figures live in the Expected
+suite totals row above — P230 restored the historical figures this
+addendum originally carried, ending the retroactive re-aim that
+made it contradict its own era). The dev/demo posture family deliberately untouched per
 the owner's standing instruction.
 
 **P215 addendum (2026-12-14):** the host-adaptation env-seam merge
@@ -591,7 +594,9 @@ by construction (the mirror itself never sets any of the four env
 names; the e2e readiness probe still reuses the running :3000 dev
 server). A mirror refresh needs ONLY the image rebuild (the baked
 tree picks up the new gate module + the re-aimed expect-lines). The
-runner's expect-lines read **3998/1314/86** (badge 5398).
+runner's expect-lines read **3777/1314/86** (badge 5177) at THIS
+rung (the living figures live in the Expected suite totals row —
+the P230 historical-restoration convention).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code

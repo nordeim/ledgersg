@@ -105,10 +105,10 @@ class TestTheBeatRowAutoSeeding:
         text = COMPOSE.read_text(encoding="utf-8")
         for service in ("api", "beat"):
             block = _service_block(text, service)
-            assert "../scripts:/repo-scripts:ro" in block, (
+            assert "../../scripts:/repo-scripts:ro" in block, (
                 f"the {service} container mounts the repo scripts read-only "
-                "(the seeder lives in the repo root, outside the compose "
-                "context)"
+                "(the seeder lives in the repo root, TWO levels above the "
+                "compose context apps/backend — the P230 mount-truth repair)"
             )
 
     def test_the_seeder_is_invoked_as_the_repo_script(self) -> None:

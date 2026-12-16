@@ -2194,6 +2194,50 @@ rides the standard pytest invocation. The append_event org-branch
 existence fix landed at the schema file + BOTH live DBs — the §13
 ladder discipline (pg_get_functiondef dump → patch → reapply).
 
+## P230 notes (2026-12-16, session 465's own walk)
+
+The seam-completion wave (NO rung — v1.2.72 holds; the P229 cutoff
+extended to every business view + the refresh-rotation gate + the
+compose mount-truth landing; backend +19 to 4017). The session was
+another FULL-SURVIVAL recycle (every binary survived; only the
+processes died — the trio restarted in place). The walk's own
+lessons:
+
+1. **The concurrent-load jitter** — the first full pytest run (with
+   playwright + vitest running in parallel) dropped exactly 2 rows
+   (the p186 org_b partial-failure row + the p139 step-up-begin
+   row); both passed isolated AND in the clean re-run (3998/3998).
+   The p186 family is the documented timing flake (the P221-era
+   note); the p139 row joined it under load. The doctrine: never
+   run the baseline matrix concurrently; a 2-row failure with
+   isolated passes is load jitter, not a regression.
+2. **The gate-module discipline for a class-unification wave** — the
+   RED rows mint a token, prove the endpoint authenticates it
+   (any status EXCEPT 401 — a 403 is a permission verdict, which
+   runs AFTER authentication), stamp the cutoff directly on the row,
+   then demand the typed 401. The pre-stamp assertion must be the
+   weak one (status != 401) so permission-gated endpoints (the
+   audit-log's can_manage_org row) still prove their point.
+3. **The PyJWT decode boundary (the d1 lesson)** — PyJWT 2.15.1's
+   `_validate_iat` rejects the NON-INTEGER and the FUTURE iat at
+   decode (the stock token_not_valid 401); only a huge NEGATIVE
+   integer reaches our `datetime.fromtimestamp` (the 500 hazard).
+   Write the coercion-guard gate against the negative shape; the
+   string shape is a decode-rejection pin.
+4. **The never-landed-fix audit class** — the P229 plan, session
+   log, and docker/ surfaces all claimed the compose
+   `../../scripts` mount fix had landed; the tree still carried
+   `../scripts` and the static gates pinned the BROKEN literal green
+   (the green-gate-over-broken-state class). The P230 sweep: land
+   the fix, re-aim EVERY gate literal to the FIXED shape, and make
+   the gate docstrings name the history so the next audit can see
+   the repair. When a wave claims a file fix, `git log -S'<the new
+   literal>' -- <file>` is the one-command truth probe.
+5. **The b2-control discipline** — a refresh-rotation control row
+   must set `email_verified_at` on the fixture user (the P197 gate
+   refuses unverified lineages BEFORE the rotation; a "control" row
+   that dies at an earlier gate is a false RED).
+
 ## P229 notes (2026-12-16, session 463's own walk)
 
 The register-retirement wave (schema rung v1.2.72: the

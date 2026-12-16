@@ -203,11 +203,24 @@ verify_p229_rung_or_die() {
         exit 1
     fi
     echo "[02-test-db] ${label}: access_revoked_before present (the v1.2.72 cutoff column)"
+    # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
+    # pre-P230 probe sampled one per table; a partial drift read healthy):
+    # app_user DELETE + the three DML kinds on each of the three reference
+    # tables. The healthy answer is ten pipe-joined falses.
     p229_grants=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
-        "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE') || '|' || has_table_privilege('ledgersg_app','core.currency','INSERT') || '|' || has_table_privilege('ledgersg_app','coa.account_type','UPDATE') || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')" | tr -d '[:space:]' | sed 's/false/f/g; s/true/t/g')
-    if [ "$p229_grants" != "f|f|f|f" ]; then
+        "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE') || '|' ||
+                has_table_privilege('ledgersg_app','core.currency','INSERT') || '|' ||
+                has_table_privilege('ledgersg_app','core.currency','UPDATE') || '|' ||
+                has_table_privilege('ledgersg_app','core.currency','DELETE') || '|' ||
+                has_table_privilege('ledgersg_app','coa.account_type','INSERT') || '|' ||
+                has_table_privilege('ledgersg_app','coa.account_type','UPDATE') || '|' ||
+                has_table_privilege('ledgersg_app','coa.account_type','DELETE') || '|' ||
+                has_table_privilege('ledgersg_app','coa.account_sub_type','INSERT') || '|' ||
+                has_table_privilege('ledgersg_app','coa.account_sub_type','UPDATE') || '|' ||
+                has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')" | tr -d '[:space:]' | sed 's/false/f/g; s/true/t/g')
+    if [ "$p229_grants" != "f|f|f|f|f|f|f|f|f|f" ]; then
         echo "[02-test-db] ERROR: ${label}'s reference grants read ${p229_grants}" >&2
-        echo "[02-test-db] (expected f|f|f|f — the §15 reference-grant rung is absent;" >&2
+        echo "[02-test-db] (expected ten falses — the §15 reference-grant rung is absent;" >&2
         echo "[02-test-db] the schema file predates v1.2.72). Aborting." >&2
         exit 1
     fi

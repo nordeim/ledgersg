@@ -26,8 +26,7 @@ from common.exceptions import UnauthorizedOrgAccess
 if TYPE_CHECKING:
     from datetime import date
 
-from rest_framework_simplejwt.authentication import JWTAuthentication
-
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import AppUser, InvoiceDocument
 from apps.core.permissions import (
     CanApproveInvoices,
@@ -93,7 +92,7 @@ class ContactListCreateView(APIView):
     POST: Create contact
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -163,7 +162,7 @@ class ContactDetailView(APIView):
     DELETE: Deactivate contact
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -219,7 +218,7 @@ class InvoiceDocumentListCreateView(APIView):
     POST: Create document
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -336,7 +335,7 @@ class InvoiceDocumentDetailView(APIView):
     PATCH: Update document (DRAFT only)
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -376,7 +375,7 @@ class InvoiceDocumentStatusView(APIView):
     POST: Transition document status
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -459,7 +458,7 @@ class InvoiceLineAddView(APIView):
     POST: Add line to document
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
@@ -499,7 +498,7 @@ class InvoiceLineRemoveView(APIView):
     DELETE: Remove line from document
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
@@ -516,7 +515,7 @@ class QuoteConvertView(APIView):
     POST: Convert quote to invoice
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
@@ -544,7 +543,7 @@ class DocumentSummaryView(APIView):
     GET: Get document summary statistics
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -657,7 +656,7 @@ class InvoiceApproveView(APIView):
     Requires: CanApproveInvoices permission
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanApproveInvoices]
 
     @wrap_response
@@ -683,7 +682,7 @@ class InvoiceVoidView(APIView):
     Requires: CanVoidInvoices permission
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanVoidInvoices]
 
     @wrap_response
@@ -713,7 +712,7 @@ class InvoicePDFView(APIView):
     Returns PDF file directly.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     def get(self, request: Request, org_id: UUID, document_id: UUID) -> FileResponse:
@@ -742,7 +741,7 @@ class InvoiceSendView(APIView):
     Sends the invoice to the specified email addresses.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P14/M-5: sending a document is a write-grade action — the Viewer
     # role must not reach the send path (parity with the InvoiceNow send,
     # which has carried CanCreateInvoices since P9/C-3).
@@ -781,7 +780,7 @@ class InvoiceSendInvoiceNowView(APIView):
     Queues the invoice for InvoiceNow transmission.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P9/C-3: parity with QuoteConvertView — the send is an invoice-creating
     # transmission; IsOrgMember alone was looser than every sibling mutation.
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
@@ -808,7 +807,7 @@ class InvoiceInvoiceNowStatusView(APIView):
     Returns transmission status and logs.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -829,7 +828,7 @@ class ValidStatusTransitionsView(APIView):
     GET: Get valid status transitions
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     @wrap_response

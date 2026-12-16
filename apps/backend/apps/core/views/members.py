@@ -38,8 +38,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
 from apps.core.permissions import CanManageUsers, IsOrgMember
 from apps.core.serializers import (
@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 class MemberListCreateView(APIView):
     """GET: the org's membership roster. POST: invite a member."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -157,7 +157,7 @@ class MemberListCreateView(APIView):
 class MemberDetailView(APIView):
     """PATCH: change a member's role. DELETE: revoke / withdraw an invite."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -335,7 +335,7 @@ class RoleListView(APIView):
     guard: ``org=org OR org__isnull=True``.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -361,7 +361,7 @@ class EmailInvitationWithdrawView(APIView):
     outstanding invitation by that id anymore).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -440,7 +440,7 @@ class MemberUnlockView(APIView):
     bar than the login gate by design).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

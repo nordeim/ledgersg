@@ -12,7 +12,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
+
+from apps.core.authentication import CORSJWTAuthentication
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -84,7 +85,7 @@ class OrganisationListCreateView(APIView):
     POST: Create new organisation
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     @wrap_response
@@ -125,7 +126,7 @@ class OrganisationDetailView(APIView):
     DELETE: Deactivate organisation (soft delete)
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -227,7 +228,7 @@ class GSTRegistrationView(APIView):
     DELETE: Deregister from GST
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P8/G-1: this view's mutating verbs are POST/DELETE (there is no PATCH)
     # — both change core tax configuration, so the manager gate is
     # class-level. (The P7/F-10 get_permissions() pattern fits the settings
@@ -307,7 +308,7 @@ class FiscalYearListView(APIView):
     read joins the sibling FiscalPeriodListView posture: member-open.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -325,7 +326,7 @@ class OrganisationSummaryView(APIView):
     GET: Get organisation summary/dashboard data
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -373,7 +374,7 @@ class OrganisationSettingsView(APIView):
     IntegrityError -> 500) and any member could change the base currency.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     def get_permissions(self) -> Sequence[_SupportsHasPermission]:
@@ -568,7 +569,7 @@ class OrganisationPolicyListView(APIView):
     P21/BE-M6 list envelope: ``{results, count}``.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -595,7 +596,7 @@ class OrganisationPolicyPutView(APIView):
     re-save rescue is the locked-out member's remedy).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response

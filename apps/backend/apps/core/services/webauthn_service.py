@@ -536,12 +536,18 @@ def finish_registration(
                 code="webauthn_challenge_consumed",
             )
         _emit_audit(user, "MFA_PASSKEY_ADDED", critical=True)
-    # P146 (audit report _3's F-03): planting a credential is an arming —
-    # the outstanding refresh tokens die with it (the stolen session
-    # cannot outlive the passkey it never had)
-    from apps.core.services.auth_service import blacklist_all_user_tokens
+        # P146 (audit report _3's F-03): planting a credential is an
+        # arming — the outstanding refresh tokens die with it (the
+        # stolen session cannot outlive the passkey it never had).
+        # P230: the call rides the SAME atomic block (the TOTP arm's
+        # own shape — the credential write, the audit row, and the
+        # session revocation commit together or not at all; the
+        # pre-P230 shape had the revoke outside, where a crash
+        # between them left the factor armed with every session
+        # alive and no cutoff stamp).
+        from apps.core.services.auth_service import blacklist_all_user_tokens
 
-    blacklist_all_user_tokens(user)
+        blacklist_all_user_tokens(user)
     return {"credential": {"id": credential_id}}
 
 
@@ -1113,7 +1119,10 @@ def remove_credential(
         row.revoked_at = now
         row.save(update_fields=["revoked_at", "updated_at"])
         _emit_audit(user, "MFA_PASSKEY_REMOVED", critical=True)
-    # P146 (F-03): the disarm symmetry for the passkey path
-    from apps.core.services.auth_service import blacklist_all_user_tokens
+        # P146 (F-03): the disarm symmetry for the passkey path — riding
+        # the SAME atomic block (the P230 arming parity: the revoke, the
+        # audit row, and the session revocation commit together or not
+        # at all).
+        from apps.core.services.auth_service import blacklist_all_user_tokens
 
-    blacklist_all_user_tokens(user)
+        blacklist_all_user_tokens(user)

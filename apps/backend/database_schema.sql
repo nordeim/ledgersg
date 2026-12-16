@@ -4834,6 +4834,17 @@ GRANT USAGE ON SCHEMA core, coa, gst, journal, invoicing, banking, audit
     TO ledgersg_app;
 
 -- Table-level grants
+-- P230 OPERATOR WARNING: this blanket block is re-runnable, but the
+-- v1.2.72 rung narrows FOUR of its grants (the LSG10-I04 revokes) --
+-- re-applying THIS BLOCK ALONE silently restores the blanket shape
+-- (DELETE on core.app_user; full DML on core.currency,
+-- coa.account_type, coa.account_sub_type). ANY re-run of this block
+-- MUST be followed by the v1.2.72 REVOKE quartet below (and the
+-- audit-log REVOKE pair above -- the same post-conditions class):
+--   REVOKE DELETE ON core.app_user FROM ledgersg_app;
+--   REVOKE INSERT, UPDATE, DELETE ON core.currency FROM ledgersg_app;
+--   REVOKE INSERT, UPDATE, DELETE ON coa.account_type FROM ledgersg_app;
+--   REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA
     core, coa, gst, journal, invoicing, banking
     TO ledgersg_app;

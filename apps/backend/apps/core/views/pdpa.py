@@ -37,8 +37,8 @@ from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import AppUser
 from apps.core.permissions import IsOrgMember
 from apps.core.serializers.pdpa import (
@@ -104,7 +104,7 @@ def _authenticated_actor(request: Request) -> AppUser:
 class ContactConsentListCreateView(APIView):
     """GET: the consent history · POST: grant a live consent."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -141,7 +141,7 @@ class ContactConsentListCreateView(APIView):
 class ContactConsentWithdrawView(APIView):
     """POST: withdraw a live consent (a record, never a delete)."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -168,7 +168,7 @@ class ContactConsentWithdrawView(APIView):
 class ContactMarketingClearanceView(APIView):
     """GET: the DNC clearance probe for one channel (any org member)."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -188,7 +188,7 @@ class ContactDNCCheckView(APIView):
     check (the evidence the SMS/PHONE clearance requires;
     can_manage_org-gated, ratelimited like the consent grant)."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -220,7 +220,7 @@ class ContactDNCCheckView(APIView):
 class ContactEraseView(APIView):
     """POST: the retention-floor-aware erasure (can_manage_org-gated)."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -315,7 +315,7 @@ class ContactEraseView(APIView):
 class SubjectAccessView(APIView):
     """POST: the subject-access export (can_export_data-gated)."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -349,7 +349,7 @@ class BreachLogListCreateView(APIView):
     (the honest scope; the detection class is a tenant-side process).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -387,7 +387,7 @@ class BreachLogDetailView(APIView):
     conclusion — PDPA's own record-keeping duty).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

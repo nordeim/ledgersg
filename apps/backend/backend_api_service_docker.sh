@@ -9,7 +9,17 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.14.0 (P227 — the lineage-seal body probe joins the
+# Version : 2.15.0 (P230 — the mount-truth landing: the compose
+#            scripts mounts repaired to ../../scripts [the pre-P230
+#            ../scripts resolved to the NONEXISTENT apps/scripts — the
+#            api/beat containers crash-looped on the missing
+#            seed_beat_tasks.py; the P229 plan claimed this fix but it
+#            never landed]; the shell dispatch forwards its args
+#            [shell -c 'pwd' actually ran nothing before — the
+#            with-args branch was dead code]; stack_test honours
+#            POSTGRES_TEST_DB; the P229 rung probes [the
+#            access_revoked_before column + the exhaustive reference
+#            grant census] join the health contract. P227 — the lineage-seal body probe joins the
 #            health check + the initdb chain; P223 — the audit-writer truth pair joins the
 #           health contract: check_docker_health.py now probes BOTH the
 #           merged-audit-vocabulary class [the P221/P222 missing-comma
@@ -60,7 +70,7 @@
 #           pair [seed + manage]; P104 reinit + the verification pair
 #           [test + shell]. The non-Docker serving path remains
 #           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-15
+# Last Updated: 2026-12-16
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -450,21 +460,33 @@ stack_version() {
             live_p229_column=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
                 "SELECT count(*) FROM information_schema.columns \
                  WHERE table_schema='core' AND table_name='app_user' AND column_name='access_revoked_before'" 2>/dev/null || echo "n/a")
+            # P230: the EXHAUSTIVE census — all TEN revoked privileges
+            # (the pre-P230 probe sampled one per table: a partial
+            # drift read healthy). app_user DELETE + the three DML
+            # kinds on each of the three reference tables; the healthy
+            # answer is ten pipe-joined falses.
             live_p229_grants=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
-                "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE') || '|' || has_table_privilege('ledgersg_app','core.currency','INSERT') || '|' || has_table_privilege('ledgersg_app','coa.account_type','UPDATE') || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')" 2>/dev/null | tr -d '[:space:]' || echo "n/a")
+                "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE') || '|' ||
+                        has_table_privilege('ledgersg_app','core.currency','INSERT') || '|' ||
+                        has_table_privilege('ledgersg_app','core.currency','UPDATE') || '|' ||
+                        has_table_privilege('ledgersg_app','core.currency','DELETE') || '|' ||
+                        has_table_privilege('ledgersg_app','coa.account_type','INSERT') || '|' ||
+                        has_table_privilege('ledgersg_app','coa.account_type','UPDATE') || '|' ||
+                        has_table_privilege('ledgersg_app','coa.account_type','DELETE') || '|' ||
+                        has_table_privilege('ledgersg_app','coa.account_sub_type','INSERT') || '|' ||
+                        has_table_privilege('ledgersg_app','coa.account_sub_type','UPDATE') || '|' ||
+                        has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')" 2>/dev/null | tr -d '[:space:]' || echo "n/a")
             if [[ "$live_p229_column" == "0" ]]; then
                 log_warning "STALE SCHEMA — core.app_user.access_revoked_before is absent: the volume predates v1.2.72 (the P229 register-retirement rung). Apply the §13 ladder from docs/DEPLOYMENT.md or reinit to re-provision from the file"
             elif [[ "$live_p229_column" == "1" ]]; then
                 log_info "schema marker:  access_revoked_before present (v1.2.72+)"
             fi
             case "$live_p229_grants" in
-                f|f|f|f|false|false|false|false|"f|f|f|f")
-                    ;;
-                "f|f|f|f"|false*)
+                "f|f|f|f|f|f|f|f|f|f")
                     ;;
                 *)
                     if [[ -n "$live_p229_grants" && "$live_p229_grants" != "n/a" ]]; then
-                        log_warning "STALE GRANTS — the §15 reference-grant rung (v1.2.72) is absent: ledgersg_app still holds broad DML on the reference tables (${live_p229_grants}). Apply the §13 ladder or reinit"
+                        log_warning "STALE GRANTS — the §15 reference-grant rung (v1.2.72) is absent: ledgersg_app still holds DML on the reference tables (${live_p229_grants}). Apply the §13 ladder or reinit"
                     fi
                     ;;
             esac
@@ -503,7 +525,7 @@ stack_test() {
     fi
     log_info "the dev group installs inside the throw-away layer (the image stays lean)"
     compose_cmd run --rm \
-        -e DB_NAME=test_ledgersg_dev \
+        -e DB_NAME="${POSTGRES_TEST_DB:-test_ledgersg_dev}" \
         -e DB_USER=ledgersg \
         -e DB_PASSWORD="$db_password" \
         api sh -c "pip install -q -e '.[dev]' && pytest --reuse-db --no-migrations -q"
@@ -585,7 +607,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.14.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.15.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -624,6 +646,8 @@ THE AI-AGENT TURNKEY PATH (P98 + P104 + P110):
     $SCRIPT_NAME test
     → the whole backend gate, contained — the stack SERVES the
       suite (02-test-db.sh's database), not just the API.
+      P230: POSTGRES_TEST_DB=<name> retargets BOTH the provisioned
+      database and the suite's DB_NAME (one source of truth).
     $SCRIPT_NAME query 'SELECT count(*) FROM core.app_user'
     → the zero-ceremony database probe (no TTY, no session).
     $SCRIPT_NAME update
@@ -729,7 +753,7 @@ case "${1:-}" in
     health)  shift; run_health "$@" ;;
     smoke)   run_smoke ;;
     test)    stack_test ;;
-    shell)   stack_shell ;;
+    shell)   shift; stack_shell "$@" ;;
     help|--help|-h) show_help ;;
     "")
         log_error "No command specified"

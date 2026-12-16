@@ -187,7 +187,7 @@ services:
       # backend-tree mount alone never reaches it (the compose context
       # is apps/backend). Read-only: the container never writes repo
       # files.
-      - ../scripts:/repo-scripts:ro
+      - ../../scripts:/repo-scripts:ro
     depends_on:
       db:
         condition: service_healthy
@@ -277,7 +277,7 @@ services:
       # too (the api service's P154 mount, extended) — the seeder runs
       # BEFORE the scheduler below. Read-only: the container never
       # writes repo files.
-      - ../scripts:/repo-scripts:ro
+      - ../../scripts:/repo-scripts:ro
     depends_on:
       db:
         condition: service_healthy

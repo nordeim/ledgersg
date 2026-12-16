@@ -40,13 +40,19 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 class TestTheAgentResetP154:
     def test_the_compose_mounts_the_repo_root_scripts_read_only(self) -> None:
         """The compactor lives at the repo ROOT; the api container sees
-        it only through the ``../scripts`` mount — read-only (the
-        container never writes repo files)."""
+        it only through the ``../../scripts`` mount — read-only (the
+        container never writes repo files). P230: the pre-P230 tree
+        carried ``../scripts`` — resolving to the NONEXISTENT
+        ``apps/scripts`` (Docker would bind an empty dir; the api/beat
+        containers crash-looped on the missing ``seed_beat_tasks.py``)
+        while THIS gate asserted the broken literal green (the
+        green-gate-over-broken-state class; the P229 plan claimed the
+        fix but it never landed — the P230 audit's find)."""
         compose = COMPOSE.read_text(encoding="utf-8")
-        assert "../scripts:/repo-scripts:ro" in compose, (
-            "the api service must mount the repo-root scripts/ at "
-            "/repo-scripts:ro — without it the reset subcommand's exec "
-            "cannot reach the compactor"
+        assert "../../scripts:/repo-scripts:ro" in compose, (
+            "the api service must mount the repo-root scripts/ (two "
+            "levels up from apps/backend) at /repo-scripts:ro — without "
+            "it the reset subcommand's exec cannot reach the compactor"
         )
 
     def test_the_orchestrator_carries_the_reset_subcommand(self) -> None:
@@ -61,22 +67,23 @@ class TestTheAgentResetP154:
         # the exec runs INSIDE the container against the mounted scripts
         assert "docker exec" in script and "/repo-scripts/compact_demo_substrate.py" in script
 
-    def test_the_version_banner_moved_to_2_10_0(self) -> None:
+    def test_the_version_banner_moved_to_2_15_0(self) -> None:
         script = ORCHESTRATOR.read_text(encoding="utf-8")
-        # P179 in-step: 2.10.0 -> 2.11.0 -> 2.13.0 (the P223 audit-writer truth pair;
-        # the banner pin moves with it — the standing convention).
-        assert "v2.14.0" in script, (
-            "the orchestrator version banner must read 2.13.0 (the P154 "
-            "agent-reset batch + the P179 PG 17 family alignment + the P223 "
-            "audit-writer truth pair)"
+        # P179 in-step: 2.10.0 -> 2.11.0 -> 2.13.0 (the P223 audit-writer truth pair)
+        # -> 2.14.0 (P227) -> 2.15.0 (P229/P230: the shell dispatch repair, the
+        # POSTGRES_TEST_DB wiring, the P229 rung probes, the mount truth).
+        assert "v2.15.0" in script, (
+            "the orchestrator version banner must read 2.15.0 (the P154 "
+            "agent-reset batch + the P179 PG 17 family alignment + the "
+            "P223 audit-writer truth pair + the P229/P230 repair set)"
         )
 
     def test_the_p110_gate_version_pin_moved_in_step(self) -> None:
         """The standing convention: the version pin moves with the
-        banner (2.9.0 → 2.10.0 → 2.11.0 → 2.13.0)."""
+        banner (2.9.0 → … → 2.14.0 → 2.15.0)."""
         gate = P110_GATE.read_text(encoding="utf-8")
-        assert "v2.14.0" in gate, (
-            "the p110 gate's version pin must read 2.13.0 in-step with the "
+        assert "v2.15.0" in gate, (
+            "the p110 gate's version pin must read 2.15.0 in-step with the "
             "orchestrator banner"
         )
 

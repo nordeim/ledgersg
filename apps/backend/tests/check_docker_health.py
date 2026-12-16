@@ -126,10 +126,20 @@ P229_COLUMN_SQL = (
     "WHERE table_schema='core' AND table_name='app_user' "
     "AND column_name='access_revoked_before'"
 )
+# P230: the EXHAUSTIVE census — all TEN revoked privileges (the
+# pre-P230 probe sampled one per table; a partial drift read healthy):
+# app_user DELETE + the three DML kinds on each of the three
+# reference tables. The healthy answer is ten pipe-joined falses.
 P229_GRANTS_SQL = (
     "SELECT has_table_privilege('ledgersg_app','core.app_user','DELETE')"
     " || '|' || has_table_privilege('ledgersg_app','core.currency','INSERT')"
+    " || '|' || has_table_privilege('ledgersg_app','core.currency','UPDATE')"
+    " || '|' || has_table_privilege('ledgersg_app','core.currency','DELETE')"
+    " || '|' || has_table_privilege('ledgersg_app','coa.account_type','INSERT')"
     " || '|' || has_table_privilege('ledgersg_app','coa.account_type','UPDATE')"
+    " || '|' || has_table_privilege('ledgersg_app','coa.account_type','DELETE')"
+    " || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','INSERT')"
+    " || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','UPDATE')"
     " || '|' || has_table_privilege('ledgersg_app','coa.account_sub_type','DELETE')"
 )
 BOTH_DATABASES = ("ledgersg_dev", POSTGRES_TEST_DB)
@@ -608,12 +618,12 @@ def _p229_rung_probes(client: Any) -> CheckResult:
         else:
             text = str(out or "")
         grants = text.strip().replace("false", "f").replace("true", "t")
-        if code != 0 or grants != "f|f|f|f":
+        if code != 0 or grants != "f|f|f|f|f|f|f|f|f|f":
             return CheckResult(
                 name,
                 False,
                 f"{db_name}: the reference grants read {grants!r} "
-                f"(expected f|f|f|f — the §15 rung is absent: ledgersg_app "
+                f"(expected ten falses — the §15 rung is absent: ledgersg_app "
                 f"still holds broad DML on the reference tables)",
             )
     return CheckResult(
@@ -766,12 +776,13 @@ class FakeContainer:
             answer = self._p229_column if self._p229_column is not None else "1"
             return 0, (answer + "\n").encode()
         if "has_table_privilege('ledgersg_app'" in joined:
-            # the P229 grants probe: f|f|f|f (healthy); a fake can set
+            # the P229 grants probe (P230: the ten-privilege census):
+            # f|f|f|f|f|f|f|f|f|f (healthy); a fake can set
             # t-carrying shapes to prove the stale-grants path.
             answer = (
                 self._p229_grants
                 if self._p229_grants is not None
-                else "f|f|f|f"
+                else "f|f|f|f|f|f|f|f|f|f"
             )
             return 0, (answer + "\n").encode()
         if "audit.append_event" in joined:

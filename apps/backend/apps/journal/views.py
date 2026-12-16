@@ -20,8 +20,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import JournalEntry
 from apps.core.permissions import CanCreateJournals, CanViewReports, IsOrgMember
 from apps.journal.serializers import (
@@ -42,7 +42,7 @@ class JournalEntryListCreateView(APIView):
     POST: Create journal entry
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -155,7 +155,7 @@ class JournalEntryDetailView(APIView):
     GET: Get journal entry details
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -172,7 +172,7 @@ class JournalEntryReversalView(APIView):
     POST: Create reversal entry
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateJournals]
 
     @wrap_response
@@ -208,7 +208,7 @@ class TrialBalanceView(APIView):
     GET: Get trial balance
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -251,7 +251,7 @@ class AccountBalanceView(APIView):
     GET: Get account running balance
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -295,7 +295,7 @@ class EntryTypesView(APIView):
     GET: List available entry types
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     @wrap_response
@@ -312,7 +312,7 @@ class JournalEntrySummaryView(APIView):
     GET: Get journal entry statistics
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -352,7 +352,7 @@ class ValidateBalanceView(APIView):
     POST: Validate debits equal credits for proposed entry
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -417,7 +417,7 @@ class LedgerView(APIView):
     journal line, filters on date range / account / source type.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

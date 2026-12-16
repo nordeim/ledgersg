@@ -15,8 +15,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import JournalLine
 from apps.core.permissions import CanViewReports, IsOrgMember
 from common.exceptions import ValidationError
@@ -30,7 +30,7 @@ class DashboardMetricsView(APIView):
     Returns key financial metrics for the dashboard.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P7/F-15: financial metrics/alerts are reports — gated like the core
     # dashboard and the financial-report endpoints (any member saw them
     # pre-P7).
@@ -53,7 +53,7 @@ class DashboardAlertsView(APIView):
     DashboardService — was a placeholder returning fabricated zeros).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P7/F-15: financial metrics/alerts are reports — gated like the core
     # dashboard and the financial-report endpoints (any member saw them
     # pre-P7).
@@ -117,7 +117,7 @@ class FinancialReportView(APIView):
     Returns financial reports for the organization.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
@@ -331,7 +331,7 @@ class AgedReportView(APIView):
     dashboard's outstanding semantics.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response

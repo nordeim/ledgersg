@@ -59,11 +59,16 @@ class CORSJWTAuthentication(JWTAuthentication):
         access token whose ``iat`` (int epoch seconds) names a SECOND
         strictly before the stamp's whole second is refused with the
         typed 401 ``access_revoked`` (the remedy is the re-login): the
-        four security-lifecycle events (the MFA arm/disarm, the
-        password change, the email-token reset) stamp the cutoff
-        through the ONE seam ``auth_service._blacklist_all_user_tokens``
-        — the pre-fix posture left the acting sessions' access tokens
-        riding their TTL (60 min dev / 15 min prod).
+        six security-lifecycle events (the TOTP arm/disarm, the
+        passkey arm/remove, the password change, the email-token
+        reset) stamp the cutoff through the ONE seam
+        ``auth_service._blacklist_all_user_tokens`` — the pre-fix
+        posture left the acting sessions' access tokens riding their
+        TTL (60 min dev / 15 min prod). P230: the check now guards
+        EVERY authenticated endpoint (the 12 business view modules
+        repointed to this class — the per-view stock-SimpleJWT import
+        was the drift), and the refresh rotation mirrors the same
+        cutoff semantics at its own gate.
 
         The second-boundary semantics (the deliberate trade): the
         cutoff floors to its whole second and the comparison is
@@ -75,7 +80,10 @@ class CORSJWTAuthentication(JWTAuthentication):
         TTL to under one second; a missing ``iat`` claim is still
         refused outright (SimpleJWT always sets it — no live caller
         regresses; a foreign mint cannot dodge the check by omitting
-        the claim).
+        the claim). A non-numeric ``iat`` claim (a malformed or
+        foreign-coined payload — SimpleJWT's ``verify()`` checks only
+        exp/jti/type, the coercion is ours) answers the SAME typed
+        refusal, never an unhandled 500 (the P230 guard).
         """
         user = super().get_user(validated_token)
         cutoff = getattr(user, "access_revoked_before", None)
@@ -88,7 +96,15 @@ class CORSJWTAuthentication(JWTAuthentication):
                     "Session revoked by a security event; sign in again.",
                     code="access_revoked",
                 )
-            minted_at = datetime.fromtimestamp(int(iat), tz=UTC)
+            try:
+                minted_at = datetime.fromtimestamp(int(iat), tz=UTC)
+            except (TypeError, ValueError, OverflowError, OSError):
+                # P230: a garbage iat claim is never a working session
+                # — fail closed with the typed refusal, never a 500
+                raise AuthenticationFailed(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                ) from None
             cutoff_second = cutoff.replace(microsecond=0)
             if minted_at < cutoff_second:
                 raise AuthenticationFailed(

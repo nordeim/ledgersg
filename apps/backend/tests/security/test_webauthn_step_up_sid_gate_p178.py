@@ -75,7 +75,7 @@ def _user(email: str) -> AppUser:
     return user
 
 
-def _enroll_passkey(user: AppUser):
+def _enroll_passkey(user: AppUser, client=None):
     """The registration through the service seam — returns the bound
     software authenticator (the P139 helper's own shape)."""
     from apps.core.services import webauthn_service
@@ -86,7 +86,20 @@ def _enroll_passkey(user: AppUser):
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
     webauthn_service.finish_registration(user, payload, _OLD_PW)
+    if client is not None:
+        # P230 (the flake closure): the enrollment STAMPS the P229
+        # cutoff — a pre-arm fixture token rides only the same-second
+        # grace, and a second-boundary crossing between the fixture
+        # mint and the stamp kills it (the coin flip the full suite
+        # kept landing on). The re-mint is the P229 e2e doctrine
+        # applied to the service path: every post-arm authenticated
+        # call rides a fresh lineage.
+        from apps.core.services.auth_service import generate_tokens
+
+        tokens = generate_tokens(user)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
     return authenticator
+
 
 
 def _authenticator(user: AppUser):
@@ -111,7 +124,7 @@ class TestTheSidlessStepUpFinishIsRefusedTypedP178:
         a 200 whose window the gate cannot honor."""
         from tests.security.software_authenticator import b64url_decode
 
-        authenticator = _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user, auth_client)
 
         # the begin is authenticated (it mints the step_up-kind
         # challenge); the finish comes from a FRESH sid-less client
@@ -137,7 +150,7 @@ class TestTheSidlessStepUpFinishIsRefusedTypedP178:
         survives for the post-re-login finish."""
         from tests.security.software_authenticator import b64url_decode
 
-        authenticator = _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user, auth_client)
         begin = auth_client.post(ASSERTION_BEGIN, {}, format="json")
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         assertion = authenticator.assertion_response(challenge, sign_count=1)
@@ -160,7 +173,7 @@ class TestTheSidlessStepUpFinishIsRefusedTypedP178:
         via refusalMessage — the inline step-up-error surface)."""
         from tests.security.software_authenticator import b64url_decode
 
-        authenticator = _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user, auth_client)
         begin = auth_client.post(ASSERTION_BEGIN, {}, format="json")
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         assertion = authenticator.assertion_response(challenge, sign_count=1)
@@ -185,7 +198,7 @@ class TestTheOtherArmsAreUntouchedP178:
         the window (the stamp AND the sid — the lineage pair)."""
         from tests.security.software_authenticator import b64url_decode
 
-        authenticator = _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user, auth_client)
         begin = auth_client.post(ASSERTION_BEGIN, {}, format="json")
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         assertion = authenticator.assertion_response(challenge, sign_count=1)

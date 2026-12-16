@@ -10,7 +10,7 @@ import hashlib
 import logging
 import math
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -565,6 +565,54 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                 code="email_verification_required",
             ) from None
 
+        # P230 (the P229 follow-on): the cutoff re-check at rotation.
+        # The P229 seam refuses pre-cutoff ACCESS tokens at the
+        # resource layer, but the rotation itself never consulted the
+        # cutoff — a rotation straddling the security event (the
+        # presented token passes check_blacklist before the sweep's
+        # OutstandingToken SELECT, the successor is outstood after it)
+        # escaped blacklisting entirely and resurrected a full lineage
+        # (the successor's access tokens carry iat > cutoff). The SAME
+        # floored STRICT-< semantics as the access side: a refresh
+        # minted strictly before the stamp's whole second is refused
+        # with the typed access_revoked (a same-second mint survives —
+        # the JWT iat claim carries whole seconds; the straddle race
+        # shrinks to the sub-second residual the access side
+        # documents). The presented token is blacklisted best-effort
+        # first (the P194 shape — the sweep should already hold it;
+        # the straggler dies here).
+        cutoff = user_row.access_revoked_before
+        if cutoff is not None:
+            iat = refresh.get("iat")
+            refused = iat is None
+            if not refused:
+                try:
+                    minted_at = datetime.fromtimestamp(int(iat), tz=UTC)
+                except (TypeError, ValueError, OverflowError, OSError):
+                    refused = True
+                else:
+                    refused = minted_at < cutoff.replace(microsecond=0)
+            if refused:
+                try:
+                    refresh.blacklist()
+                except (AttributeError, TokenError):
+                    # the revocation store being unavailable (or the
+                    # token already listed) never un-refuses the
+                    # rotation — the P134 fail-closed precedent
+                    logger.warning(
+                        "cutoff refresh refusal could not blacklist "
+                        "(revocation store state) — rotation refused"
+                    )
+                logger.warning(
+                    "refresh refused (pre-cutoff lineage user=%s) — "
+                    "the security event killed this session",
+                    user_row.pk,
+                )
+                raise ValidationError(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                ) from None
+
     try:
         # Preserve the org context claims across rotation
         default_org_id = refresh.get("default_org_id")
@@ -717,29 +765,34 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
         message="Current password is incorrect.",
     )
 
-    # Set new password
-    user.set_password(new_password)
-    user.password_changed_at = timezone.now()
-    user.failed_login_attempts = 0
-    user.locked_until = None
-    # P141/register-row-1: the old-password-proven settings change
-    # clears the breach-alert escalation too (a flagged user with a
-    # live session self-clears here; the token blacklisting below
-    # covers the session hygiene)
-    user.password_reset_required_at = None
-    user.save(
-        update_fields=[
-            "password",
-            "password_changed_at",
-            "failed_login_attempts",
-            "locked_until",
-            "password_reset_required_at",
-            "updated_at",
-        ]
-    )
+    # P230: the write+stamp pair lands inside ONE atomic block (the
+    # P159 rule's own recipe — the password row and the session
+    # revocation commit together or not at all; production HTTP is
+    # covered by ATOMIC_REQUESTS, the service seam is now
+    # self-sufficient — the other three events' own shape).
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.password_changed_at = timezone.now()
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        # P141/register-row-1: the old-password-proven settings change
+        # clears the breach-alert escalation too (a flagged user with a
+        # live session self-clears here; the token blacklisting below
+        # covers the session hygiene)
+        user.password_reset_required_at = None
+        user.save(
+            update_fields=[
+                "password",
+                "password_changed_at",
+                "failed_login_attempts",
+                "locked_until",
+                "password_reset_required_at",
+                "updated_at",
+            ]
+        )
 
-    # Revoke all outstanding refresh tokens for this user
-    _blacklist_all_user_tokens(user)
+        # Revoke all outstanding refresh tokens for this user
+        _blacklist_all_user_tokens(user)
 
 
 def get_user_organisations(
@@ -796,14 +849,17 @@ def logout_user(refresh_token: str) -> None:
 
 
 def blacklist_all_user_tokens(user: AppUser) -> int:
-    """The MFA lifecycle's session revoke (P146, audit report _3's
-    F-03): arming or disarming a second factor evicts every outstanding
-    refresh token — the change_password posture (a security-sensitive
-    lifecycle event = logout-everywhere). P229 (V10): the access
-    tokens die with the refresh rotation — the seam also stamps the
-    ``access_revoked_before`` cutoff, and the resource layer
-    (CORSJWTAuthentication.get_user) refuses every access token
-    minted at or before the stamp."""
+    """The security-lifecycle session revoke (P146, audit report _3's
+    F-03; P230: SIX events — the TOTP arm/disarm, the passkey
+    arm/remove, change_password, and the email-token reset): a
+    security-sensitive lifecycle event evicts every outstanding
+    refresh token — the change_password posture (logout-everywhere).
+    P229 (V10): the access tokens die with the refresh rotation —
+    the seam also stamps the ``access_revoked_before`` cutoff, and
+    the resource layer (CORSJWTAuthentication.get_user) refuses
+    every access token minted strictly before the stamp's whole
+    second (floored — a same-second mint survives; the P230
+    refresh-rotation gate mirrors the same semantics)."""
     return _blacklist_all_user_tokens(user)
 
 
@@ -812,8 +868,9 @@ def _blacklist_all_user_tokens(user: AppUser) -> int:
     Blacklist every outstanding refresh token for a user + stamp the
     P229 access-revocation cutoff.
 
-    Used by the four security-lifecycle events (the MFA arm/disarm,
-    change_password, the email-token reset) to revoke all sessions.
+    Used by the six security-lifecycle events (the TOTP arm/disarm,
+    the passkey arm/remove, change_password, the email-token reset)
+    to revoke all sessions.
     Returns the number of refresh tokens revoked.
 
     P229: the cutoff stamp lands even when zero tokens were

@@ -77,9 +77,13 @@ class TestDockerBackendStackP104:
 
         test_span = _bash_function_span(script, "stack_test")
         assert test_span, "the stack_test function must exist"
-        assert "DB_NAME=test_ledgersg_dev" in test_span, (
-            "the P62 doctrine: the contained suite must target "
-            "test_ledgersg_dev, never the anchor's ledgersg_dev"
+        # P230: the literal became the POSTGRES_TEST_DB-parameterised
+        # form (one source of truth — the compose db env and the suite
+        # both honour the override; the DEFAULT stays the P62 doctrine).
+        assert 'DB_NAME="${POSTGRES_TEST_DB:-test_ledgersg_dev}"' in test_span, (
+            "the P62 doctrine: the contained suite must target the "
+            "POSTGRES_TEST_DB default test_ledgersg_dev, never the "
+            "anchor's ledgersg_dev"
         )
         assert "DB_USER=ledgersg" in test_span, (
             "the suite's own posture: the superuser role (the app role force-RLSes every write)"

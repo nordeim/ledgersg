@@ -30,8 +30,8 @@ from django.http import HttpResponse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import AppUser, AuditEventLog
 from apps.core.permissions import IsOrgMember
 from apps.core.serializers.audit_log import AuditEventSerializer
@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 class AuditLogListView(APIView):
     """The org's audit trail (the governance read console)."""
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -150,7 +150,7 @@ class AuditLogExportView(APIView):
     doctrine — reading the trail is not an audited event).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

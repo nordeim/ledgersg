@@ -13,8 +13,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.permissions import CanManageOrg, IsOrgMember
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ class PeppolTransmissionLogView(APIView):
     conditional-aggregation query instead of three COUNTs.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -130,7 +130,7 @@ class PeppolSettingsView(APIView):
     InvoiceNow enablement or the access-point provider.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     def get_permissions(self) -> Sequence[_SupportsHasPermission]:
@@ -251,7 +251,7 @@ class PeppolAckIngestView(APIView):
     knob by design).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
@@ -288,7 +288,7 @@ class PeppolExceptionQueueView(APIView):
     Member-readable (the P7 read doctrine).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response

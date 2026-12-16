@@ -6,6 +6,75 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.63] — 2026-12-16 — P230: the seam-completion wave (the P229 cutoff extended to EVERY business view + the refresh-rotation cutoff + the compose mount-truth landing), closed by the P230 gate family (19 rows)
+
+This session's own fresh-eyes audit of the P229 changes (two
+read-only legs + the operator's source verification; the plan:
+`docs/REMEDIATION_PLAN_2026-12-16_P230.md`; the session log:
+`docs/session_465.md`). THREE consumer-visible changes:
+
+- **Y1 (the headline): the access-revocation cutoff now guards EVERY
+  authenticated endpoint.** The P229 check lives in
+  `CORSJWTAuthentication.get_user` — but only the auth namespace
+  rode the default class: TWELVE business view modules (101 view
+  classes: coa 7, banking 13, journal 9, peppol 4, gst 21,
+  invoicing 16, reporting 4, audit_log 2, pdpa 8, organisations 8,
+  members 5, fiscal 4) overrode `authentication_classes` with STOCK
+  SimpleJWT `JWTAuthentication` (signature+expiry only) — a
+  pre-cutoff access token authenticated on every business surface
+  until its TTL. All 12 modules now ride the project class (the
+  settings default; the OPTIONS-skip contract identical to the auth
+  namespace every e2e test exercises — browser preflights are
+  short-circuited by `CorsMiddleware` before DRF).
+- **Y2: the refresh rotation consults the cutoff.** A rotation
+  straddling a security event (the presented token passing
+  `check_blacklist` before the sweep's SELECT, the successor
+  outstood after it) escaped blacklisting entirely — the successor's
+  access tokens carried `iat > cutoff` and passed every check. The
+  rotation now refuses a refresh minted strictly before the stamp's
+  whole second (the SAME floored STRICT-< semantics; best-effort
+  blacklist of the presented token first — the P194 shape). The
+  straddle race shrinks to the sub-second residual the access side
+  documents.
+- **Y6: an out-of-range `iat` claim answers the typed 401, never a
+  500.** PyJWT rejects the non-int and FUTURE iat at decode; a huge
+  NEGATIVE integer passed decode+verify and reached our
+  `datetime.fromtimestamp` unguarded. The coercion guard answers
+  `access_revoked` (fail-closed).
+
+The atomic tails (Y3/Y5): the webauthn arm/remove revocations ride
+their `transaction.atomic()` blocks (the TOTP arm/disarm shape — the
+credential write, the audit row, and the session revocation commit
+together or not at all); `change_password`'s write+stamp pair is
+atomic at the service seam. The six-event doc truth (Y7): the TOTP
+arm/disarm + the passkey arm/remove + the password change + the
+email-token reset all stamp the cutoff (the webauthn pair was never
+documented). The §15 operator warning (Y8): any §15 blanket-grant
+re-run MUST be followed by the four v1.2.72 REVOKEs (the comment in
+`database_schema.sql` names them; comment-only — NO rung, v1.2.72
+HOLDS, the census HOLDS at 42/141).
+
+The Docker truth (Y9-Y14, static-verified — no daemon here): the
+compose scripts mounts `../scripts` → `../../scripts` (the
+P229-claimed fix that NEVER LANDED — the stack was dead as written;
+the p154/p176/p104/p110 gates re-aimed to the FIXED literals); the
+orchestrator `shell` dispatch forwards its args (the with-args
+branch was dead code — `shell -c 'pwd'` silently no-oped);
+`stack_test` honours `POSTGRES_TEST_DB`; the orchestrator banner
+v2.14.0 → v2.15.0; the exhaustive TEN-privilege grant census in
+`check_docker_health.py` + `02-test-db.sh` (the pre-P230 probes
+sampled one privilege per table — a partial drift read healthy).
+The docker/README historical addenda restored to their own era
+figures (the P229 retroactive re-aim had made the P215/P216 addenda
+contradict themselves) + the PG row 16 → 17-trixie.
+
+The gates: `tests/security/test_access_revocation_p230.py` (19
+rows: the twelve per-module business refusals a1-a12, the fresh
+control a13, the refresh pair b1-b2, the webauthn pair c1-c2, the
+iat pair d1-d1b) — RED first on the unfixed tree (14 RED + 4
+controls/pins), then GREEN. Backend 3998 → 4017 (+19); vitest holds
+at 1314; e2e holds at 86; badge 5398 → 5417.
+
 ## [3.99.62] — 2026-12-16 — P229: the register-retirement wave (schema rung v1.2.72 — the access-revocation cutoff column + the §15 reference-grant revocations), closed by the P229 gate family (18 rows across 2 modules)
 
 The standing register's two additions retire (session 463; the plan:

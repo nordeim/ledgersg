@@ -13,8 +13,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.models import FiscalPeriod, FiscalYear
 from apps.core.permissions import CanManageOrg, IsOrgMember
 from common.exceptions import ValidationError
@@ -28,7 +28,7 @@ class FiscalPeriodListView(APIView):
     Returns all fiscal periods for the organization, ordered by start date descending.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -70,7 +70,7 @@ class FiscalYearCloseView(APIView):
     can_manage_org, and stamps with timezone-aware now().
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
@@ -120,7 +120,7 @@ class FiscalPeriodCloseView(APIView):
     can_manage_org, and stamps with timezone-aware now().
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
@@ -167,7 +167,7 @@ class FiscalPeriodOpenView(APIView):
     not be circumventable by reopening a period).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response

@@ -308,7 +308,7 @@ class TestTheLoudRegistryP202:
 # ---------------------------------------------------------------------------
 
 
-def _enroll_passkey(user: AppUser):
+def _enroll_passkey(user: AppUser, client=None):
     from apps.core.services import webauthn_service
     from tests.security.software_authenticator import b64url_decode
 
@@ -317,7 +317,20 @@ def _enroll_passkey(user: AppUser):
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
     webauthn_service.finish_registration(user, payload, _OLD_PW)
+    if client is not None:
+        # P230 (the flake closure): the enrollment STAMPS the P229
+        # cutoff — a pre-arm fixture token rides only the same-second
+        # grace, and a second-boundary crossing between the fixture
+        # mint and the stamp kills it (the coin flip the full suite
+        # kept landing on). The re-mint is the P229 e2e doctrine
+        # applied to the service path: every post-arm authenticated
+        # call rides a fresh lineage.
+        from apps.core.services.auth_service import generate_tokens
+
+        tokens = generate_tokens(user)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
     return authenticator
+
 
 
 def _authenticator(user: AppUser):
@@ -332,7 +345,7 @@ class TestTheWebauthnMirrorP202:
         step-up finish stamps the scope beside the stamp + sid."""
         from tests.security.software_authenticator import b64url_decode
 
-        authenticator = _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user, auth_client)
         begin = auth_client.post(ASSERTION_BEGIN, {}, format="json")
         assert begin.status_code == status.HTTP_200_OK, begin.data
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
@@ -355,7 +368,7 @@ class TestTheWebauthnMirrorP202:
     ) -> None:
         from tests.security.software_authenticator import b64url_decode
 
-        authenticator = _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user, auth_client)
         begin = auth_client.post(ASSERTION_BEGIN, {}, format="json")
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         assertion = authenticator.assertion_response(challenge, sign_count=1)

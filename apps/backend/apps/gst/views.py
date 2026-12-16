@@ -14,8 +14,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.authentication import CORSJWTAuthentication
 from apps.core.permissions import CanFileGST, IsOrgMember
 from apps.core.services import mfa_service
 from apps.gst.serializers import (
@@ -71,7 +71,7 @@ class TaxCodeListCreateView(APIView):
     POST: Create custom tax code
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -160,7 +160,7 @@ class TaxCodeDetailView(APIView):
     DELETE: Deactivate tax code
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -219,7 +219,7 @@ class TaxCodeIrasInfoView(APIView):
     GET: Get IRAS-defined tax code information
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P7/F-15: org-scoped tax-code resolution — carry IsOrgMember like every
     # sibling view (the tenant middleware already blocks non-members; this
     # is the documented second layer).
@@ -239,7 +239,7 @@ class GSTCalculateView(APIView):
     POST: Calculate GST for a line item
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P7/F-15: org-scoped tax-code resolution — carry IsOrgMember like every
     # sibling view (the tenant middleware already blocks non-members; this
     # is the documented second layer).
@@ -307,7 +307,7 @@ class GSTCalculateDocumentView(APIView):
     POST: Calculate GST for a document with multiple lines
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     # P7/F-15: org-scoped tax-code resolution — carry IsOrgMember like every
     # sibling view (the tenant middleware already blocks non-members; this
     # is the documented second layer).
@@ -382,7 +382,7 @@ class GSTReturnListCreateView(APIView):
     at the METHOD level (the typed refusal).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -461,7 +461,7 @@ class GSTReturnPayView(APIView):
     P148-dropped path with REAL semantics — the v1.2.38 columns).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -503,7 +503,7 @@ class GSTReturnDetailView(APIView):
     the POST (the F5 recompute) keeps the gate at the METHOD level.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -537,7 +537,7 @@ class GSTReturnFileView(APIView):
     POST: File a GST return
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -602,7 +602,7 @@ class GSTReturnRequestF7View(APIView):
     surface did not).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -633,7 +633,7 @@ class GSTReturnF7ProposalView(APIView):
     doctrine is unchanged (nothing is written).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -655,7 +655,7 @@ class GSTReturnLPAProposalView(APIView):
     P153 F7-proposal template: nothing is written.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -678,7 +678,7 @@ class GSTReturnIncidentalExemptView(APIView):
     (POST /gst/returns/{id}/?force=true) to move the ratio.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -712,7 +712,7 @@ class GSTReturnAmendView(APIView):
     POST: Mark return for amendment
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -754,7 +754,7 @@ class GSTReturnReviewView(APIView):
     routed. Permission parity with file/amend (CanFileGST).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -781,7 +781,7 @@ class GSTReturnDeadlinesView(APIView):
     GET: Get upcoming filing deadlines
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -816,7 +816,7 @@ class GSTReturnRetainedAssetsView(APIView):
     carries it.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -865,7 +865,7 @@ class GSTReturnRetainedAssetRowView(APIView):
     names the row when absent).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -894,7 +894,7 @@ class GSTReturnDeclareFinalView(APIView):
     claimed-class sum and refuses the mismatch with both numbers.
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
@@ -945,7 +945,7 @@ class GSTTurnoverStatusView(APIView):
     pct; prospective_pct = the declared-forecast pct).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
@@ -1021,7 +1021,7 @@ class GSTTurnoverSnapshotsView(APIView):
     records the statutory evidence).
     """
 
-    authentication_classes = [JWTAuthentication]
+    authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response

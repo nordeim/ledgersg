@@ -213,16 +213,18 @@ class AppUser(AbstractBaseUser, BaseModel):
     # second (floored; a same-second mint survives — the JWT iat claim
     # carries whole seconds). The epoch default means every pre-rung
     # token passes; the stamp is opt-in per security event
-    # (_blacklist_all_user_tokens: the MFA arm/disarm, the password
-    # change, the email-token reset — the logout-everywhere family).
+    # (_blacklist_all_user_tokens: the TOTP arm/disarm, the passkey
+    # arm/remove, the password change, the email-token reset — the
+    # logout-everywhere family).
     access_revoked_before = models.DateTimeField(
         null=False,
         default=datetime(1970, 1, 1, tzinfo=UTC),
         db_column="access_revoked_before",
         help_text=(
-            "the access-revocation cutoff (the four-event "
-            "logout-everywhere family); an access token minted at or "
-            "before this instant is refused at the resource layer"
+            "the access-revocation cutoff (the six-event "
+            "logout-everywhere family); an access token minted strictly "
+            "before this instant's whole second is refused at the "
+            "resource layer (a same-second mint survives)"
         ),
     )
 
