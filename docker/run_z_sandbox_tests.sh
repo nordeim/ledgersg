@@ -325,7 +325,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     -e DJANGO_SETTINGS_MODULE=config.settings.testing \
     -e RUFF_CACHE_DIR=/tmp/ruff-cache \
     z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tee "$LOG_DIR/backend-pytest.log" | tail -3
-  rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}
+  pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
   [ "$tee_rc" = 0 ] || { echo "FATAL: backend evidence log unwritable" >&2; RESULTS+=("backend: FAIL (evidence log)"); }
   [ "$rc" = 0 ] && RESULTS+=("backend: PASS") || { RESULTS+=("backend: FAIL (exit $rc)"); summarize_failures backend-pytest "$rc"; }
 fi
@@ -338,7 +338,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — vitest from /app (expect 1314 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
-  rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}
+  pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
   [ "$tee_rc" = 0 ] || { echo "FATAL: web evidence log unwritable" >&2; RESULTS+=("web: FAIL (evidence log)"); }
   [ "$rc" = 0 ] && RESULTS+=("web: PASS") || { RESULTS+=("web: FAIL (exit $rc)"); summarize_failures web-vitest "$rc"; }
 fi
@@ -462,7 +462,7 @@ print(tokens[-1] if tokens else "None")
     -e E2E_FORCED_RESET_PASSWORD="$FR_PASS" \
     z_sandbox_web node scripts/e2e-full-runner.mjs 2>&1 \
       | tee "${E2E_LOG:-$LOG_DIR/e2e-full.log}" | tail -6
-  rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}
+  pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
   [ "$tee_rc" = 0 ] || { echo "FATAL: e2e evidence log unwritable" >&2; RESULTS+=("e2e: FAIL (evidence log)"); }
   [ "$rc" = 0 ] && RESULTS+=("e2e: PASS") || { RESULTS+=("e2e: FAIL (exit $rc)"); summarize_failures e2e-full "$rc"; }
 

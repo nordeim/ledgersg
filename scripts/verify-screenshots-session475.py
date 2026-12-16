@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """P235: verify the session-475 screenshot set — non-empty, non-blank,
 distinct frames (the P225/P227 pixel-check doctrine)."""
-from pathlib import Path
-from PIL import Image
 import hashlib
+from pathlib import Path
+
+from PIL import Image
 
 OUT = Path("/home/z/my-project/ledgersg/docs/screenshots")
 files = sorted(OUT.glob("28*_session475.png"))
@@ -35,14 +36,16 @@ for f in files:
 # byte-identical. And the 475 frames hash-match the 473 set — the
 # strongest possible rendering-stability proof (the P235 seams changed
 # none of these surfaces' pixels).
-bs = hashlib.md5(Image.open(OUT / "2820_reports_balance_sheet_session475.png").convert("RGB").tobytes()).hexdigest()
-tb = hashlib.md5(Image.open(OUT / "2821_trial_balance_session475.png").convert("RGB").tobytes()).hexdigest()
+bs_path = OUT / "2820_reports_balance_sheet_session475.png"
+tb_path = OUT / "2821_trial_balance_session475.png"
+bs = hashlib.md5(Image.open(bs_path).convert("RGB").tobytes()).hexdigest()
+tb = hashlib.md5(Image.open(tb_path).convert("RGB").tobytes()).hexdigest()
 assert bs != tb, "BLANK TAB CLICK: balance sheet frame pixel-duplicates the trial balance frame"
 known_pair = {"2820_reports_session475.png", "2821_trial_balance_session475.png"}
 dups = {d: set(names) for d, names in hashes.items() if len(names) > 1}
 for d, names in dups.items():
     assert names == known_pair, f"UNEXPECTED duplicate frames: {names}"
-print(f"\nVERIFIED: 11 non-blank frames — the session-475 set")
-print(f"  balance-sheet vs trial-balance frames DISTINCT (tab clicks registered)")
-print(f"  the one digest pair is the expected reports-default ≡ trial-balance pair")
-print(f"  every frame hash-matches the session-473 set (rendering stability post-P235)")
+print("\nVERIFIED: 11 non-blank frames — the session-475 set")
+print("  balance-sheet vs trial-balance frames DISTINCT (tab clicks registered)")
+print("  the one digest pair is the expected reports-default ≡ trial-balance pair")
+print("  every frame hash-matches the session-473 set (rendering stability post-P235)")

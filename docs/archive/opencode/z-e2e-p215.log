@@ -1,0 +1,173 @@
+
+=== preflight ===
+compose config OK (services: redis db api web )
+
+=== build (api: pip -e .[dev] at image build; web: npm ci at image build) ===
+ Image ledgersg-z-dev-sandbox-web Building 
+ Image ledgersg-z-dev-sandbox-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.01kB done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from z-sandbox-web.Dockerfile
+#2 transferring dockerfile: 1.29kB done
+#2 DONE 0.3s
+
+#3 [api internal] load build definition from z-sandbox-backend.Dockerfile
+#3 transferring dockerfile: 3.01kB done
+#3 DONE 0.4s
+
+#4 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#4 ...
+
+#5 [api internal] load metadata for docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#5 DONE 0.0s
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 346B done
+#6 DONE 0.2s
+
+#4 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#4 ...
+
+#7 [api 1/5] FROM docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#7 DONE 0.0s
+
+#8 [api internal] load build context
+#8 transferring context: 43.57kB 0.0s done
+#8 DONE 0.2s
+
+#4 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#4 ...
+
+#9 [api 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         python3-venv         python3-pip         build-essential         libpq-dev         libpango-1.0-0         libpangoft2-1.0-0         libharfbuzz0b         libffi-dev         libjpeg-dev         libopenjp2-7-dev         curl         ca-certificates     && apt-get clean     && rm -rf /var/lib/apt/lists/*
+#9 CACHED
+
+#10 [api 3/5] WORKDIR /app
+#10 CACHED
+
+#11 [api 4/5] COPY . /app
+#11 CACHED
+
+#12 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#12 CACHED
+
+#13 [api] exporting to image
+#13 exporting layers done
+#13 writing image sha256:3ff3cd24649d7fa2a484ea5d2c0fa419de69c8239c064e4648cf87f9fc45af80 0.1s done
+#13 naming to docker.io/library/ledgersg-z-dev-sandbox-api
+#13 naming to docker.io/library/ledgersg-z-dev-sandbox-api 0.1s done
+#13 DONE 0.3s
+
+#4 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#4 DONE 2.4s
+
+#14 [api] resolving provenance for metadata file
+#14 DONE 0.0s
+
+#15 [web internal] load .dockerignore
+#15 transferring context: 2B done
+#15 DONE 0.5s
+
+#16 [web 1/6] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#16 DONE 0.0s
+
+#17 [web internal] load build context
+#17 transferring context: 3.27MB 1.3s done
+#17 DONE 1.8s
+
+#18 [web 2/6] WORKDIR /app
+#18 CACHED
+
+#19 [web 3/6] COPY package.json package-lock.json ./
+#19 CACHED
+
+#20 [web 4/6] RUN npm ci
+#20 CACHED
+
+#21 [web 5/6] COPY . .
+#21 CACHED
+
+#22 [web 6/6] RUN if [ "0" = "1" ]; then         npx playwright install --with-deps chromium;     fi
+#22 CACHED
+
+#23 [web] exporting to image
+#23 exporting layers done
+#23 writing image sha256:b9afdab7dc005659c03c45d2644cc38afff1a7c4a15d9f5ec38f72a982672674 0.1s done
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web 0.0s done
+#23 DONE 0.2s
+
+#24 [web] resolving provenance for metadata file
+#24 DONE 0.9s
+ Image ledgersg-z-dev-sandbox-web Built 
+ Image ledgersg-z-dev-sandbox-api Built 
+
+=== up -d --wait (db initdb chain -> api health -> web health) ===
+ Container z_sandbox_web Running 
+ Container z_sandbox_db Running 
+ Container z_sandbox_redis Running 
+ Container z_sandbox_api Recreate 
+ Container z_sandbox_api Recreated 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_api Starting 
+ Container z_sandbox_api Started 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_web Waiting 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_web Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_api Healthy 
+NAMES             STATUS                    PORTS
+z_sandbox_api     Up 6 seconds (healthy)    5432/tcp, 127.0.0.1:8000->8000/tcp
+z_sandbox_web     Up 3 minutes (healthy)    127.0.0.1:3000->3000/tcp
+z_sandbox_db      Up 41 minutes (healthy)   127.0.0.1:5432->5432/tcp
+z_sandbox_redis   Up 41 minutes (healthy)   127.0.0.1:6379->6379/tcp
+
+=== census (expect 42 objects / 141 policies in BOTH databases) ===
+ledgersg_dev: 42 141
+test_ledgersg_dev: 42 141
+
+=== demo substrate ===
+demo substrate already complete on this volume — bootstrap skipped
+demo login HTTP 200 (expect 200)
+
+=== e2e prep — web pinned to http://localhost:8000 (browser leg) ===
+  web tools + chromium ready
+
+=== e2e prep — mint the forced-reset corpus pair (fresh per run) ===
+  WARNING: corpus api recreate failed — forced-reset spec will skip/fail
+  FR register attempt HTTP 000 — retrying
+  FR register attempt HTTP 000 — retrying
+  FR register attempt HTTP 000 — retrying
+  dedicated pair registered HTTP 000 (corpus: 1 line)
+  FR confirm not accepted () — retrying same token
+  FR confirm not accepted () — retrying same token
+  FR confirm not accepted () — retrying same token
+  dedicated pair verify confirm: 
+
+=== e2e prep — HTTP forwarder in web + backend-log streamer ===
+  WARNING: register/confirm channel warm-up failed — e2e substrate bootstrap may fail
+  backend.log streaming (43712 bytes)
+
+=== e2e — runner from /app (expect 86 passed) ===
+[e2e-full] per-run credentials minted: e2e-20261214125847-f638a7de@ledgersg.sg (org UEN 106797804W)
+[e2e-full] the backend is not answering the health probe — the forced-reset legs skip
+[substrate] FAIL: no verification token in /tmp/backend.log (register + resend both silent)
+[e2e-full] substrate bootstrap FAILED (1) — the stack is not runnable:
+
+
+=== e2e restore — plain api + web (corpus off, default API URL) ===
+
+=== summary ===
+  e2e: FAIL (exit 1)
+NAMES             STATUS
+z_sandbox_db      Up 46 minutes (unhealthy)
+z_sandbox_redis   Up 46 minutes (healthy)

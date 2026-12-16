@@ -1,0 +1,161 @@
+
+=== preflight ===
+compose config OK (services: redis db api web )
+
+=== build (api: pip -e .[dev] at image build; web: npm ci at image build) ===
+ Image ledgersg-z-dev-sandbox-api Building 
+ Image ledgersg-z-dev-sandbox-web Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.01kB done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from z-sandbox-web.Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 1.29kB 0.1s done
+#2 DONE 0.4s
+
+#3 [api internal] load build definition from z-sandbox-backend.Dockerfile
+#3 transferring dockerfile: 3.01kB 0.0s done
+#3 DONE 0.6s
+
+#4 [api internal] load metadata for docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#4 DONE 0.0s
+
+#5 [api internal] load .dockerignore
+#5 transferring context: 346B done
+#5 DONE 0.2s
+
+#6 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#6 ...
+
+#7 [api 1/5] FROM docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#7 DONE 0.0s
+
+#8 [api internal] load build context
+#8 transferring context: 44.27kB 0.0s done
+#8 DONE 0.4s
+
+#6 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#6 ...
+
+#9 [api 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         python3-venv         python3-pip         build-essential         libpq-dev         libpango-1.0-0         libpangoft2-1.0-0         libharfbuzz0b         libffi-dev         libjpeg-dev         libopenjp2-7-dev         curl         ca-certificates     && apt-get clean     && rm -rf /var/lib/apt/lists/*
+#9 CACHED
+
+#10 [api 3/5] WORKDIR /app
+#10 CACHED
+
+#11 [api 4/5] COPY . /app
+#11 CACHED
+
+#12 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#12 CACHED
+
+#13 [api] exporting to image
+#13 exporting layers done
+#13 writing image sha256:39120ff01706d4826090767ada053f8c9d73d19ad847172b2a12b3b1f8b302c7 0.0s done
+#13 naming to docker.io/library/ledgersg-z-dev-sandbox-api 0.0s done
+#13 DONE 0.2s
+
+#6 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#6 DONE 2.6s
+
+#14 [web internal] load .dockerignore
+#14 transferring context: 2B done
+#14 DONE 0.5s
+
+#15 [api] resolving provenance for metadata file
+#15 DONE 0.0s
+
+#16 [web 1/6] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#16 DONE 0.0s
+
+#17 [web internal] load build context
+#17 DONE 0.0s
+
+#17 [web internal] load build context
+#17 transferring context: 3.27MB 1.4s done
+#17 DONE 1.7s
+
+#18 [web 2/6] WORKDIR /app
+#18 CACHED
+
+#19 [web 3/6] COPY package.json package-lock.json ./
+#19 CACHED
+
+#20 [web 4/6] RUN npm ci
+#20 CACHED
+
+#21 [web 5/6] COPY . .
+#21 CACHED
+
+#22 [web 6/6] RUN if [ "0" = "1" ]; then         npx playwright install --with-deps chromium;     fi
+#22 CACHED
+
+#23 [web] exporting to image
+#23 exporting layers done
+#23 writing image sha256:ad2e0b8e62fe72e4d55151bee318b70d83c0bc0028084938712845d1c52795ac 0.0s done
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web 0.0s done
+#23 DONE 0.2s
+
+#24 [web] resolving provenance for metadata file
+#24 DONE 0.4s
+ Image ledgersg-z-dev-sandbox-api Built 
+ Image ledgersg-z-dev-sandbox-web Built 
+
+=== up -d --wait (db initdb chain -> api health -> web health) ===
+ Container z_sandbox_redis Running 
+ Container z_sandbox_api Running 
+ Container z_sandbox_web Running 
+ Container z_sandbox_db Running 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_web Waiting 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_web Healthy 
+NAMES             STATUS                    PORTS
+z_sandbox_web     Up 2 minutes (healthy)    127.0.0.1:3000->3000/tcp
+z_sandbox_api     Up 3 minutes (healthy)    5432/tcp, 127.0.0.1:8000->8000/tcp
+z_sandbox_db      Up 28 minutes (healthy)   127.0.0.1:5432->5432/tcp
+z_sandbox_redis   Up 28 minutes (healthy)   127.0.0.1:6379->6379/tcp
+
+=== census (expect 42 objects / 141 policies in BOTH databases) ===
+ledgersg_dev: 42 141
+test_ledgersg_dev: 42 141
+
+=== demo substrate ===
+demo substrate already complete on this volume — bootstrap skipped
+demo login HTTP 200 (expect 200)
+
+=== backend suite — host prep (census move-aside + .venv shim) ===
+  moved aside (census): bak.git
+  moved aside (census): tests
+  moved aside (census): .playwright-cli
+  moved aside (census): .pytest_cache
+  moved aside (census): .venv
+  .venv shim -> /opt/venv created
+
+=== backend suite — container prep (git + loopback forwarder) ===
+forwarder already listening in z_sandbox_api
+
+=== backend suite — pytest from /repo/apps/backend (expect 3879 passed) ===
+tests/test_xml_hardening_p14.py .....                                    [100%]
+
+======================= 3879 passed in 531.72s (0:08:51) =======================
+
+=== summary ===
+  backend: PASS
+NAMES             STATUS
+z_sandbox_web     Up 12 minutes (healthy)
+z_sandbox_api     Up 12 minutes (healthy)
+z_sandbox_db      Up 37 minutes (healthy)
+z_sandbox_redis   Up 37 minutes (healthy)
+ALL SELECTED SUITES GREEN

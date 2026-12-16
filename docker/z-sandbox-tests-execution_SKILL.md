@@ -549,6 +549,26 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P235 mirror refresh EXECUTED (2026-12-17): volumes WIPED by
+instruction — fresh initdb at schema v1.2.76 (nine rungs above
+the prior mirror load v1.2.68; census holds 42/141) — after a
+system prune (3.433GB reclaimed; disk 94% → 91%) — images
+rebuilt from HEAD `a19e9a7e` (P226–P235 waves; backend 3879 →
+4117). Run 1 exposed TWO defects: (1) upstream lint findings in
+scripts/verify-screenshots-session475.py (F541 ×4, E501 ×2,
+I001 — the p161 default-profile + p178 selector gates both red;
+fixed at source, behavior-identical). (2) THE RUNNER'S OWN
+PIPESTATUS BUG: the tee-logging capture
+`rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}` (upstream edit)
+dies under set -u — the first assignment is itself a command
+and resets PIPESTATUS, so [1] is unbound; the script died
+after the backend leg, web/e2e never ran. Fix at all three
+sites: snapshot `pipe_rcs=("${PIPESTATUS[@]}")` in ONE
+expansion, then index. Final FULL run: backend 4117 (606s) /
+web 1314 / e2e 86 (7.9m) — ALL GREEN. Post-load: census 42/141
+both DBs, P235 tombstone trigger arms present, vocab words
+intact. External phase: seven knobs (BUILD_SHA=a19e9a7e), all
+probes green, browser login + reload-survives verified.
 P225 mirror refresh EXECUTED (2026-12-16): volumes WIPED by
 instruction — fresh initdb at schema v1.2.68 (the P224 journal
 INSERT-seal rung; census 42/141) — images rebuilt from HEAD

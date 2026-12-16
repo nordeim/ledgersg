@@ -1,0 +1,566 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.0.3, pluggy-1.7.0 -- /opt/venv/bin/python
+django: version: 6.0.11, settings: config.settings.testing (from env)
+rootdir: /repo/apps/backend
+configfile: pytest.ini
+plugins: django-4.12.0, Faker-40.5.1, cov-7.0.0, anyio-4.16.0, xdist-3.8.0
+collecting ... collected 1 item
+
+tests/security/test_webauthn_probe_charge_p198.py::TestTheFinishGateP198::test_the_finish_refuses_a_presented_locked_credential FAILED [100%]
+
+=================================== FAILURES ===================================
+_ TestTheFinishGateP198.test_the_finish_refuses_a_presented_locked_credential __
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>
+sql = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/opt/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=db user=ledgersg database=test_ledgersg_dev) at 0x7b727359bdd0>
+query = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.InFailedSqlTransaction: current transaction is aborted, commands ignored until end of transaction block
+
+/opt/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: InFailedSqlTransaction
+
+The above exception was the direct cause of the following exception:
+
+self = <test_webauthn_probe_charge_p198.TestTheFinishGateP198 object at 0x7b72745ece10>
+test_user = <AppUser(id=4592567d-55c9-49da-97c1-ebd5d056a7c4)>
+
+    def test_the_finish_refuses_a_presented_locked_credential(self, test_user) -> None:
+        """The verify_login_code mirror: the finish gates the
+        PRESENTED credential — a locked passkey answers the typed
+        ``webauthn_locked`` before the proof consumes the challenge."""
+        authenticator = _enroll_passkey(test_user)
+>       _probe_count(test_user, mfa_service.DEVICE_LOCKOUT_THRESHOLD)
+
+tests/security/test_webauthn_probe_charge_p198.py:262: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+user = <AppUser(id=4592567d-55c9-49da-97c1-ebd5d056a7c4)>, count = 5
+
+    def _probe_count(user: AppUser, count: int) -> None:
+        for _ in range(count):
+            with pytest.raises(ValidationError) as caught:
+>               _probe(user)
+
+tests/security/test_webauthn_probe_charge_p198.py:87: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+user = <AppUser(id=4592567d-55c9-49da-97c1-ebd5d056a7c4)>
+
+    def _probe(user: AppUser) -> None:
+        """One no-ceremony password probe: the correct password, no totp
+        code — the login ladder's passkey branch (the charge site)."""
+>       login_user(user.email, _OLD_PW)
+
+tests/security/test_webauthn_probe_charge_p198.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+email = 'test_4592567d@example.com', password = 'testpassword123'
+totp_code = None
+
+    def login_user(
+        email: str, password: str, totp_code: str | None = None
+    ) -> tuple[AppUser, dict[str, Any]]:
+        """
+        Authenticate user and generate JWT tokens.
+    
+        P101/A14: the login carries the lockout gate — five consecutive failed
+        attempts lock the account for fifteen minutes (the typed
+        ``account_locked`` error carrying the remaining minutes); a success or
+        a lock expiry resets the window. The gate precedes the password check
+        (a locked account refuses even the CORRECT password — and the counter
+        does not accumulate while locked: the lock expiry IS the gate).
+    
+        Args:
+            email: User email address
+            password: User password
+    
+        Returns:
+            Tuple of (user, token_dict)
+    
+        Raises:
+            ValidationError: If credentials invalid or the account is locked
+        """
+        now = timezone.now()
+    
+        # The lockout state rides on the user row — an unknown email has no
+        # row to lock (the standard no-enumeration shape: same error either
+        # way).
+        user = AppUser.objects.filter(email=email.lower()).first()
+        if user is not None and user.locked_until is not None:
+            if user.locked_until > now:
+                minutes = max(1, math.ceil((user.locked_until - now).total_seconds() / 60))
+                raise ValidationError(
+                    f"Account locked. Try again in {minutes} minutes.",
+                    code="account_locked",
+                )
+            # A stale lock expired into a fresh window (the counter resets —
+            # a new lockout needs a fresh run of consecutive failures)
+            # atomic-commit-intent: the stale-lock reset survives later
+            # typed refusals (the L-10 lockout-counter class)
+            AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
+            user.refresh_from_db()
+    
+        # Authenticate
+        auth_user = authenticate(email=email.lower(), password=password)
+    
+        if not auth_user:
+            if user is not None:
+                # The atomic F() increment is race-safe (two concurrent
+                # failures may both land — conservative direction only)
+                # atomic-commit-intent: the failed-attempt increment must
+                # survive the typed 401 (the L-10 lockout-counter class)
+                AppUser.objects.filter(pk=user.pk).update(
+                    failed_login_attempts=F("failed_login_attempts") + 1
+                )
+                user.refresh_from_db()
+                if user.failed_login_attempts >= LOCKOUT_THRESHOLD:
+                    # atomic-commit-intent: the lock stamp must survive the
+                    # account_locked 401 (the L-10 lockout-counter class)
+                    AppUser.objects.filter(pk=user.pk).update(
+                        locked_until=now + timedelta(minutes=LOCKOUT_MINUTES)
+                    )
+                    _emit_account_audit(user, "ACCOUNT_LOCKED")
+                    raise ValidationError(
+                        f"Account locked. Try again in {LOCKOUT_MINUTES} minutes.",
+                        code="account_locked",
+                    )
+            raise ValidationError("Invalid email or password.", code="invalid_credentials")
+    
+        user = auth_user
+        if not user.is_active:
+            raise ValidationError("Account is disabled.")
+    
+        # A success resets the failure window (the counter is consecutive,
+        # not cumulative)
+        # atomic-commit-intent: the reset persists before the later typed
+        # gates by design (the L-10 counter class)
+        AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
+            failed_login_attempts=0, locked_until=None
+        )
+    
+        # P141/register-row-1: the breach-alert forced-reset gate — AFTER
+        # the password verdict (the refusal only ever fires for a CORRECT
+        # password — never an oracle; the lockout counter above stays
+        # untouched, the password was right) and BEFORE the second-factor
+        # gates (the password itself is the suspect credential — the
+        # session must never mint; the second factor is moot until the
+        # password is retired) and BEFORE the calm breach screen (a
+        # fresh-hit user's FIRST login completes — the trio fires
+        # mid-login and sets this flag — the NEXT login is refused: the
+        # register's own "forced password reset on the next login"
+        # semantics).
+        if user.password_reset_required_at is not None:
+            raise ValidationError(
+                PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required"
+            )
+    
+        # P136/H-02: the second-factor gate — AFTER the password verdict
+        # (P194, report 1's M-2 — the honest posture: ``mfa_required``
+        # FOLLOWS a correct password; the challenge-after-password shape is
+        # the intended two-request UX and the second factor bounds the
+        # attacker) and BEFORE the tokens are minted. A user with a
+        # confirmed device: no code → the typed mfa_required (the probe
+        # CHARGES the device-scoped counter — the oracle's rate budget); a
+        # wrong code → invalid_totp (the device-scoped counter increments);
+        # a locked device → mfa_locked; a recovery code → consumed + pass.
+        from apps.core.models import TotpDevice
+        from apps.core.services import mfa_service
+    
+        # P160 (L-03's SELECT residual): the pre-auth second-factor reads run
+        # under the user GUC (the v1.2.51 owner-conjunct policies) — the user
+        # is identified (the password verdict above), the read's own
+        # transaction carries the context.
+        mfa_service.set_login_user_context(user)
+    
+        device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
+        if device is not None and device.confirmed_at is not None:
+            if not totp_code:
+                # a LOCKED device answers mfa_locked first (the standing UX
+                # the with-code path rides — the no-code branch joins it)
+                mfa_service._gate_locked(device)
+                # P194 (report 1's M-2): the no-code probe joins the
+                # device-scoped 5-strike accounting — the audit's own
+                # throttle suggestion for the correct-password, no-code
+                # oracle. A legitimate two-request login's SUCCESS resets
+                # the window (zero UX cost); a prober accumulates to the
+                # same P194/M-3 ladder as wrong codes.
+                mfa_service._record_wrong_code(device)
+                raise ValidationError(
+                    mfa_service.MFA_REQUIRED_MESSAGE,
+                    code="mfa_required",
+                )
+            mfa_service.verify_login_code(user, totp_code)
+        else:
+            # P139/H-02 (the third leg): the passkey factor — a user with a
+            # live WebAuthn credential and NO confirmed TOTP device gets the
+            # typed webauthn_required (the mfa_required mirror: AFTER the
+            # password verdict, never an oracle; the client runs the browser
+            # ceremony — POST /auth/webauthn/login/begin/ then the finish).
+            # P179 (audit report 1's AUD-01, the HIGH find): the enforcement
+            # must NOT depend on what the client chose to send — the
+            # ``not totp_code`` conjunct made a junk ``totp_code`` bypass the
+            # passkey requirement entirely (password-only login minted
+            # tokens for the passkey-only population). The confirmed-TOTP
+            # population never reaches this branch (the precedence row).
+            # P198 (the M-2 twin, P194's own forward row): the probe CHARGES
+            # — the TOTP arm's no-code probe joined the device-scoped
+            # 5-strike accounting in P194/M-2; the passkey arm's twin joins
+            # it here. The charge is SET-wide (the whole live credential
+            # set — one probe budget regardless of the device count); the
+            # all-locked set answers the typed webauthn_locked instead (the
+            # throttle differential); a legitimate two-request login pays
+            # nothing (the ceremony's success resets the whole set's
+            # ladder). The account lockout counter stays untouched — the
+            # password was right (the standing doctrine).
+            from apps.core.services import webauthn_service
+    
+            if webauthn_service.has_live_credential(user.id):
+>               webauthn_service._charge_required_probe(user)
+
+apps/core/services/auth_service.py:299: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+user = <AppUser(id=4592567d-55c9-49da-97c1-ebd5d056a7c4)>
+
+    def _charge_required_probe(user: AppUser) -> None:
+        """P198 — the no-ceremony probe charge: the M-2 twin of the TOTP
+        arm's ``_record_wrong_code`` no-code accounting.
+    
+        The set-wide doctrine: the SET is the account's passkey factor —
+        one probe budget regardless of the device count (the single-budget
+        mirror of the one-TOTP-device arm). The F() expression + the
+        conditional-UPDATE lock (the P146/F-01a concurrency doctrine,
+        verbatim mirror): the increment is atomic, the lock is the
+        conditional UPDATE's own rowcount keyed on the pre-update
+        ``lock_count`` (the M-3 ladder 15 min → 1 h → 24 h), and the
+        counter CONSUMES on lock (the P101 reset-on-lock shape).
+    
+        A legitimate two-request login pays nothing: the client's own
+        ceremony (the webauthn_required response drives begin → finish)
+        resets the whole live set's ladder on the successful assertion —
+        the "zero UX cost" doctrine (P194's own minute)."""
+        from apps.core.services import mfa_service
+    
+        _gate_locked_set(user)
+        live = WebauthnCredential.objects.filter(user=user, revoked_at=None)
+        if not live.exists():
+            # the precedence caller (login_user) already checked
+            # has_live_credential — the honest no-op for the direct caller
+            return
+        WebauthnCredential.objects.filter(user=user, revoked_at=None).update(
+            failed_attempts=F("failed_attempts") + 1
+        )
+        # the lock is the conditional UPDATE's OWN rowcount — the emission
+        # fires on the lock TRANSITION (the P194 mirror). P202 (report 7's
+        # race residue, the twin's mirror): the rung pick moves INTO the
+        # per-row UPDATE — ``mfa_service._ladder_window_case`` derives the
+        # window from the row's OWN pre-update ``lock_count`` (one
+        # statement per row, atomic — the separate `pre` read is gone; two
+        # concurrent probes can never again pick the same rung). The cap
+        # parametre is the rung-3 WAIT, NOT the TOTP arm's
+        # never-clearing window: a passkey-only account carries no
+        # recovery codes — hard-locking it would brick the account (the
+        # asymmetry IS the design).
+        locked = 0
+        for row in live:
+            locked += WebauthnCredential.objects.filter(
+                Q(pk=row.pk),
+                Q(failed_attempts__gte=_PROBE_LOCKOUT_THRESHOLD),
+                # the stale-lock guard: an expired lock is a fresh window
+                Q(locked_until=None) | Q(locked_until__lte=timezone.now()),
+            ).update(
+                lock_count=F("lock_count") + 1,
+                locked_until=ExpressionWrapper(
+                    Now()
+                    + mfa_service._ladder_window_case(
+                        timedelta(minutes=_PROBE_LADDER_MINUTES[-1])
+                    ),
+                    output_field=DateTimeField(),
+                ),
+                failed_attempts=0,
+            )
+        if locked:
+            _emit_audit(user, "MFA_DEVICE_LOCKED", critical=False)
+            # P211/F-09: the passkey twin's out-of-band lock notice — the
+            # same kind, the arm word carries the differentiator (the calm
+            # doctrine: the lock stands whatever the send does; the window
+            # figure is the live set's EARLIEST lock — the honest "any of
+            # your passkeys unlocks again in about N minutes")
+            earliest = (
+                WebauthnCredential.objects.filter(
+                    user=user, revoked_at=None, locked_until__gt=timezone.now()
+                )
+                .order_by("locked_until")
+>               .first()
+                 ^^^^^^^
+            )
+
+apps/core/services/webauthn_service.py:283: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[InternalError('current transaction is aborted, commands ignored until end of transaction block') raised in repr()] QuerySet object at 0x7b727359b290>
+
+    def first(self):
+        """Return the first object of a query or None if no match is found."""
+        if self.ordered:
+            queryset = self
+        else:
+            self._check_ordering_first_last_queryset_aggregation(method="first")
+            queryset = self.order_by("pk")
+>       for obj in queryset[:1]:
+                   ^^^^^^^^^^^^
+
+/opt/venv/lib/python3.13/site-packages/django/db/models/query.py:1145: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[InternalError('current transaction is aborted, commands ignored until end of transaction block') raised in repr()] QuerySet object at 0x7b727359bad0>
+
+    def __iter__(self):
+        """
+        The queryset iterator protocol uses three nested iterators in the
+        default case:
+            1. sql.compiler.execute_sql()
+               - Returns 100 rows at time (constants.GET_ITERATOR_CHUNK_SIZE)
+                 using cursor.fetchmany(). This part is responsible for
+                 doing some column masking, and returning the rows in chunks.
+            2. sql.compiler.results_iter()
+               - Returns one row at time. At this point the rows are still just
+                 tuples. In some cases the return values are converted to
+                 Python values at this location.
+            3. self.iterator()
+               - Responsible for turning the rows into model objects.
+        """
+>       self._fetch_all()
+
+/opt/venv/lib/python3.13/site-packages/django/db/models/query.py:390: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[InternalError('current transaction is aborted, commands ignored until end of transaction block') raised in repr()] QuerySet object at 0x7b727359bad0>
+
+    def _fetch_all(self):
+        if self._result_cache is None:
+>           self._result_cache = list(self._iterable_class(self))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/opt/venv/lib/python3.13/site-packages/django/db/models/query.py:2000: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.models.query.ModelIterable object at 0x7b72735eedd0>
+
+    def __iter__(self):
+        queryset = self.queryset
+        db = queryset.db
+        compiler = queryset.query.get_compiler(using=db)
+        # Execute the query. This will also fill compiler.select, klass_info,
+        # and annotations.
+>       results = compiler.execute_sql(
+            chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size
+        )
+
+/opt/venv/lib/python3.13/site-packages/django/db/models/query.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <SQLCompiler model=WebauthnCredential connection=<DatabaseWrapper vendor='postgresql' alias='default'> using='default'>
+result_type = 'multi', chunked_fetch = False, chunk_size = 100
+
+    def execute_sql(
+        self, result_type=MULTI, chunked_fetch=False, chunk_size=GET_ITERATOR_CHUNK_SIZE
+    ):
+        """
+        Run the query against the database and return the result(s). The
+        return value depends on the value of result_type.
+    
+        When result_type is:
+        - MULTI: Retrieves all rows using fetchmany(). Wraps in an iterator for
+           chunked reads when supported.
+        - SINGLE: Retrieves a single row using fetchone().
+        - ROW_COUNT: Retrieves the number of rows in the result.
+        - CURSOR: Runs the query, and returns the cursor object. It is the
+           caller's responsibility to close the cursor.
+        """
+        result_type = result_type or NO_RESULTS
+        try:
+            sql, params = self.as_sql()
+            if not sql:
+                raise EmptyResultSet
+        except EmptyResultSet:
+            if result_type == MULTI:
+                return iter([])
+            else:
+                return
+        if chunked_fetch:
+            cursor = self.connection.chunked_cursor()
+        else:
+            cursor = self.connection.cursor()
+        try:
+>           cursor.execute(sql, params)
+
+/opt/venv/lib/python3.13/site-packages/django/db/models/sql/compiler.py:1624: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>
+sql = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+
+    def execute(self, sql, params=None):
+>       return self._execute_with_wrappers(
+            sql, params, many=False, executor=self._execute
+        )
+
+/opt/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>
+sql = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+many = False
+executor = <bound method CursorWrapper._execute of <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>>
+
+    def _execute_with_wrappers(self, sql, params, many, executor):
+        context = {"connection": self.db, "cursor": self}
+        for wrapper in reversed(self.db.execute_wrappers):
+            executor = functools.partial(wrapper, executor)
+>       return executor(sql, params, many, context)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/opt/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>
+sql = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+>       with self.db.wrap_database_errors:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/opt/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.utils.DatabaseErrorWrapper object at 0x7b72744d6cf0>
+exc_type = <class 'psycopg.errors.InFailedSqlTransaction'>
+exc_value = InFailedSqlTransaction('current transaction is aborted, commands ignored until end of transaction block')
+traceback = <traceback object at 0x7b7273430540>
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if exc_type is None:
+            return
+        for dj_exc_type in (
+            DataError,
+            OperationalError,
+            IntegrityError,
+            InternalError,
+            ProgrammingError,
+            NotSupportedError,
+            DatabaseError,
+            InterfaceError,
+            Error,
+        ):
+            db_exc_type = getattr(self.wrapper.Database, dj_exc_type.__name__)
+            if issubclass(exc_type, db_exc_type):
+                dj_exc_value = dj_exc_type(*exc_value.args)
+                # Only set the 'errors_occurred' flag for errors that may make
+                # the connection unusable.
+                if dj_exc_type not in (DataError, IntegrityError):
+                    self.wrapper.errors_occurred = True
+>               raise dj_exc_value.with_traceback(traceback) from exc_value
+
+/opt/venv/lib/python3.13/site-packages/django/db/utils.py:94: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>
+sql = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7b72735e1c70>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/opt/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=db user=ledgersg database=test_ledgersg_dev) at 0x7b727359bdd0>
+query = 'SELECT "core"."webauthn_credential"."id", "core"."webauthn_credential"."created_at", "core"."webauthn_credential"."up...NULL AND "core"."webauthn_credential"."user_id" = %s) ORDER BY "core"."webauthn_credential"."locked_until" ASC LIMIT 1'
+params = (datetime.datetime(2026, 12, 15, 7, 51, 47, 15961, tzinfo=datetime.timezone.utc), UUID('4592567d-55c9-49da-97c1-ebd5d056a7c4'))
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.InternalError: current transaction is aborted, commands ignored until end of transaction block
+
+/opt/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: InternalError
+=========================== short test summary info ============================
+FAILED tests/security/test_webauthn_probe_charge_p198.py::TestTheFinishGateP198::test_the_finish_refuses_a_presented_locked_credential
+============================== 1 failed in 0.69s ===============================

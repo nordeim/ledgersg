@@ -1,0 +1,687 @@
+
+=== preflight ===
+compose config OK (services: redis db api web )
+
+=== build (api: pip -e .[dev] at image build; web: npm ci at image build) ===
+ Image ledgersg-z-dev-sandbox-api Building 
+ Image ledgersg-z-dev-sandbox-web Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.01kB done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from z-sandbox-web.Dockerfile
+#2 transferring dockerfile:
+#2 ...
+
+#3 [api internal] load build definition from z-sandbox-backend.Dockerfile
+#3 transferring dockerfile: 3.01kB done
+#3 DONE 1.0s
+
+#2 [web internal] load build definition from z-sandbox-web.Dockerfile
+#2 transferring dockerfile: 1.29kB done
+#2 ...
+
+#4 [api internal] load metadata for docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#4 DONE 0.0s
+
+#2 [web internal] load build definition from z-sandbox-web.Dockerfile
+#2 DONE 1.4s
+
+#5 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#5 ...
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 346B 0.0s done
+#6 DONE 1.0s
+
+#7 [api internal] load build context
+#7 DONE 0.0s
+
+#8 [api 1/5] FROM docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#8 DONE 0.0s
+
+#5 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#5 ...
+
+#7 [api internal] load build context
+#7 transferring context: 7.50MB 0.3s done
+#7 DONE 0.9s
+
+#9 [api 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         python3-venv         python3-pip         build-essential         libpq-dev         libpango-1.0-0         libpangoft2-1.0-0         libharfbuzz0b         libffi-dev         libjpeg-dev         libopenjp2-7-dev         curl         ca-certificates     && apt-get clean     && rm -rf /var/lib/apt/lists/*
+#9 CACHED
+
+#10 [api 3/5] WORKDIR /app
+#10 CACHED
+
+#11 [api 4/5] COPY . /app
+#11 ...
+
+#5 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#5 DONE 3.3s
+
+#12 [web internal] load .dockerignore
+#12 ...
+
+#11 [api 4/5] COPY . /app
+#11 DONE 3.3s
+
+#12 [web internal] load .dockerignore
+#12 transferring context: 2B done
+#12 DONE 2.3s
+
+#13 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#13 ...
+
+#14 [web 1/6] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#14 DONE 0.0s
+
+#15 [web internal] load build context
+#15 transferring context: 19.84MB 3.5s
+#15 ...
+
+#13 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#13 6.792 Requirement already satisfied: pip in /opt/venv/lib/python3.13/site-packages (25.1.1)
+#13 7.182 Collecting pip
+#13 7.302   Downloading pip-26.3.1-py3-none-any.whl.metadata (4.6 kB)
+#13 7.312 Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)
+#13 7.339    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 109.5 MB/s eta 0:00:00
+#13 7.366 Installing collected packages: pip
+#13 7.366   Attempting uninstall: pip
+#13 7.370     Found existing installation: pip 25.1.1
+#13 7.420     Uninstalling pip-25.1.1:
+#13 7.427       Successfully uninstalled pip-25.1.1
+#13 8.670 Successfully installed pip-26.3.1
+#13 9.057 Obtaining file:///app
+#13 9.060   Installing build dependencies: started
+#13 10.55   Installing build dependencies: finished with status 'done'
+#13 10.56   Checking if build backend supports build_editable: started
+#13 10.60   Checking if build backend supports build_editable: finished with status 'done'
+#13 10.60   Getting requirements to build editable: started
+#13 10.77   Getting requirements to build editable: finished with status 'done'
+#13 10.77   Installing backend dependencies: started
+#13 11.46   Installing backend dependencies: finished with status 'done'
+#13 11.46   Preparing editable metadata (pyproject.toml): started
+#13 11.74   Preparing editable metadata (pyproject.toml): finished with status 'done'
+#13 11.83 Collecting celery==5.6.2 (from celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 11.92   Downloading celery-5.6.2-py3-none-any.whl.metadata (23 kB)
+#13 12.19 Collecting cryptography==51.0.1 (from ledgersg-api==1.0.0)
+#13 12.19   Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl.metadata (4.5 kB)
+#13 12.21 Collecting django-celery-beat==2.9.0 (from ledgersg-api==1.0.0)
+#13 12.21   Downloading django_celery_beat-2.9.0-py3-none-any.whl.metadata (13 kB)
+#13 12.23 Collecting django-cors-headers==4.9.0 (from ledgersg-api==1.0.0)
+#13 12.23   Downloading django_cors_headers-4.9.0-py3-none-any.whl.metadata (16 kB)
+#13 12.24 Collecting django-csp==4.0 (from ledgersg-api==1.0.0)
+#13 12.27   Downloading django_csp-4.0-py3-none-any.whl.metadata (3.6 kB)
+#13 12.28 Collecting django-filter==25.2 (from ledgersg-api==1.0.0)
+#13 12.29   Downloading django_filter-25.2-py3-none-any.whl.metadata (5.1 kB)
+#13 12.30 Collecting django-ratelimit==4.1.0 (from ledgersg-api==1.0.0)
+#13 12.30   Downloading django_ratelimit-4.1.0-py2.py3-none-any.whl.metadata (2.3 kB)
+#13 12.36 Collecting django==6.0.11 (from ledgersg-api==1.0.0)
+#13 12.36   Downloading django-6.0.11-py3-none-any.whl.metadata (3.9 kB)
+#13 12.38 Collecting djangorestframework-simplejwt==5.5.1 (from ledgersg-api==1.0.0)
+#13 12.38   Downloading djangorestframework_simplejwt-5.5.1-py3-none-any.whl.metadata (4.6 kB)
+#13 12.41 Collecting djangorestframework==3.18.3 (from ledgersg-api==1.0.0)
+#13 12.41   Downloading djangorestframework-3.18.3-py3-none-any.whl.metadata (7.8 kB)
+#13 12.42 Collecting gunicorn==25.1.0 (from ledgersg-api==1.0.0)
+#13 12.43   Downloading gunicorn-25.1.0-py3-none-any.whl.metadata (5.5 kB)
+#13 12.75 Collecting lxml==6.1.3 (from ledgersg-api==1.0.0)
+#13 12.75   Downloading lxml-6.1.3-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl.metadata (3.3 kB)
+#13 12.77 Collecting psycopg==3.3.3 (from psycopg[binary]==3.3.3->ledgersg-api==1.0.0)
+#13 12.77   Downloading psycopg-3.3.3-py3-none-any.whl.metadata (4.3 kB)
+#13 12.79 Collecting pyotp==2.12.4 (from ledgersg-api==1.0.0)
+#13 12.79   Downloading pyotp-2.12.4-py3-none-any.whl.metadata (14 kB)
+#13 12.80 Collecting python-decouple==3.8 (from ledgersg-api==1.0.0)
+#13 12.81   Downloading python_decouple-3.8-py3-none-any.whl.metadata (14 kB)
+#13 12.83 Collecting redis==6.4.0 (from ledgersg-api==1.0.0)
+#13 12.84   Downloading redis-6.4.0-py3-none-any.whl.metadata (10 kB)
+#13 12.86 Collecting requests==2.34.2 (from ledgersg-api==1.0.0)
+#13 12.86   Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+#13 12.91 Collecting sentry-sdk==2.53.0 (from sentry-sdk[django]==2.53.0->ledgersg-api==1.0.0)
+#13 12.92   Downloading sentry_sdk-2.53.0-py2.py3-none-any.whl.metadata (10 kB)
+#13 12.94 Collecting weasyprint==70.0 (from ledgersg-api==1.0.0)
+#13 12.95   Downloading weasyprint-70.0-py3-none-any.whl.metadata (3.8 kB)
+#13 12.96 Collecting webauthn==3.0.1 (from ledgersg-api==1.0.0)
+#13 12.97   Downloading webauthn-3.0.1-py3-none-any.whl.metadata (5.8 kB)
+#13 12.98 Collecting whitenoise==6.11.0 (from ledgersg-api==1.0.0)
+#13 12.99   Downloading whitenoise-6.11.0-py3-none-any.whl.metadata (3.7 kB)
+#13 13.01 Collecting django-debug-toolbar==6.2.0 (from ledgersg-api==1.0.0)
+#13 13.01   Downloading django_debug_toolbar-6.2.0-py3-none-any.whl.metadata (4.5 kB)
+#13 13.04 Collecting django-extensions==4.1 (from ledgersg-api==1.0.0)
+#13 13.04   Downloading django_extensions-4.1-py3-none-any.whl.metadata (6.1 kB)
+#13 13.06 Collecting django-stubs==5.2.9 (from ledgersg-api==1.0.0)
+#13 13.06   Downloading django_stubs-5.2.9-py3-none-any.whl.metadata (21 kB)
+#13 13.08 Collecting djangorestframework-stubs==3.16.8 (from ledgersg-api==1.0.0)
+#13 13.08   Downloading djangorestframework_stubs-3.16.8-py3-none-any.whl.metadata (3.9 kB)
+#13 13.10 Collecting factory-boy==3.3.3 (from ledgersg-api==1.0.0)
+#13 13.10   Downloading factory_boy-3.3.3-py2.py3-none-any.whl.metadata (15 kB)
+#13 13.17 Collecting faker==40.5.1 (from ledgersg-api==1.0.0)
+#13 13.18   Downloading faker-40.5.1-py3-none-any.whl.metadata (16 kB)
+#13 13.19 Collecting httpx==0.28.1 (from ledgersg-api==1.0.0)
+#13 13.20   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#13 13.23 Collecting ipython==9.10.0 (from ledgersg-api==1.0.0)
+#13 13.24   Downloading ipython-9.10.0-py3-none-any.whl.metadata (4.6 kB)
+#13 13.25 Collecting model-bakery==1.23.3 (from ledgersg-api==1.0.0)
+#13 13.26   Downloading model_bakery-1.23.3-py3-none-any.whl.metadata (4.5 kB)
+#13 13.39 Collecting mypy==1.19.1 (from ledgersg-api==1.0.0)
+#13 13.40   Downloading mypy-1.19.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.2 kB)
+#13 13.41 Collecting pytest-cov==7.0.0 (from ledgersg-api==1.0.0)
+#13 13.41   Downloading pytest_cov-7.0.0-py3-none-any.whl.metadata (31 kB)
+#13 13.43 Collecting pytest-django==4.12.0 (from ledgersg-api==1.0.0)
+#13 13.44   Downloading pytest_django-4.12.0-py3-none-any.whl.metadata (8.0 kB)
+#13 13.45 Collecting pytest-xdist==3.8.0 (from ledgersg-api==1.0.0)
+#13 13.46   Downloading pytest_xdist-3.8.0-py3-none-any.whl.metadata (3.0 kB)
+#13 13.48 Collecting pytest==9.0.3 (from ledgersg-api==1.0.0)
+#13 13.49   Downloading pytest-9.0.3-py3-none-any.whl.metadata (7.6 kB)
+#13 13.53 Collecting pyyaml==6.0.4 (from ledgersg-api==1.0.0)
+#13 13.53   Downloading pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+#13 14.01 Collecting ruff==0.15.2 (from ledgersg-api==1.0.0)
+#13 14.01   Downloading ruff-0.15.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (26 kB)
+#13 14.03 Collecting billiard<5.0,>=4.2.1 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.04   Downloading billiard-4.3.2-py3-none-any.whl.metadata (5.0 kB)
+#13 14.06 Collecting kombu>=5.6.0 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.07   Downloading kombu-5.7.0-py3-none-any.whl.metadata (17 kB)
+#13 14.08 Collecting vine<6.0,>=5.1.0 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.09   Downloading vine-5.1.0-py3-none-any.whl.metadata (2.7 kB)
+#13 14.10 Collecting click<9.0,>=8.1.2 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.11   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#13 14.11 Collecting click-didyoumean>=0.3.0 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.12   Downloading click_didyoumean-0.3.1-py3-none-any.whl.metadata (3.9 kB)
+#13 14.13 Collecting click-repl>=0.2.0 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.13   Downloading click_repl-0.4.1-py3-none-any.whl.metadata (3.7 kB)
+#13 14.14 Collecting click-plugins>=1.1.1 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.15   Downloading click_plugins-1.1.1.2-py2.py3-none-any.whl.metadata (6.5 kB)
+#13 14.16 Collecting python-dateutil>=2.8.2 (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.16   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+#13 14.17 Collecting tzlocal (from celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 14.18   Downloading tzlocal-5.4.5-py3-none-any.whl.metadata (7.7 kB)
+#13 14.31 Collecting cffi>=2.0.0 (from cryptography==51.0.1->ledgersg-api==1.0.0)
+#13 14.31   Downloading cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+#13 14.33 Collecting asgiref>=3.9.1 (from django==6.0.11->ledgersg-api==1.0.0)
+#13 14.33   Downloading asgiref-3.13.0-py3-none-any.whl.metadata (12 kB)
+#13 14.34 Collecting sqlparse>=0.5.0 (from django==6.0.11->ledgersg-api==1.0.0)
+#13 14.35   Downloading sqlparse-0.6.1-py3-none-any.whl.metadata (6.9 kB)
+#13 14.36 Collecting django-timezone-field>=5.0 (from django-celery-beat==2.9.0->ledgersg-api==1.0.0)
+#13 14.37   Downloading django_timezone_field-7.2.2-py3-none-any.whl.metadata (13 kB)
+#13 14.38 Collecting tzdata (from django-celery-beat==2.9.0->ledgersg-api==1.0.0)
+#13 14.38   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+#13 14.40 Collecting python-crontab>=2.3.4 (from django-celery-beat==2.9.0->ledgersg-api==1.0.0)
+#13 14.40   Downloading python_crontab-3.4.0-py3-none-any.whl.metadata (18 kB)
+#13 14.41 Collecting cron-descriptor<2.0.0,>=1.2.32 (from django-celery-beat==2.9.0->ledgersg-api==1.0.0)
+#13 14.42   Downloading cron_descriptor-1.4.5-py3-none-any.whl.metadata (5.7 kB)
+#13 14.44 Collecting packaging (from django-csp==4.0->ledgersg-api==1.0.0)
+#13 14.44   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+#13 14.47 Collecting django-stubs-ext>=5.2.9 (from django-stubs==5.2.9->ledgersg-api==1.0.0)
+#13 14.47   Downloading django_stubs_ext-6.1.3-py3-none-any.whl.metadata (3.7 kB)
+#13 14.49 Collecting types-pyyaml (from django-stubs==5.2.9->ledgersg-api==1.0.0)
+#13 14.50   Downloading types_pyyaml-6.0.12.20261206-py3-none-any.whl.metadata (1.8 kB)
+#13 14.51 Collecting typing-extensions>=4.11.0 (from django-stubs==5.2.9->ledgersg-api==1.0.0)
+#13 14.51   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#13 14.53 Collecting pyjwt>=1.7.1 (from djangorestframework-simplejwt==5.5.1->ledgersg-api==1.0.0)
+#13 14.53   Downloading pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+#13 14.56 Collecting anyio (from httpx==0.28.1->ledgersg-api==1.0.0)
+#13 14.56   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#13 14.58 Collecting certifi (from httpx==0.28.1->ledgersg-api==1.0.0)
+#13 14.59   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#13 14.60 Collecting httpcore==1.* (from httpx==0.28.1->ledgersg-api==1.0.0)
+#13 14.61   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#13 14.62 Collecting idna (from httpx==0.28.1->ledgersg-api==1.0.0)
+#13 14.62   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#13 14.64 Collecting decorator>=4.3.2 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.64   Downloading decorator-5.3.2-py3-none-any.whl.metadata (4.1 kB)
+#13 14.65 Collecting ipython-pygments-lexers>=1.0.0 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.65   Downloading ipython_pygments_lexers-1.2.0-py3-none-any.whl.metadata (1.5 kB)
+#13 14.67 Collecting jedi>=0.18.1 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.67   Downloading jedi-0.20.2-py2.py3-none-any.whl.metadata (24 kB)
+#13 14.68 Collecting matplotlib-inline>=0.1.5 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.69   Downloading matplotlib_inline-0.2.2-py3-none-any.whl.metadata (2.4 kB)
+#13 14.70 Collecting pexpect>4.3 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.70   Downloading pexpect-4.9.0-py2.py3-none-any.whl.metadata (2.5 kB)
+#13 14.72 Collecting prompt_toolkit<3.1.0,>=3.0.41 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.73   Downloading prompt_toolkit-3.0.53-py3-none-any.whl.metadata (6.4 kB)
+#13 14.74 Collecting pygments>=2.11.0 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.75   Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+#13 14.76 Collecting stack_data>=0.6.0 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.76   Downloading stack_data-0.6.3-py3-none-any.whl.metadata (18 kB)
+#13 14.78 Collecting traitlets>=5.13.0 (from ipython==9.10.0->ledgersg-api==1.0.0)
+#13 14.78   Downloading traitlets-5.16.1-py3-none-any.whl.metadata (10 kB)
+#13 14.80 Collecting mypy_extensions>=1.0.0 (from mypy==1.19.1->ledgersg-api==1.0.0)
+#13 14.80   Downloading mypy_extensions-1.2.0-py3-none-any.whl.metadata (1.1 kB)
+#13 14.81 Collecting pathspec>=0.9.0 (from mypy==1.19.1->ledgersg-api==1.0.0)
+#13 14.82   Downloading pathspec-1.1.1-py3-none-any.whl.metadata (14 kB)
+#13 14.99 Collecting librt>=0.6.2 (from mypy==1.19.1->ledgersg-api==1.0.0)
+#13 14.99   Downloading librt-0.17.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (1.3 kB)
+#13 15.21 Collecting psycopg-binary==3.3.3 (from psycopg[binary]==3.3.3->ledgersg-api==1.0.0)
+#13 15.21   Downloading psycopg_binary-3.3.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+#13 15.22 Collecting iniconfig>=1.0.1 (from pytest==9.0.3->ledgersg-api==1.0.0)
+#13 15.23   Downloading iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+#13 15.24 Collecting pluggy<2,>=1.5 (from pytest==9.0.3->ledgersg-api==1.0.0)
+#13 15.24   Downloading pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+#13 15.82 Collecting coverage>=7.10.6 (from coverage[toml]>=7.10.6->pytest-cov==7.0.0->ledgersg-api==1.0.0)
+#13 15.83   Downloading coverage-7.18.0-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (8.3 kB)
+#13 15.84 Collecting execnet>=2.1 (from pytest-xdist==3.8.0->ledgersg-api==1.0.0)
+#13 15.84   Downloading execnet-2.1.2-py3-none-any.whl.metadata (2.9 kB)
+#13 16.01 Collecting charset_normalizer<4,>=2 (from requests==2.34.2->ledgersg-api==1.0.0)
+#13 16.01   Downloading charset_normalizer-3.5.3-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+#13 16.04 Collecting urllib3<3,>=1.26 (from requests==2.34.2->ledgersg-api==1.0.0)
+#13 16.04   Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+#13 16.06 Collecting pydyf>=0.11.0 (from weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.07   Downloading pydyf-0.13.0-py3-none-any.whl.metadata (2.6 kB)
+#13 16.08 Collecting tinyhtml5>=2.0.0b1 (from weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.08   Downloading tinyhtml5-2.1.0-py3-none-any.whl.metadata (2.9 kB)
+#13 16.09 Collecting tinycss2>=1.5.0 (from weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.09   Downloading tinycss2-1.5.1-py3-none-any.whl.metadata (3.0 kB)
+#13 16.10 Collecting cssselect2>=0.8.0 (from weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.11   Downloading cssselect2-0.10.1-py3-none-any.whl.metadata (2.9 kB)
+#13 16.12 Collecting Pyphen>=0.9.1 (from weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.12   Downloading pyphen-0.19.0-py3-none-any.whl.metadata (3.1 kB)
+#13 16.33 Collecting Pillow>=9.1.0 (from weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.34   Downloading pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+#13 16.52 Collecting fonttools>=4.59.2 (from fonttools[woff]>=4.59.2->weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.52   Downloading fonttools-4.69.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (147 kB)
+#13 16.56 Collecting pyasn1>=0.6.2 (from webauthn==3.0.1->ledgersg-api==1.0.0)
+#13 16.57   Downloading pyasn1-0.6.5-py3-none-any.whl.metadata (8.4 kB)
+#13 16.58 Collecting pyasn1-modules>=0.4.2 (from webauthn==3.0.1->ledgersg-api==1.0.0)
+#13 16.59   Downloading pyasn1_modules-0.4.2-py3-none-any.whl.metadata (3.5 kB)
+#13 16.68 Collecting cbor2>=6.1.2 (from webauthn==3.0.1->ledgersg-api==1.0.0)
+#13 16.68   Downloading cbor2-6.3.0-cp313-cp313-manylinux_2_28_x86_64.whl.metadata (6.5 kB)
+#13 16.70 Collecting pyOpenSSL>=26.3.0 (from webauthn==3.0.1->ledgersg-api==1.0.0)
+#13 16.70   Downloading pyopenssl-26.5.1-py3-none-any.whl.metadata (23 kB)
+#13 16.72 Collecting h11>=0.16 (from httpcore==1.*->httpx==0.28.1->ledgersg-api==1.0.0)
+#13 16.73   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#13 16.75 Collecting wcwidth>=0.1.4 (from prompt_toolkit<3.1.0,>=3.0.41->ipython==9.10.0->ledgersg-api==1.0.0)
+#13 16.76   Downloading wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (26 kB)
+#13 16.78 Collecting pycparser (from cffi>=2.0.0->cryptography==51.0.1->ledgersg-api==1.0.0)
+#13 16.78   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+#13 16.80 Collecting webencodings (from cssselect2>=0.8.0->weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.80   Downloading webencodings-0.6.1-py3-none-any.whl.metadata (3.4 kB)
+#13 16.86 Collecting brotli>=1.2.1 (from fonttools[woff]>=4.59.2->weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.86   Downloading brotli-1.2.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.1 kB)
+#13 16.91 Collecting zopfli>=0.1.4 (from fonttools[woff]>=4.59.2->weasyprint==70.0->ledgersg-api==1.0.0)
+#13 16.91   Downloading zopfli-0.4.3-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (3.5 kB)
+#13 16.93 Collecting parso<0.9.0,>=0.8.7 (from jedi>=0.18.1->ipython==9.10.0->ledgersg-api==1.0.0)
+#13 16.93   Downloading parso-0.8.8-py2.py3-none-any.whl.metadata (8.4 kB)
+#13 16.95 Collecting amqp>=5.4.2 (from kombu>=5.6.0->celery==5.6.2->celery[redis]==5.6.2->ledgersg-api==1.0.0)
+#13 16.95   Downloading amqp-5.4.2-py3-none-any.whl.metadata (9.4 kB)
+#13 16.97 Collecting ptyprocess>=0.5 (from pexpect>4.3->ipython==9.10.0->ledgersg-api==1.0.0)
+#13 16.98   Downloading ptyprocess-0.7.0-py2.py3-none-any.whl.metadata (1.3 kB)
+#13 17.00 Collecting executing>=1.2.0 (from stack_data>=0.6.0->ipython==9.10.0->ledgersg-api==1.0.0)
+#13 ...
+
+#15 [web internal] load build context
+#15 transferring context: 105.15MB 15.6s
+#15 ...
+
+#13 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#13 17.01   Downloading executing-2.3.0-py3-none-any.whl.metadata (9.1 kB)
+#13 17.02 Collecting asttokens>=2.1.0 (from stack_data>=0.6.0->ipython==9.10.0->ledgersg-api==1.0.0)
+#13 17.02   Downloading asttokens-3.0.2-py3-none-any.whl.metadata (5.7 kB)
+#13 17.03 Collecting pure-eval (from stack_data>=0.6.0->ipython==9.10.0->ledgersg-api==1.0.0)
+#13 17.03   Downloading pure_eval-0.2.4-py3-none-any.whl.metadata (6.4 kB)
+#13 17.05 Collecting packaging (from django-csp==4.0->ledgersg-api==1.0.0)
+#13 17.06   Downloading packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+#13 17.07 Downloading celery-5.6.2-py3-none-any.whl (445 kB)
+#13 17.09 Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+#13 17.19    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 60.3 MB/s  0:00:00
+#13 17.20 Downloading django-6.0.11-py3-none-any.whl (8.4 MB)
+#13 17.27    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.4/8.4 MB 114.4 MB/s  0:00:00
+#13 17.28 Downloading django_celery_beat-2.9.0-py3-none-any.whl (105 kB)
+#13 17.29 Downloading django_cors_headers-4.9.0-py3-none-any.whl (12 kB)
+#13 17.29 Downloading django_csp-4.0-py3-none-any.whl (25 kB)
+#13 17.30 Downloading django_debug_toolbar-6.2.0-py3-none-any.whl (271 kB)
+#13 17.31 Downloading django_extensions-4.1-py3-none-any.whl (232 kB)
+#13 17.32 Downloading django_filter-25.2-py3-none-any.whl (94 kB)
+#13 17.32 Downloading django_ratelimit-4.1.0-py2.py3-none-any.whl (11 kB)
+#13 17.33 Downloading django_stubs-5.2.9-py3-none-any.whl (508 kB)
+#13 17.34 Downloading djangorestframework-3.18.3-py3-none-any.whl (903 kB)
+#13 17.35    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 904.0/904.0 kB 100.2 MB/s  0:00:00
+#13 17.36 Downloading djangorestframework_simplejwt-5.5.1-py3-none-any.whl (107 kB)
+#13 17.37 Downloading djangorestframework_stubs-3.16.8-py3-none-any.whl (56 kB)
+#13 17.37 Downloading factory_boy-3.3.3-py2.py3-none-any.whl (37 kB)
+#13 17.38 Downloading faker-40.5.1-py3-none-any.whl (2.0 MB)
+#13 17.40    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 119.3 MB/s  0:00:00
+#13 17.41 Downloading gunicorn-25.1.0-py3-none-any.whl (197 kB)
+#13 17.41 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#13 17.42 Downloading ipython-9.10.0-py3-none-any.whl (622 kB)
+#13 17.43    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 622.8/622.8 kB 94.3 MB/s  0:00:00
+#13 17.43 Downloading lxml-6.1.3-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (5.2 MB)
+#13 17.48    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.2/5.2 MB 115.8 MB/s  0:00:00
+#13 17.49 Downloading model_bakery-1.23.3-py3-none-any.whl (25 kB)
+#13 17.49 Downloading mypy-1.19.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (13.6 MB)
+#13 17.61    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 13.6/13.6 MB 117.0 MB/s  0:00:00
+#13 17.61 Downloading psycopg-3.3.3-py3-none-any.whl (212 kB)
+#13 17.62 Downloading psycopg_binary-3.3.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (5.2 MB)
+#13 17.67    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.2/5.2 MB 118.9 MB/s  0:00:00
+#13 17.67 Downloading pyotp-2.12.4-py3-none-any.whl (17 kB)
+#13 17.68 Downloading pytest-9.0.3-py3-none-any.whl (375 kB)
+#13 17.68 Downloading pytest_cov-7.0.0-py3-none-any.whl (22 kB)
+#13 17.69 Downloading pytest_django-4.12.0-py3-none-any.whl (26 kB)
+#13 17.69 Downloading pytest_xdist-3.8.0-py3-none-any.whl (46 kB)
+#13 17.70 Downloading python_decouple-3.8-py3-none-any.whl (9.9 kB)
+#13 17.71 Downloading pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (838 kB)
+#13 17.71    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 838.5/838.5 kB 126.9 MB/s  0:00:00
+#13 17.72 Downloading redis-6.4.0-py3-none-any.whl (279 kB)
+#13 17.73 Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+#13 17.73 Downloading ruff-0.15.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (11.1 MB)
+#13 17.83    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 11.1/11.1 MB 117.8 MB/s  0:00:00
+#13 17.83 Downloading sentry_sdk-2.53.0-py2.py3-none-any.whl (437 kB)
+#13 17.84 Downloading weasyprint-70.0-py3-none-any.whl (328 kB)
+#13 17.85 Downloading webauthn-3.0.1-py3-none-any.whl (73 kB)
+#13 17.86 Downloading whitenoise-6.11.0-py3-none-any.whl (20 kB)
+#13 17.86 Downloading billiard-4.3.2-py3-none-any.whl (90 kB)
+#13 17.87 Downloading charset_normalizer-3.5.3-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (256 kB)
+#13 17.87 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#13 17.88 Downloading cron_descriptor-1.4.5-py3-none-any.whl (50 kB)
+#13 17.88 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#13 17.89 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#13 17.89 Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+#13 17.90 Downloading prompt_toolkit-3.0.53-py3-none-any.whl (392 kB)
+#13 17.91 Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+#13 17.91 Downloading vine-5.1.0-py3-none-any.whl (9.6 kB)
+#13 17.92 Downloading asgiref-3.13.0-py3-none-any.whl (27 kB)
+#13 17.92 Downloading cbor2-6.3.0-cp313-cp313-manylinux_2_28_x86_64.whl (473 kB)
+#13 17.93 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#13 17.94 Downloading cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+#13 17.94 Downloading click_didyoumean-0.3.1-py3-none-any.whl (3.6 kB)
+#13 17.95 Downloading click_plugins-1.1.1.2-py2.py3-none-any.whl (11 kB)
+#13 17.95 Downloading click_repl-0.4.1-py3-none-any.whl (14 kB)
+#13 17.96 Downloading coverage-7.18.0-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (265 kB)
+#13 17.96 Downloading cssselect2-0.10.1-py3-none-any.whl (15 kB)
+#13 17.97 Downloading decorator-5.3.2-py3-none-any.whl (11 kB)
+#13 17.97 Downloading django_stubs_ext-6.1.3-py3-none-any.whl (11 kB)
+#13 17.98 Downloading django_timezone_field-7.2.2-py3-none-any.whl (13 kB)
+#13 17.98 Downloading execnet-2.1.2-py3-none-any.whl (40 kB)
+#13 17.98 Downloading fonttools-4.69.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (6.7 MB)
+#13 18.04    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.7/6.7 MB 118.6 MB/s  0:00:00
+#13 18.05 Downloading brotli-1.2.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (1.4 MB)
+#13 18.06    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.4/1.4 MB 115.6 MB/s  0:00:00
+#13 18.07 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#13 18.07 Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+#13 18.08 Downloading ipython_pygments_lexers-1.2.0-py3-none-any.whl (8.7 kB)
+#13 18.08 Downloading jedi-0.20.2-py2.py3-none-any.whl (4.9 MB)
+#13 18.12    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 118.8 MB/s  0:00:00
+#13 18.13 Downloading parso-0.8.8-py2.py3-none-any.whl (107 kB)
+#13 18.14 Downloading kombu-5.7.0-py3-none-any.whl (266 kB)
+#13 18.14 Downloading amqp-5.4.2-py3-none-any.whl (51 kB)
+#13 18.15 Downloading librt-0.17.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (622 kB)
+#13 18.15    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 622.8/622.8 kB 131.9 MB/s  0:00:00
+#13 18.16 Downloading matplotlib_inline-0.2.2-py3-none-any.whl (9.5 kB)
+#13 18.17 Downloading mypy_extensions-1.2.0-py3-none-any.whl (5.1 kB)
+#13 18.17 Downloading pathspec-1.1.1-py3-none-any.whl (57 kB)
+#13 18.18 Downloading pexpect-4.9.0-py2.py3-none-any.whl (63 kB)
+#13 18.18 Downloading pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+#13 18.25    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 115.5 MB/s  0:00:00
+#13 18.25 Downloading ptyprocess-0.7.0-py2.py3-none-any.whl (13 kB)
+#13 18.26 Downloading pyasn1-0.6.5-py3-none-any.whl (84 kB)
+#13 18.26 Downloading pyasn1_modules-0.4.2-py3-none-any.whl (181 kB)
+#13 18.27 Downloading pydyf-0.13.0-py3-none-any.whl (8.1 kB)
+#13 18.27 Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+#13 18.29    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 117.2 MB/s  0:00:00
+#13 18.29 Downloading pyjwt-2.15.1-py3-none-any.whl (33 kB)
+#13 18.30 Downloading pyopenssl-26.5.1-py3-none-any.whl (56 kB)
+#13 18.30 Downloading pyphen-0.19.0-py3-none-any.whl (2.1 MB)
+#13 18.32    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.1/2.1 MB 118.9 MB/s  0:00:00
+#13 18.33 Downloading python_crontab-3.4.0-py3-none-any.whl (27 kB)
+#13 18.34 Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+#13 18.34 Downloading sqlparse-0.6.1-py3-none-any.whl (51 kB)
+#13 18.34 Downloading stack_data-0.6.3-py3-none-any.whl (24 kB)
+#13 18.35 Downloading asttokens-3.0.2-py3-none-any.whl (28 kB)
+#13 18.35 Downloading executing-2.3.0-py3-none-any.whl (29 kB)
+#13 18.36 Downloading tinycss2-1.5.1-py3-none-any.whl (28 kB)
+#13 18.36 Downloading tinyhtml5-2.1.0-py3-none-any.whl (39 kB)
+#13 18.37 Downloading traitlets-5.16.1-py3-none-any.whl (86 kB)
+#13 18.37 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#13 18.38 Downloading wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (827 kB)
+#13 18.39    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 827.3/827.3 kB 106.0 MB/s  0:00:00
+#13 18.39 Downloading webencodings-0.6.1-py3-none-any.whl (8.7 kB)
+#13 18.39 Downloading zopfli-0.4.3-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (829 kB)
+#13 18.40    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 829.4/829.4 kB 102.5 MB/s  0:00:00
+#13 18.41 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#13 18.41 Downloading packaging-26.3-py3-none-any.whl (129 kB)
+#13 18.42 Downloading pure_eval-0.2.4-py3-none-any.whl (11 kB)
+#13 18.42 Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+#13 18.43 Downloading types_pyyaml-6.0.12.20261206-py3-none-any.whl (21 kB)
+#13 18.43 Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+#13 18.44 Downloading tzlocal-5.4.5-py3-none-any.whl (18 kB)
+#13 19.17 Building wheels for collected packages: ledgersg-api
+#13 19.18   Building editable for ledgersg-api (pyproject.toml): started
+#13 19.22   Building editable for ledgersg-api (pyproject.toml): finished with status 'done'
+#13 19.22   Created wheel for ledgersg-api: filename=ledgersg_api-1.0.0-py3-none-any.whl size=3765 sha256=9ac53f60aee3434c5a243422a20354fcce2bcc482a16bf60474dc77e306414db
+#13 19.22   Stored in directory: /tmp/pip-ephem-wheel-cache-a_1ozgr2/wheels/19/62/e5/caf0138816cbbc0c92b8fb19626cf9ac282f22194a65231821
+#13 19.22 Successfully built ledgersg-api
+#13 19.51 Installing collected packages: python-decouple, python-crontab, pure-eval, ptyprocess, cron-descriptor, brotli, zopfli, whitenoise, webencodings, wcwidth, vine, urllib3, tzlocal, tzdata, typing-extensions, types-pyyaml, traitlets, sqlparse, ruff, redis, pyyaml, Pyphen, pyotp, pyjwt, pygments, pydyf, pycparser, pyasn1, psycopg-binary, psycopg, pluggy, Pillow, pexpect, pathspec, parso, packaging, mypy_extensions, lxml, iniconfig, idna, h11, fonttools, faker, executing, execnet, django-ratelimit, decorator, coverage, click, charset_normalizer, certifi, cbor2, billiard, asttokens, asgiref, tinyhtml5, tinycss2, stack_data, sentry-sdk, requests, python-dateutil, pytest, pyasn1-modules, prompt_toolkit, matplotlib-inline, librt, jedi, ipython-pygments-lexers, httpcore, gunicorn, factory-boy, django, click-plugins, click-didyoumean, cffi, anyio, amqp, pytest-xdist, pytest-django, pytest-cov, mypy, model-bakery, kombu, ipython, httpx, djangorestframework, django-timezone-field, django-stubs-ext, django-filter, django-extensions, django-debug-toolbar, django-csp, django-cors-headers, cssselect2, cryptography, click-repl, weasyprint, pyOpenSSL, djangorestframework-simplejwt, django-stubs, celery, webauthn, djangorestframework-stubs, django-celery-beat, ledgersg-api
+#13 ...
+
+#15 [web internal] load build context
+#15 transferring context: 130.27MB 25.9s
+#15 transferring context: 165.69MB 30.9s
+#15 transferring context: 208.60MB 36.0s
+#15 transferring context: 253.84MB 41.1s
+#15 transferring context: 298.59MB 46.2s
+#15 transferring context: 351.98MB 51.3s
+#15 transferring context: 402.32MB 56.3s
+#15 transferring context: 430.27MB 61.4s
+#15 transferring context: 433.14MB 66.6s
+#15 ...
+
+#13 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#13 69.19 
+#13 69.21 Successfully installed Pillow-13.0.0 Pyphen-0.19.0 amqp-5.4.2 anyio-4.16.0 asgiref-3.13.0 asttokens-3.0.2 billiard-4.3.2 brotli-1.2.1 cbor2-6.3.0 celery-5.6.2 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 click-didyoumean-0.3.1 click-plugins-1.1.1.2 click-repl-0.4.1 coverage-7.18.0 cron-descriptor-1.4.5 cryptography-51.0.1 cssselect2-0.10.1 decorator-5.3.2 django-6.0.11 django-celery-beat-2.9.0 django-cors-headers-4.9.0 django-csp-4.0 django-debug-toolbar-6.2.0 django-extensions-4.1 django-filter-25.2 django-ratelimit-4.1.0 django-stubs-5.2.9 django-stubs-ext-6.1.3 django-timezone-field-7.2.2 djangorestframework-3.18.3 djangorestframework-simplejwt-5.5.1 djangorestframework-stubs-3.16.8 execnet-2.1.2 executing-2.3.0 factory-boy-3.3.3 faker-40.5.1 fonttools-4.69.1 gunicorn-25.1.0 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 iniconfig-2.3.1 ipython-9.10.0 ipython-pygments-lexers-1.2.0 jedi-0.20.2 kombu-5.7.0 ledgersg-api-1.0.0 librt-0.17.0 lxml-6.1.3 matplotlib-inline-0.2.2 model-bakery-1.23.3 mypy-1.19.1 mypy_extensions-1.2.0 packaging-26.3 parso-0.8.8 pathspec-1.1.1 pexpect-4.9.0 pluggy-1.7.0 prompt_toolkit-3.0.53 psycopg-3.3.3 psycopg-binary-3.3.3 ptyprocess-0.7.0 pure-eval-0.2.4 pyOpenSSL-26.5.1 pyasn1-0.6.5 pyasn1-modules-0.4.2 pycparser-3.12 pydyf-0.13.0 pygments-2.21.0 pyjwt-2.15.1 pyotp-2.12.4 pytest-9.0.3 pytest-cov-7.0.0 pytest-django-4.12.0 pytest-xdist-3.8.0 python-crontab-3.4.0 python-dateutil-4.0.0 python-decouple-3.8 pyyaml-6.0.4 redis-6.4.0 requests-2.34.2 ruff-0.15.2 sentry-sdk-2.53.0 sqlparse-0.6.1 stack_data-0.6.3 tinycss2-1.5.1 tinyhtml5-2.1.0 traitlets-5.16.1 types-pyyaml-6.0.12.20261206 typing-extensions-4.16.0 tzdata-2026.6 tzlocal-5.4.5 urllib3-2.8.0 vine-5.1.0 wcwidth-0.9.6 weasyprint-70.0 webauthn-3.0.1 webencodings-0.6.1 whitenoise-6.11.0 zopfli-0.4.3
+#13 ...
+
+#15 [web internal] load build context
+#15 transferring context: 444.72MB 73.1s
+#15 transferring context: 448.94MB 78.2s
+#15 transferring context: 456.77MB 83.3s
+#15 transferring context: 461.90MB 88.3s
+#15 ...
+
+#13 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#13 DONE 92.8s
+
+#15 [web internal] load build context
+#15 transferring context: 465.91MB 93.4s
+#15 transferring context: 470.80MB 98.4s
+#15 ...
+
+#16 [api] exporting to image
+#16 exporting layers 10.1s done
+#16 writing image sha256:3ff3cd24649d7fa2a484ea5d2c0fa419de69c8239c064e4648cf87f9fc45af80
+#16 writing image sha256:3ff3cd24649d7fa2a484ea5d2c0fa419de69c8239c064e4648cf87f9fc45af80 0.1s done
+#16 naming to docker.io/library/ledgersg-z-dev-sandbox-api
+#16 ...
+
+#15 [web internal] load build context
+#15 ...
+
+#16 [api] exporting to image
+#16 naming to docker.io/library/ledgersg-z-dev-sandbox-api 0.1s done
+#16 DONE 10.5s
+
+#15 [web internal] load build context
+#15 ...
+
+#17 [api] resolving provenance for metadata file
+#17 DONE 0.0s
+
+#15 [web internal] load build context
+#15 transferring context: 472.64MB 103.5s
+#15 transferring context: 473.35MB 108.5s
+#15 transferring context: 474.17MB 113.5s
+#15 transferring context: 475.62MB 118.6s
+#15 transferring context: 481.44MB 123.6s
+#15 transferring context: 484.42MB 128.7s
+#15 transferring context: 491.74MB 133.8s
+#15 transferring context: 495.24MB 138.8s
+#15 transferring context: 500.86MB 144.1s
+#15 transferring context: 529.89MB 149.4s
+#15 transferring context: 534.02MB 154.5s
+#15 transferring context: 561.29MB 159.6s
+#15 transferring context: 566.55MB 164.7s
+#15 transferring context: 572.28MB 169.7s
+#15 transferring context: 611.13MB 174.9s
+#15 transferring context: 660.41MB 179.9s
+#15 transferring context: 675.57MB 185.0s
+#15 transferring context: 680.10MB 190.0s
+#15 transferring context: 684.39MB 195.0s
+#15 transferring context: 687.55MB 200.1s
+#15 transferring context: 690.71MB 205.1s
+#15 transferring context: 700.31MB 210.2s
+#15 transferring context: 703.99MB 215.3s
+#15 transferring context: 706.90MB 220.4s
+#15 transferring context: 717.32MB 225.4s
+#15 transferring context: 728.49MB 230.4s
+#15 transferring context: 731.71MB 235.4s
+#15 transferring context: 741.13MB 240.5s
+#15 transferring context: 744.07MB 245.6s
+#15 transferring context: 772.21MB 250.6s
+#15 transferring context: 778.01MB 255.7s
+#15 transferring context: 786.20MB 260.8s
+#15 transferring context: 790.32MB 263.6s done
+#15 DONE 265.1s
+
+#18 [web 3/6] COPY package.json package-lock.json ./
+#18 CACHED
+
+#19 [web 2/6] WORKDIR /app
+#19 CACHED
+
+#20 [web 4/6] RUN npm ci
+#20 CACHED
+
+#21 [web 5/6] COPY . .
+#21 DONE 168.0s
+
+#22 [web 6/6] RUN if [ "0" = "1" ]; then         npx playwright install --with-deps chromium;     fi
+#22 DONE 2.3s
+
+#23 [web] exporting to image
+#23 exporting layers
+#23 exporting layers 17.8s done
+#23 writing image sha256:b9afdab7dc005659c03c45d2644cc38afff1a7c4a15d9f5ec38f72a982672674 0.1s done
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web 0.1s done
+#23 DONE 18.2s
+
+#24 [web] resolving provenance for metadata file
+#24 DONE 0.0s
+ Image ledgersg-z-dev-sandbox-web Built 
+ Image ledgersg-z-dev-sandbox-api Built 
+
+=== up -d --wait (db initdb chain -> api health -> web health) ===
+ Volume ledgersg-z-dev-sandbox_z_sandbox_redisdata Creating 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_redisdata Creating 
+ Network ledgersg-z-dev-sandbox_default Creating 
+ Network ledgersg-z-dev-sandbox_default Creating 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_pgdata Creating 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_pgdata Creating 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_redisdata Created 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_redisdata Created 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_pgdata Created 
+ Volume ledgersg-z-dev-sandbox_z_sandbox_pgdata Created 
+ Network ledgersg-z-dev-sandbox_default Created 
+ Network ledgersg-z-dev-sandbox_default Created 
+ Container z_sandbox_redis Creating 
+ Container z_sandbox_db Creating 
+ Container z_sandbox_db Created 
+ Container z_sandbox_redis Created 
+ Container z_sandbox_api Creating 
+ Container z_sandbox_api Created 
+ Container z_sandbox_web Creating 
+ Container z_sandbox_web Created 
+ Container z_sandbox_db Starting 
+ Container z_sandbox_redis Starting 
+ Container z_sandbox_redis Started 
+ Container z_sandbox_db Started 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_api Starting 
+ Container z_sandbox_api Started 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_web Starting 
+ Container z_sandbox_web Started 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_web Waiting 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_web Healthy 
+NAMES             STATUS                        PORTS
+z_sandbox_web     Up 12 seconds (healthy)       127.0.0.1:3000->3000/tcp
+z_sandbox_api     Up 35 seconds (healthy)       5432/tcp, 127.0.0.1:8000->8000/tcp
+z_sandbox_db      Up About a minute (healthy)   127.0.0.1:5432->5432/tcp
+z_sandbox_redis   Up About a minute (healthy)   127.0.0.1:6379->6379/tcp
+
+=== census (expect 42 objects / 141 policies in BOTH databases) ===
+ledgersg_dev: 42 141
+test_ledgersg_dev: 42 141
+
+=== demo substrate ===
+[substrate] step 1a — email verified
+[substrate] step 1 — user OK
+[substrate] step 2 — org OK (2d96cc8b-ae61-43dc-9a0a-0fe652cd01f0)
+[substrate] step 3 — contact OK (b02f508e-59ce-42a2-b1a2-dd34963705b2)
+[substrate] step 3b — bank account OK (707d98b2-7ba5-4cdd-a694-2d1ceeb65aa9, created)
+[substrate] step 4a — invoice OK (5a37ffe9-7d96-4d10-97a9-a95d607935a4, created)
+[substrate] step 4b — credit note OK (8bc575ad-97ea-42ba-a579-948e2f81ae40, APPROVED)
+[substrate] step 4c — pagination fodder OK (ledger lines: 36, approved invoices: 11)
+[substrate] step 5 — F5 return OK
+[substrate] complete — the first e2e:full run has its data.
+demo login HTTP 200 (expect 200)
+
+=== backend suite — host prep (census move-aside + .venv shim) ===
+  moved aside (census): bak.git
+  moved aside (census): tests
+  moved aside (census): .playwright-cli
+  moved aside (census): .pytest_cache
+  moved aside (census): .venv
+  .venv shim -> /opt/venv created
+
+=== backend suite — container prep (git + loopback forwarder) ===
+
+=== backend suite — pytest from /repo/apps/backend (expect 3777 passed) ===
+FAILED tests/gst/test_reminder_outbox_p186.py::TestThePartialFailure::test_org_b_failure_reports_failed_and_org_a_is_stamped
+FAILED tests/security/test_root_artefact_census_p159.py::TestTheRootCensus::test_every_root_md_file_is_live_contract
+================== 2 failed, 3775 passed in 514.70s (0:08:34) ==================
+
+=== web suite — /docs symlink into the mounted repo ===
+  parity fixture reachable
+
+=== web suite — vitest from /app (expect 1314 passed) ===
+[2m      Tests [22m [1m[32m1314 passed[39m[22m[90m (1314)[39m
+[2m   Start at [22m 12:23:18
+[2m   Duration [22m 152.60s[2m (transform 6.37s, setup 24.27s, import 43.56s, tests 228.38s, environment 127.43s)[22m
+
+
+=== e2e prep — web pinned to http://localhost:8000 (browser leg) ===
+  web tools + chromium ready
+
+=== e2e prep — mint the forced-reset corpus pair (fresh per run) ===
+  dedicated pair registered HTTP 500 (corpus: 1 line)
+  dedicated pair verify confirm: {"error":{"code":"token_not_found","message":"No verification matches this link"}}
+
+=== e2e prep — HTTP forwarder in web + backend-log streamer ===
+  backend.log streaming (293260 bytes)
+
+=== e2e — runner from /app (expect 86 passed) ===
+[e2e-full] per-run credentials minted: e2e-20261214123025-95d60d0a@ledgersg.sg (org UEN 859899024U)
+[e2e-full] forced-reset pair minted: e2e-fr-20261214123025-11aaf64d@ledgersg.sg (corpus /tmp/ledgersg-e2e-breach-corpus.txt, 1 line)
+[e2e-full] forced-reset restart: no runserver process matches "manage.py runserver 127.0.0.1:8000" — the corpus legs skip (the spec will skip visibly)
+[e2e-full] substrate bootstrap FAILED (1) — the stack is not runnable:
+
+[substrate] FAIL: no verification token in /tmp/backend.log (register + resend both silent)
+
+=== e2e restore — plain api + web (corpus off, default API URL) ===
+
+=== summary ===
+  backend: FAIL (exit 1)
+  web: PASS
+  e2e: FAIL (exit 1)
+NAMES             STATUS
+z_sandbox_web     Up 13 seconds (healthy)
+z_sandbox_api     Up 33 seconds (healthy)
+z_sandbox_db      Up 18 minutes (healthy)
+z_sandbox_redis   Up 18 minutes (healthy)

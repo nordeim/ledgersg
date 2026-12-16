@@ -1,0 +1,189 @@
+
+=== preflight ===
+compose config OK (services: db redis api web )
+
+=== build (api: pip -e .[dev] at image build; web: npm ci at image build) ===
+ Image ledgersg-z-dev-sandbox-api Building 
+ Image ledgersg-z-dev-sandbox-web Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.01kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from z-sandbox-backend.Dockerfile
+#2 DONE 0.0s
+
+#3 [web internal] load build definition from z-sandbox-web.Dockerfile
+#3 transferring dockerfile:
+#3 transferring dockerfile: 1.29kB 0.0s done
+#3 DONE 1.1s
+
+#2 [api internal] load build definition from z-sandbox-backend.Dockerfile
+#2 transferring dockerfile: 3.01kB done
+#2 DONE 1.7s
+
+#4 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#4 ...
+
+#5 [api internal] load metadata for docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#5 DONE 0.0s
+
+#6 [api internal] load .dockerignore
+#6 ...
+
+#4 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#4 DONE 0.9s
+
+#7 [web internal] load .dockerignore
+#7 transferring context:
+#7 ...
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 346B done
+#6 DONE 1.4s
+
+#7 [web internal] load .dockerignore
+#7 transferring context: 2B done
+#7 ...
+
+#8 [api 1/5] FROM docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#8 DONE 0.0s
+
+#7 [web internal] load .dockerignore
+#7 DONE 1.3s
+
+#9 [api internal] load build context
+#9 ...
+
+#10 [web 1/6] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#10 DONE 0.0s
+
+#11 [web internal] load build context
+#11 ...
+
+#9 [api internal] load build context
+#9 transferring context: 7.50MB 0.1s done
+#9 DONE 1.3s
+
+#12 [api 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         python3-venv         python3-pip         build-essential         libpq-dev         libpango-1.0-0         libpangoft2-1.0-0         libharfbuzz0b         libffi-dev         libjpeg-dev         libopenjp2-7-dev         curl         ca-certificates     && apt-get clean     && rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [api 3/5] WORKDIR /app
+#13 CACHED
+
+#14 [api 4/5] COPY . /app
+#14 CACHED
+
+#15 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#15 CACHED
+
+#11 [web internal] load build context
+#11 ...
+
+#16 [api] exporting to image
+#16 exporting layers done
+#16 writing image sha256:3ff3cd24649d7fa2a484ea5d2c0fa419de69c8239c064e4648cf87f9fc45af80 0.1s done
+#16 naming to docker.io/library/ledgersg-z-dev-sandbox-api 0.1s done
+#16 DONE 0.3s
+
+#11 [web internal] load build context
+#11 ...
+
+#17 [api] resolving provenance for metadata file
+#17 DONE 0.0s
+
+#11 [web internal] load build context
+#11 transferring context: 341.17MB 5.0s
+#11 transferring context: 636.12MB 10.0s
+#11 transferring context: 790.32MB 13.7s done
+#11 DONE 17.9s
+
+#18 [web 2/6] WORKDIR /app
+#18 CACHED
+
+#19 [web 3/6] COPY package.json package-lock.json ./
+#19 CACHED
+
+#20 [web 4/6] RUN npm ci
+#20 CACHED
+
+#21 [web 5/6] COPY . .
+#21 CACHED
+
+#22 [web 6/6] RUN if [ "0" = "1" ]; then         npx playwright install --with-deps chromium;     fi
+#22 CACHED
+
+#23 [web] exporting to image
+#23 exporting layers done
+#23 writing image sha256:b9afdab7dc005659c03c45d2644cc38afff1a7c4a15d9f5ec38f72a982672674
+#23 writing image sha256:b9afdab7dc005659c03c45d2644cc38afff1a7c4a15d9f5ec38f72a982672674 0.9s done
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web 0.7s done
+#23 DONE 1.8s
+
+#24 [web] resolving provenance for metadata file
+#24 DONE 0.0s
+ Image ledgersg-z-dev-sandbox-api Built 
+ Image ledgersg-z-dev-sandbox-web Built 
+
+=== up -d --wait (db initdb chain -> api health -> web health) ===
+ Container z_sandbox_redis Running 
+ Container z_sandbox_api Running 
+ Container z_sandbox_web Running 
+ Container z_sandbox_db Running 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_web Waiting 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_web Healthy 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_redis Healthy 
+NAMES             STATUS                    PORTS
+z_sandbox_web     Up 52 seconds (healthy)   127.0.0.1:3000->3000/tcp
+z_sandbox_api     Up 59 seconds (healthy)   5432/tcp, 127.0.0.1:8000->8000/tcp
+z_sandbox_db      Up 51 minutes (healthy)   127.0.0.1:5432->5432/tcp
+z_sandbox_redis   Up 51 minutes (healthy)   127.0.0.1:6379->6379/tcp
+
+=== census (expect 42 objects / 141 policies in BOTH databases) ===
+ledgersg_dev: 42 141
+test_ledgersg_dev: 42 141
+
+=== demo substrate ===
+demo substrate already complete on this volume — bootstrap skipped
+demo login HTTP 200 (expect 200)
+
+=== e2e prep — web pinned to http://localhost:8000 (browser leg) ===
+  web tools + chromium ready
+
+=== e2e prep — mint the forced-reset corpus pair (fresh per run) ===
+  dedicated pair registered HTTP 201 (corpus: 1 line)
+  dedicated pair verify confirm: {"message":"Email verified successfully","email":"e2e-fr-20261214210746-6948e7ee@ledgersg.sg"}
+
+=== e2e prep — HTTP forwarder in web + backend-log streamer ===
+  register/confirm channel warm (probe verified)
+  backend.log streaming (309226 bytes)
+
+=== e2e — runner from /app (expect 86 passed) ===
+  ✓  84 [chromium] › e2e/session.spec.ts:89:7 › Session persistence (P4/E-1) › the reloaded session can still navigate client-side (4.6s)
+  ✓  85 [chromium] › e2e/session.spec.ts:100:7 › Session persistence (P4/E-1) › logout ends the session — a later reload lands on /login (3.8s)
+  ✓  86 [chromium] › e2e/settings.spec.ts:29:7 › Settings page (P6/C-5 — real data) › renders the real organisation details (never the mock defaults) (4.0s)
+
+  86 passed (7.9m)
+[e2e-full] teardown: refresh token blacklisted via auth/logout/ (200) — the run's credential material has expired
+
+=== e2e restore — plain api + web (corpus off, default API URL) ===
+
+=== summary ===
+  e2e: PASS
+NAMES             STATUS
+z_sandbox_web     Up 12 seconds (healthy)
+z_sandbox_api     Up 38 seconds (healthy)
+z_sandbox_db      Up About an hour (healthy)
+z_sandbox_redis   Up About an hour (healthy)
+ALL SELECTED SUITES GREEN

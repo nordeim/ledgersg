@@ -1,0 +1,196 @@
+
+=== preflight ===
+compose config OK (services: redis db api web )
+
+=== build (api: pip -e .[dev] at image build; web: npm ci at image build) ===
+ Image ledgersg-z-dev-sandbox-api Building 
+ Image ledgersg-z-dev-sandbox-web Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.01kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from z-sandbox-backend.Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 3.01kB 0.1s done
+#2 DONE 0.6s
+
+#3 [web internal] load build definition from z-sandbox-web.Dockerfile
+#3 transferring dockerfile: 1.29kB 0.0s done
+#3 DONE 0.7s
+
+#4 [api internal] load metadata for docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#4 DONE 0.0s
+
+#5 [api internal] load .dockerignore
+#5 transferring context:
+#5 transferring context: 346B done
+#5 DONE 0.4s
+
+#6 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#6 ...
+
+#7 [api 1/5] FROM docker.io/library/postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+#7 DONE 0.1s
+
+#8 [api internal] load build context
+#8 transferring context: 43.57kB 0.3s done
+#8 DONE 0.9s
+
+#6 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#6 ...
+
+#9 [api 3/5] WORKDIR /app
+#9 CACHED
+
+#10 [api 4/5] COPY . /app
+#10 CACHED
+
+#11 [api 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         python3-venv         python3-pip         build-essential         libpq-dev         libpango-1.0-0         libpangoft2-1.0-0         libharfbuzz0b         libffi-dev         libjpeg-dev         libopenjp2-7-dev         curl         ca-certificates     && apt-get clean     && rm -rf /var/lib/apt/lists/*
+#11 CACHED
+
+#12 [api 5/5] RUN python3 -m venv /opt/venv &&     /opt/venv/bin/pip install --upgrade pip &&     /opt/venv/bin/pip install -e ".[dev]"
+#12 CACHED
+
+#13 [api] exporting to image
+#13 exporting layers done
+#13 writing image sha256:3ff3cd24649d7fa2a484ea5d2c0fa419de69c8239c064e4648cf87f9fc45af80 0.1s done
+#13 naming to docker.io/library/ledgersg-z-dev-sandbox-api 0.1s done
+#13 DONE 0.2s
+
+#6 [web internal] load metadata for docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#6 DONE 3.2s
+
+#14 [web internal] load .dockerignore
+#14 transferring context: 2B done
+#14 DONE 0.5s
+
+#15 [api] resolving provenance for metadata file
+#15 DONE 0.0s
+
+#16 [web 1/6] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#16 DONE 0.0s
+
+#17 [web internal] load build context
+#17 DONE 0.0s
+
+#17 [web internal] load build context
+#17 transferring context: 3.27MB 1.4s done
+#17 DONE 2.0s
+
+#18 [web 3/6] COPY package.json package-lock.json ./
+#18 CACHED
+
+#19 [web 4/6] RUN npm ci
+#19 CACHED
+
+#20 [web 5/6] COPY . .
+#20 CACHED
+
+#21 [web 2/6] WORKDIR /app
+#21 CACHED
+
+#22 [web 6/6] RUN if [ "0" = "1" ]; then         npx playwright install --with-deps chromium;     fi
+#22 CACHED
+
+#23 [web] exporting to image
+#23 exporting layers done
+#23 writing image sha256:b9afdab7dc005659c03c45d2644cc38afff1a7c4a15d9f5ec38f72a982672674 0.1s done
+#23 naming to docker.io/library/ledgersg-z-dev-sandbox-web 0.0s done
+#23 DONE 0.2s
+
+#24 [web] resolving provenance for metadata file
+#24 DONE 0.0s
+ Image ledgersg-z-dev-sandbox-web Built 
+ Image ledgersg-z-dev-sandbox-api Built 
+
+=== up -d --wait (db initdb chain -> api health -> web health) ===
+ Container z_sandbox_redis Running 
+ Container z_sandbox_web Running 
+ Container z_sandbox_db Running 
+ Container z_sandbox_api Recreate 
+ Container z_sandbox_api Recreated 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_redis Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_api Starting 
+ Container z_sandbox_api Started 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_redis Waiting 
+ Container z_sandbox_api Waiting 
+ Container z_sandbox_web Waiting 
+ Container z_sandbox_db Waiting 
+ Container z_sandbox_web Healthy 
+ Container z_sandbox_api Healthy 
+ Container z_sandbox_db Healthy 
+ Container z_sandbox_redis Healthy 
+NAMES             STATUS                    PORTS
+z_sandbox_api     Up 6 seconds (healthy)    5432/tcp, 127.0.0.1:8000->8000/tcp
+z_sandbox_web     Up 2 minutes (healthy)    127.0.0.1:3000->3000/tcp
+z_sandbox_db      Up 21 minutes (healthy)   127.0.0.1:5432->5432/tcp
+z_sandbox_redis   Up 21 minutes (healthy)   127.0.0.1:6379->6379/tcp
+
+=== census (expect 42 objects / 141 policies in BOTH databases) ===
+ledgersg_dev: 42 141
+test_ledgersg_dev: 42 141
+
+=== demo substrate ===
+demo substrate already complete on this volume — bootstrap skipped
+demo login HTTP 200 (expect 200)
+
+=== backend suite — host prep (census move-aside + .venv shim) ===
+  moved aside (census): bak.git
+  moved aside (census): tests
+  moved aside (census): .playwright-cli
+  moved aside (census): .pytest_cache
+  moved aside (census): .venv
+  moved aside (census): codebase_deployment_and_testing_status.md
+  moved aside (census): ledgersg-hostinger-vps-deployment_SKILL.md
+  .venv shim -> /opt/venv created
+
+=== backend suite — container prep (git + loopback forwarder) ===
+
+=== backend suite — pytest from /repo/apps/backend (expect 3777 passed) ===
+tests/test_xml_hardening_p14.py .....                                    [100%]
+
+======================= 3777 passed in 513.38s (0:08:33) =======================
+
+=== web suite — /docs symlink into the mounted repo ===
+  parity fixture reachable
+
+=== web suite — vitest from /app (expect 1314 passed) ===
+[2m      Tests [22m [1m[32m1314 passed[39m[22m[90m (1314)[39m
+[2m   Start at [22m 12:42:45
+[2m   Duration [22m 153.01s[2m (transform 6.19s, setup 23.90s, import 44.35s, tests 228.92s, environment 127.07s)[22m
+
+
+=== e2e prep — web pinned to http://localhost:8000 (browser leg) ===
+  web tools + chromium ready
+
+=== e2e prep — mint the forced-reset corpus pair (fresh per run) ===
+  dedicated pair registered HTTP 201 (corpus: 1 line)
+  dedicated pair verify confirm: {"error":{"code":"internal_error","message":"An internal server error occurred"}}
+
+=== e2e prep — HTTP forwarder in web + backend-log streamer ===
+  backend.log streaming (296559 bytes)
+
+=== e2e — runner from /app (expect 86 passed) ===
+[e2e-full] per-run credentials minted: e2e-20261214124934-64da87bb@ledgersg.sg (org UEN 343485104V)
+[e2e-full] forced-reset pair minted: e2e-fr-20261214124934-134a364d@ledgersg.sg (corpus /tmp/ledgersg-e2e-breach-corpus.txt, 1 line)
+[e2e-full] forced-reset restart: no runserver process matches "manage.py runserver 127.0.0.1:8000" — the corpus legs skip (the spec will skip visibly)
+[substrate] FAIL: the verification confirm was rejected twice — no live token
+[e2e-full] substrate bootstrap FAILED (1) — the stack is not runnable:
+
+
+=== e2e restore — plain api + web (corpus off, default API URL) ===
+
+=== summary ===
+  backend: PASS
+  web: PASS
+  e2e: FAIL (exit 1)
+NAMES             STATUS
+z_sandbox_web     Up 12 seconds (healthy)
+z_sandbox_api     Up 32 seconds (healthy)
+z_sandbox_db      Up 37 minutes (healthy)
+z_sandbox_redis   Up 37 minutes (healthy)

@@ -180,3 +180,9 @@ Still operator-side (unchanged): Cloudflare Access gating (H-3), demo-password r
 
 - The wave is schema/service only (schema rung v1.2.72: the access-revocation cutoff column + the §15 reference grants; backend +18 to 3998) — NO tunnel-relevant change: the split-host routing, the CORS binding, the `rpId`, the health gate and the CSP all hold exactly as the P225 refresh left them. The next mirror refresh (per the summary's brief) re-verifies on fresh volumes at v1.2.72.
 - Still operator-side, unchanged: Cloudflare Access (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings for real hosting (R1-H-2).
+
+## Execution addendum (2026-12-17, P235 mirror refresh)
+
+- Refresh shape: system prune first (3.433GB; disk 94% → 91%), volumes wiped by instruction (fresh initdb at v1.2.76 — nine rungs above the mirror's prior load), images rebuilt from HEAD `a19e9a7e`, full canonical run green in-mirror after two in-step fixes (4117/1314/86): upstream scripts-lint findings (F541/E501/I001 in the session-475 verify script) and the runner's PIPESTATUS capture bug (killed run 1 after the backend leg; one-expansion array snapshot at all three sites).
+- All closed rows re-verified live on the tunnel: R2-M-01 CORS (attacker refused / allowed exact), R2-M-03 reload closure (agent-browser: login → full reload stays `/dashboard/`), R2-M-02 `rpId`, R1-L-2 health gate (public = trio + additive `build_sha`, now `a19e9a7e…`), CSP `connect-src 'self' https://ledgersg-api.jesspete.shop`. Trusted proxies still wired-not-probed (R1-M-2).
+- Still operator-side, unchanged: Cloudflare Access (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings for real hosting (R1-H-2).

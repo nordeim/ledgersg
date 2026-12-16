@@ -22,32 +22,35 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P225 tree at
-> `aca87402`, 2026-12-16): volumes WIPED (by instruction) and
-> re-initdb'd at schema **v1.2.68** (the P224 journal-insert-seal
-> rung — three composite FKs + `trg_journal_line_insert_seal`;
-> the census holds at 42/141 both databases), builder cache
-> pruned pre-emptively (793.9MB — the pitfall #23 doctrine),
-> api+web images rebuilt from HEAD (the P223–P225 waves;
-> backend 3853 → 3879). The first canonical run read backend
-> 3876 passed / 3 failed: the p213 poster gate (the poster's
-> sprint tile + plan links still named P224 while the register
-> head is P225 — fixed at source in the poster, the in-step
-> re-aim) and the p224 T11 seal row + one unnamed sibling
-> (loopback-forwarder timing: the runner's flat `sleep 2` raced
-> the relay's bind under load — hardened to a bounded
-> listen-wait; with the relay confirmed listening the p224 file
-> runs 8/8 and the backend-leg re-run is clean). Final:
-> backend **3879 passed** (532s), web **1314 passed (160 files)**,
-> e2e **86 passed** (7.6m). Post-load probes verified: the P224
-> composite FKs + seal trigger present on both databases, the
-> `chk_event_log_action` census intact (the P222 gate green
-> in-mirror). External phase: the seven knobs re-applied
-> (`BUILD_SHA` = HEAD `aca87402`, fresh health token,
+> suites were run green inside it — latest refresh (P235 tree at
+> `a19e9a7e`, 2026-12-17): volumes WIPED (by instruction) and
+> re-initdb'd at schema **v1.2.76** (nine rungs above the prior
+> mirror load — F7 supersession lineage, the §11e trigger family,
+> the P229 revocation cutoff, the P235 tombstone backstop; the
+> census holds at 42/141 both databases), a system prune up
+> front (3.43GB reclaimed, disk 94% → 91%), api+web images
+> rebuilt from HEAD (the P226–P235 waves; backend 3879 → 4117).
+> The first canonical run exposed two defects, both fixed
+> in-step: (1) four lint findings in upstream's new
+> `scripts/verify-screenshots-session475.py` (F541 ×4 + E501 ×2
+> + I001 — the p161/p178 scripts gates; fixed at source,
+> behavior-identical); (2) a runner bug of ours — the tee-logging
+> capture `rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}` dies
+> under `set -u` (the first assignment resets PIPESTATUS),
+> killing the script after the backend leg — the three capture
+> sites now snapshot the array in one expansion. Final FULL
+> run: backend **4117 passed** (606s), web **1314 passed (160
+> files)**, e2e **86 passed** (7.9m) — ALL SELECTED SUITES
+> GREEN. Post-load probes: census 42/141 both DBs, the P235
+> tombstone trigger arms present, `chk_event_log_action` words
+> intact. External phase: the seven knobs re-applied
+> (`BUILD_SHA` = HEAD `a19e9a7e`, fresh health token,
 > hint-domain closure intact) — CORS refusal, health +
 > `build_sha`, `rpId`, CSP, browser login + reload-survives all
 > re-verified live.
-> Prior refreshes: P222 (`bb420eb8`, volumes wiped at v1.2.67,
+> Prior refreshes: P225 (`aca87402`, volumes wiped at v1.2.68,
+> full matrix 3879/1314/86 after the poster re-aim + forwarder
+> listen-wait hardening), P222 (`bb420eb8`, volumes wiped at v1.2.67,
 > full matrix 3853/1314/86 first pass; the bug #4 word census
 > verified on the fresh load), P221 (`3622aa4d`, volumes wiped at v1.2.67,
 > full matrix 3842/1314/86 after two at-source fixes — bug #4
@@ -697,11 +700,13 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-16, P225,
-3879/1314/86 at schema v1.2.68 — volume wipe by instruction + image
-rebuild; run 1 read 3 backend failures (the poster P224→P225
-re-aim + the forwarder listen-wait hardening, both fixed in-step),
-the leg re-run clean 3879/3879; the P222 refresh before it was green
+FULL LIVE mirror run is the provenance row above (2026-12-17, P235,
+4117/1314/86 at schema v1.2.76 — volume wipe by instruction + image
+rebuild after a 3.43GB system prune; run 1 exposed the upstream
+scripts-lint findings + the runner's PIPESTATUS capture bug, both
+fixed in-step, the full re-run clean 4117/1314/86; the P225 refresh
+before it wiped at v1.2.68 after the poster re-aim + forwarder
+hardening, and the P222 refresh before that was green
 first pass at v1.2.67 with the bug #4 word census verified, and the
 P221 refresh before that exposed bug #4 + the
 outgrown guide-window pin, both fixed at source upstream and closed
