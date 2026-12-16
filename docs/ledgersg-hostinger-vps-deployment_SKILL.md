@@ -1061,6 +1061,35 @@ symptom, skip straight to the fix.
     method) fixed the probe. Anchor every extraction on its
     closing delimiter, and never trust a count whose matcher
     can over-match.
+33. **The wipe-and-redeploy instance (P235, 2026-12-16): fresh load
+    beats ladder extraction when the operator orders a wipe.**
+    The P222 -> P235 delta spans nine schema rungs (v1.2.68 to
+    v1.2.76) with rung scripts for only six of them; the operator
+    ordered a wipe, so both databases were dropped, recreated,
+    and loaded fresh from `database_schema.sql` (42/141 both),
+    then `manage.py migrate` laid the framework tables — which
+    landed in `core` under the backend's core-first search_path,
+    overshooting the census to 56 on the test DB. The prior
+    state (44 test / 42 dev) keeps framework tables in `public`
+    except the `auth_group` pair in `core` on the test DB;
+    moving the intruders (`ALTER TABLE ... SET SCHEMA public`,
+    or dropping the core copy where migrate had already made a
+    public twin) restored both censuses exactly — with one
+    residue: CASCADE-dropping `core.auth_permission` took the
+    `auth_group_permissions -> permission` FK with it; re-added
+    by hand on the test DB. Three further traps, all in the same
+    pass: (a) a `pgrep -f ledgersg_watchdog.py` loop killed its
+    own shell (the pattern matches the `bash -c` cmdline) — use
+    the bracket form `ledgersg_watchdog[.]py`; (b) the P224/226/227
+    journal-seal probe tests hardcode `host=localhost` DSNs
+    (4 sites) — dead loopback here; a VPS-local sed to the
+    socket dir made them pass 7/7, tree restored after, and the
+    permanent fix is a CR-5 candidate (the `TEST_PG_HOST` seam
+    CR-3 established); (c) the substrate bootstrap mints a NEW
+    demo-org UUID on a wiped DB — discover it via the orgs list,
+    never hardcode the prior id. Bootstrap + `reset_substrate.py`
+    re-proved the canonical book (RESET OK, aged 1417.00) on the
+    fresh load before the battery ran.
 
 ---
 
