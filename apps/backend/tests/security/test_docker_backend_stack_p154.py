@@ -67,23 +67,27 @@ class TestTheAgentResetP154:
         # the exec runs INSIDE the container against the mounted scripts
         assert "docker exec" in script and "/repo-scripts/compact_demo_substrate.py" in script
 
-    def test_the_version_banner_moved_to_2_15_0(self) -> None:
+    def test_the_version_banner_moved_to_2_16_0(self) -> None:
         script = ORCHESTRATOR.read_text(encoding="utf-8")
         # P179 in-step: 2.10.0 -> 2.11.0 -> 2.13.0 (the P223 audit-writer truth pair)
         # -> 2.14.0 (P227) -> 2.15.0 (P229/P230: the shell dispatch repair, the
-        # POSTGRES_TEST_DB wiring, the P229 rung probes, the mount truth).
-        assert "v2.15.0" in script, (
-            "the orchestrator version banner must read 2.15.0 (the P154 "
+        # POSTGRES_TEST_DB wiring, the P229 rung probes, the mount truth)
+        # -> 2.16.0 (P236: the journal-invariant backstop rung joins the
+        # health contract — the v1.2.77 trigger-body probes + the initdb
+        # mirror; the banner was the P236 sweep's one straggler).
+        assert "v2.16.0" in script, (
+            "the orchestrator version banner must read 2.16.0 (the P154 "
             "agent-reset batch + the P179 PG 17 family alignment + the "
-            "P223 audit-writer truth pair + the P229/P230 repair set)"
+            "P223 audit-writer truth pair + the P229/P230 repair set + "
+            "the P236 v1.2.77 health-contract rung)"
         )
 
     def test_the_p110_gate_version_pin_moved_in_step(self) -> None:
         """The standing convention: the version pin moves with the
-        banner (2.9.0 → … → 2.14.0 → 2.15.0)."""
+        banner (2.9.0 → … → 2.14.0 → 2.15.0 → 2.16.0)."""
         gate = P110_GATE.read_text(encoding="utf-8")
-        assert "v2.15.0" in gate, (
-            "the p110 gate's version pin must read 2.15.0 in-step with the "
+        assert "v2.16.0" in gate, (
+            "the p110 gate's version pin must read 2.16.0 in-step with the "
             "orchestrator banner"
         )
 

@@ -1,3 +1,51 @@
+## Session 479 / P236-verified — the status-confirmation and banner-straggler wave (2026-12-17)
+
+**The task:** the owner's continuation chain re-issued against the
+completed P236 tree — `git pull` refreshed the workspace (the remote
+had moved one commit past `45bea035`: `9661725d`, the previous
+continuation's session_478.md log); the review set (AGENTS/CLAUDE/
+README/PAD/ledgersg_SKILL + session_477/478 + the P235/P236 plans +
+CHANGELOG + worklog) read and validated against the codebase; the
+documented status rows all confirmed (badge 5544, AGENTS 3.99.69,
+CLAUDE 2.156.0, PAD 5,544, census 42/141, schema v1.2.77,
+orchestrator v2.16.0).
+
+**The environment (inherited alive) + the live-DB validation:**
+census HOLDS 42/141 on BOTH databases (the p186 canonical query);
+the four v1.2.77 trigger-body probes GREEN on both (the per-line
+base-vs-transaction arm, the per-currency transaction arm, the
+period window, the txid force); the statutory REVOKEs hold on both
+(the dev DB's broader app-role grants are the SKILL's designed
+bare-metal posture — the P230 ten-revoked census is the
+contained-stack contract); the health body's unset-`build_sha`
+omission verified as the honest shape.
+
+**The matrix (all re-run on the pulled tree):** pytest **4142/4142**
+(zero fail/err/skip) · vitest **1316/1316** (161 files) · tsc 0 ·
+eslint 0 · ruff ×3 0 · mypy product 0/0 + the tests ratchet
+**3432/3432** · rls_smoke **17/17** as ledgersg_app on :8001 (the
+P198 lesson: `--backend-log` pointed at the :8001 server's own log)
+· e2e:full **86/86** — the mobile-nav family's live proof rides
+inside it (backend-gated; the standalone run without the runner's
+minted credentials fails at creds.ts:28 by design) — the **28th
+consecutive live proof, NO TailwindCSS v4 bug** · the env sweep
+**SWEEP OK** (43/44/0 backend; 1/2/0 web) · the Docker health
+self-test **PASS** (the v1.2.77 rung probes included).
+
+**The one find (fixed in-step):** the orchestrator banner straggler
+— `backend_api_service_docker.sh`'s `show_help()` banner still read
+**v2.15.0** while the P236 wave had already moved the header comment
++ the README/AGENTS/CLAUDE rows to **v2.16.0**; its two
+drift-detector tests (p110's `..._reads_2_15_0`, p154's banner +
+meta-pin pair) were passing against their own stale pins. Repaired
+per the version-pin sweep convention: the banner re-aimed, both
+tests renamed + re-pinned with the P236 in-step comments, the
+affected gates re-run (**22 passed**), bash -n OK; the z-summary's
+v2.15.0 mentions are era-stamped upstream history (untouched by
+design). No CHANGELOG bump — the 3.99.x family, the corpus counts,
+and the schema version are all untouched; the fix completes the
+claim the docs already make.
+
 ## Session 477 / P236 — the DB-invariant backstop and truth-surface wave (2026-12-17)
 
 **The task:** the owner's continuation session (the 476 prompt) —

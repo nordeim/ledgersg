@@ -616,7 +616,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.15.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.16.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]

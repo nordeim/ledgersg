@@ -467,7 +467,7 @@ class TestOrchestratorAgentErgonomicsP110:
             "stack_test must call ensure_docker_env before reading .docker.env"
         )
 
-    def test_the_version_banner_reads_2_15_0(self) -> None:
+    def test_the_version_banner_reads_2_16_0(self) -> None:
         # P119 in-step: 2.6.0 -> 2.7.0 (the cloud-ergonomics batch);
         # P128 in-step: 2.7.0 -> 2.8.0 (the colour-code repair — all six
         # log colours carried only the ESC escape text, no styling
@@ -480,7 +480,12 @@ class TestOrchestratorAgentErgonomicsP110:
         # the db image joins the dev sandbox and the docker/ z-sandbox
         # mirror at postgres:17-trixie, the glibc base; the db
         # healthcheck's start_period moves to the mirror's 180s).
-        assert "v2.15.0" in script, "the orchestrator version banner must read 2.15.0"
+        # P236 in-step: 2.15.0 -> 2.16.0 (the journal-invariant backstop
+        # rung joins the health contract — check_docker_health.py gains
+        # the v1.2.77 trigger-body probes + the initdb mirror; the
+        # banner was the P236 sweep's one straggler — the header comment
+        # and the README/AGENTS/CLAUDE rows had already moved).
+        assert "v2.16.0" in script, "the orchestrator version banner must read 2.16.0"
 
     def test_the_colour_constants_carry_styling_sequences(self) -> None:
         """P142 (the display-mangling trap's structural closure): the
