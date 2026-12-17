@@ -1,3 +1,79 @@
+## Session 485 / P236-verified — the fifth status-confirmation wave, zero-drift (2026-12-17)
+
+**The task:** the owner's continuation chain re-issued against the
+four-times-verified P236 tree — `git pull` refreshed the workspace
+(the remote had moved one commit past `f9431eed`: `8e406ca9`, the
+owner-side commit of the session_484.md narrative); the review set
+(AGENTS/CLAUDE/README/PAD/ledgersg_SKILL + session_482 through 484 +
+the P235/P236 plans + CHANGELOG + worklog) read and validated against
+the codebase; the documented status rows all confirmed (badge 5544,
+AGENTS 3.99.69, CLAUDE 2.156.0, PAD 5,544, census 42/141, schema
+v1.2.77, orchestrator v2.16.0, the manifest pins backend 4142 /
+web_unit 1316 / badge_total 5544).
+
+**The mid-wave interruption, recovered:** the sandbox shell channel
+died mid-wave (nine consecutive tool failures); the owner restarted
+the session — the workspace byte-identical (HEAD 8e406ca9, clean) and
+ALL FIVE services survived the recycle (PG 17 rootless on 5432
+accepting, Redis :6379, the :8000 backend /health/ 200, the :3000 web
+pair, the :8001 ledgersg_app RLS server /health/ 200 with its own
+log). No rebuild needed; the wave resumed exactly where it stopped.
+
+**The live-DB validation:** census HOLDS 42/141 on BOTH databases
+(the canonical p137 exclusion-armed live census); the three v1.2.77
+trigger-body probes GREEN on both (the base-vs-transaction arm, the
+period-window trigger, the txid force); the statutory REVOKEs hold on
+both — ALL GREEN, the session-481 probe script re-run verbatim.
+
+**The matrix (all re-run on the pulled tree):** pytest **4142/4142**
+(564s; zero fail/err/skip) · vitest **1316/1316** (161 files, run
+TWICE — the first run's single teardown-race error note did not
+reproduce, exit 0 both) · tsc 0 · eslint 0 · ruff ×3 0 (the canonical
+scoped gates) · mypy product 0/0 + the tests ratchet **3432/3432**
+(the venv-python invocation) · rls_smoke **17/17** as ledgersg_app on
+:8001 (the inherited server, its own log) · e2e:full **86/86** (6.4m,
+foreground) — the mobile-nav family's live proof rides inside
+(backend-gated; the standalone run without the runner's minted
+credentials fails at creds.ts:28 by design) — the **32nd consecutive
+live proof, NO TailwindCSS v4 bug** · the env sweep **SWEEP OK**
+(43/44/0 backend; 1/2/0 web) · the Docker health self-test **PASS**.
+This wave's one false alarm: a bare repo-root `ruff check .` (my own
+non-canonical probe) read 551 findings — all inside the excluded
+skills/ tree plus six docs-archive script rows; the canonical ×3 is
+clean (the same canonical-invocation lesson class as the session-481
+census port finding).
+
+**The deliverable surface (every chain item present and aligned):**
+the vitest + playwright configs; the Docker backend family (compose,
+initdb, the orchestrator at v2.16.0, check_docker_health.py); the
+docker/ z-sandbox family (complete); the screenshots (1,915 files,
+the P236 set 2824-2834); DEPLOYMENT.md (the fresh-host §1-§15 guide);
+API_CLI_Usage_Guide.md 3.99.41 with the P236 changes; the poster
+(5,544 ×4 + v1.2.77 ×3 aligned); the sandbox SKILL; the .env.example
+trio (zero-drift).
+
+**Zero drift — no code changes this wave:** the drift hunt (stale
+v1.2.76 / 2.15.0 / 4117 / 1314 pins outside era-stamped history)
+came back clean — every hit sits where the era-stamp convention puts
+it (the orchestrator's version-history ladder, the P235-era gate row
+at README:130, the audit reports' against-the-old-tree findings, the
+bump scripts' narratives, the P235/P236 in-step test comments). No
+stragglers, no CHANGELOG bump, the tree clean. The P236 source fixes
+re-confirmed at source (B1 reporting/views.py + coa/services.py on
+the base columns; B3 the statutory family on the serializers; B4
+login/page.tsx:147's cold-form mfa_locked branch; B8
+config/urls.py:80-83's conditional build_sha).
+
+**The standing register:** unchanged — M04-M07 + W11 remain
+REGISTERED for future waves; the dev/demo-posture family stays
+IGNORED per the owner's standing instruction.
+
+**The delivery:** worklog (this entry, Session 485 prepended) +
+session_485.md; the commit on **main**; the push via the SSH wrapper
+(docs/ssh_git_wrapper_v3.py — the paramiko shim on PATH, dry-run
+then push, remote verified, key shredded after use). No new branch,
+as instructed.
+
 ## Session 483 / P236-verified — the fourth status-confirmation wave, zero-drift (2026-12-17)
 
 **The task:** the owner's continuation chain re-issued against the
