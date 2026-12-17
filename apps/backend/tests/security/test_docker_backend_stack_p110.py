@@ -220,13 +220,15 @@ class TestSchemaFreshBootOrderingP110:
                 "SELECT count(*) FROM information_schema.tables WHERE "
                 "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
             )
-            assert objs.stdout.strip() == "43", (
-                "expected 43 domain objects (the P239 settlement-allocation "
-                f"ledger rung), got {objs.stdout.strip()!r}"
+            # P240 in-step: 43 -> 44 / 144 -> 147 (the claim-then-verify
+            # UEN lifecycle rung — core.uen_claim + its THREE policies)
+            assert objs.stdout.strip() == "44", (
+                "expected 44 domain objects (the P240 claim-then-verify "
+                f"UEN lifecycle rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "144", (
-                "expected 144 policies (the P239 settlement-ledger rung), "
+            assert pols.stdout.strip() == "147", (
+                "expected 147 policies (the P240 UEN-lifecycle rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:
@@ -274,7 +276,10 @@ class TestSchemaFreshBootOrderingP110:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert "Version:    1.2.78" in text, "the header must carry v1.2.75"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert "Version:    1.2.79" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

@@ -145,10 +145,12 @@ class TestDockerBackendStackP104:
         # rung v1.2.62 — FUNCTION ONLY, the P134 role-rung precedent)
         # P239 in-step: 42 -> 43 (the settlement-allocation ledger rung's
         # gst.settlement_allocation, v1.2.78 — the FIRST new table since P197)
-        assert m and m.group(1) == "43", (
-            "the settlement-ledger rung era (v1.2.78) holds the expected count at 43"
+        # P240 in-step: 43 -> 44 (the claim-then-verify UEN lifecycle
+        # rung's core.uen_claim, v1.2.79)
+        assert m and m.group(1) == "44", (
+            "the claim-then-verify rung era (v1.2.79) holds the expected count at 44"
         )
-        assert 'b"43\\n"' in text, "the self-test's fake db must answer 43 in step"
+        assert 'b"44\\n"' in text, "the self-test's fake db must answer 44 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"
 
     def test_the_initdb_chain_still_provisions_both_databases(self) -> None:

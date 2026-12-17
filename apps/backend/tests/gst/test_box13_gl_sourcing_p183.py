@@ -503,4 +503,6 @@ class TestTheTwinAndTheDdl:
 # P236 in-step: v1.2.76 -> v1.2.77 (the journal trio's DB backstops rung — TRIGGER-BODY-ONLY).
 # P239 in-step: v1.2.77 -> v1.2.78 (the settlement-allocation ledger
 # rung — NEW TABLE + trigger + 3 policies; census -> 43/144).
-        assert "1.2.78" in header
+# P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN lifecycle
+# rung — NEW TABLE core.uen_claim + trigger + 3 policies; census -> 44/147).
+        assert "1.2.79" in header

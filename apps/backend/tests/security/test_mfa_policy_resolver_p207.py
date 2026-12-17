@@ -462,7 +462,10 @@ class TestTheSourcePins:
         EXECUTE-hygiene rung; P239 in-step: v1.2.77 → v1.2.78 — the
         settlement-allocation ledger rung)."""
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.78" in sql, "the schema header rung"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert "Version:    1.2.79" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",
@@ -484,7 +487,9 @@ class TestTheSourcePins:
         functions live in pg_proc, not information_schema.tables;
         P239 in-step: the settlement-allocation ledger rung moves the
         census 42/141 → 43/144 — one table, three policies, the
-        first object move since P197)."""
+        first object move since P197;
+        P240 in-step: the claim-then-verify UEN lifecycle rung moves
+        the census 43/144 → 44/147 — one table, three policies)."""
         from django.db import connection
 
         with connection.cursor() as cursor:
@@ -503,8 +508,8 @@ class TestTheSourcePins:
                 "'audit')"
             )
             policies = int(cursor.fetchone()[0])
-        assert (objects, policies) == (43, 144), (
-            f"the P239 rung moves the census 42/141 → 43/144 — "
+        assert (objects, policies) == (44, 147), (
+            f"the P240 rung moves the census 43/144 → 44/147 — "
             f"got {objects}/{policies}"
         )
 

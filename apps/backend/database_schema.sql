@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.78                                                      ║
+-- ║   Version:    1.2.79                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1859,7 +1859,11 @@ CREATE TABLE audit.event_log (
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words (the single-
         -- source doctrine: every action-CHECK list identical).
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -6083,7 +6087,13 @@ BEGIN
             -- row (the claim/stamp lifecycle's own subject; the
             -- REMINDER_SENT emission's org source, the same
             -- live-row doctrine).
-            ('gst', 'reminder_delivery')
+            ('gst', 'reminder_delivery'),
+            -- P240/M06-deeper (v1.2.79): the claim-then-verify UEN
+            -- lifecycle row — the org-bearing subject of the
+            -- UEN_CLAIM_VERIFIED/TRANSFERRED/RELEASED emissions (the
+            -- claim carries org_id on its own row, the same live-row
+            -- doctrine; the reservation evidence's own subject).
+            ('core', 'uen_claim')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -6705,7 +6715,11 @@ ALTER TABLE audit.event_log
         'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
     ));
 
 -- ============================================================================
@@ -7303,7 +7317,11 @@ ALTER TABLE audit.event_log
         'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7583,7 +7601,11 @@ ALTER TABLE audit.event_log
         'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7838,7 +7860,11 @@ ALTER TABLE audit.event_log
         'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
     ));
 
 -- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
@@ -7870,7 +7896,11 @@ ALTER TABLE audit.event_log
         -- (the escalating ladder's every-lock emission)
         'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
-        'MFA_DEVICE_OPERATOR_UNLOCK'
+        'MFA_DEVICE_OPERATOR_UNLOCK',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -8981,6 +9011,254 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P240. The claim-then-verify UEN lifecycle rung (v1.2.79 — the
+-- register's next row, M06-deeper: LSG11-M04 / LSG13-M04 / LSG14-M04 /
+-- LSG15-M08 — the four reports' global-UEN-uniqueness finding: the UEN
+-- is globally unique before any entity-ownership verification — a first
+-- registrant can squat a legitimate entity's UEN forever, the
+-- deactivated probe org still holds its UEN, and "recovery requires
+-- operator intervention with no auditable product path". ADR-P240:
+-- docs/REMEDIATION_PLAN_2026-12-17_P240.md). ONE table + THREE
+-- policies — the census moves 43/144 → 44/147 (the register's second
+-- object move).
+-- (a) core.uen_claim — the reservation lifecycle's own evidence
+--     trail, SEPARATE from the org row's identity columns (the
+--     statutory identity never rewrites; the claim records WHO holds
+--     the reservation, WHEN it expires, and WHAT evidence verified
+--     it): status CHECK ∈ ('PENDING','VERIFIED','EXPIRED',
+--     'RELEASED','TRANSFERRED') — PENDING is the TIME-LIMITED
+--     reservation (expires_at NOT NULL, the service's window key),
+--     VERIFIED the standing one (evidence_reference + verified_by +
+--     verified_at), EXPIRED/RELEASED/TRANSFERRED the audited
+--     releases; supersedes_claim_id — the transfer chain (the
+--     successor claim names the claim it supersedes — the P239
+--     reverses_allocation_id convention; the superseded row's
+--     evidence is retained, its reservation drops).
+-- (b) core.release_expired_uen_claims() — the cross-boundary lazy
+--     sweeper (SECURITY DEFINER, the pinned search_path — the
+--     seed_default_chart_of_accounts / audit.append_event precedent:
+--     the lazy release must run under the app-role RLS server too,
+--     where an org-scoped UPDATE on ANOTHER org's claim row would
+--     refuse): every PENDING claim past expires_at flips to EXPIRED
+--     and its org's uen reservation releases (SET NULL — the
+--     reservation IS the org row's uen, so the UNIQUE constraint
+--     and the neutral duplicate gate keep protecting by
+--     construction). A LEGACY org (uen set, NO claim row) has
+--     nothing to sweep — the pre-rung holding stands (the P239
+--     legacy-stamp doctrine).
+-- (c) The one-time deactivated sweep: LSG11-M04's own live evidence
+--     (the deactivated ZZ-AUDIT-UEN-PROBE still holds 209999999Z) —
+--     a DEACTIVATED org's UEN reservation releases (idempotent by
+--     construction: is_active = false AND uen IS NOT NULL never
+--     re-matches). The deactivation VIEW releases live claims going
+--     forward (the release_on_deactivation seam).
+-- (d) The RLS posture: enabled + forced, THREE org-scoped policies
+--     (SELECT/INSERT/UPDATE) — NO DELETE policy, NO DELETE grant
+--     (the lifecycle rows are immutable evidence, the P239
+--     precedent; the master §15 GRANT carries DELETE, so the rung
+--     REVOKEs it — the p229 narrowing doctrine). The P133-class
+--     audit trigger rides beside core.set_updated_at; the explicit
+--     ledgersg_app grant follows the P138 self-contained-rung
+--     convention (SELECT/INSERT/UPDATE only).
+-- (e) The audit vocabulary: the THREE lifecycle words
+--     (UEN_CLAIM_VERIFIED / UEN_CLAIM_TRANSFERRED /
+--     UEN_CLAIM_RELEASED — the operator verify/transfer/release
+--     evidence actions) join EVERY action-CHECK site in-step (the
+--     p222 comma-clean doctrine; no new site — the [-1] parity
+--     anchor holds); the LIVE constraint re-derives below (the
+--     P209 drop+re-add form). The append_event entity whitelist
+--     gains ('core','uen_claim') at its §19 source (the claim row
+--     carries org_id on its own row — the live-row doctrine); the
+--     live application re-runs the whole §19 writer (the
+--     apply_p240 script extracts it from THIS file — the single
+--     source of truth).
+-- Idempotence: CREATE TABLE IF NOT EXISTS + CREATE OR REPLACE
+-- FUNCTION + DROP TRIGGER IF EXISTS — the rung re-applies to BOTH
+-- live databases via scripts/apply_p240_rung.py (the apply_p239
+-- precedent; the census probe expects 44/147).
+-- The gates: tests/core/test_uen_claim_lifecycle_p240.py
+-- (the plan's Leg A–D; the P237 floor rows stay green — the neutral
+-- duplicate copy and the UNIQUE protection are unchanged).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS core.uen_claim (
+    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id               UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    uen                  VARCHAR(20) NOT NULL,
+    entity_name          VARCHAR(255) NOT NULL,
+    status               VARCHAR(12) NOT NULL DEFAULT 'PENDING'
+                         CHECK (status IN ('PENDING', 'VERIFIED', 'EXPIRED',
+                                           'RELEASED', 'TRANSFERRED')),
+    evidence_reference   VARCHAR(200),
+    claimed_by           UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    verified_by          UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    claimed_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at           TIMESTAMPTZ NOT NULL,
+    verified_at          TIMESTAMPTZ,
+    released_at          TIMESTAMPTZ,
+    supersedes_claim_id  UUID REFERENCES core.uen_claim(id),
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_uen_claim_updated_at ON core.uen_claim;
+CREATE TRIGGER trg_uen_claim_updated_at
+    BEFORE UPDATE ON core.uen_claim
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE core.uen_claim
+    IS 'P240/M06-deeper (v1.2.79): the claim-then-verify UEN reservation lifecycle — one row per UEN claim against an organisation (claimed at create or re-claim, PENDING with the expires_at window; VERIFIED the operator-evidenced standing reservation; EXPIRED the lazy sweeper release; RELEASED the relinquish/deactivation release; TRANSFERRED the audited dispute/transfer). SEPARATE from the statutory identity: the reservation IS the org row''s uen (the UNIQUE keeps protecting by construction); the claim row carries the WHO/WHEN/WHAT-EVIDENCE trail. Lifecycle rows are immutable evidence — NO DELETE policy, NO DELETE grant, the P239 precedent.';
+COMMENT ON COLUMN core.uen_claim.status
+    IS 'P240: PENDING is the TIME-LIMITED reservation (the sweeper releases it past expires_at); VERIFIED the standing one (the operator''s evidence); EXPIRED/RELEASED/TRANSFERRED are terminal — a released row''s evidence is retained, never erased.';
+COMMENT ON COLUMN core.uen_claim.supersedes_claim_id
+    IS 'P240: the transfer chain — the successor claim names the claim it supersedes (which flips to TRANSFERRED in the same transaction, its org''s reservation releasing). The chain is forward-only: a claim never supersedes twice.';
+COMMENT ON COLUMN core.uen_claim.evidence_reference
+    IS 'P240: the ownership evidence the operator verified against (the ACRA BizFile extract reference etc.) — verified ownership transfers ONLY with evidence and audit (the reports'' acceptance line).';
+
+-- (b) the cross-boundary lazy sweeper — the SECURITY DEFINER release
+-- (the lazy expiry materialises at the duplicate gate and the
+-- position read; the definer bypasses the cross-org RLS boundary the
+-- app-role server would refuse; the pinned search_path is the M-6a
+-- discipline; the audit triggers on both tables fire inside the
+-- function''s writes — the generic UPDATE rows land through
+-- audit.log_change).
+CREATE OR REPLACE FUNCTION core.release_expired_uen_claims()
+RETURNS integer
+SECURITY DEFINER
+SET search_path = pg_catalog, core
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_row       RECORD;
+    v_released  integer := 0;
+BEGIN
+    FOR v_row IN
+        SELECT id, org_id, uen FROM core.uen_claim
+        WHERE status = 'PENDING' AND expires_at < NOW()
+    LOOP
+        UPDATE core.uen_claim
+           SET status = 'EXPIRED', released_at = NOW()
+         WHERE id = v_row.id;
+        UPDATE core.organisation
+           SET uen = NULL
+         WHERE id = v_row.org_id AND uen = v_row.uen;
+        v_released := v_released + 1;
+    END LOOP;
+    RETURN v_released;
+END;
+$$;
+
+COMMENT ON FUNCTION core.release_expired_uen_claims()
+    IS 'P240/M06-deeper (v1.2.79): the lazy expiry sweeper — every PENDING claim past its expires_at flips to EXPIRED and its org''s uen reservation releases (SET NULL). SECURITY DEFINER (the cross-boundary release must run under the app-role RLS server too), the pinned search_path (M-6a), EXECUTE granted to ledgersg_app. Idempotent: a released claim never re-matches. A LEGACY org (no claim row) is never touched — the pre-rung holding stands (the P239 legacy-stamp doctrine).';
+
+GRANT EXECUTE ON FUNCTION core.release_expired_uen_claims() TO ledgersg_app;
+-- The §19 append_event doctrine (the p226 gate): a SECURITY
+-- DEFINER function never carries PUBLIC EXECUTE — the app role
+-- alone may call the sweeper.
+REVOKE EXECUTE ON FUNCTION core.release_expired_uen_claims() FROM PUBLIC;
+
+-- (c) the one-time deactivated sweep — LSG11-M04''s own live evidence:
+-- the deactivated probe org still holds its UEN. A DEACTIVATED org
+-- is not operating; its reservation returns to the pool (idempotent
+-- by construction). The trg_audit_organisation trigger lands the
+-- generic UPDATE rows for every release.
+DO $$
+DECLARE
+    v_row  RECORD;
+BEGIN
+    FOR v_row IN
+        SELECT id, uen FROM core.organisation
+        WHERE is_active = false AND uen IS NOT NULL
+    LOOP
+        UPDATE core.organisation SET uen = NULL WHERE id = v_row.id;
+        RAISE NOTICE '§P240: deactivated org % released its UEN reservation', v_row.id;
+    END LOOP;
+END $$;
+
+-- (d) the RLS posture — enabled + forced, three org-scoped policies,
+-- NO DELETE (immutable evidence; absence is the backstop).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'uen_claim'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.uen_claim ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.uen_claim FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P240: RLS enabled on core.uen_claim';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_uen_claim ON core.uen_claim;
+DROP POLICY IF EXISTS rls_insert_uen_claim ON core.uen_claim;
+DROP POLICY IF EXISTS rls_update_uen_claim ON core.uen_claim;
+
+CREATE POLICY rls_select_uen_claim ON core.uen_claim
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_uen_claim ON core.uen_claim
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_uen_claim ON core.uen_claim
+    FOR UPDATE USING (org_id = core.current_org_id());
+
+-- The P133-class audit trigger: the shared writer lands the claim
+-- lifecycle on the immutable trail.
+DROP TRIGGER IF EXISTS trg_audit_uen_claim ON core.uen_claim;
+CREATE TRIGGER trg_audit_uen_claim
+    AFTER INSERT OR UPDATE OR DELETE ON core.uen_claim
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+CREATE INDEX IF NOT EXISTS idx_uen_claim_org
+    ON core.uen_claim (org_id, status);
+CREATE INDEX IF NOT EXISTS idx_uen_claim_uen
+    ON core.uen_claim (uen, status);
+
+-- The P138 self-contained-rung convention: the explicit app-role
+-- grant (the §15 master block covers fresh loads; this line covers
+-- the ladder re-run on an existing host). NO DELETE — immutable
+-- lifecycle evidence: the master §15 GRANT carries DELETE, so the
+-- rung REVOKEs it (the P229/P239 precedent).
+GRANT SELECT, INSERT, UPDATE ON core.uen_claim TO ledgersg_app;
+REVOKE DELETE ON core.uen_claim FROM ledgersg_app;
+
+-- (e) the LIVE vocabulary re-derive (the P209 drop+re-add form): the
+-- THREE lifecycle words join the complete list (every action-CHECK
+-- site in the file carries them in-step above — the p222 [-1]
+-- parity anchor holds).
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT',
+        'RECOVERY_CODE_USED',
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        'MFA_DEVICE_LOCKED',
+        'MFA_DEVICE_OPERATOR_UNLOCK',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle vocabulary —
+        -- the operator verify/transfer/release evidence words.
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+    ));
+
+-- (e cont.) the append_event whitelist: the §19 source above carries
+-- ('core','uen_claim') for fresh loads; the live application re-runs
+-- the whole §19 writer extracted from THIS file (the apply_p240
+-- script — the single source of truth, never a copied body).
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P239. The settlement-allocation ledger rung (v1.2.78 — the register's
 -- recommended next row, M05-deeper: LSG11-M08 / LSG13-M02 / LSG14-M05 /
 -- LSG15-M06, all "Verified live and at source" — the four reports'
@@ -9597,6 +9875,24 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.79 (2026-12-17) — the P240 claim-then-verify UEN lifecycle
+-- rung (M06-deeper — the register's next row: LSG11-M04 / LSG13-M04 /
+-- LSG14-M04 / LSG15-M08, the four reports' global-UEN-uniqueness
+-- finding): the NEW core.uen_claim (the reservation lifecycle's own
+-- evidence trail — status PENDING/VERIFIED/EXPIRED/RELEASED/
+-- TRANSFERRED, the expires_at time-limited window, the
+-- supersedes_claim_id transfer chain) + the NEW
+-- core.release_expired_uen_claims() SECURITY DEFINER sweeper (the
+-- lazy expiry release: the reservation IS the org row's uen, so the
+-- UNIQUE and the neutral duplicate gate keep protecting by
+-- construction) + the one-time deactivated-org sweep (LSG11-M04's
+-- own live evidence) + THREE org-scoped RLS policies (SELECT/INSERT/
+-- UPDATE — NO DELETE, immutable lifecycle evidence) + the audit
+-- vocabulary's THREE lifecycle words (UEN_CLAIM_VERIFIED /
+-- UEN_CLAIM_TRANSFERRED / UEN_CLAIM_RELEASED at every action-CHECK
+-- site) + the append_event whitelist's ('core','uen_claim') — ONE
+-- table + THREE policies, the census MOVES 43/144 → 44/147 (the
+-- register's second object move).
 -- v1.2.78 (2026-12-17) — the P239 settlement-allocation ledger rung
 -- (M05-deeper — the register's recommended next row: LSG11-M08 /
 -- LSG13-M02 / LSG14-M05 / LSG15-M06, the four reports' one-shot pay
@@ -10122,7 +10418,11 @@ ALTER TABLE audit.event_log
         'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
-        'MFA_DEVICE_OPERATOR_UNLOCK'
+        'MFA_DEVICE_OPERATOR_UNLOCK',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
     ));
 
 -- v1.2.62 (2026-12-14) — the P207 MFA-policy resolver rung (FUNCTION
@@ -11359,5 +11659,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.78 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.79 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

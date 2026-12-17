@@ -219,7 +219,10 @@ class TestSchemaRung:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert "Version:    1.2.78" in text, "the header version is stale"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert "Version:    1.2.79" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -269,7 +272,10 @@ class TestSchemaRung:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert tables + views == 43, f"the P197 email-outbox rung census — got {tables + views}"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert tables + views == 44, f"the P197 email-outbox rung census — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -279,7 +285,10 @@ class TestSchemaRung:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert policies == 144, f"the P197 email-outbox rung policies — got {policies}"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert policies == 147, f"the P197 email-outbox rung policies — got {policies}"
 
     def test_the_live_census_is_32_covered_tables(self) -> None:
         """The covered-table census 30 → 32 (both MFA tables carry
@@ -304,7 +313,10 @@ class TestSchemaRung:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert covered == 38, f"the MFA rung census — got {covered}"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert covered == 39, f"the MFA rung census — got {covered}"
 
     def test_the_live_db_carries_both_tables(self) -> None:
         with connection.cursor() as cursor:

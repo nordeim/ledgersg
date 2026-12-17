@@ -130,11 +130,13 @@ class TestTheAdjacentLiteralScannerP222:
                 f"across the newline): {defects}"
             )
 
-    def test_a2_the_site_count_is_seven(self) -> None:
+    def test_a2_the_site_count_is_eight(self) -> None:
         """The single-source family's own figure: exactly seven
         vocabulary blocks (the §9 source + six re-derives)."""
         sql = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert len(_vocab_blocks(sql)) == 7
+        # P240 in-step: the site count 7 -> 8 (the claim-then-verify
+        # lifecycle rung's own rider block — the newest site).
+        assert len(_vocab_blocks(sql)) == 8
 
     def test_a3_the_igds_pair_rides_at_every_site(self) -> None:
         """The P221 words are in every block (the single-source

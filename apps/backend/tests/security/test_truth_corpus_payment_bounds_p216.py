@@ -84,7 +84,9 @@ class TestTruthCorpusSurfaces(TestCase):
         self.assertIn(f"badge {m['badge_total']}", sentence, msg=sentence)
         # P226 in-step: the schema figure rides the header (v1.2.69)
         # P236 in-step: v1.2.76 -> v1.2.77 (the journal trio's DB backstops rung)
-        self.assertIn("v1.2.78", sentence, msg=sentence)
+        # P239 in-step: v1.2.77 -> v1.2.78 (the settlement-ledger rung)
+        # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN rung)
+        self.assertIn("v1.2.79", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -104,11 +106,15 @@ class TestTruthCorpusSurfaces(TestCase):
         text = _read("Project_Architecture_Document.md")
         self.assertIn("# Django 6.0.11 Project", text)
         self.assertIn("**Stack**: Django 6.0.11", text)
-        self.assertIn("**42 domain objects**", text)
+        # P240 in-step: 42 -> 44 domain objects (the census counts BOTH
+        #   the P239 settlement table and the P240 uen_claim table now)
+        self.assertIn("**44 domain objects**", text)
         # the header block of the PAD copy carries the same status sentence
         head = "\n".join(text.splitlines()[:20])
         # P236 in-step: v1.2.76 -> v1.2.77
-        self.assertIn("v1.2.78", head)
+        # P239 in-step: v1.2.77 -> v1.2.78
+        # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN rung)
+        self.assertIn("v1.2.79", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -128,8 +134,10 @@ class TestTruthCorpusSurfaces(TestCase):
         # P226 in-step: the CLAUDE Database row (v1.2.69)
         # P236 in-step: v1.2.76 -> v1.2.77
         # P239 in-step: v1.2.77 -> v1.2.78 (the settlement-ledger rung)
-        self.assertIn("v1.2.78", db_row, msg=db_row[:200])
-        self.assertIn("42 domain tables", db_row, msg=db_row[:200])
+        # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify rung;
+        #   42 -> 43 domain tables, 144 -> 147 policies)
+        self.assertIn("v1.2.79", db_row, msg=db_row[:200])
+        self.assertIn("43 domain tables", db_row, msg=db_row[:200])
 
     def test_readme_roadmap_mfa_row_is_checked_and_annotated(self) -> None:
         text = _read("README.md")

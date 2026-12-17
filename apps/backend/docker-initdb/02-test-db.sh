@@ -48,8 +48,11 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # P239 in-step: the settlement-allocation ledger rung (v1.2.78 —
 # gst.settlement_allocation + its THREE §17b policies, NO delete)
 # moves the pair 42/141 -> 43/144 (the first object move since P197)
-EXPECTED_DOMAIN_OBJECTS=43
-EXPECTED_POLICIES=144
+# P240 in-step: the claim-then-verify lifecycle rung (v1.2.79 —
+# core.uen_claim + its THREE §17b policies, NO delete) moves the
+# pair 43/144 -> 44/147 (the register's second object move)
+EXPECTED_DOMAIN_OBJECTS=44
+EXPECTED_POLICIES=147
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

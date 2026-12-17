@@ -42,9 +42,23 @@ def ensure_uen_available(uen: str | None, exclude_org: Organisation | None = Non
     required; it never confirms whether the UEN is taken. The
     duplicate PROTECTION (the check + the DB UNIQUE constraint) is
     unchanged; the claim-then-verify lifecycle stays REGISTERED.
+
+    P240/M06-deeper (ADR-P240): the lifecycle landed — the gate now
+    consults the lazy sweeper FIRST: a PENDING (unverified) claim
+    past its window has EXPIRED and its reservation RELEASED (the
+    org row's uen returned to the pool) — the freed UEN passes the
+    gate, the legitimate entity re-claiming WITHOUT database edits
+    (the audit's own acceptance line). A live PENDING/VERIFIED claim
+    and a LEGACY (pre-rung, no claim row) holding still refuse with
+    the SAME neutral copy — the oracle stays shut.
     """
     if not uen:
         return
+    # P240: the lazy expiry materialises BEFORE the availability read
+    # — an expired unverified reservation is no reservation at all.
+    from apps.core.services.uen_claim_service import release_expired_claims
+
+    release_expired_claims()
     qs = Organisation.objects.filter(uen=uen)
     if exclude_org is not None:
         qs = qs.exclude(pk=exclude_org.pk)

@@ -1,3 +1,115 @@
+## Session 494 / P240 — the M06-deeper claim-then-verify UEN lifecycle wave: the time-limited reservations, audited dispute/transfer and verified ownership (ADR-P240, THE SCHEMA RUNG v1.2.79), 4242/5644 (2026-12-17)
+
+**The task:** the owner's instruction to complete the earlier plan and
+ToDo list, then commit locally and push to main. This session is the
+COMPLETION of the P240 wave (the register's recommended next row —
+M06-deeper) after the previous leg's shell died MID-MATRIX with every
+file edit saved on disk: the rung applied to both live DBs, the 25/25
+TDD module, the corpus re-pin (68 pins) and the bump (backend 4242 /
+badge 5644) already landed; this session closed the residual 16
+doc-truth rows, re-ran the FULL readiness matrix, captured the
+session-494 screenshots and shipped the records.
+
+**The resume (nothing lost):** the workspace survived the recycle —
+the P240 tree intact (76 modified + 10 new files), the five services
+alive. THE STALE-DAEMON CATCH (the P239 lesson, re-caught live): both
+backend daemons predated the P240 code (the --noreload pair started
+10:22/11:53, the P240 model/service/urls written 12:07+) — both
+RESTARTED through `scripts/daemonize.py` (the `backend` +
+env-carrying `rls_backend` shapes), then PROVEN current: the census
+**44/147 on BOTH live DBs**, the new `GET /api/v1/{org_id}/uen-claim/`
+answering the typed not_authenticated 401. THE FRESH-BOOT PROOF before
+any re-pin: the ON_ERROR_STOP=1 load of database_schema.sql into a
+scratch DB ran CLEAN and counted 44/147 — the Docker initdb path
+survives a first boot (the p110 doctrine: re-pin only against a
+proven-good file).
+
+**The wave itself (TDD, RED-first; 25 rows in one module —
+`tests/core/test_uen_claim_lifecycle_p240.py`, all green inside the
+full run):** THE SCHEMA RUNG (v1.2.78 → v1.2.79, the register's second
+object move) — the NEW `core.uen_claim` (the claim-then-verify
+reservation: org-scoped, uen, entity_name evidence, the
+PENDING/VERIFIED/EXPIRED/RELEASED/TRANSFERRED statuses, the
+expires_at window, the supersedes chain, the release metadata; NO
+DELETE policy — the evidence is immutable) + THREE org-scoped §17b
+policies + the `core.release_expired_uen_claims()` SECURITY DEFINER
+sweeper (PUBLIC EXECUTE revoked — the §19 doctrine, the p226 gate
+caught the first draft) + the audit trigger + the deactivated-org
+sweep + the audit vocabulary's THREE lifecycle words at ALL SEVEN
+sites (the P222 [-1] parity holds — the rung's live re-derive is the
+eighth) + the append_event whitelist · the claim lifecycle: the
+CREATE seam lands a PENDING claim with the 14-day window
+(`UEN_CLAIM_WINDOW_DAYS`, the P150 grace convention) in the same
+transaction — the wire contract UNCHANGED, the same neutral duplicate
+refusal (the P237 floor: the oracle stays shut, the duplicate
+protection preserved) · the lazy expiry release (an unverified claim
+past its window EXPIRES — the org row's uen returns to the pool
+without database edits, the audit's own acceptance line; a VERIFIED
+claim never expires) · the PATCH sync (a uen change relinquishes the
+old claim — RELEASED — and lands a fresh PENDING claim) · the
+deactivation seam (DELETE releases the org's live claim —
+LSG11-M04's own line) · the member-open position read
+(`GET /api/v1/{org_id}/uen-claim/`, the P210 read doctrine) · the
+operator lifecycle shell (`manage.py uen_claim_admin --verify /
+--transfer / --release --as-user --commit` — the
+mfa_unlock_totp_device convention: the privileged actions ride NO
+HTTP surface; every committed action emits its critical
+UEN_CLAIM_VERIFIED / UEN_CLAIM_TRANSFERRED / UEN_CLAIM_RELEASED audit
+row).
+
+**The residual doc-truth rows (16, all closed — every one a stale
+pin, never a product defect):** the p160 bare gate caught the NEW
+code's own lint family first (2 TC003 — the command's argparse and
+the service's uuid moved under TYPE_CHECKING, the
+audit_read_service convention; 2 E501 — the wrapped help-text lines;
+the test module's 2 import blocks auto-fixed) · the p216 corpus era
+pins (AGENTS/PAD/CLAUDE → v1.2.79, the CLAUDE Database row 43 domain
+tables, the PAD stack row 44 domain objects) · the version-era pins
+(p107's changelog-newest row, p183's DDL-gate header) · the census
+pins (p111's file-derived count 43, p207's live pair 44/147) · the
+docker cluster (p98/p104/p106/p110/p141 — the health check's
+constants and self-test fakes were ALREADY re-aimed in-step by the
+corpus bump; the TEST-side era pins moved with them, p110's
+live-load count freshly re-proven). **205 rows green across the 21
+pin-family modules.**
+
+**The matrix on the remediated tree (both daemons restarted first):**
+pytest **4242/4242** (463.9s, the canonical bare invocation — the
+honest arithmetic 4217 + 25) · vitest 1316/1316 (161 files) · tsc 0 ·
+eslint 0 · ruff ×3 0 · mypy 0/0 (product, /tests/ excluded) + the
+tests ratchet 3432/3432 · rls_smoke 17/17 as ledgersg_app on the
+restarted :8001 · **e2e:full 86/86 (6.4m — the 38th consecutive
+mobile-nav live proof inside, NO TailwindCSS v4 bug; the first bare
+test:e2e attempt showed the designed fail-soft 71-skip shape — the
+canonical test:e2e:full runner with its per-run credentials is the
+matrix leg)** · the env sweep SWEEP OK (45/46/0 + 1/2/0 — zero drift,
+the new window key rides both templates) · the Docker health
+self-test PASS (the constants 44/147 + the merged audit vocabulary's
+3 new lifecycle words) · the live census probe 44/147 on BOTH live
+DBs · the fresh-boot scratch load clean.
+
+**The corpus surfaces re-aimed (the bump script's family):** the
+manifest backend 4217 → 4242, the badge 5619 → 5644; the AGENTS /
+CLAUDE / PAD / README / poster / TESTING.md / Hostinger / docker
+family headers, Test-Coverage rows and breakdown tables; the API
+guide **3.99.45** (the P240 statement prepended, the version ladder
+preserved — the p207 window widened with the newest-head assertions
+extended); DEPLOYMENT §4/§7/§13 (the v1.2.79 ladder row); CHANGELOG
+3.99.73; the dev-sandbox SKILL runbook census rows 44/147 (the p91
+convention6 gate). The screenshots `docs/screenshots/2853-2858`
+(session 494) — the login, the dashboard Command Center, the reports
+GST-F5 tab, the banking accounts, the settings organisation card,
+the mobile nav — captured on the remediated :3000/:8000 pair
+(`scripts/p240_screenshots.cjs`, the session-492 convention; all
+six non-blank with distinct hashes, every surface content-probed).
+
+**The register after this wave:** M07-deeper (the sole-filer
+break-glass record — explicit, time-limited, expiring, audited,
+independently reviewed; a schema-rung wave, the payment-seam MFA
+question rides the same ADR) remains REGISTERED — the register's own
+doctrine: one wave lands ONE rung. The dev/demo-posture family stays
+IGNORED per the owner's standing instruction.
+
 ## Session 492 / P239 — the M05-deeper settlement-allocation ledger wave: the append-only allocations with idempotency keys, liability/cash reconciliation and controlled corrections (ADR-P239, THE SCHEMA RUNG v1.2.78), 4217/5619 (2026-12-17)
 
 **The task:** the owner's instruction to proceed with the register's

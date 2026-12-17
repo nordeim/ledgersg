@@ -57,11 +57,17 @@ class TestTheSchemaRung:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert objects == 43, f"42 domain objects — got {objects}"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert objects == 44, f"42 domain objects — got {objects}"
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert policies == 144, f"141 policies — got {policies}"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert policies == 147, f"141 policies — got {policies}"
 
     def test_the_three_ladder_columns_exist(self) -> None:
         """failed_attempts / locked_until / lock_count on
@@ -107,7 +113,10 @@ class TestTheSchemaRung:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert "Version:    1.2.78" in text, (
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert "Version:    1.2.79" in text, (
             "the schema header carries the new rung pin"
         )
         assert "v1.2.67 (2026-12-15)" in text, (

@@ -365,8 +365,10 @@ class TestTheRungP239:
                 "('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = int(cur.fetchone()[0])
-        assert (objects, policies) == (43, 144), (
-            f"the v1.2.78 rung moves the census 42/141 → 43/144 — "
+        # P240 in-step: 43/144 -> 44/147 (the claim-then-verify
+        # lifecycle rung — core.uen_claim + its THREE §17b policies).
+        assert (objects, policies) == (44, 147), (
+            f"the census at the v1.2.79 rung reads 44/147 — "
             f"got {objects}/{policies}"
         )
 

@@ -71,7 +71,9 @@ DOMAIN_OBJECTS_SQL = (
 # P197 in-step: 41 -> 42 (the generic email-outbox rung's core.email_outbox)
 # P239 in-step: 42 -> 43 (the settlement-allocation ledger rung's
 # gst.settlement_allocation — the FIRST new table since P197)
-EXPECTED_DOMAIN_OBJECTS = 43
+# P240 in-step: 43 -> 44 (the claim-then-verify lifecycle rung's
+# core.uen_claim — the register's second census move)
+EXPECTED_DOMAIN_OBJECTS = 44
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
@@ -86,12 +88,14 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # P197 in-step: 137 -> 141 (the email-outbox rung's four §17b policies)
 # P239 in-step: 141 -> 144 (the settlement-allocation ledger rung's
 # THREE §17b policies — NO delete: append-only)
-EXPECTED_POLICIES = 144
+# P240 in-step: 144 -> 147 (the claim-then-verify lifecycle rung's
+# THREE §17b policies — NO delete: immutable lifecycle evidence)
+EXPECTED_POLICIES = 147
 # P223 (report 6's LSG8-M09 class): the audit-vocabulary word census
 # probe — the count pair above cannot see a merged-word defect (the
 # P221 missing-comma class concatenated two literals into one bogus
 # CHECK word while every count stayed green). The live
-# pg_get_constraintdef word list on BOTH databases must carry the 39
+# pg_get_constraintdef word list on BOTH databases must carry the 42
 # separate words with ZERO merged literals (the adjacent-string
 # concatenation class: 'WITHDRAWNMFA' — the exact bogus word the
 # external mirror-refresh found).
@@ -433,7 +437,7 @@ def _both_databases(client: Any) -> CheckResult:
         # P223: the audit-vocabulary merged-word census arm — the count
         # pair above is blind to the missing-comma class (a merged
         # literal keeps every count green); the word-list probe pins
-        # the P221/P222 truth (39 separate words, zero merged ones) on
+        # the P221/P222 truth (42 separate words, zero merged ones) on
         # BOTH databases.
         try:
             code, out = container.exec_run(
@@ -1031,7 +1035,7 @@ class FakeContainer:
         # answer for the pre-P106 fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
-            return 0, ((self._policies if self._policies is not None else "144") + "\n").encode()
+            return 0, ((self._policies if self._policies is not None else "147") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
@@ -1106,7 +1110,8 @@ class FakeContainer:
         if self._domain_objects is None:
             # P239 in-step: the fake healthy default answers the live
             # census (43 objects — the settlement-allocation rung)
-            return 0, b"43\n"
+            # P240 in-step: 43 -> 44 (the claim-then-verify rung)
+            return 0, b"44\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

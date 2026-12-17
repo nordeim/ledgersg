@@ -36,6 +36,7 @@ from .settlement_allocation import GSTSettlementAllocation
 from .tax_code import TaxCode
 from .threshold_snapshot import ThresholdSnapshot
 from .totp_device import TotpDevice, TotpRecoveryCode
+from .uen_claim import UENClaim
 from .user_organisation import UserOrganisation
 from .webauthn import WebauthnChallenge, WebauthnCredential
 
@@ -59,6 +60,7 @@ __all__ = [
     "TaxCode",
     "GSTReturn",
     "GSTSettlementAllocation",
+    "UENClaim",
     "ReminderDelivery",
     "RetainedAsset",
     "ThresholdSnapshot",

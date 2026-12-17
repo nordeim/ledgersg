@@ -134,7 +134,10 @@ class TestTheSelectPolicySourceP160(TestCase):
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        self.assertIn("Version:    1.2.78", s, "the header rung")
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        self.assertIn("Version:    1.2.79", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

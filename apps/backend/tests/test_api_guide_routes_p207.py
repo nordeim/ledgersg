@@ -246,9 +246,13 @@ class TestTheGuideRoutesResolve:
         moved to 3.99.44 and the P215 note measured at byte
         38079 with the P214 note at 38922 — past the 36000 window
         again; the window widens to 40000, the same in-step
+        convention; P240 in-step (2026-12-17, session 494): the
+        guide header moved to 3.99.45 and the P215 note measured at
+        byte 41784 with the P214 note at 42627 — past the 40000
+        window again; the window widens to 44000, the same in-step
         convention."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:40000]
+        head = text[:44000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
@@ -321,4 +325,22 @@ class TestTheGuideRoutesResolve:
         )
         assert "refund_exceeds_credit" in head, (
             "the P239 allocation-seam typed code documented in the head"
+        )
+        # P240 in-step (2026-12-17, session 494): the newest head —
+        # the claim-then-verify UEN lifecycle statement PREPENDED to
+        # the preserved ladder (the 3.99.44 statement rides the
+        # ladder verbatim)
+        assert "3.99.45" in head, "the guide's version header (P240 in-step)"
+        assert "P240" in head, "the guide's P240 sprint note"
+        assert "ADR-P240" in head, (
+            "the P240 claim-lifecycle ADR documented in the head"
+        )
+        assert "v1.2.79" in head, (
+            "the P240 schema rung documented in the head"
+        )
+        assert "uen-claim" in head, (
+            "the P240 position-read route documented in the head"
+        )
+        assert "UEN_CLAIM_VERIFIED" in head, (
+            "the P240 operator-shell audit word documented in the head"
         )

@@ -287,7 +287,10 @@ class TestTheSchemaV1216:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert header and header.group(1) == "1.2.78", (
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert header and header.group(1) == "1.2.79", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
@@ -308,7 +311,10 @@ class TestTheSchemaV1216:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert tables + views == 43, "the P186 outbox rung's census (40 objects)"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert tables + views == 44, "the P186 outbox rung's census (40 objects)"
         # the live policy pin (stable across DBs — no legacy drift class)
         with connection.cursor() as cursor:
             cursor.execute(
@@ -319,7 +325,10 @@ class TestTheSchemaV1216:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-            assert cursor.fetchone()[0] == 144, "the P186 outbox rung's census (133 policies)"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+            assert cursor.fetchone()[0] == 147, "the P186 outbox rung's census (133 policies)"
 
     def test_the_seed_txe_carries_no_purchase_box(self) -> None:
         """C1: the seed's TX-E row must drop f5_purchase_box (the label's

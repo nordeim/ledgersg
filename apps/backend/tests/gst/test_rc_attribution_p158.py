@@ -394,7 +394,10 @@ class TestTheSchemaRungP158:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert header and header.group(1) == "1.2.78", (
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert header and header.group(1) == "1.2.79", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 

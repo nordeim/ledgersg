@@ -109,6 +109,16 @@ def create_organisation(
         uen.strip() if isinstance(uen, str) else uen
     ) or None
 
+    # P240/M06-deeper (ADR-P240): the lazy expiry materialises BEFORE
+    # the create — the serializer gate runs it for the API path, but
+    # the service is its own seam (direct callers, the command
+    # channels): an expired unverified reservation is no reservation
+    # at all, so the freed UEN must not collide on the UNIQUE.
+    if normalised_uen:
+        from apps.core.services.uen_claim_service import release_expired_claims
+
+        release_expired_claims()
+
     with transaction.atomic():
         # Create organisation
         try:
@@ -155,6 +165,21 @@ def create_organisation(
             cursor.execute(
                 "SELECT set_config('app.current_org_id', %s, true)",
                 [str(org.id)],
+            )
+
+        # P240/M06-deeper (ADR-P240): the claim-then-verify seam —
+        # creating an org WITH a UEN CLAIMS the reservation: a PENDING
+        # core.uen_claim row, time-limited (the UEN_CLAIM_WINDOW_DAYS
+        # window), lands in the SAME transaction (the seed placement
+        # doctrine — the RLS WITH CHECK needs the tenant context set
+        # above). The reservation itself is the org row's uen (the
+        # UNIQUE keeps protecting); the claim row carries the
+        # WHO/WHEN/WHAT-EVIDENCE trail. A UEN-less org claims nothing.
+        if normalised_uen:
+            from apps.core.services import uen_claim_service
+
+            uen_claim_service.claim_uen_for_new_org(
+                org, user, legal_name or name
             )
 
         # Seed Chart of Accounts via PostgreSQL function

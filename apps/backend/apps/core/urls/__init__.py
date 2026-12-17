@@ -28,6 +28,7 @@ from apps.core.views.organisations import (
     OrganisationPolicyPutView,
     OrganisationSettingsView,
     OrganisationSummaryView,
+    UENClaimPositionView,
 )
 from apps.core.views.pdpa import (  # P102/M-03 + P104/B
     BreachLogDetailView,
@@ -78,6 +79,10 @@ org_scoped_urlpatterns = [
     ),
     # Organisation summary - mounted at api/v1/{org_id}/summary/
     path("summary/", OrganisationSummaryView.as_view(), name="org-summary"),
+    # P240/M06-deeper — the claim-then-verify UEN lifecycle's member-open
+    # position read (the P210 read doctrine; the privileged lifecycle
+    # actions ride the operator shell, never an HTTP surface).
+    path("uen-claim/", UENClaimPositionView.as_view(), name="org-uen-claim"),
     # P102/M-03 — the subject-access export (POST never GET: the
     # individual's identifier never lands in a URL or the audit
     # request_path; can_export_data-gated).

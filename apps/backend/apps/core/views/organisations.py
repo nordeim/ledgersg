@@ -162,12 +162,33 @@ class OrganisationDetailView(APIView):
 
         # P10: DB-level uen UNIQUE must surface as a 400 field error here
         # too.
-        if "uen" in updates:
+        _uen_in_updates = "uen" in updates
+        _uen_before = org.uen
+        if _uen_in_updates:
             from apps.core.serializers.organisation import ensure_uen_available
 
             ensure_uen_available(updates["uen"], exclude_org=org)
 
         org = organisation_service.update_organisation(org, **updates)
+
+        # P240/M06-deeper (ADR-P240): the PATCH re-claim seam — a uen
+        # change relinquishes the old claim (RELEASES, its evidence
+        # retained) and claims the new UEN (a fresh PENDING claim
+        # riding the same window); a uen clear is the same relinquish
+        # with no successor. The lifecycle stays in step with the org
+        # row's uen on every write path.
+        if _uen_in_updates:
+            from apps.core.services import uen_claim_service
+
+            caller_for_claim = request.user
+            _actor_id = (
+                caller_for_claim.id
+                if isinstance(caller_for_claim, AppUser)
+                else None
+            )
+            uen_claim_service.sync_claim_on_uen_change(
+                org, _uen_before, updates["uen"], actor_id=_actor_id
+            )
         return Response(OrganisationSerializer(org).data)
 
     @wrap_response
@@ -201,6 +222,18 @@ class OrganisationDetailView(APIView):
         # Deactivate
         org.is_active = False
         org.save()
+
+        # P240/M06-deeper (LSG11-M04's own line: "Release the UEN on
+        # org deactivation"): a deactivated org is not operating — its
+        # live UEN claim RELEASES and the reservation returns to the
+        # pool (the claim row's evidence retained; a LEGACY org's uen
+        # clears with the same audited org-row UPDATE). The audit's
+        # live evidence for the finding was exactly this shape: the
+        # deactivated probe org still held its UEN.
+        from apps.core.services import uen_claim_service
+
+        caller_for_release = caller.id if isinstance(caller, AppUser) else None
+        uen_claim_service.release_on_deactivation(org, actor_id=caller_for_release)
 
         # P106 (audit 1's L-02): a 204 response carries NO body —
         # RFC 9110 §9.3.5; clients and proxies may drop or choke on a
@@ -319,6 +352,73 @@ class FiscalYearListView(APIView):
         serializer = FiscalYearSerializer(fiscal_years, many=True)
         # P21/BE-M6: the list-envelope unification ({results, count}).
         return Response({"results": serializer.data, "count": len(serializer.data)})
+
+
+class UENClaimPositionView(APIView):
+    """
+    P240/M06-deeper (ADR-P240): the claim-then-verify lifecycle's
+    member-visible read — the org's own claim position (the state,
+    the window's days remaining, the evidence, the releases, the
+    LEGACY/NONE shapes). The P210 read doctrine: member-open reads
+    (IsOrgMember), the typed 403s stay on the write family; the
+    privileged lifecycle actions (verify/transfer/release) ride the
+    operator shell, never an HTTP surface.
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request: Request, org_id: UUID) -> Response:
+        """Read the org's UEN claim position (the lazy expiry
+        materialises first — the read is the state machine's own
+        truth)."""
+        org = self._get_org(org_id)
+
+        from apps.core.services.uen_claim_service import (
+            get_uen_claim_position,
+        )
+
+        position = get_uen_claim_position(org)
+
+        def _iso(value: object) -> str | None:
+            from datetime import datetime as _dt
+
+            from django.utils import timezone as _tz
+
+            if value is None:
+                return None
+            if isinstance(value, _dt):
+                if value.tzinfo is not None:
+                    return _tz.localtime(value).isoformat()
+                return value.isoformat()
+            return str(value)
+
+        claim_id = position["claim_id"]
+        envelope = {
+            "claim_id": str(claim_id) if claim_id is not None else None,
+            "claim_status": position["claim_status"],
+            "uen": position["uen"],
+            "claim_uen": position.get("claim_uen"),
+            "entity_name": position["entity_name"],
+            "claimed_at": _iso(position["claimed_at"]),
+            "expires_at": _iso(position["expires_at"]),
+            "days_remaining": position["days_remaining"],
+            "evidence_reference": position["evidence_reference"],
+            "verified_at": _iso(position["verified_at"]),
+            "released_at": _iso(position["released_at"]),
+            "window_days": position["window_days"],
+            "legacy_reservation": position["legacy_reservation"],
+        }
+        return Response({"uen_claim": envelope})
+
+    def _get_org(self, org_id: UUID) -> Organisation:
+        """Get organisation by ID or raise 404 (the family's own
+        honest-miss shape)."""
+        try:
+            return Organisation.objects.get(id=org_id)
+        except Organisation.DoesNotExist as exc:
+            raise UnauthorizedOrgAccess("Organisation not found") from exc
 
 
 class OrganisationSummaryView(APIView):

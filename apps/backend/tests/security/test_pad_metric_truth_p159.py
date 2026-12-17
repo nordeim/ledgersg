@@ -125,14 +125,16 @@ class TestTheEngineAndRelationsRows:
             )
 
     def test_the_relations_row_says_42(self) -> None:
-        """The live census: 42 domain objects (41 tables + 1 view) — the
+        """The live census: 44 domain objects (43 tables + 1 view) — the
         §4 verification query's own number. The PAD's '30 relations (29
-        tables + 1 view)' row is three schema rungs stale."""
+        tables + 1 view)' row is three schema rungs stale.
+        P240 in-step: the row moved 42 → 44 (the claim-then-verify
+        lifecycle rung's core.uen_claim); the pin re-aims in-step."""
         for doc in (AGENTS, PAD):
             text = doc.read_text()
-            assert "**42 domain objects** (41 tables + 1 view" in text, (
-                f"{doc.name}'s relations row must say 39 domain objects "
-                "(38 tables + 1 view) — the §4-verified census"
+            assert "**44 domain objects** (43 tables + 1 view" in text, (
+                f"{doc.name}'s relations row must say 44 domain objects "
+                "(43 tables + 1 view) — the §4-verified census"
             )
             assert "**30 relations**" not in text, (
                 f"{doc.name}: the stale '30 relations' row must go"

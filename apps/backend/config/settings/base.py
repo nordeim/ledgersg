@@ -56,6 +56,15 @@ MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 # default to True (the secure public-filing posture the reports
 # demanded). The sole-filer break-glass record stays REGISTERED.
 REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=False, cast=bool)
+# P240/M06-deeper (LSG11-M04 / LSG13-M04 / LSG14-M04 / LSG15-M08 — the
+# claim-then-verify UEN lifecycle): the PENDING (unverified) UEN
+# reservation's window, in days. A claim that is not verified inside
+# the window EXPIRES — the lazy sweeper releases the org row's uen
+# back to the pool so the legitimate entity can claim it WITHOUT
+# database edits (the audit's own acceptance line). The default is 14
+# — the P150 enrolment-grace convention, the repo's own grace
+# vocabulary. A VERIFIED claim never expires (the standing reservation).
+UEN_CLAIM_WINDOW_DAYS = config("UEN_CLAIM_WINDOW_DAYS", default=14, cast=int)
 # P137/H-02 (the second leg): the breach-corpus screening knobs — the
 # HIBP-style corpus files (sha1-hex per line for passwords,
 # sha256-hex for emails). UNSET (the default "") or a missing file

@@ -93,7 +93,10 @@ class TestTheSchemaRungP178:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert "Version:    1.2.78" in src, "the header bumps (P182: the newest rung)"
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert "Version:    1.2.79" in src, "the header bumps (P182: the newest rung)"
         assert (
             "v1.2.47 (2026-12-11) — the P178 Box 13 statutory CHECK rung"
             in src

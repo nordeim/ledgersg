@@ -44,10 +44,13 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # P186 in-step: 39/129 -> 40/133 (the outbox rung's one table + its
 # four policies, v1.2.52 — the FIRST new table since P139)
 # P197 in-step: the census pins ride the email-outbox rung
-P110_OBJECTS_PIN = "43"
-P110_POLICIES_PIN = "144"
-P110_OBJECTS_MESSAGE = "expected 43 domain objects (the P239 settlement-allocation "
-P110_POLICIES_MESSAGE = "expected 144 policies (the P239 settlement-ledger rung), "
+# P239 in-step: 42/141 -> 43/144 (the settlement-allocation ledger rung)
+# P240 in-step: 43/144 -> 44/147 (the claim-then-verify UEN lifecycle
+# rung — core.uen_claim + its THREE policies, v1.2.79)
+P110_OBJECTS_PIN = "44"
+P110_POLICIES_PIN = "147"
+P110_OBJECTS_MESSAGE = "expected 44 domain objects (the P240 claim-then-verify "
+P110_POLICIES_MESSAGE = "expected 147 policies (the P240 UEN-lifecycle rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -130,7 +133,10 @@ class TestTheContainerCensusCoherence:
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
-        assert "Version:    1.2.78" in schema_text, (
+# P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
+# lifecycle rung — core.uen_claim + its THREE §17b policies +
+# its trg_audit trigger; header v1.2.78 -> v1.2.79).
+        assert "Version:    1.2.79" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -141,7 +147,8 @@ class TestTheContainerCensusCoherence:
         text = HEALTH_CHECK.read_text(encoding="utf-8")
         # P197 in-step: the fakes answer the CURRENT census (42/141 —
         # the email-outbox rung)
-        assert 'b"43\\n"' in text, (
-            "the self-test's fake db default must answer 43 domain objects"
+        # P240 in-step: 43/144 -> 44/147 (the claim-then-verify rung)
+        assert 'b"44\\n"' in text, (
+            "the self-test's fake db default must answer 44 domain objects"
         )
-        assert '"144"' in text, "the fake policies default must answer 144"
+        assert '"147"' in text, "the fake policies default must answer 147"

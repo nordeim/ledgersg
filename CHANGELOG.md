@@ -6,6 +6,91 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.73] — 2026-12-17 — P240: the M06-deeper claim-then-verify UEN lifecycle wave (the register's next row — the time-limited reservations, audited dispute/transfer and verified ownership, ADR-P240), closed by the P240 lifecycle family (25 rows across 1 new module — THE SCHEMA RUNG: v1.2.78 → v1.2.79, the census MOVES 43/144 → 44/147, the register's second object move)
+
+The P239 register's remainder named two schema-rung rows; this
+wave executes the next one COMPLETELY (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P240.md`; the session log:
+`docs/session_494.md`; the corpus bump:
+`scripts/bump_status_corpus_p240.py` + the census re-pin
+`scripts/p240_repin_corpus.py` + the vocabulary rider
+`scripts/p240_audit_vocab.py` + the rung
+`scripts/apply_p240_rung.py`). The last one (M07-deeper the
+sole-filer break-glass record) stays REGISTERED — its own
+rung+ADR wave:
+
+- **The rung (v1.2.79)**: the NEW `core.uen_claim` — the
+  reservation lifecycle's own evidence trail, SEPARATE from the
+  org row's identity columns (the statutory identity never
+  rewrites; the claim records WHO holds the reservation, WHEN it
+  expires, and WHAT evidence verified it): the status vocabulary
+  PENDING (the time-limited reservation) / VERIFIED (the standing
+  one) / EXPIRED / RELEASED / TRANSFERRED (the audited terminal
+  releases), the `expires_at` window, the `supersedes_claim_id`
+  transfer chain (the P239 reverses convention — the mistaken
+  row's evidence retained, its reservation dropped). The NEW
+  `core.release_expired_uen_claims()` SECURITY DEFINER sweeper
+  (the pinned search_path — the lazy release must run under the
+  app-role RLS server too): every PENDING claim past its window
+  flips to EXPIRED and its org's `uen` reservation releases (SET
+  NULL — the reservation IS the org row's uen, so the UNIQUE and
+  the neutral duplicate gate keep protecting by construction).
+  The one-time deactivated-org sweep (LSG11-M04's own live
+  evidence — the deactivated probe org still held its UEN). THREE
+  org-scoped §17b policies (SELECT/INSERT/UPDATE — NO DELETE, NO
+  delete grant: immutable lifecycle evidence, the P239 precedent)
+  + the audit trigger + the app-role grant + EXECUTE on the
+  sweeper. The census MOVES 43/144 → 44/147 (one table, three
+  policies — the register's second object move); the covered
+  tables 38 → 39. The audit vocabulary gains the THREE lifecycle
+  words (UEN_CLAIM_VERIFIED / UEN_CLAIM_TRANSFERRED /
+  UEN_CLAIM_RELEASED) at every action-CHECK site (the p222
+  comma-clean doctrine; no new site) + the append_event whitelist
+  gains ('core','uen_claim').
+- **The claim-then-verify state machine**: creating an org WITH a
+  UEN lands a PENDING claim in the same transaction (the
+  `UEN_CLAIM_WINDOW_DAYS` setting, default 14 — the P150
+  enrolment-grace convention); unverified claims EXPIRE (the
+  lazy sweeper materialises the release at the duplicate gate and
+  the position read — the freed UEN re-claims WITHOUT database
+  edits, the audit's own acceptance line); a VERIFIED claim never
+  expires; a LEGACY org (uen set, no claim row) reads LEGACY and
+  is never re-released (the P239 legacy-stamp doctrine — every
+  existing demo substrate org and e2e journey rides untouched).
+- **The seams**: the duplicate gate consults the sweeper FIRST
+  (a live PENDING/VERIFIED claim and a LEGACY holding still
+  refuse with the SAME P237 neutral copy — the oracle stays
+  shut); the deactivation view RELEASES the org's live claim
+  (LSG11-M04's "Release the UEN on org deactivation"); the PATCH
+  uen change relinquishes the old claim and lands a fresh
+  PENDING one (the re-claim rides the same window).
+- **The operator path** (the mfa_unlock_totp_device convention:
+  the operator shell IS the recovery channel — NO HTTP surface
+  for the privileged actions): `manage.py uen_claim_admin` with
+  `--verify` (PENDING → VERIFIED with the evidence), `--transfer`
+  (the audited dispute/transfer: the holding claim → TRANSFERRED
+  with its org's reservation released, the target org's successor
+  claim → VERIFIED with the evidence and the supersedes chain),
+  `--release` (the explicit release) — all dry-run by default
+  with `--commit`, all emitting the CRITICAL
+  UEN_CLAIM_VERIFIED/TRANSFERRED/RELEASED audit rows (the P126
+  doctrine: an unauditable privileged mutation does not happen).
+- **The API**: `GET /api/v1/{org_id}/uen-claim/` — the
+  member-open position read (the P210 read doctrine): the honest
+  state machine (NONE/LEGACY/PENDING/VERIFIED/EXPIRED/RELEASED/
+  TRANSFERRED), the window's days remaining, the evidence, the
+  releases. The P237 floor stays green (the neutral duplicate
+  copy + the UNIQUE protection unchanged); the API guide carries
+  the 3.99.45 statement.
+- **The gates**: tests/core/test_uen_claim_lifecycle_p240.py (25
+  rows — Leg A the rung, Leg B the lifecycle, Leg C the API +
+  command, the P237 floor controls); the full matrix green
+  (pytest 4242/4242 · vitest 1316 · tsc 0 · eslint 0 · ruff ×3 0
+  · mypy 0/0 + 3432/3432 · rls_smoke 17/17 · e2e 86/86 · the env
+  sweep 45/46/0 · the Docker health self-test PASS); the corpus
+  re-aimed end-to-end (the manifest + every corpus-truth
+  surface).
+
 ## [3.99.72] — 2026-12-17 — P239: the M05-deeper settlement-allocation ledger wave (the register's recommended next row — the append-only allocations with idempotency keys, liability/cash reconciliation and controlled corrections, ADR-P239), closed by the P239 ledger family (35 rows across 1 new module — THE SCHEMA RUNG: v1.2.77 → v1.2.78, the census MOVES 42/141 → 43/144, the first object move since P197)
 
 The P238 register's remainder named three schema-rung rows; this
