@@ -145,6 +145,18 @@ CELERY_TASK_ALWAYS_EAGER = False
 # the directory does not exist on a fresh host.
 LOG_DIR = config("LOG_DIR", default="/var/log/ledgersg")
 
+# P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09 — the
+# filing-governance secure default): the production profile OVERRIDES
+# the base default to True — privileged MFA is mandatory before
+# public statutory filing: a factor-less privileged filer is refused
+# with the typed ``filing_mfa_required`` (the enrolment remedy in the
+# details) even inside the 14-day enrolment grace. The dev/testing
+# profiles keep the base default False (the P150 grandfather doctrine
+# the e2e bootstrap journey rides). Set REQUIRE_FILING_MFA=false to
+# restore the grace-window posture on a deployment that accepts the
+# documented risk (the sole-filer break-glass record stays REGISTERED).
+REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=True, cast=bool)
+
 # P11/C-2: copy-on-write — the dict is SHARED with base via
 # `from .base import *`; assigning into LOGGING["handlers"] mutated
 # base's (and every other settings module's) LOGGING in place.

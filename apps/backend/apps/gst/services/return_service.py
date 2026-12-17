@@ -1671,6 +1671,88 @@ class GSTReturnService:
                         "declaration is the completeness evidence.",
                         code="retained_assets_undeclared",
                     )
+                # P237/M04 (LSG13-M01 / LSG15-M05 — the
+                # audit-recommended minimum): the exact-box gate. The
+                # declaration's presence was the only retained-asset
+                # blocker; a qualifying claimed-or-acquired OMV
+                # exceeding S$10,000 (IRAS: output tax is due on the
+                # WHOLE value) could file with Boxes 1/6 both zero.
+                # The gate derives the qualifying conjunct sum from
+                # the SCHEDULE (the declaration's own cross-check
+                # already pins it equal — P195/H-06), and when the
+                # sum EXCEEDS the threshold and neither the
+                # explicit-none nor the going-concern exception
+                # declaration stands, Box 1 must carry at least the
+                # qualifying OMV and Box 6 at least the 9% output
+                # tax quantized to CENTS (the filing-presentation
+                # precision — the reports' own S$900.00 on the
+                # S$10,000.01 case). Over-statement stays fileable
+                # (the period's own supplies ride the same boxes);
+                # the gate rejects MISSING/UNDERSTATED only. The
+                # auto-include compute + the cross-cancellation
+                # straddle family stay REGISTERED (their own wave).
+                _decl = gst_return.retained_asset_declaration or {}
+                if not _decl.get("retained_assets_none") and not _decl.get(
+                    "going_concern_exception"
+                ):
+                    _qualifying = sum(
+                        (
+                            a.open_market_value
+                            for a in RetainedAsset.objects.filter(
+                                return_obj_id=gst_return.id
+                            )
+                            if a.input_tax_claimed or a.acquired_as_going_concern
+                        ),
+                        Decimal("0"),
+                    )
+                    if _qualifying > Decimal("10000"):
+                        _expected_tax = (_qualifying * Decimal("0.09")).quantize(
+                            Decimal("0.01"), rounding=ROUND_HALF_UP
+                        )
+                        # the EFFECTIVE as-filed figures: a tendered
+                        # reviewed override (applied at the FILED
+                        # mutation BELOW — Decimal(str(v)), the same
+                        # coercion) wins over the row's current
+                        # figure; an unparseable tendered value falls
+                        # back to the row figure and the mutation's
+                        # own typed parse error refuses it moments
+                        # later (the gate never crashes first).
+                        def _effective(
+                            box_name: str, row_value: Decimal | None
+                        ) -> Decimal:
+                            tendered = (boxes or {}).get(box_name)
+                            if tendered is None:
+                                return row_value or Decimal("0")
+                            try:
+                                return Decimal(str(tendered))
+                            except (TypeError, ValueError, ArithmeticError):
+                                return row_value or Decimal("0")
+
+                        _box1 = _effective(
+                            "box1_std_rated_supplies",
+                            gst_return.box1_std_rated_supplies,
+                        )
+                        _box6 = _effective(
+                            "box6_output_tax", gst_return.box6_output_tax
+                        )
+                        if _box1 < _qualifying or _box6 < _expected_tax:
+                            raise ValidationError(
+                                "The F8 final return cannot file with "
+                                "incomplete retained-asset boxes — the "
+                                f"qualifying claimed-or-acquired OMV "
+                                f"S${_qualifying} exceeds S$10,000 and "
+                                "IRAS requires output tax on the whole "
+                                f"value: route the supply via Box 1 (at "
+                                f"least S${_qualifying}) with the GST in "
+                                f"Box 6 (at least S${_expected_tax} at "
+                                "9%) — file with reviewed box figures "
+                                "carrying the deemed supply. The "
+                                "going-concern exception (the whole "
+                                "business transferred to a GST-registered "
+                                "person) and the explicit-none declaration "
+                                "are the exception paths.",
+                                code="retained_asset_boxes_incomplete",
+                            )
 
             # P137/H-02 (the second leg): the step-up gate — the MFA-enabled
             # filer needs a fresh 5-minute re-verification window (the
@@ -1681,6 +1763,33 @@ class GSTReturnService:
             from apps.core.services import mfa_service
 
             mfa_service.require_step_up(filed_by_id, scope="filing", sid=actor_sid)
+
+            # P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09
+            # — the filing-governance secure default): under the
+            # strict deployment profile (``REQUIRE_FILING_MFA`` —
+            # production defaults ON, the dev/testing profiles keep
+            # the P150 grandfather doctrine) a factor-less
+            # PRIVILEGED filer is refused even inside the enrolment
+            # grace — statutory filing waits for the factor. The
+            # factor-holding filer is untouched (the step-up window
+            # above governs); the unprivileged tier is untouched
+            # (the opt-in contract). The sole-filer break-glass
+            # record stays REGISTERED (its own wave).
+            from django.conf import settings as dj_settings
+
+            if dj_settings.REQUIRE_FILING_MFA and (
+                mfa_service.filing_actor_is_factorless_privileged(filed_by_id)
+            ):
+                raise ValidationError(
+                    "Multi-factor authentication is required before "
+                    "filing — this deployment refuses a factor-less "
+                    "privileged filer (the enrolment grace does not "
+                    "carry statutory filing). Enrol a second factor "
+                    "first (POST /api/v1/auth/mfa/ — TOTP or a "
+                    "passkey), verify it, and re-file with the fresh "
+                    "step-up window.",
+                    code="filing_mfa_required",
+                )
 
             if gst_return.status not in FILEABLE_STATUSES:
                 # P201 (audit _7 R5-L4): the copy branches on status —
@@ -1717,6 +1826,46 @@ class GSTReturnService:
                         "source, never the tombstone).",
                         code="return_expired_unfileable",
                     )
+                # P237/W11 (the standing register's stale-DRAFT-F7 gate
+                # order): the F7-expiry gate rides HERE — after the
+                # FILED/AMENDED and EXPIRED branches (their remedies are
+                # the honest answers for those statuses), BEFORE the
+                # generic compute-first raise. The pre-P237 order put
+                # the expiry gate one block deeper, so a DRAFT F7 past
+                # its window answered "compute the return first" — the
+                # operator computed a request IRAS had already deleted
+                # and only then met the expiry refusal. The expiry
+                # truth precedes the compute remedy for every unfiled
+                # status (DRAFT/COMPUTED/REVIEWED alike).
+                # The gate itself is P231 (b1 — LSG9-M03). IRAS:
+                # "submit your GST F7 within 14 days" of the request —
+                # the request is DELETED if the F7 is not submitted in
+                # the window (an IRAS officer may provide a different
+                # deadline — the auditor exception rides the EXTENSION
+                # seam before filing, never a filing-time parameter:
+                # the deadline is a property of the request, and the
+                # person extending it is not the filer). Filing ON the
+                # due date is inside the window; the day after refuses.
+                # F5/F8 statutory due dates are NOT request expiries
+                # (a late F5 files with its late evidence — the
+                # filed_late disclosure family) — the gate is F7-only
+                # by construction.
+                if (
+                    gst_return.return_type == "F7"
+                    and timezone.localdate() > gst_return.filing_due_date
+                ):
+                    raise ValidationError(
+                        f"The F7 request expired on {gst_return.filing_due_date} — "
+                        "IRAS deletes an F7 request not submitted within 14 days "
+                        "of the request. Request a fresh F7 for the period (the "
+                        "expired request is retired and a successor with a new "
+                        "window mints — the P232 retirement), or record the "
+                        "IRAS officer's extended deadline first "
+                        "(POST /api/v1/{org_id}/gst/returns/{id}/"
+                        "extend-f7-deadline/ — the extension seam's own "
+                        "evidence trail).",
+                        code="f7_request_expired",
+                    )
                 raise ValidationError(
                     f"Cannot file return with status '{gst_return.status}' — "
                     "compute the return first (POST /api/v1/{org_id}/gst/"
@@ -1725,18 +1874,12 @@ class GSTReturnService:
                     "filed)."
                 )
 
-            # P231 (b1 — LSG9-M03): the F7 request-expiry gate. IRAS:
-            # "submit your GST F7 within 14 days" of the request — the
-            # request is DELETED if the F7 is not submitted in the
-            # window (an IRAS officer may provide a different deadline
-            # — the auditor exception rides the EXTENSION seam before
-            # filing, never a filing-time parameter: the deadline is a
-            # property of the request, and the person extending it is
-            # not the filer). Filing ON the due date is inside the
-            # window; the day after refuses. F5/F8 statutory due dates
-            # are NOT request expiries (a late F5 files with its late
-            # evidence — the filed_late disclosure family) — the gate
-            # is F7-only by construction.
+            # P237/W11 (the fileable-status half): a COMPUTED/REVIEWED
+            # stale F7 refuses HERE (the pre-P237 placement of the
+            # gate — kept for the fileable statuses; the DRAFT half
+            # rides inside the status block above, before the generic
+            # compute-first raise, so the expiry truth precedes the
+            # compute remedy on every unfiled status).
             if (
                 gst_return.return_type == "F7"
                 and timezone.localdate() > gst_return.filing_due_date
@@ -3632,6 +3775,54 @@ class GSTReturnService:
                 raise ValidationError(
                     f"Invalid payment amount {payment_amount!s} — the "
                     "recorded amount must be a positive number."
+                )
+
+            # P237/M05 (LSG11-M08 / LSG13-M02 / LSG14-M05 / LSG15-M06 —
+            # the audit-recommended minimum): the settlement
+            # reconciliation floor. The pre-P237 seam validated state,
+            # one-shot, positivity, and the date — but never the
+            # AMOUNT: a S$0.01 tender against a filed liability
+            # recorded as one-shot settled evidence. The liability is
+            # the FILED ``box8_net_gst`` (== Box 18 above DRAFT, the
+            # DB CHECK identity the UI payment dialog itself presents
+            # as the default): a positive liability accepts EXACTLY
+            # that amount (the full-settlement record the one-shot
+            # seam models); a tendered mismatch answers the typed
+            # ``settlement_amount_mismatch`` carrying both numbers;
+            # a zero or refund-position (negative Box 8) row answers
+            # the typed ``nothing_payable`` (the refund flows
+            # IRAS-side — payment evidence is money paid TO IRAS).
+            # The append-only allocation ledger (partial/over/refund
+            # states, idempotency keys, controlled corrections) stays
+            # REGISTERED — its own schema-rung wave; until then the
+            # floor holds the line the reports demanded.
+            _liability = gst_return.box8_net_gst or Decimal("0")
+            if _liability <= 0:
+                raise ValidationError(
+                    "The return has no amount payable — the filed net GST "
+                    f"(Box 8) is S${_liability}"
+                    + (
+                        " (a refund position: IRAS owes the refund, and a "
+                        "payment record never applies)"
+                        if _liability < 0
+                        else " (nothing to settle)"
+                    )
+                    + ". Payment evidence records money paid TO IRAS; a "
+                    "zero or refund-position return takes none.",
+                    code="nothing_payable",
+                )
+            if payment_amount != _liability:
+                raise ValidationError(
+                    f"The tendered payment S${payment_amount} does not "
+                    f"reconcile to the filed liability S${_liability} "
+                    "(Box 8 net GST — the amount payable on the FILED "
+                    "record). The settlement evidence records the FULL "
+                    "liability (the one-payment-per-return seam models a "
+                    "complete settlement); a mismatched amount is never "
+                    "a settled record — verify the filed figures, record "
+                    "the exact amount, or correct the return through the "
+                    "amendment flow first.",
+                    code="settlement_amount_mismatch",
                 )
 
             # P216 (report 6's R10-M3 date half): the service parity

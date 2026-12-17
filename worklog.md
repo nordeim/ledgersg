@@ -1,3 +1,71 @@
+## Session 488 / P237 — the register-execution wave: M04–M07 + W11 at the audit-recommended minimum, 4171/5573 (2026-12-17)
+
+**The task:** the owner's instruction to proceed with the standing
+register's M04–M07 + W11. The plan
+(`docs/REMEDIATION_PLAN_2026-12-17_P237.md`) records the scope
+decision — each item's audit-recommended minimum this wave, the
+deeper redesigns re-registered (each its own rung+ADR wave); NO
+schema rung (v1.2.77 holds, census 42/141 holds on both live DBs —
+the probe re-run ALL GREEN).
+
+**The five legs (TDD, RED-first; 29 new gate rows across 5
+modules):** W11 the stale-DRAFT-F7 gate order (`f7_request_expired`
+precedes the generic compute-first raise; the two-placement form —
+the leg's own P231-b1 regression control caught the inside-only
+first cut) · M04 the F8 retained-asset exact-box gate
+(`retained_asset_boxes_incomplete` — the qualifying OMV above
+S$10,000 routes through Boxes 1/6, cents-quantized 9% output tax,
+the exception/explicit-none paths preserved; the P232 b4 fixture
+re-pinned to the routed-boxes contract) · M05 the settlement
+reconciliation floor (`settlement_amount_mismatch` /
+`nothing_payable` — the payment reconciles to the FILED Box-8
+liability; the corpus's exact-900 fixtures and the e2e
+dialog-default flow byte-identical) · M06 the neutral duplicate-UEN
+copy (the existence-oracle disclosure retired on all three sites;
+the claim-then-verify lifecycle stays REGISTERED) · M07 the
+`REQUIRE_FILING_MFA` production default (production ON — a
+factor-less privileged filer refuses `filing_mfa_required` even in
+the enrolment grace; dev/testing keep the P150 grandfather doctrine;
+the break-glass record stays REGISTERED; four-eyes-at-two-filers
+VERIFIED-HELD).
+
+**The matrix (the honest full re-run on the remediated tree):**
+pytest **4171/4171** (the first run's 6 expected corpus-pin failures
+re-pinned in-step — the p187 quantize population 81 → 82, the poster
+sprint surfaces, the p228 poster-foot, the P232 b4 fixture; the
+second run zero-failure) · vitest **1316/1316** · tsc 0 · eslint 0 ·
+ruff ×3 0 · mypy 0/0 + the tests ratchet **3432/3432** (the 29 new
+rows annotated in-step; the first read caught 32 missing) ·
+rls_smoke **17/17** on the RESTARTED :8001 server · e2e:full
+**86/86** (6.2m — the **34th consecutive mobile-nav live proof, NO
+TailwindCSS v4 bug**; both backend daemons rebuilt on the remediated
+tree first — the inherited `--noreload` servers ran pre-P237 code) ·
+the env sweep **SWEEP OK** (44/45/0 — the new REQUIRE_FILING_MFA
+key rides) · the Docker health self-test **PASS**.
+
+**The corpus bump + the docs:** backend 4142 → **4171**, badge
+**5573** (web 1316 + e2e 86 hold); the manifest + every
+corpus-truth surface re-aimed (AGENTS 3.99.70, CLAUDE 2.157.0, PAD
+3.99.70, the README badge + Backend Suite row, the API guide
+3.99.42 — the P237 statement PREPENDED to the version ladder, the
+p207 window widened 32000 → 36000 in-step after the first cut
+replaced the register line and the gate caught it — the poster, the
+runner expect-lines, the z-summary addendum, the z-sandbox SKILL,
+the dev-sandbox SKILL, the Hostinger skill, TESTING.md, DEPLOYMENT
+§7 + the NEW §12.9b REQUIRE_FILING_MFA runbook); CHANGELOG 3.99.70;
+the screenshots 2835-2840 on the remediated pair.
+
+**The register after this wave:** M04-deeper (auto-include +
+cross-cancellation), M05's allocation ledger, M06's claim-verify
+lifecycle, M07's break-glass record remain REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
+**The delivery:** worklog (this entry, Session 488 prepended) +
+session_488.md + the plan + the five test modules; the commit on
+**main**; the push via the SSH wrapper (dry-run then push, remote
+verified, key shredded after use). No new branch, as instructed.
+
 ## Session 487 / P236-verified — the sixth status-confirmation wave, zero-drift (2026-12-17)
 
 **The task:** the owner's continuation chain re-issued against the

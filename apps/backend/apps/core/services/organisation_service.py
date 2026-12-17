@@ -130,7 +130,14 @@ def create_organisation(
             if not _integrity_error_is_uen_unique(exc):
                 raise _integrity_refused(exc) from exc
             raise serializers.ValidationError(
-                {"uen": "An organisation with this UEN already exists."}
+                {
+                    "uen": (
+                        "This UEN cannot be registered here — verified "
+                        "entity ownership is required. If this is your "
+                        "entity's UEN, complete ownership verification "
+                        "with the operator."
+                    )
+                }
             ) from exc
 
         # P14/C-1: set the RLS tenant context BEFORE any seeding. Under the
@@ -439,7 +446,14 @@ def update_organisation(org: Organisation, **kwargs: Any) -> Organisation:
             if not _integrity_error_is_uen_unique(exc):
                 raise _integrity_refused(exc) from exc
             raise serializers.ValidationError(
-                {"uen": "An organisation with this UEN already exists."}
+                {
+                    "uen": (
+                        "This UEN cannot be registered here — verified "
+                        "entity ownership is required. If this is your "
+                        "entity's UEN, complete ownership verification "
+                        "with the operator."
+                    )
+                }
             ) from exc
     return org
 

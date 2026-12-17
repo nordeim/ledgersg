@@ -1,13 +1,13 @@
 {
-  "backend": 4142,
+  "backend": 4171,
   "web_unit": 1316,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5544,
+  "badge_total": 5573,
   "generated_at": "2026-12-17",
-  "note": "P236 moved backend 4117 \u2192 4142 (+25 the DB-invariant backstop and truth-surface wave \u2014 the four 2026-12-17 independent audit reports reconciled finding-by-finding: schema rung v1.2.77 [journal.validate_balance gains the per-line base-vs-transaction consistency arm + the per-currency transaction-balance arm; the NEW journal.enforce_period_date_window period backstop; the NEW journal.force_posting_txid INSERT force \u2014 the census HOLDS 42/141] + the reporting base-currency basis (the P&L/BS/get_account_balance aggregates switch to the base columns \u2014 the P98/M-04 convention) + the tax-code PATCH strictness (the statutory family declares on the serializer; code joins STATUTORY_FIELDS; the no-op save skip) + the cold-login mfa_locked UI truth + the health build_sha short form on the gated public body + the END-banner/ON_ERROR_STOP file-truth riders + the npm-audit semver fix). The refuted-with-evidence rows: sessions is_current (the cookie-contract live proof), limit=abc (the typed 400 verified live), the PUBLIC-EXECUTE definer census (0 on both DBs), the chk_box18/20 escape (documented by design). The dev/demo posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P237 moved backend 4142 \u2192 4171 (+29 the register-execution wave \u2014 the owner's instruction to proceed with M04-M07 + W11 from the standing register, each at the audit-recommended minimum: W11 the stale-DRAFT-F7 gate order (the f7_request_expired gate now precedes the generic compute-first raise \u2014 the expiry truth precedes the compute remedy on every unfiled status); M04 the F8 retained-asset exact-box gate (retained_asset_boxes_incomplete \u2014 the qualifying claimed-or-acquired OMV above S$10,000 must route through Boxes 1/6 at file time, the going-concern exception and explicit-none paths preserved); M05 the settlement reconciliation floor (settlement_amount_mismatch / nothing_payable \u2014 the payment reconciles to the filed Box-8 liability, the allocation-ledger redesign stays REGISTERED); M06 the neutral duplicate-UEN copy (the existence-oracle disclosure retired on all three sites; the claim-then-verify lifecycle stays REGISTERED); M07 the REQUIRE_FILING_MFA production default (a factor-less privileged filer refuses under the strict profile \u2014 typed filing_mfa_required \u2014 while the dev/testing profiles keep the P150 grandfather doctrine; the sole-filer break-glass record stays REGISTERED). NO schema rung \u2014 v1.2.77 holds, the census HOLDS 42/141.",
   "mypy_tests": 3432,
-  "wave": "P236",
-  "session_log": "session_477"
+  "wave": "P237",
+  "session_log": "session_488"
 }

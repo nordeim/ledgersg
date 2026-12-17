@@ -876,6 +876,39 @@ def actor_sid(request: object) -> str | None:
     return sid if isinstance(sid, str) else None
 
 
+def actor_holds_confirmed_factor(user_id: uuid.UUID) -> bool:
+    """P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09): the
+    factor census the filing seam's strict flag reads — True when the
+    actor holds ANY confirmed second factor (a confirmed TOTP device
+    or a live passkey — the same pair ``require_step_up``'s own
+    factor detection reads). The strict deployment profile
+    (``REQUIRE_FILING_MFA``) refuses a factor-less PRIVILEGED filer
+    even inside the 14-day enrolment grace: statutory filing waits
+    for the factor, the grace does not carry it."""
+    device = TotpDevice.objects.filter(
+        user_id=user_id, revoked_at=None, confirmed_at__isnull=False
+    ).first()
+    if device is not None:
+        return True
+    from apps.core.models import WebauthnCredential
+
+    return WebauthnCredential.objects.filter(
+        user_id=user_id, revoked_at=None
+    ).exists()
+
+
+def filing_actor_is_factorless_privileged(user_id: uuid.UUID) -> bool:
+    """P237/M07: the filing seam's strict-flag question, one public
+    read — True when the actor holds a PRIVILEGED role AND no
+    confirmed second factor (the ``REQUIRE_FILING_MFA`` deployment
+    profile refuses exactly this shape at the filing seam, grace
+    window notwithstanding). The factor-holding filer and the
+    unprivileged tier answer False (their own doctrines govern)."""
+    return _holds_privileged_role(user_id) and not actor_holds_confirmed_factor(
+        user_id
+    )
+
+
 def _holds_privileged_role(user_id: uuid.UUID) -> bool:
     """P150/H-01: the actor's accepted memberships against the seven
     CONTROL flags (Role.is_privileged's own set — the approvers/

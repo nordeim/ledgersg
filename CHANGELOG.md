@@ -6,6 +6,67 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.70] — 2026-12-17 — P237: the register-execution wave (the standing register's M04–M07 + W11, the owner's instruction, each at the audit-recommended minimum: the stale-DRAFT-F7 gate order + the F8 retained-asset exact-box gate + the settlement reconciliation floor + the neutral duplicate-UEN copy + the REQUIRE_FILING_MFA production default), closed by the P237 gate family (29 gate rows + controls across 5 new modules — NO schema rung, v1.2.77 holds, census 42/141)
+
+The standing register's five deferred statutory rows, executed at the
+minimum the 2026-12-17 reports themselves name as the floor (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P237.md`; the session log:
+`docs/session_488.md`; the corpus bump:
+`scripts/bump_status_corpus_p237.py`). Every leg is a service-layer
+typed gate or a settings flag — NO schema rung (v1.2.77 holds, the
+census HOLDS 42/141 on both live DBs):
+
+- **W11 — the stale-DRAFT-F7 gate order** (the P235 register's own
+  wrinkle): `file_return`'s `f7_request_expired` gate now precedes
+  the generic "compute the return first" raise (after the
+  FILED/AMENDED and EXPIRED branches, for every unfiled status) — a
+  DRAFT F7 past its window answers the expiry truth, never a
+  compute-a-deleted-request remedy.
+- **M04 — the F8 retained-asset exact-box gate** (LSG13-M01 /
+  LSG15-M05): `retained_asset_boxes_incomplete` at file time — a
+  qualifying claimed-or-acquired OMV above S$10,000 (no going-concern
+  exception, no explicit-none) must route through Box 1 (≥ the OMV)
+  and Box 6 (≥ the 9% output tax quantized to cents); over-statement
+  stays fileable (the period's own supplies); the exception and
+  explicit-zero paths file unchanged. The auto-include compute and
+  the cross-cancellation straddle family stay REGISTERED.
+- **M05 — the settlement reconciliation floor** (LSG11-M08 /
+  LSG13-M02 / LSG14-M05 / LSG15-M06): `pay_return` reconciles the
+  tendered amount to the FILED Box-8 liability — `settlement_amount_mismatch`
+  (both numbers in the refusal) on a mismatch; `nothing_payable` on a
+  zero or refund-position row. The append-only allocation ledger
+  (partial/over/refund, idempotency keys, controlled corrections)
+  stays REGISTERED.
+- **M06 — the neutral duplicate-UEN copy** (LSG11-M04 / LSG13-M04 /
+  LSG14-M04 / LSG15-M08): the existence-oracle disclosure ("An
+  organisation with this UEN already exists.") retired on all three
+  sites (the serializer guard, the create service's and the PATCH
+  view's IntegrityError fallbacks) — one neutral copy ("verified
+  entity ownership is required"); the duplicate protection unchanged.
+  The claim-then-verify lifecycle stays REGISTERED.
+- **M07 — the REQUIRE_FILING_MFA production default** (LSG11-M05 /
+  LSG13-M05 / LSG14-M02 / LSG15-M09): the deployment-profile flag —
+  production defaults ON (a factor-less PRIVILEGED filer refuses with
+  the typed `filing_mfa_required` even inside the enrolment grace);
+  the dev/testing profiles keep the base default OFF (the P150
+  grandfather doctrine the e2e bootstrap journey rides; the z_sandbox
+  dev/demo mirror untouched per the owner's standing instruction).
+  Four-eyes default-on-at-two-filers: verified held (the P154
+  count-based gate). The sole-filer break-glass record stays
+  REGISTERED.
+
+The gate family: `tests/gst/test_stale_draft_f7_order_p237.py` (3
+rows) · `tests/gst/test_f8_exact_box_gate_p237.py` (9) ·
+`tests/gst/test_settlement_reconciliation_p237.py` (6) ·
+`tests/core/test_uen_neutral_duplicate_p237.py` (5) ·
+`tests/gst/test_filing_mfa_required_p237.py` (6) — backend 4142 →
+**4171**, web holds **1316**, e2e holds **86**, badge **5573**. The
+P232 b4 fixture re-pinned to the routed-boxes contract (in-step);
+the p187 quantize population re-pinned 81 → 82 (the M04 gate's one
+production site, in-step); the corpus surfaces re-aimed
+(`scripts/bump_status_corpus_p237.py`); the `.env.example` gains the
+`REQUIRE_FILING_MFA` row (the sweep reads 44/45/0 — zero drift).
+
 ## [3.99.69] — 2026-12-17 — P236: the DB-invariant backstop and truth-surface wave (the FOUR 2026-12-17 independent audit reports reconciled finding-by-finding: the journal trio's DB backstops [schema rung v1.2.77] + the reporting FX base-currency basis + the tax-code PATCH strictness + the cold-login mfa_locked UI truth), closed by the P236 gate family (16 gate rows + 9 controls across 5 new modules)
 
 The four independent audit reports (`docs/Independent_Code_Review_Audit_Report_2026-12-17_{1,2,3,4}.md`

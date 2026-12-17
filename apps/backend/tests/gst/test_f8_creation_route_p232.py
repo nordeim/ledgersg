@@ -446,7 +446,23 @@ class TestF8DeclarationGateP232:
         )
         f8.refresh_from_db()
         assert f8.retained_asset_declaration is not None
-        filed = _file(test_organisation, _stamp_fileable_boxes(f8), test_user)
+        stamped = _stamp_fileable_boxes(f8)
+        # P237/M04 (the exact-box gate): the qualifying OMV (S$45,000,
+        # input-tax-claimed) now ROUTES through Boxes 1/6 at file time —
+        # the re-declare remedy files with the routed figures (the
+        # pre-P237 fixture's 10000/900 stamps read as understated under
+        # the new typed retained_asset_boxes_incomplete gate; the
+        # remedy's own intent — the two-call redeclare then files — is
+        # unchanged)
+        stamped.box1_std_rated_supplies = Decimal("45000.0000")
+        stamped.box4_total_supplies = Decimal("45000.0000")
+        stamped.box6_output_tax = Decimal("4050.0000")
+        stamped.box8_net_gst = Decimal("4050.0000")
+        stamped.box18_net_gst_copy = Decimal("4050.0000")
+        stamped.box20_total_tax = Decimal("4050.0000")
+        stamped.save()
+        stamped.refresh_from_db()
+        filed = _file(test_organisation, stamped, test_user)
         assert filed.status == "FILED"
 
 

@@ -32,6 +32,16 @@ def ensure_uen_available(uen: str | None, exclude_org: Organisation | None = Non
     and the ORM writes '' for blank), which is a schema-modeling gap
     (multiple NULLs are allowed, multiple '' are not) — deferred to the
     debt register rather than changing the wire contract here.
+
+    P237/M06 (LSG11-M04 / LSG13-M04 / LSG14-M04 / LSG15-M08 — the
+    neutral duplicate copy): the pre-P237 message ("An organisation
+    with this UEN already exists.") answered any caller's
+    is-this-UEN-registered probe — the existence oracle the reports
+    condemned. The copy is now NEUTRAL: the refusal states the UEN
+    cannot be registered here and that verified entity ownership is
+    required; it never confirms whether the UEN is taken. The
+    duplicate PROTECTION (the check + the DB UNIQUE constraint) is
+    unchanged; the claim-then-verify lifecycle stays REGISTERED.
     """
     if not uen:
         return
@@ -39,7 +49,15 @@ def ensure_uen_available(uen: str | None, exclude_org: Organisation | None = Non
     if exclude_org is not None:
         qs = qs.exclude(pk=exclude_org.pk)
     if qs.exists():
-        raise serializers.ValidationError({"uen": "An organisation with this UEN already exists."})
+        raise serializers.ValidationError(
+            {
+                "uen": (
+                    "This UEN cannot be registered here — verified entity "
+                    "ownership is required. If this is your entity's UEN, "
+                    "complete ownership verification with the operator."
+                )
+            }
+        )
 
 
 class OrganisationSerializer(serializers.ModelSerializer[Organisation]):

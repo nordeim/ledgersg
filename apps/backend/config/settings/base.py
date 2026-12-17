@@ -47,6 +47,15 @@ AP_ENCRYPTION_KEY_PREVIOUS = config("AP_ENCRYPTION_KEY_PREVIOUS", default="")
 # gate is ledgersg.E098 (production.py) + the runbook DEPLOYMENT §12.9.
 MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
 MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
+# P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09 — the
+# filing-governance secure default): when True, the filing seam
+# refuses a factor-less PRIVILEGED filer even inside the 14-day
+# enrolment grace (statutory filing waits for the factor). The
+# dev/testing default is False — the P150 grandfather doctrine the
+# e2e-pinned bootstrap journey rides; production.py overrides the
+# default to True (the secure public-filing posture the reports
+# demanded). The sole-filer break-glass record stays REGISTERED.
+REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=False, cast=bool)
 # P137/H-02 (the second leg): the breach-corpus screening knobs — the
 # HIBP-style corpus files (sha1-hex per line for passwords,
 # sha256-hex for emails). UNSET (the default "") or a missing file
