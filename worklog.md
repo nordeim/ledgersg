@@ -1,3 +1,66 @@
+## Session 483 / P236-verified — the fourth status-confirmation wave, zero-drift (2026-12-17)
+
+**The task:** the owner's continuation chain re-issued against the
+thrice-verified P236 tree — `git pull` refreshed the workspace (the
+remote had moved one commit past `d4cbb5ad`: `ce2a477e`, the
+owner-side commit of the session_482.md narrative); the review set
+(AGENTS/CLAUDE/README/PAD/ledgersg_SKILL + session_477 through 482 +
+the P235/P236 plans + CHANGELOG + worklog) read and validated against
+the codebase; the documented status rows all confirmed (badge 5544,
+AGENTS 3.99.69, CLAUDE 2.156.0, PAD 5,544, census 42/141, schema
+v1.2.77, orchestrator v2.16.0, the manifest pins backend 4142 /
+web_unit 1316 / badge_total 5544).
+
+**The environment (inherited alive) + the live-DB validation:** the
+full stack survived the recycle (PG 17 rootless, Redis, the :8000
+backend healthy, the :3000 web pair serving, the :8001 ledgersg_app
+RLS server still running with its own log); census HOLDS 42/141 on
+BOTH databases (the canonical p137 exclusion-armed live census); the
+three v1.2.77 trigger-body probes GREEN on both (the
+base-vs-transaction arm, the period-window trigger, the txid force);
+the statutory REVOKEs hold on both — ALL GREEN, the session-481
+probe script re-run verbatim.
+
+**The matrix (all re-run on the pulled tree):** pytest **4142/4142**
+(514s; zero fail/err/skip) · vitest **1316/1316** (161 files) · tsc 0 ·
+eslint 0 · ruff ×3 0 · mypy product 0/0 + the tests ratchet
+**3432/3432** (the venv-python invocation) · rls_smoke **17/17** as
+ledgersg_app on :8001 (the inherited server) · e2e:full **86/86**
+(6.5m) — the mobile-nav family's live proof rides inside
+(backend-gated; the standalone run without the runner's minted
+credentials fails at creds.ts:28 by design) — the **31st consecutive
+live proof, NO TailwindCSS v4 bug** · the env sweep **SWEEP OK**
+(43/44/0 backend; 1/2/0 web) · the Docker health self-test **PASS**.
+
+**The deliverable surface (every chain item present and aligned):**
+the vitest + playwright configs; the Docker backend family (compose,
+initdb, the orchestrator at v2.16.0, check_docker_health.py); the
+docker/ z-sandbox family (complete); the screenshots (1,915 files,
+the P236 set 2824-2834); DEPLOYMENT.md (the fresh-host §1-§15
+guide); API_CLI_Usage_Guide.md 3.99.41 with the P236 changes; the
+poster (5,544 aligned); the sandbox SKILL; the .env.example trio
+(zero-drift).
+
+**Zero drift — no code changes this wave:** the drift hunt (stale
+v1.2.76 / 2.15.0 / 4117 / 1314 pins outside era-stamped history)
+came back clean — the only 2.15.0 in the orchestrator sits inside
+the version-history comment ladder (the designed era-stamp
+convention). No stragglers, no CHANGELOG bump, the tree clean. The
+P236 source fixes re-confirmed at source (B1 reporting/views.py +
+coa/services.py on the base columns; B3 the statutory family on the
+serializers; B4 login/page.tsx:147's cold-form mfa_locked branch; B8
+config/urls.py:80-83's conditional build_sha).
+
+**The standing register:** unchanged — M04-M07 + W11 remain
+REGISTERED for future waves; the dev/demo-posture family stays
+IGNORED per the owner's standing instruction.
+
+**The delivery:** worklog (this entry, Session 483 prepended) +
+session_483.md; the commit on **main**; the push via the SSH wrapper
+(docs/ssh_git_wrapper_v3.py — the paramiko shim on PATH, dry-run
+then push, remote verified, operator key shredded after use). No new
+branch.
+
 ## Session 481 / P236-verified — the third status-confirmation wave, zero-drift (2026-12-17)
 
 **The task:** the owner's continuation chain re-issued against the
