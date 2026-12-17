@@ -254,9 +254,15 @@ class TestTheGuideRoutesResolve:
         guide header moved to 3.99.46 and the P215 note measured at
         byte 46133 with the P214 note at 46976 — past the 44000
         window again; the window widens to 48000, the same in-step
-        convention."""
+        convention; P242 in-step (2026-12-17, session 498): the
+        guide header moved to 3.99.47 and the P242 note measured at
+        byte 0 with the P215 note at 47824 — INSIDE the 48000 window
+        this wave (176 bytes of headroom); the P214 note at 46976
+        measured 48667 post-prepend — past the window's other edge
+        (the sweep-note row pins P214 INSIDE the head), the window
+        widens to 52000, the same in-step convention."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:48000]
+        head = text[:52000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
@@ -357,8 +363,9 @@ class TestTheGuideRoutesResolve:
         assert "ADR-P241" in head, (
             "the P241 break-glass ADR documented in the head"
         )
-        assert "v1.2.80" in head, (
-            "the P241 schema rung documented in the head"
+        assert "v1.2.81" in head, (
+            "the P242 index rider documented in the head (the repin's "
+            "live token; the P241-era message re-aimed)"
         )
         assert "filing-break-glass" in head, (
             "the P241 record route documented in the head"
@@ -368,4 +375,19 @@ class TestTheGuideRoutesResolve:
         )
         assert "payment_mfa_required" in head, (
             "the P241 payment-seam typed code documented in the head"
+        )
+        # P242 in-step (2026-12-17, session 498): the newest head —
+        # the re-baseline audit statement PREPENDED to the preserved
+        # ladder (the 3.99.46 statement rides the ladder verbatim;
+        # the window HOLDS at 48000 this wave)
+        assert "3.99.47" in head, "the guide's version header (P242 in-step)"
+        assert "P242" in head, "the guide's P242 sprint note"
+        assert "ADR-P242" in head, (
+            "the P242 re-baseline ADR documented in the head"
+        )
+        assert "uq_filing_break_glass_one_active" in head, (
+            "the P242 backstop index documented in the head"
+        )
+        assert "access_revoked" in head, (
+            "the P242 breach-flag cutoff typed code documented in the head"
         )

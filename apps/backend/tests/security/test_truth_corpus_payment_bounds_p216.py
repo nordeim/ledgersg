@@ -87,7 +87,11 @@ class TestTruthCorpusSurfaces(TestCase):
         # P239 in-step: v1.2.77 -> v1.2.78 (the settlement-ledger rung)
         # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN rung)
         # P241 in-step: v1.2.79 -> v1.2.80 (the sole-filer break-glass rung)
-        self.assertIn("v1.2.80", sentence, msg=sentence)
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        self.assertIn("v1.2.81", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -116,7 +120,11 @@ class TestTruthCorpusSurfaces(TestCase):
         # P239 in-step: v1.2.77 -> v1.2.78
         # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN rung)
         # P241 in-step: v1.2.79 -> v1.2.80 (the sole-filer break-glass rung)
-        self.assertIn("v1.2.80", head)
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        self.assertIn("v1.2.81", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -140,7 +148,11 @@ class TestTruthCorpusSurfaces(TestCase):
         #   42 -> 43 domain tables, 144 -> 147 policies)
         # P241 in-step: v1.2.79 -> v1.2.80 (the sole-filer break-glass rung;
         #   43 -> 44 domain tables, 147 -> 150 policies)
-        self.assertIn("v1.2.80", db_row, msg=db_row[:200])
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        self.assertIn("v1.2.81", db_row, msg=db_row[:200])
         self.assertIn("44 domain tables", db_row, msg=db_row[:200])
 
     def test_readme_roadmap_mfa_row_is_checked_and_annotated(self) -> None:

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.80                                                      ║
+-- ║   Version:    1.2.81                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -9286,6 +9286,50 @@ ALTER TABLE audit.event_log
 -- body).
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P242. The re-baseline index rider (v1.2.81 — the register-closure epoch's
+-- [PLACEMENT: the DDL region is DEPENDENCY-ORDERED — the block rides AFTER
+-- the §P241 rung that creates core.filing_break_glass (a fresh-boot load
+-- runs the file top-down; the newest-first convention governs the VERSION
+-- CHANGELOG ladder and DEPLOYMENT §13, NOT the executable order — the
+-- p110 fresh-boot gate caught the first draft riding above its own table])
+-- fresh-eyes audit wave: docs/Codebase_Rebaseline_Audit_Report_2026-12-17_P242.md
+-- §2 RB1, proven by execution — the rolled-back live probe landed TWO ACTIVE
+-- rows for one org on the unfixed tree). The §P241 rung's own table comment
+-- asserts "One live record per org", but the DDL never enforced it: the only
+-- guard was create_break_glass's exists() gate — the exact V2/V3 class the four
+-- 2026-12-17 external reports filed against the journal invariants (a
+-- service-level invariant without its DB backstop, against the repo's own
+-- P234/P235 "service gates + DB backstop" doctrine).
+--
+-- (a) the partial unique index: one LIVE record per org — an ACTIVE row
+--     blocks a second ACTIVE row at the DB level (the concurrent-create race,
+--     a direct-SQL writer, an app-level bug); an EXPIRED flip or a REVOKED
+--     cancellation leaves the predicate and a fresh emergency lands (the
+--     index never over-blocks — the P241 re-emergency journey unchanged).
+--     The service seam converts the race's unique violation to the typed
+--     break_glass_already_active refusal (never a 500).
+--
+-- The census HOLDS at 45/150 — an index adds NEITHER a table NOR a policy
+-- (the first census-HOLD rung with an object change since P204; the rung
+-- tests assert the HOLD).
+-- Idempotence: CREATE UNIQUE INDEX IF NOT EXISTS.
+-- Applied to BOTH live databases via scripts/apply_p242_rung.py (the
+-- apply_p241 precedent — the block extracted from this file, the single
+-- source of truth).
+-- The gates: tests/core/test_break_glass_backstop_p242.py (the rider's
+-- own family) + the P241 module's floors.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- (a) the one-live-record DB backstop
+CREATE UNIQUE INDEX IF NOT EXISTS uq_filing_break_glass_one_active
+    ON core.filing_break_glass (org_id)
+    WHERE status = 'ACTIVE';
+
+COMMENT ON INDEX core.uq_filing_break_glass_one_active
+    IS 'P242/RB1 (v1.2.81): the one-live-record invariant''s own DB backstop — ONE ACTIVE break-glass record per org (the table comment''s assertion made DDL). Partial on the ACTIVE status alone: the lazy EXPIRED flip and the operator''s REVOKED cancellation leave the predicate, so a fresh emergency''s create lands (never over-blocking). The service seam converts the race''s unique violation to the typed break_glass_already_active refusal.';
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P240. The claim-then-verify UEN lifecycle rung (v1.2.79 — the
 -- register's next row, M06-deeper: LSG11-M04 / LSG13-M04 / LSG14-M04 /
 -- LSG15-M08 — the four reports' global-UEN-uniqueness finding: the UEN
@@ -10155,6 +10199,12 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.81 (2026-12-17) — the P242 re-baseline index rider (the audit's RB1:
+-- the one-live-record invariant's own DB backstop — the partial unique
+-- index uq_filing_break_glass_one_active ON core.filing_break_glass
+-- (org_id) WHERE status = 'ACTIVE'; the service seam converts the race's
+-- unique violation to the typed break_glass_already_active). Census
+-- HOLDS at 45/150 (an index adds neither a table nor a policy).
 -- v1.2.80 (2026-12-17) — the P241 sole-filer break-glass record rung
 -- (M07-deeper, LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09): the NEW
 -- core.filing_break_glass — the explicit, time-limited (7-day window),
@@ -11952,5 +12002,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.80 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.81 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -508,7 +508,11 @@ class TestTheFileTruthPinsP236:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert "Version:    1.2.80" in text, (
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        assert "Version:    1.2.81" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
@@ -521,7 +525,11 @@ class TestTheFileTruthPinsP236:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert "LedgerSG v1.2.80 — PostgreSQL 16 Database Initialization" in (
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        assert "LedgerSG v1.2.81 — PostgreSQL 16 Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

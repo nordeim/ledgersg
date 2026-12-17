@@ -53,7 +53,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser, AuditEventLog, FilingBreakGlass
@@ -189,13 +189,30 @@ def create_break_glass(
             "operator revoke it before recording a fresh emergency.",
             code="break_glass_already_active",
         )
-    record = FilingBreakGlass.objects.create(
-        org=org,
-        reason=cleaned[:500],
-        status="ACTIVE",
-        created_by=user,
-        expires_at=dj_tz.now() + timedelta(days=_window_days()),
-    )
+    try:
+        record = FilingBreakGlass.objects.create(
+            org=org,
+            reason=cleaned[:500],
+            status="ACTIVE",
+            created_by=user,
+            expires_at=dj_tz.now() + timedelta(days=_window_days()),
+        )
+    except IntegrityError as exc:
+        # P242/RB1: the v1.2.81 partial unique index
+        # (uq_filing_break_glass_one_active) is the one-live-record
+        # invariant's own DB backstop — the genuine race (two
+        # transactions past the exists() gate, the second INSERT
+        # blocked on the first's uncommitted entry until it commits)
+        # surfaces HERE, and the typed-refusal doctrine converts it:
+        # the race answers the SAME break_glass_already_active refusal
+        # the gate answers, never a raw IntegrityError 500.
+        raise ValidationError(
+            "A live break-glass record already stands for this "
+            "organisation — one emergency grant at a time. Let it "
+            "expire (its window ends on its own), or have the "
+            "operator revoke it before recording a fresh emergency.",
+            code="break_glass_already_active",
+        ) from exc
     _emit(
         record,
         "FILING_BREAK_GLASS_CREATED",

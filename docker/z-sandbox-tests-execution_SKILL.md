@@ -39,17 +39,18 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
    `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
-   the **P241** upstream brief (see the refresh summary) moves the target
-   to **4280 / 1316 / 86** at **v1.2.80** (the M07-deeper
-   sole-filer break-glass record wave: THE SCHEMA RUNG — the NEW
-   core.filing_break_glass + the org-scoped expire_stale_filing_
-   break_glass sweeper + THREE §17b policies, the census MOVES
-   44/147 → 45/150, the register's third object move; the sole-filer
-   filing-gate carve-out + the payment-seam MFA answer + the
-   operator review/revoke shell + the compute-only read doctrine
-   (the P144 rider); the P239's 4217 and the P240's 4242 at v1.2.79
-   are superseded; the sentence is pinned to the manifest by the
-   p234/p235 corpus-pins gates).
+   the **P242** upstream brief (see the refresh summary) moves the target
+   to **4292 / 1316 / 86** at **v1.2.81** (the re-baseline audit wave —
+   the register-closure epoch's fresh-eyes pass: the v1.2.81 INDEX
+   RIDER, the one-live-record backstop on core.filing_break_glass
+   (the partial unique index uq_filing_break_glass_one_active — the
+   census HOLDS 45/150, an index adds neither a table nor a policy)
+   + the Y18 breach-flag cutoff closed (the seventh lifecycle
+   event); the audit record:
+   docs/Codebase_Rebaseline_Audit_Report_2026-12-17_P242.md; the
+   P240's 4242 and the P241's 4280 at v1.2.80 are superseded; the
+   sentence is pinned to the manifest by the p234/p235 corpus-pins
+   gates).
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**

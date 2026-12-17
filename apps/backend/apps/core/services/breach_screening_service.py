@@ -207,13 +207,30 @@ def _alert_user(user: Any) -> None:
     while the calm catch-all let the login proceed — a presumed
     compromised user logged in without the forced reset, forever. The
     email and the audit row ride the calm doctrine AFTER the state:
-    each failure logs a warning, never propagates, never skips."""
-    user.breach_alerted_at = timezone.now()
-    user.password_reset_required_at = timezone.now()
+    each failure logs a warning, never propagates, never skips.
+
+    P242/RB2 (the Y18 residual, closed — the seventh lifecycle event):
+    the ``access_revoked_before`` cutoff rides the SAME atomic write.
+    The P194 doctrine deliberately left the already-minted access
+    token alive ("lives out its life"); P229/P230 then landed the
+    cutoff tool for the SIX events (TOTP arm/disarm, passkey
+    arm/remove, password change, email-token reset) — and a
+    presumed-compromised credential is the same class. The placement
+    semantics hold BY CONSTRUCTION: ``login_user`` screens BEFORE the
+    mint, so the discovery login's fresh token post-dates the stamp's
+    second and SURVIVES (the P137 availability doctrine), while every
+    OTHER device's pre-flag token dies at its next request with the
+    typed 401 ``access_revoked``; the sweep's flag (no login in
+    flight) kills every outstanding pre-flag token."""
+    now = timezone.now()
+    user.breach_alerted_at = now
+    user.password_reset_required_at = now
+    user.access_revoked_before = now
     user.save(
         update_fields=[
             "breach_alerted_at",
             "password_reset_required_at",
+            "access_revoked_before",
             "updated_at",
         ]
     )

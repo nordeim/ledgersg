@@ -248,7 +248,11 @@ class TestTheRungSourceGatesP151:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert "Version:    1.2.80" in sql, "the header bump"
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        assert "Version:    1.2.81" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
     def test_the_model_carries_the_field(self) -> None:

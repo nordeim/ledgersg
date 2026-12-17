@@ -140,7 +140,11 @@ class TestTheSelectPolicySourceP160(TestCase):
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        self.assertIn("Version:    1.2.80", s, "the header rung")
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        self.assertIn("Version:    1.2.81", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

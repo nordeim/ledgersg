@@ -1,13 +1,13 @@
 {
-  "backend": 4280,
+  "backend": 4292,
   "web_unit": 1316,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5682,
+  "badge_total": 5694,
   "generated_at": "2026-12-17",
-  "note": "P241 moved backend 4242 \u2192 4280 (+38 the M07-deeper sole-filer break-glass record wave \u2014 the register's next row, executed completely with its own ADR: schema rung v1.2.80 \u2014 the NEW core.filing_break_glass (the explicit, time-limited, expiring, audited, operator-reviewed emergency grant: reason required, status ACTIVE/EXPIRED/REVOKED, the 7-day FILING_BREAK_GLASS_WINDOW_DAYS window, the reviewed_by/reviewed_at/review_note independent-review stamps) + the NEW core.expire_stale_filing_break_glass() ORG-SCOPED SECURITY DEFINER sweeper (the P144 read-only doctrine's own demand, live-probed: a GET's read-only transaction refuses a direct UPDATE \u2014 the compute-only read doctrine computes the effective EXPIRED state at the position read, the materialising sweep runs at the write seams; the P240 rider applies the same doctrine to the P240 position read \u2014 the latent 500 closed, the z3 acceptance row) + THREE org-scoped \u00a717b policies (SELECT/INSERT/UPDATE \u2014 NO DELETE, immutable evidence) \u2014 the census MOVES 44/147 \u2192 45/150 (the register's third object move), the covered tables 39 \u2192 40. The seam: the filing-gate carve-out (the SOLE-FILER strict-knob shape ALONE \u2014 the census re-read at filing time, the FILING_BREAK_GLASS_USED critical row naming the statutory return) + the payment-seam MFA answer (the register's own question answered YES \u2014 both gst_payment seams refuse a factor-less privileged actor with payment_mfa_required under REQUIRE_FILING_MFA) + the API pair (GET/POST /api/v1/{org_id}/filing-break-glass/) + the manage.py filing_break_glass_admin operator shell (dry-run default, --commit, the critical REVIEWED/REVOKED audit rows).",
+  "note": "P242 moved backend 4280 \u2192 4292 (+12 the re-baseline audit wave \u2014 the register-closure epoch's fresh-eyes pass over the never-externally-audited P236\u2013P241 era, executed per the session-497 record's own recommendation; the audit record: docs/Codebase_Rebaseline_Audit_Report_2026-12-17_P242.md): RB1 \u2014 the v1.2.81 index rider (the one-live-record invariant's own DB backstop: the partial unique index uq_filing_break_glass_one_active ON core.filing_break_glass (org_id) WHERE status = 'ACTIVE' \u2014 the audit's live probe landed TWO ACTIVE rows for one org on the unfixed tree; the genuine create-race converts to the typed break_glass_already_active, never a 500; the census HOLDS 45/150, an index adds neither a table nor a policy) + RB2 \u2014 the Y18 breach-flag residual closed (the seventh security-lifecycle event: _alert_user stamps the P229 access_revoked_before cutoff in the flag's atomic write \u2014 a corpus-hit user's other devices answer the typed 401 access_revoked at their next request; the discovery login survives by construction: login_user screens BEFORE the mint; the P141 refusal + the retire-password flow unchanged). The regression assessment: CLEAN (the four rungs' removed lines are reformat-class only). The register after this wave: RB1/RB2 CLOSED \u2014 Y17 + the UX/scope notes + the branch-protection owner action stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P241",
-  "session_log": "session_496"
+  "wave": "P242",
+  "session_log": "session_498"
 }

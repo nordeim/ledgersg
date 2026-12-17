@@ -214,14 +214,22 @@ class TestTheClockColumns:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert header and header.group(1) == "1.2.80", (
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        assert header and header.group(1) == "1.2.81", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
         # P194 in-step: the changelog's newest row moved v1.2.53 ->
         # v1.2.54 (the TOTP ladder rung, report 1's M-3).
         # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify rung)
-        assert "v1.2.80" in changelog_head, "the changelog's newest row must be v1.2.79"
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
+# rider — the one-live-record backstop on core.filing_break_glass;
+# the census HOLDS at 45/150: an index adds neither a table
+# nor a policy).
+        assert "v1.2.81" in changelog_head, "the changelog's newest row must be v1.2.79"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load

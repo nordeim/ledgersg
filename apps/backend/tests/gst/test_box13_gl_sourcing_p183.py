@@ -505,4 +505,7 @@ class TestTheTwinAndTheDdl:
 # rung — NEW TABLE + trigger + 3 policies; census -> 43/144).
 # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN lifecycle
 # rung — NEW TABLE core.uen_claim + trigger + 3 policies; census -> 44/147).
-        assert "1.2.80" in header
+# P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index rider — the
+# one-live-record backstop on core.filing_break_glass; the census
+# HOLDS at 45/150: an index adds neither a table nor a policy).
+        assert "1.2.81" in header

@@ -1,3 +1,140 @@
+## Session 498 / P242 — the re-baseline audit wave: the register-closure epoch's fresh-eyes pass over the never-externally-audited P236-P241 era + the audit's two execution-proven Medium rows landed TDD-first (RB1 the v1.2.81 one-live-record index rider, RB2 the Y18 breach-flag cutoff), 4292/5694 (2026-12-17)
+
+**The task:** the owner's instruction to proceed with the next
+items in the last remediation plan as the next wave, after
+validating the correctness of the last wave. `git pull` brought the
+owner's session_497.md (the head `9686e630`); the P241 wave
+validated FIRST on this exact tree (the census 45/150 both DBs,
+both daemons proven current, pytest 4280/4280, vitest 1316,
+tsc/eslint 0, ruff ×3 0, mypy 0/0 + 3432/3432, rls_smoke 17/17, the
+env sweep 46/47/0, the Docker self-test PASS, e2e:full 86/86 — the
+41st consecutive mobile-nav live proof, NO TailwindCSS v4 bug). The
+session-497 record's closing recommendation named this wave: "a
+fresh independent audit to re-baseline the codebase." This session
+IS that re-baseline (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P242.md`; the audit record:
+`docs/Codebase_Rebaseline_Audit_Report_2026-12-17_P242.md` —
+honestly labelled: the remediation agent's own fresh-eyes Mode C
+pass, NOT a substitute for an external independent round, which
+stays the owner's option).
+
+**The audit itself:** the never-externally-audited surface (the
+P236-P241 era, ~3,240 app-code insertions + the four schema rungs
+v1.2.77-v1.2.80; the four external reports' baseline was v1.2.76)
+swept with the four reports' own defect classes as the checklist —
+the live probes all green (10 SECURITY DEFINER functions, 0 with
+PUBLIC EXECUTE; the three new tables' RLS enabled AND forced; the
+P23 translate fix intact; npm audit 0, pip check clean); the
+regression assessment CLEAN (the four rungs' removed lines are
+reformat-class only — every removed token re-verified present);
+the prior-resolution matrix re-run with ZERO orphans (the four
+reports' ten OPEN rows all landed or BY-DESIGN or IGNORED; Y17 +
+the UX/scope notes + the branch-protection owner action stay
+REGISTERED). TWO findings, both proven by execution, both landed
+in-wave:
+
+- **RB1 (NEW, Medium)** — `core.filing_break_glass`'s own table
+  comment asserts "One live record per org" but the DDL never
+  enforced it: the live probe (a rolled-back direct-SQL
+  double-INSERT) landed TWO ACTIVE rows for one org — the V2/V3
+  class. The fix: the v1.2.81 index rider
+  (`uq_filing_break_glass_one_active ON core.filing_break_glass
+  (org_id) WHERE status = 'ACTIVE'` — **the census HOLDS 45/150**,
+  an index adds neither a table nor a policy: the first census-HOLD
+  rung with an object change since P204) + the service seam's
+  catch converting the genuine create-race's unique violation to
+  the typed `break_glass_already_active` (never a 500).
+- **RB2 (the standing register's Y18 row, Medium, re-validated
+  live)** — the breach-flag residual: the flag trio never fed the
+  P229 `access_revoked_before` cutoff; the live probe (the pre-flag
+  access token replayed at `GET /api/v1/auth/me/`) answered 200 on
+  the unfixed tree. The fix: the SEVENTH security-lifecycle event —
+  `_alert_user` stamps the cutoff in the flag's atomic write; the
+  discovery login survives BY CONSTRUCTION (`login_user` screens
+  BEFORE the mint — the P137 availability doctrine), every OTHER
+  device's pre-flag token answers the typed 401 `access_revoked` at
+  its next request; the once-stamp dedup, the P141 next-login
+  refusal and the retire-password flow unchanged.
+
+**The TDD (RED-first: 8 RED / 4 honest controls, then GREEN 12/12):**
+two modules — `tests/core/test_break_glass_backstop_p242.py` (the
+rung row, the live-DB index row, the invariant row — the audit's
+probe made a gate, the race-catch row, the re-emergency control,
+the census HOLD row) + `tests/security/test_breach_flag_cutoff_p242.py`
+(the stamp row, the refusal row, the discovery-login control, the
+once-stamp dedup control, the sweep row, the retire-password
+control). Two honest test-shape lessons from the RED harvest: the
+cutoff column's birth default is the 1970 epoch (the no-cutoff
+sentinel — the rows assert a REAL at-or-after-the-call stamp), and
+the P229 same-second boundary (the refusal rows ride the P241-era
+`sleep(1.1)` convention). The p160 bare gate caught the new code's
+own lint family in-step (SIM117, TC003) — both fixed in-step; the
+mypy ratchets hold (product 0/0, tests 3432/3432 — the new modules
+fully annotated, zero ratchet rows added).
+
+**The fresh-boot catch (run 2's honest turn — the p110 gate doing
+its job):** the first §P242 draft rode ABOVE the §P241 header (the
+newest-first convention) — but the DDL region is DEPENDENCY-ORDERED:
+a fresh-boot load runs the file top-down and hit the index creation
+before §P241 created the table ("relation \"core.filing_break_glass\"
+does not exist" — the p110 ON_ERROR_STOP fresh-boot row ABORTED;
+the live DBs never saw it because they already carried the P241
+rung). The block now rides AFTER the §P241 rung it depends on (the
+placement note in the block header; the newest-first convention
+governs the VERSION CHANGELOG ladder and DEPLOYMENT §13, not the
+executable order), and the fresh-boot proof re-ran CLEAN (the full
+ON_ERROR_STOP load into a scratch DB: 0 errors, census 45/150, the
+index present). Run 1's misattribution recorded honestly: the p110
+failure sat in the 46-failure harvest I read as the version-pin
+family — the gate was right in BOTH runs.
+
+**The corpus + the docs:** the rider applied to BOTH live DBs
+through `scripts/apply_p242_rung.py` (the apply_p241 precedent —
+the block extracted from the schema file; idempotent; re-proven
+after the placement fix), the census 45/150 + the index probe
+green on both. The corpus re-pin
+(`scripts/p242_repin_corpus.py`): 42 live version pins moved
+(v1.2.80 → v1.2.81, the census pins HOLD). The corpus bump
+(`scripts/bump_status_corpus_p242.py`): backend 4280 → 4292 (+12),
+web holds 1316, badge 5694; every corpus-truth surface re-aimed
+(AGENTS/PAD/CLAUDE headers + Test-Coverage + Test-Breakdown +
+Database rows, the README badge + Backend-Suite + Database rows,
+the poster — the census tiles HOLD, the meta badge 5,694, the
+sprint surfaces P242, the plan link; TESTING.md; DEPLOYMENT §4's
+expected-counts line + the §4 verify comment's HOLD note + the §13
+ladder's v1.2.81 row; the API guide 3.99.47 PREPENDED, the p207
+window widened 48000 → 52000 with the newest-head assertions
+extended; the Hostinger figures + the p110 arithmetic; the docker
+runner expect-lines + docker/README + the backend README schema
+row; the z-summary addendum + the session pointer (session_498);
+the z-sandbox SKILL target sentence; the dev-sandbox SKILL header
+count; CHANGELOG 3.99.75; the .env.example — no new keys this
+wave, the sweep holds 46/47/0 + 1/2/0).
+
+**The matrix on the remediated tree:** both backend daemons
+RESTARTED, then PROVEN current; pytest run 1 harvested the expected
+pre-repin family (46), run 2 closed the 8-row residual ring (the
+p110 fresh-boot catch + the AGENTS/PAD/CLAUDE/README metric rows +
+the p183 bare pin + the p207 window), run 3 certified green: pytest
+**4292/4292** (the honest arithmetic 4280 + 12) · vitest 1316/1316 ·
+tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + the tests ratchet
+3432/3432 · rls_smoke 17/17 · the env sweep SWEEP OK · the Docker
+health self-test PASS (the constants HOLD 45/150) · the live
+census probe 45/150 on BOTH DBs · **e2e:full 86/86 (the 42nd
+consecutive mobile-nav live proof, NO TailwindCSS v4 bug)**. The
+screenshots docs/screenshots/2865-2870 (session 498: the login, the
+dashboard, the reports GST-F5 tab, the banking accounts, the
+settings organisation card, the mobile nav — captured on the
+remediated :3000/:8000 pair via `scripts/p242_screenshots.cjs`; all
+six non-blank with six distinct sha256 hashes).
+
+**The register after this wave:** RB1/RB2 CLOSED — the
+re-baseline's own two rows. The register otherwise UNCHANGED: Y17
++ the UX/scope notes + the branch-protection owner action stay
+REGISTERED; the dev/demo-posture family stays IGNORED per the
+owner's standing instruction. A fresh EXTERNAL independent audit
+round is recommended before any production-credential posture.
+
 ## Session 496 / P241 — the M07-deeper sole-filer break-glass record wave: the explicit, time-limited, expiring, audited, independently reviewed emergency grant + the payment-seam MFA answer (ADR-P241, THE SCHEMA RUNG v1.2.80), 4280/5682 (2026-12-17)
 
 **The task:** the owner's instruction to proceed with the next items
