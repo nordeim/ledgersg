@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-16 (P235 wipe-and-redeploy, Addenda 9–13)
-- **Current status:** see the latest Addendum (Addendum 13 — P235 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-17 (P242 wipe-and-redeploy, Addenda 9–14)
+- **Current status:** see the latest Addendum (Addendum 14 — P242 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`)
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -896,3 +896,57 @@ Local pending (uncommitted): this addendum + SKILL lesson 33.
 SKILL lesson 33 records the instance's traps (framework-table
 placement, the self-matching pgrep, the localhost DSNs, the
 fresh demo-org id) for the next refresh.
+
+---
+
+## Addendum 14 (2026-12-17) — P242 wipe-and-redeploy executed (fresh v1.2.81 load, census 45/150); battery green
+
+**Purge first (as ordered).** `~/backups/pre-wipe-20261216T210413`
+deleted; one fresh pre-wipe dump pair taken as rollback
+(`~/backups/pre-wipe-20261217T174232/`, TOC-verified 999/1000
+lines) — purgeable on acceptance. Caches left intact (same
+reasoning as Addendum 13).
+
+**Wipe + fresh load.** VPS tree at `b6a59f9e` (the local-only
+`8de90f8a` mirror refresh on top is docs-only). Services
+stopped anchored (bracket-safe pgrep), both DBs dropped/
+recreated, `database_schema.sql` v1.2.81 loaded fresh (rc=0 —
+the P242 dependency-order fix holds on a true fresh boot),
+census 45/150 on both. `manage.py migrate` on both DBs +
+framework placement fix (test keeps the auth pair in `core`):
+**dev 45/150, test 47/150**, the CASCADE-dropped
+`auth_group_permissions -> permission` FK re-added on test.
+Redis flushed (both DBs, via the venv client — no redis-cli
+binary exists in the built tree). No Python deps reinstall
+(pyproject unchanged). **Web rebuilt this instance** — the
+delta touched `apps/web/src` (the login page; vitest 1314 ->
+1316): `rm -rf .next/standalone`, `CIRCLE_NODE_TOTAL=3 npx
+next build --webpack` under taskset (rc=0), static copied in.
+
+**Services + substrate.** Watchdog converged 7/7 unaided;
+guard restored, pidfile == actual. Bootstrap minted demo org
+`7c3b9a7b-...`; `reset_substrate.py` printed **RESET OK**
+(canonical 12, aged 1417.00, probe set 0).
+
+**Battery.** ruff x3 clean, tsc 0, eslint 0. pytest first run
+4285/7 — the seven P236 journal-invariant probes still carried
+literal `host=localhost` DSNs (the file lives at
+`tests/security/test_journal_db_invariants_p236.py`; the
+first sed aimed at `tests/invariants/` and silently no-oped).
+Correctly patched (4 files, 5 sites), subset 11/11, full
+re-run **4292 passed / 0 failed / 0 skipped**; tree restored
+clean. rls_smoke 17/17. vitest 1316/1316 (161 files). e2e
+mobile-nav-ci timeboxed: 11/4 — the unchanged cage signature.
+
+**External.** Root 307, login 200, health 200, unauth 401;
+demo login 200; org list shows `7c3b9a7b`; settings GET 200;
+**filing-break-glass GET 200 `record_status: NONE`** (the
+P241 surface live); **uen-claim GET 200 `PENDING`** (the P240
+surface live — the bootstrap org creation claimed its
+reservation); GST returns 200. Poller healthy throughout.
+
+**Current state:** VPS clean at `b6a59f9e` (P242), 7/7 UP.
+Local pending (uncommitted): this addendum + SKILL lesson 34.
+The CR-5 candidate (TEST_PG_HOST seam through the five
+localhost DSN sites) remains the one open upstream item from
+the P235 instance — now spanning four files.

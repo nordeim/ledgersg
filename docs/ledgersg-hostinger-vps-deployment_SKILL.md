@@ -1090,6 +1090,25 @@ symptom, skip straight to the fix.
     never hardcode the prior id. Bootstrap + `reset_substrate.py`
     re-proved the canonical book (RESET OK, aged 1417.00) on the
     fresh load before the battery ran.
+34. **The P242 instance adds three refinements.** (a) The census
+    MOVED this wave (42/141 -> 45/150, the P240/P241 tables), so
+    the fresh-load verify must read the manifest's CURRENT pair,
+    not the prior wave's — dev 45/150, test 47/150 after the
+    auth-pair placement. (b) Web `src/` changed (login page),
+    so the standalone WAS rebuilt this instance
+    (`CIRCLE_NODE_TOTAL=3 npx next build --webpack` + static
+    copy) — check the delta's file list before assuming the
+    P235 no-rebuild shape. (c) The localhost-DSN host patch now
+    spans FOUR files (the P236 invariants file joined P224/226/227,
+    5 sites) — and lives at `tests/security/` for the P236 file,
+    not `tests/invariants/`; a wrong-path sed silently no-ops
+    and the suite reads 4285/7 before anyone notices. Grep the
+    tree for `host=localhost` under `tests/` at patch time,
+    never trust the remembered file list. The P242 fresh-boot
+    catch upstream (a rung block riding above the table it
+    indexes) is the mirror lesson: a fresh `ON_ERROR_STOP`
+    load is the only proof a schema file boots clean — this
+    host's wipe path exercises it every refresh.
 
 ---
 
