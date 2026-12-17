@@ -384,7 +384,7 @@ class TestTheHostingerSkillRows:
         )
         manifest_row = re.search(
             r"pytest \*\*(\d+)\*\* · vitest \*\*(\d+)\*\*"
-            r"\s*\(160 files\) · e2e \*\*(\d+)\*\* · rls_smoke \*\*(\d+)/\d+\*\*",
+            r"\s*\(161 files\) · e2e \*\*(\d+)\*\* · rls_smoke \*\*(\d+)/\d+\*\*",
             text,
         )
         assert manifest_row is not None, (

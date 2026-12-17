@@ -111,14 +111,33 @@ def _direct_entry(org, the_date, account, poster, entry_number=1):
         posted_by=poster,
         posted_at=timezone.now(),
     )
+    # P236: the fixture posts a BALANCED pair with consistent base
+    # columns — the v1.2.77 validate_balance arms pin base =
+    # round(transaction x rate, 4) per line AND the exact base/entry
+    # balance (the pre-P236 one-sided zero-base shape slid through the
+    # base-only check; a legal posting is the honest substrate for the
+    # lock-trigger probes).
     JournalLine.objects.create(
         org=org,
         entry=entry,
         line_number=1,
         account=account,
-        description="P121 direct line",
+        description="P121 direct line (DR)",
         debit=Decimal("100.00"),
         credit=Decimal("0.00"),
+        base_debit=Decimal("100.00"),
+        base_credit=Decimal("0.00"),
+    )
+    JournalLine.objects.create(
+        org=org,
+        entry=entry,
+        line_number=2,
+        account=account,
+        description="P121 direct line (CR)",
+        debit=Decimal("0.00"),
+        credit=Decimal("100.00"),
+        base_debit=Decimal("0.00"),
+        base_credit=Decimal("100.00"),
     )
     return entry
 
@@ -151,7 +170,7 @@ class TestPeriodLockTriggerSchemaP121:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.76", (
+        assert header and header.group(1) == "1.2.77", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )

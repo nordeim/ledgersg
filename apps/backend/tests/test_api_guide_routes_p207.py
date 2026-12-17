@@ -229,9 +229,13 @@ class TestTheGuideRoutesResolve:
         the guide header moved to 3.99.39 and the P215 note measured
         at byte 23950 with the P214 note at 24793 — past the 24000
         window again; the window widens to 26000, the same in-step
+        convention; P236 in-step (2026-12-17, session 477): the
+        guide header moved to 3.99.41 and the P215 note measured at
+        byte 29016 with the P214 note at 29859 — past the 28000
+        window again; the window widens to 32000, the same in-step
         convention."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:28000]
+        head = text[:32000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
@@ -270,4 +274,10 @@ class TestTheGuideRoutesResolve:
         )
         assert "return_expired_undeclarable" in head, (
             "the P235 declare-seam typed code documented in the head"
+        )
+        # P236 in-step (2026-12-17, session 477): the newest head
+        assert "3.99.41" in head, "the guide's version header (P236 in-step)"
+        assert "P236" in head, "the guide's P236 sprint note"
+        assert "v1.2.77" in head, (
+            "the P236 schema rung documented in the head"
         )

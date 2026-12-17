@@ -229,4 +229,42 @@ verify_p229_rung_or_die() {
 verify_p229_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p229_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants"
+
+# P236 (the journal-invariant backstop rung, v1.2.77): the same three
+# probes check_docker_health.py runs at steady state — the FIRST boot
+# must land the v1.2.77 trigger bodies, not just the counts (a volume
+# initialised from a pre-v1.2.77 schema file silently admits the
+# audit reports' journal trio: a one-sided transaction-currency pair,
+# an out-of-period entry_date, a forged posting lineage).
+verify_p236_rung_or_die() {
+    local db="$1" label="$2"
+    local balance_arm period_window txid_force
+    balance_arm=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='journal' AND p.proname='validate_balance' AND p.prosrc LIKE '%round(debit * exchange_rate, 4)%'" | tr -d '[:space:]')
+    if [ "$balance_arm" != "1" ]; then
+        echo "[02-test-db] ERROR: ${label}'s validate_balance lacks the base-vs-transaction" >&2
+        echo "[02-test-db] arm (the schema file predates v1.2.77). Aborting." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: validate_balance carries the base-vs-transaction arm (v1.2.77)"
+    period_window=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='journal' AND p.proname='enforce_period_date_window' AND p.prosrc LIKE '%fiscal period runs%'" | tr -d '[:space:]')
+    if [ "$period_window" != "1" ]; then
+        echo "[02-test-db] ERROR: ${label} lacks the period-window backstop trigger" >&2
+        echo "[02-test-db] (the schema file predates v1.2.77). Aborting." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: the period-window backstop trigger is live (v1.2.77)"
+    txid_force=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='journal' AND p.proname='force_posting_txid' AND p.prosrc LIKE '%txid_current()%'" | tr -d '[:space:]')
+    if [ "$txid_force" != "1" ]; then
+        echo "[02-test-db] ERROR: ${label} lacks the posting-txid INSERT force trigger" >&2
+        echo "[02-test-db] (the schema file predates v1.2.77). Aborting." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: the posting-txid INSERT force trigger is live (v1.2.77)"
+}
+verify_p236_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p236_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force)"

@@ -156,12 +156,35 @@ class TaxCodeCreateSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class TaxCodeUpdateSerializer(serializers.Serializer[dict[str, Any]]):
-    """Serializer for updating a tax code."""
+    """Serializer for updating a tax code.
+
+    P236/V5 (LSG14-M01/LSG15-M10, verified live + source): the
+    statutory family is DECLARED here as pass-through fields so the
+    service seam's P226 write-once guard adjudicates each with the
+    typed ``statutory_field_immutable`` 400 — pre-P236 the serializer
+    modeled ``name/rate/description/is_active`` alone and a PATCH
+    carrying any other statutory field answered 200 with the field
+    silently dropped (and ``updated_at`` bumped on nothing).
+    """
 
     name = serializers.CharField(max_length=100, required=False)
     rate = serializers.DecimalField(max_digits=5, decimal_places=4, required=False, allow_null=True)
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+
+    # P236/V5: the statutory pass-through family — typed for honest
+    # 400s on garbage, forwarded so the P226 service guard adjudicates
+    # value-changes vs no-op resubmissions (the identical value passes,
+    # the changed value refuses).
+    code = serializers.CharField(max_length=10, required=False)
+    f5_supply_box = serializers.IntegerField(required=False, allow_null=True)
+    f5_purchase_box = serializers.IntegerField(required=False, allow_null=True)
+    f5_tax_box = serializers.IntegerField(required=False, allow_null=True)
+    is_gst_charged = serializers.BooleanField(required=False)
+    is_input = serializers.BooleanField(required=False)
+    is_output = serializers.BooleanField(required=False)
+    effective_from = serializers.DateField(required=False, allow_null=True)
+    effective_to = serializers.DateField(required=False, allow_null=True)
 
     # P17/BE-M6: mirror the create path's 0..1 gate — the DB's
     # chk_rate_range must never be the first line of defense (a raw

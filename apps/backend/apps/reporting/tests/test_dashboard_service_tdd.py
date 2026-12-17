@@ -450,7 +450,9 @@ class TestGSTCalculations:
             posted_by=test_user,
         )
 
-        # Debit AR (no GST)
+        # Debit AR (no GST) — P236: base columns explicit (rate 1 ⇒
+        # base = transaction; the per-line consistency arm refuses
+        # zeroed base columns at SET CONSTRAINTS ALL IMMEDIATE).
         JournalLine.objects.create(
             id=uuid4(),
             entry=entry,
@@ -459,6 +461,8 @@ class TestGSTCalculations:
             account=test_ar_account,
             debit=Decimal("10000.0000"),
             credit=Decimal("0.0000"),
+            base_debit=Decimal("10000.0000"),
+            base_credit=Decimal("0.0000"),
             tax_code=test_zero_rated_tax_code,
             tax_amount=Decimal("0.0000"),
         )
@@ -472,6 +476,8 @@ class TestGSTCalculations:
             account=test_revenue_account,
             debit=Decimal("0.0000"),
             credit=Decimal("10000.0000"),
+            base_debit=Decimal("0.0000"),
+            base_credit=Decimal("10000.0000"),
         )
 
         # Execute

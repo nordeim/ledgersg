@@ -116,14 +116,33 @@ def _direct_entry(org, the_date, account, poster, entry_number=1):
         posted_by=poster,
         posted_at=timezone.now(),
     )
+    # P236: the fixture posts a BALANCED pair with consistent base
+    # columns — the v1.2.77 validate_balance arms pin base =
+    # round(transaction x rate, 4) per line AND the exact base/entry
+    # balance (the pre-P236 one-sided zero-base shape slid through the
+    # base-only check; a legal posting is the honest substrate for the
+    # override-seam probes).
     JournalLine.objects.create(
         org=org,
         entry=entry,
         line_number=1,
         account=account,
-        description="P131 override line",
+        description="P131 override line (DR)",
         debit=Decimal("100.00"),
         credit=Decimal("0.00"),
+        base_debit=Decimal("100.00"),
+        base_credit=Decimal("0.00"),
+    )
+    JournalLine.objects.create(
+        org=org,
+        entry=entry,
+        line_number=2,
+        account=account,
+        description="P131 override line (CR)",
+        debit=Decimal("0.00"),
+        credit=Decimal("100.00"),
+        base_debit=Decimal("0.00"),
+        base_credit=Decimal("100.00"),
     )
     return entry
 

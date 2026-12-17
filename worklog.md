@@ -1,3 +1,105 @@
+## Session 477 / P236 — the DB-invariant backstop and truth-surface wave (2026-12-17)
+
+**The task:** the owner's continuation session (the 476 prompt) —
+the four 2026-12-17 independent audit reports
+(`Independent_Code_Review_Audit_Report_2026-12-17_{1,2,3,4}.md`,
+the LSG11/LSG13/LSG14/LSG15 series against the same `a19e9a7e`
+live build) reconciled finding-by-finding; the environment
+inherited alive (PG 17 rootless with both live DBs at v1.2.76,
+Redis, the :8000/:3000 dev pair); the baseline matrix BEFORE any
+change: pytest 4117/4117 · vitest 1314/1314 (160 files) · tsc 0 ·
+eslint 0 — the P235 certified matrix reproduced.
+
+**The verdict (every finding dispositioned, zero orphans):** 5
+confirmed-and-fixed (V1 the reporting FX basis — the P&L/BS/
+get_account_balance aggregates summed TRANSACTION-currency columns
+under the base-currency label; V2/V3/V4 the journal trio's
+missing DB backstops — the per-currency transaction balance, the
+period-date window, the posting_txid INSERT force; V5 the
+tax-code PATCH silently dropping the statutory fields it never
+modeled; V6 the cold-login mfa_locked masking; V11 the health
+build_sha full-40-char publish); 4 REFUTED with live evidence (V12
+sessions is_current — the cookie-jar probe answers True, the
+reports' curls omitted the cookie; V13 limit=abc — the typed 400
+verified live; V14 the PUBLIC-EXECUTE definer census — 8 definers,
+0 PUBLIC on both DBs; V15 the chk_box18/20 escape — the documented
+non-IGDS shape, by design); 13 dev/demo-posture findings IGNORED
+per the owner's standing instruction (the z_sandbox mirror is the
+INTENTIONAL dev/demo environment); V7/V8/V9/V10 the minor family
+(the END-banner drift, the ON_ERROR_STOP absence, the semver
+advisory — npm audit fix pre-plan, the PAD/AGENTS 33-tables
+drift); V16/V17 the statutory big-ticket rows stay REGISTERED
+(M04-M07 + W11). The mobile-nav verdict: CLEAN at source (the
+P23/FE-M1 standalone translate transition; the e2e leg re-proves
+it live — the 27th consecutive proof).
+
+**The fix (TDD, 16 gate rows + 9 controls across 5 new modules,
+RED first; schema rung v1.2.77):** validate_balance gains the
+per-line base-vs-transaction consistency arm + the
+per-(entry,currency) transaction arm (the three bodies in step:
+§10d/§11c, the rung section, scripts/apply_p236_rung.py — applied
+to both live DBs; the P226 sentinel control REDESIGNED: the
+sentinel 0 forged via session_replication_role=replica, the exact
+posture an upgraded legacy DB carries); the NEW
+journal.enforce_period_date_window BEFORE INSERT OR UPDATE
+trigger; the NEW journal.force_posting_txid BEFORE INSERT trigger;
+the END banner re-pinned + the \set ON_ERROR_STOP on header; the
+four reporting aggregates switched to the base-currency columns
+(the P98/M-04 convention); the tax-code PATCH went strict (the
+statutory family declared on the serializer, code joins
+STATUTORY_FIELDS, the no-op save skip); the login form's mfa_locked
+branch dropped the mfaStep gate (the cold-form truth); the health
+body's ungated build_sha shortened to the 8-char form (the
+detail-gated body keeps the full SHA).
+
+**The fallout family (the legacy fixtures the new backstops
+exposed):** the P224 t11/t13 probes' current_date entries re-dated
+inside their Jan-2024 periods (the window trigger refused a 2026
+date before the seal/FK arm under test); the P47/P48/dashboard
+old-model fixtures' zeroed-base lines gained their explicit base
+columns (the per-line consistency arm fired at Django's
+_fixture_teardown — SET CONSTRAINTS ALL IMMEDIATE forces the
+DEFERRED trigger; the honest fix is the FIXTURE, never the
+trigger); the version-pin sweep's five stragglers re-aimed
+(p183/p160/p216 — v1.2.76 → v1.2.77); the corpus count surfaces
+the bump script missed re-aimed (the AGENTS/PAD Test Breakdown
+tables, the CLAUDE Database row, the docker runner + README, the
+poster's meta description); the p207 sweep-note window widened
+28000 → 32000 (the P215 note at byte 29016); the two new gate
+modules' imports moved into TYPE_CHECKING blocks (the bare ruff
+gate's TC001/TC003); the AGENTS/PAD version cells re-aimed at
+3.99.69 (the g5 pin); the README/AGENTS/CLAUDE orchestrator rows
+re-aimed at v2.16.0 (the P236 health-contract note); AND the LOST
+3.99.67 CHANGELOG header restored (the P235 commit's edit had
+replaced the P234 header line instead of inserting above it —
+byte-identical to 1bb809c6, with the honest restoration note).
+
+**The corpus + deliverables:** the manifest bump
+scripts/bump_status_corpus_p236.py (backend 4117 → 4142 [+25],
+web_unit 1314 → 1316 [161 files], badge 5517 → 5544; wave P236,
+session_log session_477); API guide 3.99.41 (the version chain +
+the tax-code PATCH contract row); CHANGELOG 3.99.69; the poster
+re-aimed; the sandbox SKILL refreshed (the header count + the P236
+session-notes section); the docker family re-aimed (the runner's
+expect-lines, the README's Expected-suite-totals row, the
+z-summary's living rows, the z-sandbox SKILL's target sentence);
+the .env.example sweep SWEEP OK (43/44/0 backend, 1/2/0 web — zero
+drift); the screenshots 2824-2834 (the canonical 10-page set + the
+mobile-nav pair on the remediated dev server — 11 frames
+pixel-verified non-blank, the balance-sheet vs trial-balance frames
+DISTINCT); DEPLOYMENT.md's fresh-host step-by-step guide verified
+current (the 11-step condensed form starting from git clone).
+
+**The final matrix:** pytest 4142/4142 (the certification re-run;
+zero failures, zero errors, zero skips) · vitest 1316/1316 (161
+files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy product 0/0 + the
+tests-tree ratchet 3432/3432 · rls_smoke 17/17 as ledgersg_app on
+:8001 · e2e:full 86/86 (mobile-nav 17/17 — the 27TH consecutive
+live proof, NO TailwindCSS v4 bug) · census HOLDS 42/141 on both
+DBs · schema v1.2.77 on both live DBs. The standing register: M04's
+deeper pieces, M05, M06, M07 + W11 stay REGISTERED — each its own
+rung+ADR wave; the dev/demo posture family stays IGNORED.
+
 ## Session 475 / P235 — the tombstone-backstop and ratchet-truth wave (2026-12-17)
 
 **The task:** the owner's continuation session (session 474's

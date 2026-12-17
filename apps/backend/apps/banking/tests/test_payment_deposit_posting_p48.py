@@ -579,12 +579,17 @@ class TestUnallocateRecognitionP48:
             posted_by=user,
             posted_at=timezone.now(),
         )
+        # P236: base columns explicit (rate 1 ⇒ base = transaction) —
+        # the validate_balance per-line consistency arm refuses a
+        # zeroed-base line at SET CONSTRAINTS ALL IMMEDIATE.
         JournalLine.objects.create(
             org=org,
             entry=entry,
             account=accounts["bank"],
             debit=Decimal("100.0000"),
             credit=Decimal("0.0000"),
+            base_debit=Decimal("100.0000"),
+            base_credit=Decimal("0.0000"),
             line_number=1,
             description="old-model bank line (fixture)",
         )
@@ -594,6 +599,8 @@ class TestUnallocateRecognitionP48:
             account=accounts["ar"],
             debit=Decimal("0.0000"),
             credit=Decimal("100.0000"),
+            base_debit=Decimal("0.0000"),
+            base_credit=Decimal("100.0000"),
             line_number=2,
             description="old-model AR line (fixture)",
         )

@@ -6,6 +6,126 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.69] — 2026-12-17 — P236: the DB-invariant backstop and truth-surface wave (the FOUR 2026-12-17 independent audit reports reconciled finding-by-finding: the journal trio's DB backstops [schema rung v1.2.77] + the reporting FX base-currency basis + the tax-code PATCH strictness + the cold-login mfa_locked UI truth), closed by the P236 gate family (16 gate rows + 9 controls across 5 new modules)
+
+The four independent audit reports (`docs/Independent_Code_Review_Audit_Report_2026-12-17_{1,2,3,4}.md`
+— the LSG11/LSG13/LSG14/LSG15 series, all against the same `a19e9a7e`
+live build) read in full and re-validated finding-by-finding against
+the source tree, the live dev stack, and the live database — every
+finding carries a recorded disposition in the plan
+(`docs/REMEDIATION_PLAN_2026-12-17_P236.md`; the session log:
+`docs/session_477.md`): **5 CONFIRMED-and-fixed** (the V1 reporting
+FX basis, the V2/V3/V4 journal DB-backstop trio, the V5 tax-code
+PATCH silent-drop, the V6 cold-login mfa_locked masking, the V11
+health build_sha shape), **4 REFUTED with evidence** (the sessions
+`is_current` cookie-contract live proof, the `limit=abc` typed-400
+live proof, the PUBLIC-EXECUTE definer census answering 0 on both
+DBs, the chk_box18/20 all-zero escape documented-by-design), **13
+dev/demo-posture findings IGNORED** per the owner's standing
+instruction (the z_sandbox tunnel mirror is the INTENTIONAL
+dev/demo environment), the statutory big-ticket rows stay
+REGISTERED (M04-M07 + W11), and the mobile-nav verdict stays CLEAN
+(the Tailwind v4 `translate` fix rides `shell.tsx`; the e2e leg
+re-proves it live — the 27th consecutive proof). Schema rung
+**v1.2.77** (the trigger-body rung: the journal trio's DB backstops;
+the census HOLDS at 42/141 — no tables, no columns, no policies).
+THREE consumer-visible changes:
+
+- **The journal trio's DB backstops land (the v1.2.77 rung —
+  V2/V3/V4).** `journal.validate_balance` gains TWO arms: the
+  per-line base-vs-transaction consistency check (base must equal
+  round(transaction × rate, 4) per line — a zeroed-base line is
+  refused at COMMIT) and the per-(entry, currency)
+  transaction-balance arm (a one-sided TRANSACTION-currency line
+  pair with zeroed base columns — the audit reports' live repro —
+  is refused with the typed UNBALANCED message naming the
+  currency); the NEW `journal.enforce_period_date_window` BEFORE
+  INSERT OR UPDATE trigger refuses an entry dated outside its
+  fiscal period's [start_date, end_date] window (the service layer
+  always gated this — the DB backstop is the P234/P235
+  belt-and-braces doctrine); the NEW `journal.force_posting_txid`
+  BEFORE INSERT trigger coerces any client-supplied `posting_txid`
+  to `txid_current()` (the forged-lineage class dies at INSERT; the
+  DEFAULT's honest value is byte-identical). The P226 sentinel
+  control is REDESIGNED (b3d): the sentinel 0 becomes a
+  BACKFILL-ONLY artifact forged via `session_replication_role =
+  replica` — the exact posture an upgraded legacy DB carries. The
+  file-truth riders: the END banner re-pinned (it had drifted to
+  v1.2.75 while the top read v1.2.76) and the `\set ON_ERROR_STOP
+  on` header lands after the guard comment block (a plain `psql -f`
+  load now STOPS at the PG ≥ 16 guard's refusal instead of
+  continuing past it — the V8 fail-closed hygiene row).
+- **The financial reports aggregate the BASE-currency columns (V1 —
+  the LSG11-M01/LSG15-M04 finding).** The P&L, the Balance Sheet
+  (line items AND section totals), and `get_account_balance`
+  switched `F("credit")-F("debit")` → `F("base_credit")-F("base_debit")`
+  (and the mirrored debit forms) — the P98/M-04 convention the
+  trial balance already carried, applied to the four surfaces it
+  missed. An FX book (rate ≠ 1) now reports the true base figures
+  under the base-currency label (a USD 100.00 line at rate 1.35
+  answers SGD 135.00, never the 100.00 transaction figure the
+  pre-P236 surfaces published); SGD-only books are byte-identical
+  (rate 1 ⇒ base == transaction per line).
+- **The tax-code PATCH goes strict (V5 — the LSG14-M01 finding).**
+  The statutory family (`code`, `f5_supply_box`, `f5_purchase_box`,
+  `f5_tax_box`, `is_gst_charged`, `effective_from`, `effective_to`,
+  `is_input`, `is_output`) is DECLARED on `TaxCodeUpdateSerializer`
+  as typed pass-through fields — a PATCH carrying a statutory field
+  the old serializer silently dropped (200, field gone, `updated_at`
+  bumped on nothing) now answers the typed 400
+  `statutory_field_immutable` (the P226 service-seam guard
+  adjudicates each: the changed value refuses, the identical value
+  passes); `code` joins `STATUTORY_FIELDS`; an ALL-no-op PATCH no
+  longer writes (the `save()` skip — `updated_at` stays put);
+  `name`/`description`/`is_active` remain editable.
+
+Plus the UI-truth and provenance pair: the login form renders the
+`mfa_locked` lockout notice on the COLD form too (V6 — the mfaStep
+gate masked it behind the generic invalid-credentials copy; the
+backend's locked-first order was already correct), and the health
+body's ungated `build_sha` shortens to the 8-char form when
+`LEDGERSG_BUILD_SHA` is injected (V11 — the detail-gated body keeps
+the FULL SHA); the PAD/AGENTS early-summary rows re-aim at the
+42-object census (V10 — the "33 Tables + 1 View" drift); the
+transitive `node-semver` ReDoS advisory closed pre-plan by
+`npm audit fix` (V9 — dev-only, vitest re-run green post-fix).
+
+The fallout family (the legacy fixtures the new backstops exposed):
+the P224 t11/t13 probes' `current_date` entries re-dated inside
+their Jan-2024 periods (a 2026 date against a 2024 period was never
+a legal shape — the window backstop now refuses it first), the
+P47/P48/dashboard old-model fixtures' zeroed-base lines gain their
+explicit base columns (rate 1 ⇒ base = transaction; the per-line
+consistency arm refused them at `SET CONSTRAINTS ALL IMMEDIATE`),
+the version-pin sweep's five stragglers re-aimed (p183's DDL gate,
+p160's header rung, p216's three needles — v1.2.76 → v1.2.77), the
+corpus count surfaces the bump script missed re-aimed (the AGENTS/
+PAD Test Breakdown tables 1314/4117/5,517 → 1316/4142/5,544, the
+CLAUDE Database row, the docker runner's web expect-line + the
+docker README's Expected-suite-totals row, the poster's meta
+description), the p207 sweep-note window widens 28000 → 32000 (the
+P215 note measured at byte 29016 with the P214 at 29859), the two
+new gate modules' imports moved into TYPE_CHECKING blocks (the bare
+ruff gate's TC001/TC003 findings — the P160 honesty row), and the
+LOST 3.99.67 ENTRY HEADER RESTORED (the P235 commit's CHANGELOG
+edit had replaced the P234 header line instead of inserting above
+it — the body below is byte-identical to `1bb809c6`).
+
+The corpus bump: `scripts/bump_status_corpus_p236.py` (backend
+4117 → 4142 [+25], web_unit 1314 → 1316 [161 files], badge 5517 →
+5544; the manifest's wave P236, session_log session_477). API
+guide 3.99.41 (the version chain + the tax-code PATCH contract
+row). The .env.example family re-proven (the env sweep SWEEP OK —
+no new env vars this wave). The final matrix: pytest 4142/4142 (the
+certification re-run ×2) · vitest 1316/1316 (161 files) · tsc 0 ·
+eslint 0 · ruff ×3 0 · mypy product 0/0 + the tests-tree ratchet
+3432/3432 · rls_smoke 17/17 as ledgersg_app on :8001 · e2e:full
+86/86 (mobile-nav 17/17 — the 27TH consecutive live proof, NO
+TailwindCSS v4 bug) · census HOLDS 42/141 on both DBs · schema
+v1.2.77 applied on both live DBs (the three trigger bodies +
+both banners + the ON_ERROR_STOP header; the three-body identity
+§10d/§11c + the rung section + `scripts/apply_p236_rung.py`).
+
 ## [3.99.68] — 2026-12-17 — P235: the tombstone-backstop and ratchet-truth wave (the session's own fresh-eyes audit over P234: the remedy-truth sweep's two missed seams closed + the EXPIRED tombstone's missing DB backstop + the tests-tree mypy ratchet's +123 drift closed — the register's head row), closed by the P235 gate family (17 rows)
 
 This session's own fresh-eyes audit of the P234 changes (two
@@ -84,7 +204,12 @@ findings remaining vs the P203 baseline). The corpus bump:
 `session_log` session_475 — the c-rows pin the headers' mypy cell,
 the ruff ×3 convention, the z-summary pointer and the wave label).
 
+## [3.99.67] — 2026-12-16 — P234: the remedy-truth and env-parity wave (the session's own fresh-eyes audit over P233: the EXPIRED tombstone's dead-end remedy copy at two seams closed + the create-f8 race catch narrowed to the P219 doctrine + the route/rung pin gaps + the env-parity family), closed by the P234 gate family (19 rows)
 
+*(the entry header restored this wave — the P235 commit's CHANGELOG
+edit inserted the 3.99.68 body above this entry's body but replaced
+this header line instead of keeping it; the body below is the
+original 3.99.67 text, byte-identical to `1bb809c6`)*
 
 This session's own fresh-eyes audit of the P233 changes (two
 read-only legs — one walking the P233 statutory seam at source

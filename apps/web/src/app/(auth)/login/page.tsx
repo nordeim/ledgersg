@@ -136,7 +136,15 @@ export default function LoginPage() {
           );
           return;
         }
-        if (mfaStep && (err.code === "invalid_totp" || err.code === "mfa_locked")) {
+        // P236/V6 (LSG15-M01, verified live + source): mfa_locked is
+        // handled REGARDLESS of mfaStep — the backend's cold-login
+        // path gates a locked device BEFORE minting the challenge
+        // (auth_service answers mfa_locked first on the no-code
+        // submit), so the locked user's FIRST attempt must render the
+        // lockout notice, never the generic wrong-password copy (the
+        // P101 account_locked precedent's cold-path application).
+        // invalid_totp stays mfaStep-gated (the code-step-only code).
+        if (err.code === "mfa_locked" || (mfaStep && err.code === "invalid_totp")) {
           setError(err.message);
           return;
         }

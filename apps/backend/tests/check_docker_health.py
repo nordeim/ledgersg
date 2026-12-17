@@ -177,6 +177,27 @@ P235_DELETE_ARM_SQL = (
     "WHERE n.nspname='gst' AND p.proname='prevent_filed_return_mutation' "
     "AND p.prosrc LIKE '%tombstone preserves the revision history%'"
 )
+# P236 (the v1.2.77 rung probes): the journal-invariant backstops —
+# validate_balance's per-line base-vs-transaction arm + the per-currency
+# transaction arm, the period-window trigger, and the posting-txid INSERT
+# force. A stale volume carrying the v1.2.76 bodies silently admits a
+# one-sided transaction-currency pair, an out-of-period entry_date, and a
+# forged posting lineage (the four audit reports' journal trio).
+P236_BALANCE_ARM_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='journal' AND p.proname='validate_balance' "
+    "AND p.prosrc LIKE '%round(debit * exchange_rate, 4)%'"
+)
+P236_PERIOD_WINDOW_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='journal' AND p.proname='enforce_period_date_window' "
+    "AND p.prosrc LIKE '%fiscal period runs%'"
+)
+P236_TXID_FORCE_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='journal' AND p.proname='force_posting_txid' "
+    "AND p.prosrc LIKE '%txid_current()%'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -831,6 +852,56 @@ def _p235_rung_probes(client: Any) -> CheckResult:
     )
 
 
+def _p236_rung_probes(client: Any) -> CheckResult:
+    """P236 (the journal-invariant backstop rung, v1.2.77): the three
+    trigger bodies are asserted on BOTH databases — validate_balance's
+    per-line base-vs-transaction consistency arm, the period-window
+    backstop, and the posting-txid INSERT force. A stale volume
+    carrying the v1.2.76 bodies silently admits the audit reports'
+    journal trio (a one-sided transaction-currency pair with zero base
+    columns, an entry dated outside its fiscal period, a forged
+    posting lineage persisted as immutable false evidence)."""
+    name = "the v1.2.77 rung (the journal-invariant backstops)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probes = (
+        ("the base-vs-transaction arm", P236_BALANCE_ARM_SQL, "1"),
+        ("the period-window trigger", P236_PERIOD_WINDOW_SQL, "1"),
+        ("the posting-txid force", P236_TXID_FORCE_SQL, "1"),
+    )
+    for db_name in BOTH_DATABASES:
+        for label, sql, expected in probes:
+            try:
+                code, out = container.exec_run(
+                    ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", sql]
+                )
+            except Exception as exc:
+                return CheckResult(
+                    name, False, f"{db_name} {label}: {exc.__class__.__name__}"
+                )
+            if isinstance(out, (bytes, bytearray)):
+                text = (out or b"").decode(errors="replace")
+            else:
+                text = str(out or "")
+            value = text.strip()
+            if code != 0 or value != expected:
+                return CheckResult(
+                    name,
+                    False,
+                    f"{db_name}: {label} reads {value!r} (expected {expected!r} "
+                    f"— the volume predates v1.2.77; reinit or apply "
+                    f"scripts/apply_p236_rung.py host-side)",
+                )
+    return CheckResult(
+        name,
+        True,
+        f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry the journal "
+        f"backstop arms (v1.2.77+)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -907,6 +978,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_p232_rung_probes(client))
     report.results.append(_p233_rung_probes(client))
     report.results.append(_p235_rung_probes(client))
+    report.results.append(_p236_rung_probes(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
@@ -1004,6 +1076,21 @@ class FakeContainer:
                 return 0, b"0\n"
             # the P232/P235 family: the evidence clause, the CHECK,
             # the FK, and the two tombstone arms
+            return 0, b"1\n"
+        if (
+            "validate_balance" in joined
+            or "enforce_period_date_window" in joined
+            or "force_posting_txid" in joined
+        ):
+            # the P236 rung probes: the healthy answer is 1 (each
+            # trigger body carries its identity marker); a fake can
+            # set _rung_probes to a dict of substring->answer to
+            # prove the stale-volume path (a body predating v1.2.77
+            # answers 0 — the missing-arm shape).
+            overrides = self._rung_probes or {}
+            for needle, answer in overrides.items():
+                if needle in joined:
+                    return 0, (answer + "\n").encode()
             return 0, b"1\n"
         if "audit.append_event" in joined:
             # the P223 existence probe: the fixed writer RAISES (exit 1
@@ -1366,13 +1453,52 @@ def self_test() -> bool:
     if len(existence) != 1 or existence[0].ok is not True:
         print("self-test FAIL: the fixed writer must pass the existence probe")
         return False
+    # P236: the v1.2.77 rung probes — a stale volume (the balance arm
+    # absent) must fail the probe naming v1.2.77 + the apply script; the
+    # healthy default (all three bodies) passes.
+    stale_p236 = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer(
+                "running",
+                "healthy",
+                rung_probes={"round(debit * exchange_rate, 4)": "0"},
+            ),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(stale_p236, api_url="http://127.0.0.1:9")
+    rung = [r for r in report.results if "v1.2.77 rung" in r.name]
+    if len(rung) != 1 or rung[0].ok is not False or "apply_p236_rung" not in rung[0].detail:
+        print(
+            "self-test FAIL: a stale volume must fail the P236 rung probe "
+            "naming the apply script"
+        )
+        return False
+    healthy_p236 = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(healthy_p236, api_url="http://127.0.0.1:9")
+    rung = [r for r in report.results if "v1.2.77 rung" in r.name]
+    if len(rung) != 1 or rung[0].ok is not True:
+        print("self-test FAIL: the healthy default must pass the P236 rung probe")
+        return False
     print(
         "self-test PASS — the five-service sweep, the both-databases "
         "probe (objects + policies + merged audit words), the app-role "
         "posture probe, the append_event existence probe, the "
         "env-driven POSTGRES_TEST_DB pair (renamed test-db case), the "
         "build-provenance parse (version/build_sha, fail-soft off-JSON), "
-        "the exit mapping, the daemonless skip and the JSON shape all behave"
+        "the exit mapping, the daemonless skip, the JSON shape and the "
+        "v1.2.77 rung probes all behave"
     )
     return True
 

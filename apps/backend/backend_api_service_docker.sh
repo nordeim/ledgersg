@@ -9,7 +9,16 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.15.0 (P230 — the mount-truth landing: the compose
+# Version : 2.16.0 (P236 — the journal-invariant backstop rung joins
+#            the health contract: check_docker_health.py gains the
+#            v1.2.77 probes [validate_balance's base-vs-transaction
+#            arm + the per-currency transaction arm, the
+#            enforce_period_date_window period backstop, the
+#            force_posting_txid INSERT force — asserted on BOTH
+#            databases; the self-test's own stale-volume leg]; the
+#            initdb chain's 02-test-db.sh mirrors the three probes at
+#            first boot; a stale volume surfaces UNHEALTHY naming
+#            scripts/apply_p236_rung.py. 2.15.0 was P230 — the mount-truth landing: the compose
 #            scripts mounts repaired to ../../scripts [the pre-P230
 #            ../scripts resolved to the NONEXISTENT apps/scripts — the
 #            api/beat containers crash-looped on the missing

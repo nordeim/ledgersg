@@ -39,16 +39,15 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
    `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
-   the **P235** upstream brief (see the refresh summary) moves the target
-   to **4117 / 1314 / 86** at **v1.2.76** (the tombstone-backstop
-   and ratchet-truth wave: schema rung v1.2.76 — the EXPIRED
-   tombstone's DB-level terminality [the immutability trigger's
-   DELETE arm widens + the new UPDATE arm]; the pay/declare seams
-   branch EXPIRED to their own typed refusals; the tests-tree mypy
-   ratchet's +123 drift closed with the pin re-pinned 3432; the
-   P233's 4081 at v1.2.75 and the P234's 4100 at v1.2.75 are
-   superseded; the sentence is pinned to the manifest by the
-   p234/p235 corpus-pins gates).
+   the **P236** upstream brief (see the refresh summary) moves the target
+   to **4142 / 1316 / 86** at **v1.2.77** (the journal-invariant
+   backstop and truth-surface wave: schema rung v1.2.77 — the
+   validate_balance base-vs-transaction + per-currency arms, the
+   period-window backstop trigger, the posting-txid INSERT force;
+   the reporting base-currency basis; the tax-code PATCH strictness;
+   the census HOLDS 42/141; the P234's 4100 at v1.2.75 and the
+   P235's 4117 at v1.2.76 are superseded; the sentence is pinned to
+   the manifest by the p234/p235 corpus-pins gates).
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**

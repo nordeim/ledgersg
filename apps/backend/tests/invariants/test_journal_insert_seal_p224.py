@@ -313,12 +313,17 @@ class TestTheFourProbesP224:
                    RETURNING id""",
                 [str(marker_uuid)],
             )
+            # P236: entry_date must lie inside the referenced period's
+            # window — the enforce_period_date_window backstop refuses
+            # the pre-P236 current_date probe (a 2026 date against a
+            # Jan-2024 period was never a legal shape; the seal's own
+            # refusal is the arm under test, not the window's).
             entry_id = _returning_id(
                 conn,
                 """INSERT INTO journal.entry
                    (org_id, entry_number, entry_date, fiscal_year_id,
                     fiscal_period_id, posted_by, source_type, narration)
-                   VALUES (%s, 99911, current_date, %s, %s, %s,
+                   VALUES (%s, 99911, '2024-01-15', %s, %s, %s,
                            'MANUAL', %s) RETURNING id""",
                 [str(marker_uuid), str(fy), str(period), str(p224_user_id),
                  marker],
@@ -475,11 +480,15 @@ class TestTheFourProbesP224:
             period_b = cursor.fetchone()
         assert period_b, "the other org must carry a fiscal period"
         with pytest.raises((ProgrammingError, InternalError, IntegrityError)):
+            # P236: the date is pinned INSIDE org B's period window so
+            # the refusal comes from the composite period FK (the arm
+            # under test), never the enforce_period_date_window
+            # backstop (which fires first on an out-of-window date).
             _raw(
                 "INSERT INTO journal.entry "
                 "(org_id, entry_number, entry_date, fiscal_year_id, "
                 "fiscal_period_id, posted_by, source_type, narration) "
-                "SELECT %s, 99901, current_date, fy.id, %s, %s, "
+                "SELECT %s, 99901, '2024-01-15', fy.id, %s, %s, "
                 "'MANUAL', 'p224 t13 probe' "
                 "FROM core.fiscal_year fy "
                 "WHERE fy.org_id = %s LIMIT 1",

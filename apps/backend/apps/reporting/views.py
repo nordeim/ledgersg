@@ -202,16 +202,22 @@ class FinancialReportView(APIView):
             lines = lines.filter(entry__entry_date__lte=end_date)
 
         # Use account_type_ref__code because account_type might be null
+        # P236/V1 (LSG11-M01/LSG15-M04): the sums are the BASE-currency
+        # columns — the P98/M-04 convention ("Amounts in BASE currency
+        # (SGD) — for reporting", the schema's own contract), applied to
+        # the four surfaces it missed. A USD book at rate 1.35 reports
+        # SGD figures under the SGD label; SGD-only books are
+        # byte-identical (rate 1 ⇒ base == transaction per line).
         revenue_rows = (
             lines.filter(account__account_type_ref__code__in=["REVENUE", "OTHER_INCOME"])
             .values("account_id", "account__code", "account__name")
-            .annotate(amount=Sum(F("credit") - F("debit"), default=Decimal("0.0000")))
+            .annotate(amount=Sum(F("base_credit") - F("base_debit"), default=Decimal("0.0000")))
             .order_by("account__code")
         )
         expense_rows = (
             lines.filter(account__account_type_ref__code__in=["EXPENSE", "COGS", "OTHER_EXPENSE"])
             .values("account_id", "account__code", "account__name")
-            .annotate(amount=Sum(F("debit") - F("credit"), default=Decimal("0.0000")))
+            .annotate(amount=Sum(F("base_debit") - F("base_credit"), default=Decimal("0.0000")))
             .order_by("account__code")
         )
 
@@ -263,9 +269,9 @@ class FinancialReportView(APIView):
                 .values("account__code", "account__name")
                 .annotate(
                     amount=Sum(
-                        (F("credit") - F("debit"))
+                        (F("base_credit") - F("base_debit"))
                         if positive_credit
-                        else (F("debit") - F("credit")),
+                        else (F("base_debit") - F("base_credit")),
                         default=Decimal("0.0000"),
                     )
                 )
@@ -288,14 +294,17 @@ class FinancialReportView(APIView):
         equity_lines, equity_total = _section("EQUITY", positive_credit=True)
 
         # Retained earnings: all-time P&L up to as_at (revenue - expenses)
+        # P236/V1: the retained-earnings pair joins the base-column
+        # convention (the P&L/BS family's own basis — one basis for the
+        # whole statement, never a mixed aggregate).
         revenue = lines.filter(
             account__account_type_ref__code__in=["REVENUE", "OTHER_INCOME"]
-        ).aggregate(total=Sum(F("credit") - F("debit"), default=Decimal("0.0000")))[
+        ).aggregate(total=Sum(F("base_credit") - F("base_debit"), default=Decimal("0.0000")))[
             "total"
         ] or Decimal("0.0000")
         expenses = lines.filter(
             account__account_type_ref__code__in=["EXPENSE", "COGS", "OTHER_EXPENSE"]
-        ).aggregate(total=Sum(F("debit") - F("credit"), default=Decimal("0.0000")))[
+        ).aggregate(total=Sum(F("base_debit") - F("base_credit"), default=Decimal("0.0000")))[
             "total"
         ] or Decimal("0.0000")
         retained = revenue - expenses

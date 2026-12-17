@@ -38,6 +38,13 @@ ALLOWED_FUNCTION_MULTI_DEFS = {
     # reload; the two bodies are code-identical — the invariant row
     # below pins the sync)
     "gst.prevent_filed_return_mutation",
+    # P236 (v1.2.77): the journal-invariant backstop family — the
+    # §10d/§10d-ext canonical bodies + the P236 rung's upgrade-path
+    # re-applications (the same two-site discipline; the identical-
+    # bodies rows below pin the sync per function)
+    "journal.validate_balance",
+    "journal.enforce_period_date_window",
+    "journal.force_posting_txid",
 }
 
 # the enumerated legitimate trigger-name multi-definitions — the
@@ -51,6 +58,13 @@ ALLOWED_TRIGGER_MULTI_DEFS = {
     # (same name, same table — the upgrade-path re-creation; the
     # function-identity row below pins the body sync)
     "trg_gst_return_statutory_immutable",
+    # P236 (v1.2.77): the journal-invariant backstop trigger pair —
+    # each trigger's §10d-ext site + the P236 rung's DROP IF EXISTS …
+    # CREATE pair (same name, same table, the upgrade-path
+    # re-creation; the function-identity rows below pin the body
+    # sync)
+    "trg_journal_entry_period_window",
+    "trg_journal_entry_txid_force",
 }
 
 
@@ -200,6 +214,51 @@ class TestLadderCensusP228:
             "re-application must stay code-identical (the sync the "
             "doctrine requires while both live)"
         )
+
+    def test_the_journal_backstop_rung_bodies_stay_identical(self) -> None:
+        """The P236 family's invariant (the P232 family's own shape):
+        each journal backstop function's §10d/§10d-ext canonical body
+        + the P236 rung's upgrade-path re-application must be
+        CODE-IDENTICAL modulo comments — a drift would make fresh
+        installs and upgraded hosts diverge."""
+        import re as _re
+
+        text = SCHEMA.read_text(encoding="utf-8")
+        counts = _function_definition_counts()
+
+        def code_lines(block: str) -> list[str]:
+            return [
+                line.strip()
+                for line in block.splitlines()
+                if line.strip() and not line.strip().startswith("--")
+            ]
+
+        for name in (
+            "journal.validate_balance",
+            "journal.enforce_period_date_window",
+            "journal.force_posting_txid",
+        ):
+            assert counts.get(name, 0) == 2, (
+                f"{name}: exactly two definitions (canonical + rung)"
+            )
+            pattern = _re.compile(
+                rf"CREATE\s+OR\s+REPLACE\s+FUNCTION\s+{re.escape(name)}\s*\(",
+                _re.IGNORECASE,
+            )
+            starts = [m.start() for m in pattern.finditer(text)]
+            assert len(starts) == 2
+            blocks = []
+            for start in starts:
+                end = text.find("$$;", start)
+                assert end != -1, "unterminated definition block"
+                blocks.append(text[start:end])
+            first, last = blocks
+            assert code_lines(first) == code_lines(last), (
+                f"the two {name} bodies have drifted — the canonical "
+                "body and the v1.2.77 rung's re-application must stay "
+                "code-identical (the sync the doctrine requires while "
+                "both live)"
+            )
 
     def test_every_trigger_multi_definition_is_enumerated(self) -> None:
         """The trigger-name census: the only multi-definition trigger

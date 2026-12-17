@@ -60,17 +60,28 @@ def _api_version() -> str:
         return "0.0.0+unknown"
 
 
-def _build_provenance(healthy_body: dict[str, object]) -> None:
+def _build_provenance(
+    healthy_body: dict[str, object], detail_allowed: bool = True
+) -> None:
     """P201: the ``LEDGERSG_BUILD_SHA`` knob — the CI/image build
     injects the commit SHA it built from; when present it surfaces as
     ``build_sha`` on the health body (the deploy-provenance surface
     LSG-L-01 named). Absent (the local/dev default) the key is
-    absent too — the additive contract, every standing pin intact."""
+    absent too — the additive contract, every standing pin intact.
+
+    P236/V11 (LSG11-I01/LSG14-L02): the UNGATED public body carries
+    the 8-char short form; the detail-gated body (the matching
+    X-Health-Token) keeps the FULL SHA — the in-network healthcheck's
+    own channel. The unauthenticated surface stops publishing the
+    full 40-char commit identity.
+    """
     from django.conf import settings as dj_settings
 
     build_sha = getattr(dj_settings, "LEDGERSG_BUILD_SHA", "")
     if build_sha:
-        healthy_body["build_sha"] = build_sha
+        healthy_body["build_sha"] = (
+            build_sha if detail_allowed else build_sha[:8]
+        )
 
 
 @api_view(["GET"])
@@ -146,7 +157,7 @@ def health_check(request: Request) -> HttpResponse:
             "database": "connected",
             "version": _api_version(),
         }
-        _build_provenance(healthy_body)
+        _build_provenance(healthy_body, detail_allowed=detail_allowed)
         if audit_emit_block is not None:
             healthy_body["audit_emit"] = audit_emit_block
         if breach_corpus_block is not None:

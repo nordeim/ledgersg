@@ -136,5 +136,5 @@ class TestMfaWritePolicySourceP147:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.76" in s, "the header rung"
+        assert "Version:    1.2.77" in s, "the header rung"
         assert "v1.2.67 (2026-12-15)" in s, "the changelog row"

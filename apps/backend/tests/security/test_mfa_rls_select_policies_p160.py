@@ -130,7 +130,8 @@ class TestTheSelectPolicySourceP160(TestCase):
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        self.assertIn("Version:    1.2.76", s, "the header rung")
+# P236 in-step: v1.2.76 -> v1.2.77 (the journal trio's DB backstops rung — TRIGGER-BODY-ONLY).
+        self.assertIn("Version:    1.2.77", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

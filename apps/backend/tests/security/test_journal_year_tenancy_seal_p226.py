@@ -233,7 +233,7 @@ class TestTheYearTenancyProbesP226:
                 "INSERT INTO journal.entry "
                 "(org_id, entry_number, entry_date, fiscal_year_id, "
                 "fiscal_period_id, posted_by, source_type, narration) "
-                "VALUES (%s, 99921, current_date, %s, %s, %s, "
+                "VALUES (%s, 99921, '2024-01-15', %s, %s, %s, "
                 "'MANUAL', 'p226 n1 probe')",
                 [str(test_organisation.id), str(fy_b.id),
                  str(test_fiscal_period.id), str(test_user.id)],
@@ -273,7 +273,7 @@ class TestTheYearTenancyProbesP226:
                 "INSERT INTO journal.entry "
                 "(org_id, entry_number, entry_date, fiscal_year_id, "
                 "fiscal_period_id, posted_by, source_type, narration) "
-                "VALUES (%s, 99922, current_date, %s, %s, %s, "
+                "VALUES (%s, 99922, '2024-01-15', %s, %s, %s, "
                 "'MANUAL', 'p226 n2 probe')",
                 [str(test_organisation.id), str(fy_other.id),
                  str(test_fiscal_period.id), str(test_user.id)],
@@ -313,7 +313,7 @@ class TestTheLineageSealProbesP226:
                     """INSERT INTO journal.entry
                        (org_id, entry_number, entry_date, fiscal_year_id,
                         fiscal_period_id, posted_by, source_type, narration)
-                       VALUES (%s, 99931, current_date, %s, %s, %s,
+                       VALUES (%s, 99931, '2024-01-15', %s, %s, %s,
                                'MANUAL', %s) RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],
@@ -369,7 +369,7 @@ class TestTheLineageSealProbesP226:
                        (org_id, entry_number, entry_date, fiscal_year_id,
                         fiscal_period_id, posted_by, source_type,
                         narration, posted_at)
-                       VALUES (%s, 99941, current_date, %s, %s, %s,
+                       VALUES (%s, 99941, '2024-01-15', %s, %s, %s,
                                'MANUAL', %s, now() + interval '1 day')
                        RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
@@ -483,7 +483,15 @@ class TestTheControlsP226:
         """The backfill sentinel (posting_txid = 0 — the legacy
         already-posted rows on an upgraded live DB) refuses appends in
         ANY later transaction. (GREEN only on the FIXED tree — the
-        sentinel rule pins the backfill posture.)"""
+        sentinel rule pins the backfill posture.)
+
+        P236 note: the v1.2.77 force_posting_txid INSERT trigger
+        COERCES the INSERT-carried 0 to the actual posting txid (the
+        sentinel is now a BACKFILL-ONLY artifact), so this row's
+        refusal rides the coerced-txid identity mismatch — the same
+        seal arm. The TRUE sentinel-0 proof (forged via
+        session_replication_role = replica, the upgraded-DB posture)
+        lives in test_journal_db_invariants_p236.py's b3d row."""
         import psycopg
 
         marker = f"P226LEG-{uuid.uuid4().hex[:8]}"
@@ -500,7 +508,7 @@ class TestTheControlsP226:
                        (org_id, entry_number, entry_date, fiscal_year_id,
                         fiscal_period_id, posted_by, source_type,
                         narration, posting_txid)
-                       VALUES (%s, 99951, current_date, %s, %s, %s,
+                       VALUES (%s, 99951, '2024-01-15', %s, %s, %s,
                                'MANUAL', %s, 0) RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],

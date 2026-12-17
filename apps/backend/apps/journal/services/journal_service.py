@@ -919,7 +919,14 @@ class JournalService:
         if date_to:
             lines = lines.filter(entry__entry_date__lte=date_to)
 
-        totals = lines.aggregate(total_debits=Sum("debit"), total_credits=Sum("credit"))
+        # P236/V1 (LSG11-M01/LSG15-M04): the sums are the BASE-currency
+        # columns — the P98/M-04 convention already live in
+        # get_trial_balance (the schema's own contract: "Amounts in
+        # BASE currency (SGD) — for reporting"); a foreign-currency
+        # entry's balance is its SGD value at the entry-date rate, not
+        # the transaction-currency amount. SGD-only books are
+        # byte-identical (rate 1 ⇒ base == transaction per line).
+        totals = lines.aggregate(total_debits=Sum("base_debit"), total_credits=Sum("base_credit"))
 
         debits = totals["total_debits"] or Decimal("0.00")
         credit_total = totals["total_credits"] or Decimal("0.00")

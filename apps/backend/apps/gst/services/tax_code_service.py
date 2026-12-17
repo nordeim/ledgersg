@@ -293,6 +293,7 @@ class TaxCodeService:
     # mutation. A no-op resubmission of the identical value is NOT a
     # change and stays legal (idempotent client re-submissions).
     STATUTORY_FIELDS = (
+        "code",
         "rate",
         "f5_supply_box",
         "f5_purchase_box",
@@ -352,9 +353,23 @@ class TaxCodeService:
                     code="statutory_field_immutable",
                 )
 
+        # P236/V5: the no-op save skip — a PATCH whose every applied
+        # update equals the row's current value writes NOTHING (the
+        # pre-P236 shape bumped updated_at on a no-op resubmission,
+        # the LSG15-M10 timestamp-write finding; the idempotent
+        # re-submission stays legal AND stampless).
+        changed = False
         for key, value in updates.items():
             if hasattr(tax_code, key):
+                old_value = getattr(tax_code, key)
                 setattr(tax_code, key, value)
+                if old_value != value and not (
+                    old_value is None and value is None
+                ):
+                    changed = True
+
+        if not changed:
+            return tax_code
 
         tax_code.save()
         return tax_code

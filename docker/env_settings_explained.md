@@ -200,6 +200,10 @@ census. The mirror target moves to **4017 / 1314 / 86** at schema
 v1.2.72 (NO rung — no wipe requirement beyond the standing P226
 note).
 
+# Execution addendum — 2026-12-17 P236 upstream brief
+
+The mirror target moves to **4142 / 1316 / 86** at schema **v1.2.77** (the journal-invariant backstop rung — validate_balance's per-line base-vs-transaction arm + the per-currency transaction arm; the NEW enforce_period_date_window period backstop; the NEW force_posting_txid INSERT force; the census gate 42/141 unchanged): a mirror refresh runs `python3 scripts/apply_p236_rung.py` (both live DBs) or a plain rebuild (the schema file carries the P236 rung section + the `\set ON_ERROR_STOP on` header; the END banner re-pinned at v1.2.77). The financial reports aggregate the base-currency columns; the tax-code PATCH's statutory family answers the typed `statutory_field_immutable`; the login form renders `mfa_locked` on the cold form; the health body's ungated `build_sha` shortens to the 8-char form. The runner expect-lines read 4142/1316/86.
+
 # Execution addendum — 2026-12-17 P235 upstream brief
 
 The mirror target moves to **4117 / 1314 / 86** at schema **v1.2.76** (the tombstone-backstop rung — the immutability trigger's EXPIRED terminality; the census gate 42/141 unchanged): a mirror refresh runs `python3 scripts/apply_p235_rung.py` (both live DBs) or a plain rebuild (the schema file carries the P235 rung section). The pay seam's EXPIRED refusal is the new typed `return_expired_unpayable`; the declare seam's is `return_expired_undeclarable`. The tests-tree mypy pin re-pins 3441 → 3432 (the annotation slice); the runner expect-lines read 4117/1314/86.

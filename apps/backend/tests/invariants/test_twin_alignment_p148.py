@@ -493,5 +493,5 @@ class TestTwinSourceGatesP148:
 # P226 in-step: v1.2.68 -> v1.2.69 (the P224-doctrine-completion rung).
 # P227 in-step: v1.2.69 -> v1.2.70 (the fresh-eyes-audit rung — the OOS
 # ordering fix + the is_output alignment THIS suite pins).
-        assert "Version:    1.2.76" in sql, "the header rung"
+        assert "Version:    1.2.77" in sql, "the header rung"
         assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"

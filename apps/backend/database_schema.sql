@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.76                                                      ║
+-- ║   Version:    1.2.77                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -53,6 +53,20 @@
 --          TEMPLATE = template0;
 --
 -- \c ledgersg
+
+-- P236 (v1.2.77, LSG11-L05): fail-closed load path — without this
+-- psql's default ON_ERROR_STOP=off CONTINUES past any failing
+-- statement (the PG-version guard's own exception aborts only its
+-- DO block, and a plain `psql -f` kept loading 11,000+ lines onto an
+-- unsupported server). Every repo-documented load path already
+-- passes -v ON_ERROR_STOP=1; this header extends the guarantee to
+-- the bare `psql -f database_schema.sql` invocation. Harmless to
+-- non-psql runners: the line is a psql meta-command the schema's
+-- text-pinning tests read as a comment-adjacent line, and the file
+-- is only ever EXECUTED by psql (the initdb chain, the SKILL, the
+-- DEPLOYMENT guide — the psycopg paths read the file as TEXT, never
+-- executing it whole).
+\set ON_ERROR_STOP on
 
 -- Extensions required
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";      -- Trigram search for contact/invoice lookups
@@ -2121,6 +2135,13 @@ IS 'Returns next sequential number (without prefix) for banking payment numberin
 -- ──────────────────────────────────────────────
 -- Called after all lines are inserted for an entry.
 -- Ensures total debits = total credits in base currency.
+-- P236 (v1.2.77, LSG11-M02/LSG15-M02): TWO further arms — the
+-- per-line base-vs-transaction consistency (base = round(transaction
+-- × rate, 4): a one-sided transaction line with balanced zero base
+-- columns previously COMMITted — the audit's live probe) and the
+-- per-currency transaction balance (every NON-BASE currency group
+-- balances in its own currency; the base group is exempt — the P96
+-- FX rounding line is one-sided in the base group BY DESIGN).
 
 CREATE OR REPLACE FUNCTION journal.validate_balance(
     p_entry_id UUID
@@ -2132,6 +2153,9 @@ DECLARE
     v_total_debit   NUMERIC(19,4);
     v_total_credit  NUMERIC(19,4);
     v_diff          NUMERIC(19,4);
+    v_bad_line      RECORD;
+    v_bad_group     RECORD;
+    v_base_currency CHAR(3);
 BEGIN
     SELECT COALESCE(SUM(base_debit), 0),
            COALESCE(SUM(base_credit), 0)
@@ -2154,12 +2178,140 @@ BEGIN
             p_entry_id, v_total_debit, v_total_credit, v_diff;
     END IF;
 
+    -- P236 arm 2 (v1.2.77): per-line base-vs-transaction consistency.
+    -- base_debit must equal round(debit x exchange_rate, 4) and
+    -- base_credit must equal round(credit x exchange_rate, 4) — the
+    -- money() ROUND_HALF_UP discipline the service posts (PG's
+    -- round(numeric, 4) is half-away-from-zero on the non-negative
+    -- operands the chk_* constraints guarantee). A forged line whose
+    -- base columns disagree with its transaction columns is refused
+    -- at COMMIT (previously only the base-total arm ran — a one-sided
+    -- transaction pair with zero base columns slid through).
+    FOR v_bad_line IN
+        SELECT line_number, currency, debit, credit, exchange_rate,
+               base_debit, base_credit
+        FROM journal.line
+        WHERE entry_id = p_entry_id
+          AND (base_debit <> round(debit * exchange_rate, 4)
+               OR base_credit <> round(credit * exchange_rate, 4))
+    LOOP
+        RAISE EXCEPTION
+            'Journal entry % line % (%): the base columns disagree with the transaction columns — base must equal round(transaction x rate, 4) (base_debit=% vs %, base_credit=% vs %).',
+            p_entry_id, v_bad_line.line_number, v_bad_line.currency,
+            v_bad_line.base_debit, round(v_bad_line.debit * v_bad_line.exchange_rate, 4),
+            v_bad_line.base_credit, round(v_bad_line.credit * v_bad_line.exchange_rate, 4);
+    END LOOP;
+
+    -- P236 arm 3 (v1.2.77): per-currency transaction balance. Every
+    -- NON-BASE currency group must balance in its own currency (the
+    -- P82 doctrine — "a foreign-currency entry now balances in BOTH
+    -- dimensions"). The base-currency group is EXEMPT: the P96 FX
+    -- rounding line is one-sided in the base group BY DESIGN (it
+    -- closes the conversion residue the foreign lines' base columns
+    -- carry); with arms 1+2 holding, the base group's transaction
+    -- imbalance provably equals that residue and nothing else.
+    SELECT o.base_currency INTO v_base_currency
+    FROM core.organisation o
+    JOIN journal.entry e ON e.org_id = o.id
+    WHERE e.id = p_entry_id;
+
+    FOR v_bad_group IN
+        SELECT currency, SUM(debit) AS d, SUM(credit) AS c
+        FROM journal.line
+        WHERE entry_id = p_entry_id
+          AND currency <> v_base_currency
+        GROUP BY currency
+        HAVING SUM(debit) <> SUM(credit)
+    LOOP
+        RAISE EXCEPTION
+            'Journal entry % is UNBALANCED in % — the transaction columns must balance within the entry per currency (debit=%, credit=%).',
+            p_entry_id, v_bad_group.currency, v_bad_group.d, v_bad_group.c;
+    END LOOP;
+
     RETURN TRUE;
 END;
 $$;
 
 COMMENT ON FUNCTION journal.validate_balance
-    IS 'Validates that a journal entry balances (debits = credits in base currency). Raises exception if not.';
+    IS 'Validates that a journal entry balances (debits = credits in base currency, per-line base = round(transaction x rate, 4), and per-currency transaction balance for non-base currencies). Raises exception if not.';
+
+
+-- ──────────────────────────────────────────────
+-- 10d-ext-a. Period-Window Backstop (P236, v1.2.77)
+-- ──────────────────────────────────────────────
+-- LSG11-M03/LSG15-M03: no DB constraint tied journal.entry.entry_date
+-- to its fiscal period's window — a direct SQL INSERT (or an app-level
+-- bug) could post an entry dated outside the period it references.
+-- The service auto-detects the period from the date (P82) and
+-- validates a provided one; this trigger is the DB-level backstop
+-- (the P234/P235 doctrine: service gates + DB backstop).
+
+CREATE OR REPLACE FUNCTION journal.enforce_period_date_window()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_start DATE;
+    v_end   DATE;
+BEGIN
+    SELECT start_date, end_date INTO v_start, v_end
+    FROM core.fiscal_period
+    WHERE id = NEW.fiscal_period_id;
+
+    IF v_start IS NULL THEN
+        RAISE EXCEPTION
+            'Journal entry % references a fiscal period that does not exist (%).',
+            NEW.id, NEW.fiscal_period_id;
+    END IF;
+
+    IF NEW.entry_date < v_start OR NEW.entry_date > v_end THEN
+        RAISE EXCEPTION
+            'Journal entry % is dated % but its fiscal period runs % to % — the entry date must lie inside the referenced fiscal period''s window.',
+            NEW.id, NEW.entry_date, v_start, v_end;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+COMMENT ON FUNCTION journal.enforce_period_date_window
+    IS 'BEFORE INSERT OR UPDATE backstop: journal.entry.entry_date must lie within the referenced fiscal period''s [start_date, end_date] window (P236, v1.2.77).';
+
+
+-- ──────────────────────────────────────────────
+-- 10d-ext-b. Posting-Txid INSERT Force (P236, v1.2.77)
+-- ──────────────────────────────────────────────
+-- LSG11-L01: journal.entry.posting_txid carried DEFAULT txid_current()
+-- but was client-writable at INSERT (the P227 immutability trigger
+-- guards UPDATE only) — a forged lineage value persisted as immutable
+-- false evidence. This BEFORE INSERT trigger coerces the value to the
+-- ACTUAL posting transaction id unconditionally: the honest DEFAULT's
+-- value is byte-identical, and the backfill sentinel 0 becomes a
+-- BACKFILL-ONLY artifact (the v1.2.69 rung's UPDATE ... WHERE
+-- posting_txid IS NULL path on upgraded hosts — the only legal mint).
+
+CREATE OR REPLACE FUNCTION journal.force_posting_txid()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.posting_txid := txid_current();
+    RETURN NEW;
+END;
+$$;
+
+COMMENT ON FUNCTION journal.force_posting_txid
+    IS 'BEFORE INSERT backstop: journal.entry.posting_txid is always the ACTUAL posting transaction id (txid_current()) — a client-supplied lineage value never persists (P236, v1.2.77).';
+
+DROP TRIGGER IF EXISTS trg_journal_entry_period_window ON journal.entry;
+CREATE TRIGGER trg_journal_entry_period_window
+    BEFORE INSERT OR UPDATE ON journal.entry
+    FOR EACH ROW EXECUTE FUNCTION journal.enforce_period_date_window();
+
+DROP TRIGGER IF EXISTS trg_journal_entry_txid_force ON journal.entry;
+CREATE TRIGGER trg_journal_entry_txid_force
+    BEFORE INSERT ON journal.entry
+    FOR EACH ROW EXECUTE FUNCTION journal.force_posting_txid();
 
 
 -- ──────────────────────────────────────────────
@@ -8829,6 +8981,162 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P236. The journal-invariant backstop rung (v1.2.77 — the four
+-- 2026-12-17 independent audit reports reconciled + the session-477
+-- fresh-eyes pass, validated at source + live DB; THREE pieces, all
+-- trigger-body additions — the census HOLDS at 42/141: no tables, no
+-- columns, no policies; constraints and trigger bodies move neither
+-- count).
+-- (a) journal.validate_balance gains TWO arms (LSG11-M02/LSG15-M02,
+--     both DB-executed reproductions in the reports): the per-line
+--     base-vs-transaction consistency (base = round(transaction x
+--     rate, 4) — the one-sided-transaction forgery with balanced
+--     zero base columns previously COMMITted) and the per-currency
+--     transaction balance (every NON-BASE currency group balances in
+--     its own currency; the base group is exempt — the P96 FX
+--     rounding line is one-sided there BY DESIGN).
+-- (b) journal.enforce_period_date_window (LSG11-M03/LSG15-M03): the
+--     BEFORE INSERT OR UPDATE backstop tying entry_date to the
+--     referenced fiscal period's [start_date, end_date] window (the
+--     service's own auto-detect predicate, DB-enforced — the
+--     P234/P235 service-gates-plus-DB-backstop doctrine).
+-- (c) journal.force_posting_txid (LSG11-L01): the BEFORE INSERT
+--     coercion — posting_txid is ALWAYS the actual posting
+--     transaction id; a client-supplied forged lineage value never
+--     persists. The honest DEFAULT's value is byte-identical; the
+--     v1.2.69 backfill sentinel 0 becomes a BACKFILL-ONLY artifact
+--     (an INSERT-carried 0 is coerced; upgraded legacy rows keep
+--     theirs — the rung's UPDATE path is untouched, the §11c
+--     immutability trigger still guards every UPDATE).
+-- File-truth riders: the END banner re-pins (it had drifted to
+-- v1.2.75 while the top banner read v1.2.76 — LSG14-M08/LSG15-L01)
+-- and the \set ON_ERROR_STOP on header (LSG11-L05: a plain `psql -f`
+-- previously continued past the PG-version guard's failure).
+-- The gates: tests/security/test_journal_db_invariants_p236.py (the
+-- b1/b2/b3 probe families + the controls + the redesigned P226
+-- sentinel row) + tests/invariants/test_reporting_base_basis_p236.py
+-- (the B1 base-column basis, riding the same rung's report).
+-- Live-database application (the §13 ladder discipline): the
+-- canonical bodies live in §10d/§10d-ext-a/§10d-ext-b; this rung
+-- re-applies them on upgrade (a fresh load executes the canonical
+-- bodies then this rung — identical text, the p227 ladder-order
+-- lesson: an older rung never re-defines what a newer rung
+-- rewrites).
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION journal.validate_balance(
+    p_entry_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_total_debit   NUMERIC(19,4);
+    v_total_credit  NUMERIC(19,4);
+    v_diff          NUMERIC(19,4);
+    v_bad_line      RECORD;
+    v_bad_group     RECORD;
+    v_base_currency CHAR(3);
+BEGIN
+    SELECT COALESCE(SUM(base_debit), 0),
+           COALESCE(SUM(base_credit), 0)
+    INTO v_total_debit, v_total_credit
+    FROM journal.line
+    WHERE entry_id = p_entry_id;
+
+    v_diff := ABS(v_total_debit - v_total_credit);
+
+    IF v_diff <> 0 THEN
+        RAISE EXCEPTION 'Journal entry % is UNBALANCED. Debit=%, Credit=%, Diff=%',
+            p_entry_id, v_total_debit, v_total_credit, v_diff;
+    END IF;
+
+    FOR v_bad_line IN
+        SELECT line_number, currency, debit, credit, exchange_rate,
+               base_debit, base_credit
+        FROM journal.line
+        WHERE entry_id = p_entry_id
+          AND (base_debit <> round(debit * exchange_rate, 4)
+               OR base_credit <> round(credit * exchange_rate, 4))
+    LOOP
+        RAISE EXCEPTION
+            'Journal entry % line % (%): the base columns disagree with the transaction columns — base must equal round(transaction x rate, 4) (base_debit=% vs %, base_credit=% vs %).',
+            p_entry_id, v_bad_line.line_number, v_bad_line.currency,
+            v_bad_line.base_debit, round(v_bad_line.debit * v_bad_line.exchange_rate, 4),
+            v_bad_line.base_credit, round(v_bad_line.credit * v_bad_line.exchange_rate, 4);
+    END LOOP;
+
+    SELECT o.base_currency INTO v_base_currency
+    FROM core.organisation o
+    JOIN journal.entry e ON e.org_id = o.id
+    WHERE e.id = p_entry_id;
+
+    FOR v_bad_group IN
+        SELECT currency, SUM(debit) AS d, SUM(credit) AS c
+        FROM journal.line
+        WHERE entry_id = p_entry_id
+          AND currency <> v_base_currency
+        GROUP BY currency
+        HAVING SUM(debit) <> SUM(credit)
+    LOOP
+        RAISE EXCEPTION
+            'Journal entry % is UNBALANCED in % — the transaction columns must balance within the entry per currency (debit=%, credit=%).',
+            p_entry_id, v_bad_group.currency, v_bad_group.d, v_bad_group.c;
+    END LOOP;
+
+    RETURN TRUE;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION journal.enforce_period_date_window()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_start DATE;
+    v_end   DATE;
+BEGIN
+    SELECT start_date, end_date INTO v_start, v_end
+    FROM core.fiscal_period
+    WHERE id = NEW.fiscal_period_id;
+
+    IF v_start IS NULL THEN
+        RAISE EXCEPTION
+            'Journal entry % references a fiscal period that does not exist (%).',
+            NEW.id, NEW.fiscal_period_id;
+    END IF;
+
+    IF NEW.entry_date < v_start OR NEW.entry_date > v_end THEN
+        RAISE EXCEPTION
+            'Journal entry % is dated % but its fiscal period runs % to % — the entry date must lie inside the referenced fiscal period''s window.',
+            NEW.id, NEW.entry_date, v_start, v_end;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION journal.force_posting_txid()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.posting_txid := txid_current();
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_journal_entry_period_window ON journal.entry;
+CREATE TRIGGER trg_journal_entry_period_window
+    BEFORE INSERT OR UPDATE ON journal.entry
+    FOR EACH ROW EXECUTE FUNCTION journal.enforce_period_date_window();
+
+DROP TRIGGER IF EXISTS trg_journal_entry_txid_force ON journal.entry;
+CREATE TRIGGER trg_journal_entry_txid_force
+    BEFORE INSERT ON journal.entry
+    FOR EACH ROW EXECUTE FUNCTION journal.force_posting_txid();
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P235. The tombstone-backstop rung (v1.2.76 — the session-475
 -- fresh-eyes audit over the P234 changes, validated at source + live
 -- DB; ONE piece: the immutability trigger widens its terminality to the
@@ -9112,6 +9420,16 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.77 (2026-12-17) — the P236 journal-invariant backstop rung
+-- (the four 2026-12-17 independent audit reports reconciled + the
+-- session-477 fresh-eyes pass): journal.validate_balance gains the
+-- per-line base-vs-transaction consistency arm + the per-currency
+-- transaction-balance arm; the NEW journal.enforce_period_date_window
+-- trigger ties entry_date to the fiscal period's window; the NEW
+-- journal.force_posting_txid trigger coerces the posting lineage at
+-- INSERT (the backfill sentinel 0 becomes backfill-only); the END
+-- banner re-pins + the ON_ERROR_STOP header — THREE trigger bodies,
+-- the census HOLDS at 42/141.
 -- v1.2.76 (2026-12-17) — the P235 tombstone-backstop rung (the
 -- session-475 fresh-eyes audit over the P234 changes, validated at
 -- source + live DB): the immutability trigger EXPIRED terminality
@@ -10851,5 +11169,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.75 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.77 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝
