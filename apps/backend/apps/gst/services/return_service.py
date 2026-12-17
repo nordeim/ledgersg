@@ -469,11 +469,36 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
                 "override with the override-reason trail)"
             )
     else:
-        routed_detail = (
-            "route the retained-asset supply via Box 1 (value) "
-            "with the GST in Box 6 at filing (the operator's own box "
-            "override with the override-reason trail)"
-        )
+        # P238 (ADR-P238): the non-filed rows split — a COMPUTED or
+        # REVIEWED F8 whose qualifying schedule routes reads the
+        # auto-include evidence (the compute carried the deemed
+        # supply; the review verifies it), never the stale manual-
+        # override instruction; the fresh pre-compute rows (DRAFT, or
+        # an exception/none/under-threshold shape) keep the P189
+        # copy. The done FLAG stays FILED-only above (the evidence
+        # doctrine — the routed flag lights on the statutory record).
+        if (
+            gst_return.status in ("COMPUTED", "REVIEWED")
+            and not none_declared
+            and not exception_declared
+            and threshold_sum > Decimal("10000")
+        ):
+            _deemed_tax_p238 = (threshold_sum * Decimal("0.09")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            routed_detail = (
+                "the compute routed the deemed supply into the boxes — "
+                f"Box 1 carries the qualifying OMV S${threshold_sum} and "
+                f"Box 6 the 9% output tax S${_deemed_tax_p238} "
+                "(P238 auto-include): verify the figures at review — "
+                "the FILED record is the routing evidence"
+            )
+        else:
+            routed_detail = (
+                "route the retained-asset supply via Box 1 (value) "
+                "with the GST in Box 6 at filing (the operator's own box "
+                "override with the override-reason trail)"
+            )
 
     def _item(item: str, done: bool, detail: str) -> dict[str, Any]:
         return {"item": item, "done": done, "detail": detail}
@@ -1397,6 +1422,70 @@ class GSTReturnService:
                 period_start=gst_return.period_start,
                 period_end=gst_return.period_end,
             )
+
+            # P238 / ADR-P238 (M04-deeper — LSG13-M01's recommended
+            # fix, the COMPUTE half; the P237 wave landed the file-time
+            # half): the F8's qualifying retained-asset deemed supply
+            # derives into the statutory boxes AT COMPUTE — retiring
+            # the P189 schedule contract's P111 freeze ("the platform
+            # never computes the output tax on the schedule") for the
+            # QUALIFYING class alone. The derivation mirrors the P237
+            # file gate exactly (the same conjunct class — the P195/H-06
+            # input-tax-claimed OR acquired-as-going-concern rows; the
+            # same > S$10,000 EXCEEDS test; the same exception and
+            # explicit-none skip; the same cents-quantized ROUND_HALF_UP
+            # output tax — the reports' own S$900.00 on the
+            # S$10,000.01 case). Placement: AFTER the apportionment —
+            # the deemed supply rides Boxes 1/6 directly per the IRAS
+            # box rule (the asset value in Box 1, the GST in Box 6),
+            # and the reg-28/para-7.2 bases above stay on the
+            # trading-period figures. Double-count is closed by
+            # construction: every recompute re-reads the base boxes
+            # fresh from get_f5_box_amounts (the documents — the
+            # schedule is never a document source) and re-adds the
+            # deemed supply exactly once. The FILED/AMENDED rows never
+            # reach here (the status gates above refuse every
+            # recompute); _rederive_f8_segment_if_stale moves windows
+            # only — the operator recomputes after the boundary moves
+            # and the live declaration state re-reads here (an
+            # exception declared after the compute drops the deemed
+            # supply on the recompute).
+            if gst_return.return_type == "F8":
+                _decl = gst_return.retained_asset_declaration or {}
+                if not _decl.get("retained_assets_none") and not _decl.get(
+                    "going_concern_exception"
+                ):
+                    _qualifying = sum(
+                        (
+                            a.open_market_value
+                            for a in RetainedAsset.objects.filter(
+                                return_obj_id=gst_return.id
+                            )
+                            if a.input_tax_claimed or a.acquired_as_going_concern
+                        ),
+                        Decimal("0"),
+                    )
+                    if _qualifying > Decimal("10000"):
+                        _deemed_tax = (_qualifying * Decimal("0.09")).quantize(
+                            Decimal("0.01"), rounding=ROUND_HALF_UP
+                        )
+                        gst_return.box1_std_rated_supplies += _qualifying
+                        gst_return.box6_output_tax += _deemed_tax
+                        # the derived identities re-derive under the
+                        # same row lock (chk_box4_total / chk_box8_net
+                        # hold at COMPUTED; the 18/20 pair re-runs the
+                        # shared IGDS gate — the P201 one-derivation
+                        # doctrine).
+                        gst_return.box4_total_supplies = (
+                            gst_return.box1_std_rated_supplies
+                            + (gst_return.box2_zero_rated_supplies or Decimal("0"))
+                            + (gst_return.box3_exempt_supplies or Decimal("0"))
+                        )
+                        gst_return.box8_net_gst = (
+                            gst_return.box6_output_tax
+                            - gst_return.box7_input_tax_claimable
+                        )
+                        _derive_igds_boxes(gst_return, org_id)
 
             gst_return.status = "COMPUTED"
             gst_return.computed_at = timezone.now()

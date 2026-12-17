@@ -1,3 +1,72 @@
+## Session 490 / P238 — the M04-deeper compute wave: the F8 auto-include compute + the cross-cancellation straddle family (ADR-P238), 4182/5584 (2026-12-17)
+
+**The task:** the owner's instruction to proceed with the register's
+next items after validating the last wave. The last wave (P237)
+validated FIRST at source and by matrix (the five legs re-confirmed;
+pytest 4171/4171 · vitest 1316 · the fast gates green · rls_smoke
+17/17 · the live-DB probe ALL GREEN — census 42/141). The plan
+(`docs/REMEDIATION_PLAN_2026-12-17_P238.md`) records the scope
+decision: the register's next row — M04-deeper, the non-schema
+redesign — executed COMPLETELY with its own ADR; the three
+schema-rung rows (M05-deeper the allocation ledger [the recommended
+next], M06-deeper the claim-verify lifecycle, M07-deeper the
+break-glass record) stay REGISTERED, each its own rung+ADR wave; NO
+schema rung (v1.2.77 holds, census 42/141 holds on both live DBs).
+
+**The leg (TDD, RED-first; 11 rows + the checklist honesty pair):**
+ADR-P238 retires the P111 freeze for the qualifying class — at the
+`generate_f5` seam, an F8 whose qualifying claimed-or-acquired
+conjunct OMV exceeds S$10,000 (neither exception nor explicit-none
+standing) derives the deemed supply into the statutory boxes itself
+(Box 1 += the OMV, Box 6 += the cents-quantized ROUND_HALF_UP 9%
+output tax, Boxes 4/8 re-derived, the 18/20 pair re-run) · the
+straddle family (the segment's own trading supplies beside the deemed
+supply — exact boxes, no double-count; the audit's acceptance
+evidence) · the idempotent recompute · the threshold boundary and the
+unclaimed class · the mixed history (the conjunct sum alone) · the
+journey simplification (compute → review → file WITHOUT manual box
+overrides — the P237 gate passes naturally, the file-time gate stays
+as the override path's backstop) · the FILED immutability · the
+exception-after-compute drop (the flags re-read every compute) · the
+checklist read-surface honesty (a COMPUTED row whose schedule routes
+reads the compute's routing detail, never the stale manual-override
+copy; the fresh-DRAFT copy and the FILED-only done-flag unchanged) ·
+the RetainedAsset docstring re-aimed to the ADR-P238 doctrine.
+
+**The matrix (both backend daemons RESTARTED on the remediated tree
+first — the inherited --noreload servers ran pre-P238 code):** pytest
+4182/4182 (the expected corpus-pin family re-aimed in-step: the p187
+quantize population 82 → 84 [the compute seam + the checklist figure,
+both cents-quantized ROUND_HALF_UP], the poster schema/sprint/foot/
+meta surfaces, the p207 guide window measured 34011/34854 — both
+INSIDE the 36000 window, the window HOLDS, the newest-head assertions
+extended; the second run surfaced the six corpus-truth rows the
+bump's first sweep missed [AGENTS/PAD Key-Metrics + backend-table +
+total, the README Backend-Suite row, the poster meta] — all re-aimed;
+the third run green, zero failures) · vitest 1316/1316 · tsc 0 ·
+eslint 0 · ruff ×3 0 · mypy 0/0 + the tests ratchet 3432/3432 ·
+rls_smoke 17/17 on the restarted :8001 · e2e:full 86/86 (the 35th
+consecutive mobile-nav live proof, NO TailwindCSS v4 bug) · the env
+sweep SWEEP OK (zero drift, no new keys) · the Docker health
+self-test PASS; the live-DB probe ALL GREEN (census HOLDS 42/141).
+
+**The corpus bump:** `scripts/bump_status_corpus_p238.py` — backend
+4171 → 4182, web holds 1316, e2e holds 86, badge 5584; every
+corpus-truth surface re-aimed [AGENTS 3.99.71, CLAUDE 2.158.0, PAD
+3.99.71, the README badge + Backend Suite row, the API guide 3.99.43
+(the auto-include statement PREPENDED to the preserved ladder), the
+poster counts + stat-note + meta, the runner expect-lines, the
+z-summary addendum + session pointer, the z-sandbox SKILL target
+sentence, the dev-sandbox SKILL header, the Hostinger figures + the
+p110 arithmetic, TESTING.md tail, DEPLOYMENT §7, the docker/README
+expect line]; CHANGELOG 3.99.71; the screenshots 2841-2846 on the
+remediated :3000/:8000 pair (the single-context in-page-navigation
+lesson); the register's schema-rung rows remain REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction; worklog (this entry) + `docs/session_490.md`.
+
+---
+
 ## Session 488 / P237 — the register-execution wave: M04–M07 + W11 at the audit-recommended minimum, 4171/5573 (2026-12-17)
 
 **The task:** the owner's instruction to proceed with the standing

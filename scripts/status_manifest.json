@@ -1,13 +1,13 @@
 {
-  "backend": 4171,
+  "backend": 4182,
   "web_unit": 1316,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5573,
+  "badge_total": 5584,
   "generated_at": "2026-12-17",
-  "note": "P237 moved backend 4142 \u2192 4171 (+29 the register-execution wave \u2014 the owner's instruction to proceed with M04-M07 + W11 from the standing register, each at the audit-recommended minimum: W11 the stale-DRAFT-F7 gate order (the f7_request_expired gate now precedes the generic compute-first raise \u2014 the expiry truth precedes the compute remedy on every unfiled status); M04 the F8 retained-asset exact-box gate (retained_asset_boxes_incomplete \u2014 the qualifying claimed-or-acquired OMV above S$10,000 must route through Boxes 1/6 at file time, the going-concern exception and explicit-none paths preserved); M05 the settlement reconciliation floor (settlement_amount_mismatch / nothing_payable \u2014 the payment reconciles to the filed Box-8 liability, the allocation-ledger redesign stays REGISTERED); M06 the neutral duplicate-UEN copy (the existence-oracle disclosure retired on all three sites; the claim-then-verify lifecycle stays REGISTERED); M07 the REQUIRE_FILING_MFA production default (a factor-less privileged filer refuses under the strict profile \u2014 typed filing_mfa_required \u2014 while the dev/testing profiles keep the P150 grandfather doctrine; the sole-filer break-glass record stays REGISTERED). NO schema rung \u2014 v1.2.77 holds, the census HOLDS 42/141.",
+  "note": "P238 moved backend 4171 \u2192 4182 (+11 the M04-deeper compute wave \u2014 the register's next row per the P237 remainder, executed completely with its own ADR: the F8 auto-include compute (ADR-P238 \u2014 at the generate_f5 seam, a qualifying claimed-or-acquired conjunct OMV above S$10,000 with neither the going-concern exception nor the explicit-none declaration standing derives the deemed supply into the statutory boxes itself \u2014 Box 1 += the OMV, Box 6 += the cents-quantized ROUND_HALF_UP 9% output tax, Boxes 4/8 re-derived, the 18/20 pair re-run; the double-count closed by construction \u2014 every recompute re-reads the base fresh and re-adds once; the P237 file-time gate stays as the override path's backstop) + the cross-cancellation straddle family (the exact-boxes rows: the segment's own trading supplies and the deemed supply coexist without double-count or loss) + the checklist read-surface honesty (a COMPUTED row whose schedule routes reads the compute's routing, never the stale manual-override copy). NO schema rung \u2014 v1.2.77 holds, the census HOLDS 42/141.",
   "mypy_tests": 3432,
-  "wave": "P237",
-  "session_log": "session_488"
+  "wave": "P238",
+  "session_log": "session_490"
 }

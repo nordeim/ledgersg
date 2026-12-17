@@ -10,7 +10,7 @@ summarizes to ``1.00``; the project's HALF_UP convention gives
 P179's Leg M fixed the NAMED sites (``calculation_service.py``'s
 summary + box-check block — ``test_summary_rounding_p179.py`` pins
 them). The audit's CLASS defect reaches further: an AST scan at the
-P187 base counted **82 total ``.quantize(`` calls, 68 unguarded, 60
+P187 base counted **84 total ``.quantize(`` calls, 68 unguarded, 60
 in production** — the serializers' presentation surfaces (20), the
 partial-exemption report blocks (18), decimal_utils' own arithmetic
 helpers (10), turnover_monitor's display blocks (4), and more. The
@@ -109,7 +109,7 @@ class TestTheQuantizeRoundingGate:
         )
 
     def test_the_pinned_call_count_holds(self) -> None:
-        """The corpus pin: the production quantize population is 82
+        """The corpus pin: the production quantize population is 84
         total — the honest count for the next drift."""
         total = 0
         for root in PROD_ROOTS:
@@ -127,7 +127,7 @@ class TestTheQuantizeRoundingGate:
                         and node.func.attr == "quantize"
                     ):
                         total += 1
-        # 82 = the 77 P216-era sites + the 2 P217 _netted-outstanding money() sites
+        # 84 = the 77 P216-era sites + the 2 P217 _netted-outstanding money() sites
         # explicit at base) + the P195 reconciliation observation's
         # 9% × Box-1 figure + the P203 regime monitors' two display
         # helpers (the _money + the _quantized_pct, both explicit
@@ -137,10 +137,14 @@ class TestTheQuantizeRoundingGate:
         # HALF_UP site (the f-string's HALF_EVEN died) + the P237/M04
         # exact-box gate's one site (the retained-asset output-tax
         # figure quantized to cents, ROUND_HALF_UP — the filing-
-        # presentation precision) — the honest
-        # measured denominator, re-pin in-step when a rung adds one
-        assert total == 82, (
-            f"the production quantize population moved ({total} != 82) — "
+        # presentation precision) + the P238/ADR-P238 auto-include's
+        # TWO sites (the compute seam's deemed-supply output tax +
+        # the checklist read-surface's routed detail figure, both
+        # cents-quantized ROUND_HALF_UP — the same doctrine) — the
+        # honest measured denominator, re-pin in-step when a rung
+        # adds one
+        assert total == 84, (
+            f"the production quantize population moved ({total} != 84) — "
             "re-pin this row in-step when a rung adds one"
         )
 

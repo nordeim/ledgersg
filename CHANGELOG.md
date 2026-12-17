@@ -6,6 +6,72 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.71] — 2026-12-17 — P238: the M04-deeper compute wave (the register's next row — the F8 auto-include compute + the cross-cancellation straddle family, each with its own ADR: ADR-P238 retires the P111 disclosure freeze for the qualifying class), closed by the P238 auto-include family (11 rows across 1 new module — NO schema rung, v1.2.77 holds, census 42/141)
+
+The P237 register's remainder named four deeper rows; this wave
+executes the non-schema one COMPLETELY (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P238.md`; the session log:
+`docs/session_490.md`; the corpus bump:
+`scripts/bump_status_corpus_p238.py`). The last three (M05-deeper the
+allocation ledger, M06-deeper the claim-then-verify lifecycle,
+M07-deeper the sole-filer break-glass record) stay REGISTERED — each
+its own schema-rung wave:
+
+- **M04-deeper — the auto-include compute (ADR-P238)**: at the
+  `generate_f5` seam, an F8 whose qualifying claimed-or-acquired
+  conjunct OMV exceeds S$10,000 (neither the going-concern exception
+  nor the explicit-none declaration standing) derives the deemed
+  supply into the statutory boxes itself — Box 1 += the OMV, Box 6 +=
+  the cents-quantized ROUND_HALF_UP 9% output tax, Boxes 4/8
+  re-derived, the 18/20 pair re-run through the shared IGDS gate.
+  Placement sits AFTER the apportionment (the deemed supply rides
+  Boxes 1/6 directly per the IRAS box rule; the reg-28/para-7.2 bases
+  stay on the trading-period figures). The double-count is closed by
+  construction: every recompute re-reads the base boxes fresh from
+  the documents and re-adds the deemed supply exactly once. The P237
+  file-time gate stays as the override path's backstop; the
+  operator's journey simplifies (compute → review → file WITHOUT
+  manual box overrides — the audit's own remedy shape).
+- **The straddle family** (LSG13-M01's acceptance evidence): the
+  segment's own trading supplies and the deemed supply coexist in the
+  same boxes without double-count or loss — the exact-boxes rows
+  (S$2,000 + S$180 GST segment supplies beside the S$10,000.01 +
+  S$900.00 deemed supply → Box 1 12,000.01, Box 6 1,080.00); the
+  threshold boundary (exactly S$10,000.00 → no auto-include, the
+  "exceeds" doctrine); the mixed history (the unclaimed class never
+  enters); the exception-after-compute drop (the flags re-read every
+  compute); the FILED immutability.
+- **The checklist read-surface honesty**: a COMPUTED F8 whose schedule
+  routes reads the auto-include detail (the compute carried the
+  deemed supply — verify at review), never the stale "route … at
+  filing" manual-override copy; the fresh-DRAFT copy stays (the p189
+  pin); the routed done-flag stays FILED-only (the evidence doctrine).
+- The RetainedAsset model docstring re-aimed to the ADR-P238 doctrine
+  (the P111 freeze retired for the qualifying class alone); the p187
+  quantize population re-pinned 82 → 84 in-step (the compute seam's
+  deemed-supply tax + the checklist's routed detail figure, both
+  cents-quantized ROUND_HALF_UP).
+
+The matrix on the remediated tree: pytest **4182/4182** (the first
+full run surfaced the expected corpus-pin family — the poster
+schema/sprint surfaces, the p228 poster-foot pin, and the p187
+quantize population; all re-aimed in-step, the second run green) ·
+vitest 1316/1316 · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + the
+tests ratchet 3432/3432 (the 11 new rows annotated in-step) ·
+rls_smoke 17/17 · e2e:full 86/86 (the 35th consecutive mobile-nav
+live proof, NO TailwindCSS v4 bug) · the env sweep SWEEP OK · the
+Docker health self-test PASS; the live-DB probe ALL GREEN on both
+DBs (census HOLDS 42/141 — no rung). The corpus bump: backend 4171 →
+**4182**, web holds **1316**, e2e holds **86**, badge **5584**; every
+corpus-truth surface re-aimed (AGENTS 3.99.71, CLAUDE 2.158.0, PAD
+3.99.71, the README badge + Backend Suite row, the API guide 3.99.43
+— the auto-include statement PREPENDED to the version ladder, the
+poster counts + stat-note + meta, the runner expect-lines, the
+z-summary addendum, the z-sandbox SKILL target sentence, the
+dev-sandbox SKILL header, the Hostinger skill figures + the p110
+arithmetic, TESTING.md tail, DEPLOYMENT §7's expected-output comment).
+
+
 ## [3.99.70] — 2026-12-17 — P237: the register-execution wave (the standing register's M04–M07 + W11, the owner's instruction, each at the audit-recommended minimum: the stale-DRAFT-F7 gate order + the F8 retained-asset exact-box gate + the settlement reconciliation floor + the neutral duplicate-UEN copy + the REQUIRE_FILING_MFA production default), closed by the P237 gate family (29 gate rows + controls across 5 new modules — NO schema rung, v1.2.77 holds, census 42/141)
 
 The standing register's five deferred statutory rows, executed at the

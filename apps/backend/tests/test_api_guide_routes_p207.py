@@ -237,7 +237,11 @@ class TestTheGuideRoutesResolve:
         guide header moved to 3.99.42 and the P215 note measured at
         byte 31582 with the P214 note at 32425 — past the 32000
         window again; the window widens to 36000, the same in-step
-        convention."""
+        convention; P238 in-step (2026-12-17, session 490): the
+        guide header moved to 3.99.43 and the P215 note measured at
+        byte 34011 with the P214 note at 34854 — both still INSIDE
+        the 36000 window; the window HOLDS this wave (the same
+        in-step measurement convention, recorded either way)."""
         text = GUIDE.read_text(encoding="utf-8")
         head = text[:36000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
@@ -286,4 +290,12 @@ class TestTheGuideRoutesResolve:
         assert "P236" in head, "the guide's P236 sprint note"
         assert "v1.2.77" in head, (
             "the P236 schema rung documented in the head"
+        )
+        # P238 in-step (2026-12-17, session 490): the newest head —
+        # the auto-include statement PREPENDED to the preserved
+        # ladder (the 3.99.42 statement rides the ladder verbatim)
+        assert "3.99.43" in head, "the guide's version header (P238 in-step)"
+        assert "P238" in head, "the guide's P238 sprint note"
+        assert "ADR-P238" in head, (
+            "the P238 compute-seam ADR documented in the head"
         )

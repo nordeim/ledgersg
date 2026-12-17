@@ -25,10 +25,18 @@ The schedule contract (docs/REMEDIATION_PLAN_2026-12-11_P189.md §1):
 - the DDL's UNIQUE(return_id, description) is the typed-duplicate
   backstop — the service surfaces it as the ValidationError with
   both descriptions in the message;
-- the platform never computes the output tax on the schedule (the
-  P111 disclosure doctrine): the supply is a document the operator
-  issues via the existing Box 1/6 override surface with the
-  existing evidence trail.
+- P238 / ADR-P238 retires the P111 disclosure freeze ("the platform
+  never computes the output tax on the schedule") for the QUALIFYING
+  class alone: at the ``generate_f5`` compute seam, an F8 whose
+  claimed-or-acquired conjunct sum EXCEEDS S$10,000 (neither the
+  going-concern exception nor the explicit-none declaration standing)
+  derives the deemed supply into the statutory boxes itself — Box 1
+  += the qualifying OMV, Box 6 += the cents-quantized 9% output tax
+  (the plan: docs/REMEDIATION_PLAN_2026-12-17_P238.md). The
+  non-qualifying rows (never claimed, never acquired) and the
+  operator's own figures never compute; the operator's Box 1/6
+  override surface with its evidence trail stays (over-statement
+  files — the P237 file-time gate is the override path's backstop).
 
 The table carries the §17b four-policy RLS set and the P133-class
 audit trigger (the statutory-declaration artifact class: the
