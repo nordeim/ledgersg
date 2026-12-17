@@ -69,7 +69,9 @@ DOMAIN_OBJECTS_SQL = (
 # the P186 line kept verbatim below);
 # v1.2.52 — the FIRST new table since P139)
 # P197 in-step: 41 -> 42 (the generic email-outbox rung's core.email_outbox)
-EXPECTED_DOMAIN_OBJECTS = 42
+# P239 in-step: 42 -> 43 (the settlement-allocation ledger rung's
+# gst.settlement_allocation — the FIRST new table since P197)
+EXPECTED_DOMAIN_OBJECTS = 43
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
@@ -82,7 +84,9 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # P186 in-step: 129 -> 133 (the outbox rung's four policies — the
 # §17b hand-created set)
 # P197 in-step: 137 -> 141 (the email-outbox rung's four §17b policies)
-EXPECTED_POLICIES = 141
+# P239 in-step: 141 -> 144 (the settlement-allocation ledger rung's
+# THREE §17b policies — NO delete: append-only)
+EXPECTED_POLICIES = 144
 # P223 (report 6's LSG8-M09 class): the audit-vocabulary word census
 # probe — the count pair above cannot see a merged-word defect (the
 # P221 missing-comma class concatenated two literals into one bogus
@@ -1027,7 +1031,7 @@ class FakeContainer:
         # answer for the pre-P106 fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
-            return 0, ((self._policies if self._policies is not None else "141") + "\n").encode()
+            return 0, ((self._policies if self._policies is not None else "144") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
@@ -1100,7 +1104,9 @@ class FakeContainer:
                 return 0, b"\n"
             return 1, b'ERROR:  audit append: unknown org-source core.organisation\n'
         if self._domain_objects is None:
-            return 0, b"42\n"
+            # P239 in-step: the fake healthy default answers the live
+            # census (43 objects — the settlement-allocation rung)
+            return 0, b"43\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

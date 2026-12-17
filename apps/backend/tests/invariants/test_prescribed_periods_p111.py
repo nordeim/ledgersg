@@ -96,7 +96,10 @@ class TestSchemaP111:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.77", (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert header and header.group(1) == "1.2.78", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -138,7 +141,10 @@ class TestSchemaP111:
         # gst.reminder_delivery, v1.2.52 — the FIRST new table since P139)
         # P197 in-step: 40 -> 41 (the generic email-outbox rung's one table,
         # core.email_outbox, v1.2.56)
-        assert len(domain_tables) == 41, (
+        # P239 in-step: 41 -> 42 (the settlement-allocation ledger rung's
+        # one table, gst.settlement_allocation, v1.2.78 — the FIRST new
+        # table since P197)
+        assert len(domain_tables) == 42, (
             f"expected 39 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
         )
 

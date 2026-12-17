@@ -32,6 +32,7 @@ from .pdpa_breach_log import PdpaBreachLog
 from .reminder_delivery import ReminderDelivery
 from .retained_asset import RetainedAsset
 from .role import Role
+from .settlement_allocation import GSTSettlementAllocation
 from .tax_code import TaxCode
 from .threshold_snapshot import ThresholdSnapshot
 from .totp_device import TotpDevice, TotpRecoveryCode
@@ -57,6 +58,7 @@ __all__ = [
     "FiscalPeriod",
     "TaxCode",
     "GSTReturn",
+    "GSTSettlementAllocation",
     "ReminderDelivery",
     "RetainedAsset",
     "ThresholdSnapshot",

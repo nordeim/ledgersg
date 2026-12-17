@@ -1146,6 +1146,46 @@ class GSTReturnPaymentSerializer(serializers.Serializer[dict[str, Any]]):
         return value
 
 
+class GSTSettlementAllocationSerializer(serializers.Serializer[dict[str, Any]]):
+    """P239/M05-deeper (ADR-P239): the settlement-allocation payload —
+    one append-only ledger row against the FILED Box-8 liability.
+
+    A PAYMENT records money paid TO IRAS (partial, full or over — the
+    position reconciles to the cent); a REFUND records money received
+    FROM IRAS (against an overpaid credit or the refund position
+    itself — never beyond it, the service's typed
+    ``refund_exceeds_credit``); ``reverses_allocation_id`` dispatches
+    the controlled CORRECTION (the replacement names its mistaken
+    target — same return, same money direction — which flips to
+    REVERSED in the same transaction, its evidence retained). The
+    ``idempotency_key`` is the duplicate-retry contract: a retried
+    POST with the same key answers the SAME row, never a second
+    contribution.
+    """
+
+    allocation_type = serializers.ChoiceField(choices=["PAYMENT", "REFUND"])
+    amount = serializers.DecimalField(
+        max_digits=15, decimal_places=2, min_value=Decimal("0.01")
+    )
+    payment_date = serializers.DateField()
+    payment_reference = serializers.CharField(max_length=100)
+    idempotency_key = serializers.CharField(min_length=1, max_length=120)
+    reverses_allocation_id = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate_payment_date(self, value: Any) -> Any:
+        """The P216 bound carried onto the ledger (the pay seam's own
+        copy — never trust the view alone; the service re-checks
+        under the org-timezone clock)."""
+        from django.utils import timezone as _tz
+
+        if value > _tz.localdate():
+            raise serializers.ValidationError(
+                "The payment date cannot be in the future — the "
+                "settlement evidence records what already happened."
+            )
+        return value
+
+
 
 class GSTReturnRequestF7Serializer(serializers.Serializer[dict[str, Any]]):
     """P153: the F7 request's payload — the amendment reason (the

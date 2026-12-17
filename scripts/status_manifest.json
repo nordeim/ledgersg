@@ -1,13 +1,13 @@
 {
-  "backend": 4182,
+  "backend": 4217,
   "web_unit": 1316,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5584,
+  "badge_total": 5619,
   "generated_at": "2026-12-17",
-  "note": "P238 moved backend 4171 \u2192 4182 (+11 the M04-deeper compute wave \u2014 the register's next row per the P237 remainder, executed completely with its own ADR: the F8 auto-include compute (ADR-P238 \u2014 at the generate_f5 seam, a qualifying claimed-or-acquired conjunct OMV above S$10,000 with neither the going-concern exception nor the explicit-none declaration standing derives the deemed supply into the statutory boxes itself \u2014 Box 1 += the OMV, Box 6 += the cents-quantized ROUND_HALF_UP 9% output tax, Boxes 4/8 re-derived, the 18/20 pair re-run; the double-count closed by construction \u2014 every recompute re-reads the base fresh and re-adds once; the P237 file-time gate stays as the override path's backstop) + the cross-cancellation straddle family (the exact-boxes rows: the segment's own trading supplies and the deemed supply coexist without double-count or loss) + the checklist read-surface honesty (a COMPUTED row whose schedule routes reads the compute's routing, never the stale manual-override copy). NO schema rung \u2014 v1.2.77 holds, the census HOLDS 42/141.",
+  "note": "P239 moved backend 4182 \u2192 4217 (+35 the M05-deeper settlement-allocation ledger wave \u2014 the register's recommended next row, executed completely with its own ADR: schema rung v1.2.78 \u2014 the NEW append-only gst.settlement_allocation (the idempotency UNIQUE (return_id, idempotency_key) \u2014 the duplicate-retry contract; PAYMENT/REFUND directions, POSTED/REVERSED statuses, the reverses_allocation_id controlled-correction link) + the NEW gst.enforce_allocation_append_only trigger (DELETE never applies; UPDATE is the POSTED\u2192REVERSED flip ONLY) + THREE org-scoped \u00a717b policies (SELECT/INSERT/UPDATE \u2014 NO DELETE, append-only) \u2014 the census MOVES 42/141 \u2192 43/144, the first object move since P197; the covered tables 37 \u2192 38. The service: record_allocation (the idempotency-first allocation seam, the PAYMENT/REFUND/correction dispatch, the gst_payment step-up) + get_settlement_position (the reconciliation read with the IRAS sub-S$5 disregard \u2014 iras.gov.sg) + the pay_return ledger append (the one-shot contract unchanged, the two surfaces never diverge) + the POST/GET allocations/settlement API pair.",
   "mypy_tests": 3432,
-  "wave": "P238",
-  "session_log": "session_490"
+  "wave": "P239",
+  "session_log": "session_492"
 }

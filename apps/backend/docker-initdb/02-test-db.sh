@@ -45,8 +45,11 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # siblings of any status AND against FILED/AMENDED F8 siblings); the
 # pair HOLDS at 42/141 (a function body moves neither the object nor
 # the policy count).
-EXPECTED_DOMAIN_OBJECTS=42
-EXPECTED_POLICIES=141
+# P239 in-step: the settlement-allocation ledger rung (v1.2.78 —
+# gst.settlement_allocation + its THREE §17b policies, NO delete)
+# moves the pair 42/141 -> 43/144 (the first object move since P197)
+EXPECTED_DOMAIN_OBJECTS=43
+EXPECTED_POLICIES=144
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

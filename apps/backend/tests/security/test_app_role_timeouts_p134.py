@@ -161,7 +161,10 @@ def test_the_version_header_carries_v130() -> None:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-    assert header and header.group(1) == "1.2.77", (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+    assert header and header.group(1) == "1.2.78", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

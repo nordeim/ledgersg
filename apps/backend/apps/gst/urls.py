@@ -9,6 +9,7 @@ from django.urls import path
 from .views import (
     GSTCalculateDocumentView,
     GSTCalculateView,
+    GSTReturnAllocationsView,
     GSTReturnAmendView,
     GSTReturnCreateF8View,
     GSTReturnDeadlinesView,
@@ -25,6 +26,7 @@ from .views import (
     GSTReturnRetainedAssetRowView,
     GSTReturnRetainedAssetsView,
     GSTReturnReviewView,
+    GSTReturnSettlementView,
     GSTTurnoverSnapshotsView,
     GSTTurnoverStatusView,
     TaxCodeDetailView,
@@ -69,6 +71,20 @@ urlpatterns = [
         "returns/<uuid:return_id>/pay/",
         GSTReturnPayView.as_view(),
         name="gst-return-pay",
+    ),
+    # P239/M05-deeper (ADR-P239): the settlement-allocation ledger —
+    # the append-only allocations (partial/over/refund/correction
+    # states, the idempotency key) beside the one-shot pay seam, and
+    # the liability/cash reconciliation read.
+    path(
+        "returns/<uuid:return_id>/allocations/",
+        GSTReturnAllocationsView.as_view(),
+        name="gst-return-allocations",
+    ),
+    path(
+        "returns/<uuid:return_id>/settlement/",
+        GSTReturnSettlementView.as_view(),
+        name="gst-return-settlement",
     ),
     # P153/M-04: the F7 pair — the request (the P111 service seam, the
     # P153 routing fix) + the assistance view (the proposal read)

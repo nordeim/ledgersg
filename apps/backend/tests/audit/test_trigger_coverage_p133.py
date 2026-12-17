@@ -147,7 +147,10 @@ class TestTheSchemaCensusP133:
             )
             covered = cursor.fetchone()[0]
         # P197 in-step: the email-outbox rung's trg_audit_email_outbox (36 -> 37)
-        assert covered == 37, (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert covered == 38, (
             f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
 

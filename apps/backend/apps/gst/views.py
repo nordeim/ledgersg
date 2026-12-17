@@ -32,6 +32,7 @@ from apps.gst.serializers import (
     GSTReturnListSerializer,
     GSTReturnPaymentSerializer,
     GSTReturnRequestF7Serializer,
+    GSTSettlementAllocationSerializer,
     TaxCodeCreateSerializer,
     TaxCodeDetailSerializer,
     TaxCodeListSerializer,
@@ -491,6 +492,147 @@ class GSTReturnPayView(APIView):
 
         return Response(
             {"message": "Payment recorded", "return": GSTReturnDetailSerializer(gst_return).data}
+        )
+
+
+class GSTReturnAllocationsView(APIView):
+    """
+    P239/M05-deeper (ADR-P239): record one settlement allocation on
+    the ledger — the append-only evidence beside the one-shot /pay/
+    seam (a PAYMENT partial/full/over, a REFUND against a credit or
+    the refund position, or the controlled CORRECTION via
+    ``reverses_allocation_id``).
+
+    The idempotency contract: a retried POST with the same
+    ``idempotency_key`` answers the SAME row (201 both times, one
+    contribution).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
+        """Record one settlement allocation against the FILED return."""
+        from uuid import UUID
+
+        serializer = GSTSettlementAllocationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        data = serializer.validated_data
+
+        allocation = GSTReturnService.record_allocation(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+            actor_id=_authenticated_user_id(request),
+            # the step-up seam rides the service (the pay seam's own
+            # gst_payment scope; the P173 sid threading)
+            actor_sid=mfa_service.actor_sid(request),
+            allocation_type=data["allocation_type"],
+            amount=Decimal(str(data["amount"])),
+            payment_date=data["payment_date"],
+            payment_reference=data["payment_reference"],
+            idempotency_key=data["idempotency_key"],
+            reverses_allocation_id=data.get("reverses_allocation_id"),
+        )
+
+        return Response(
+            {
+                "message": "Allocation recorded",
+                "allocation": {
+                    "id": str(allocation.id),
+                    "allocation_type": allocation.allocation_type,
+                    "amount": str(
+                        allocation.amount.quantize(
+                            Decimal("0.01"), rounding=ROUND_HALF_UP
+                        )
+                    ),
+                    "payment_date": allocation.payment_date.isoformat(),
+                    "payment_reference": allocation.payment_reference,
+                    "status": allocation.status,
+                    "reverses_allocation_id": (
+                        str(allocation.reverses_allocation_id)
+                        if allocation.reverses_allocation_id
+                        else None
+                    ),
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class GSTReturnSettlementView(APIView):
+    """
+    P239/M05-deeper (ADR-P239): the liability/cash reconciliation
+    read — the FILED Box-8 liability, the POSTED payments/refunds
+    sums, the outstanding/credit/refund-outstanding figures, the
+    state (with the IRAS sub-S$5 disregard at the boundary), the
+    legacy-stamp disclosure and the immutable allocation rows.
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request: Request, org_id: str, return_id: str) -> Response:
+        """Read the settlement position on the FILED return (the
+        P210 read doctrine: member-open reads, the typed 403s stay
+        on the write family)."""
+        from uuid import UUID
+
+        position = GSTReturnService.get_settlement_position(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+        )
+
+        def _money(value: object) -> str:
+            assert isinstance(value, Decimal)
+            return str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+        rows = position["allocations"]
+        assert isinstance(rows, list), "the position read carries the row list"
+        allocations = [
+            {
+                "id": alloc["id"],
+                "allocation_type": alloc["allocation_type"],
+                "amount": _money(alloc["amount"]),
+                "payment_date": alloc["payment_date"].isoformat(),
+                "payment_reference": alloc["payment_reference"],
+                "status": alloc["status"],
+                "reverses_allocation_id": alloc["reverses_allocation_id"],
+                "recorded_by": alloc["recorded_by"],
+                "recorded_at": (
+                    timezone.localtime(alloc["recorded_at"]).isoformat()
+                    if alloc["recorded_at"]
+                    else None
+                ),
+            }
+            for alloc in rows
+        ]
+        legacy = position["legacy_payment_evidence"]
+        if isinstance(legacy, dict):
+            legacy = {
+                **legacy,
+                "payment_amount": _money(legacy["payment_amount"]),
+            }
+        return Response(
+            {
+                "settlement": {
+                    "return_id": position["return_id"],
+                    "return_status": position["return_status"],
+                    "liability": _money(position["liability"]),
+                    "payments_total": _money(position["payments_total"]),
+                    "refunds_total": _money(position["refunds_total"]),
+                    "allocated": _money(position["allocated"]),
+                    "outstanding": _money(position["outstanding"]),
+                    "credit": _money(position["credit"]),
+                    "refund_outstanding": _money(position["refund_outstanding"]),
+                    "state": position["state"],
+                    "sub_sgbfive_disregard": position["sub_sgbfive_disregard"],
+                    "legacy_payment_evidence": legacy,
+                    "allocations": allocations,
+                }
+            }
         )
 
 

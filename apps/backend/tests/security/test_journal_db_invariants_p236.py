@@ -499,11 +499,17 @@ class TestTheFileTruthPinsP236:
     def test_b2f_both_version_banners_agree(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
         # the top banner
-        assert "Version:    1.2.77" in text, (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
-        assert "LedgerSG v1.2.77 — PostgreSQL 16 Database Initialization" in (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "LedgerSG v1.2.78 — PostgreSQL 16 Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

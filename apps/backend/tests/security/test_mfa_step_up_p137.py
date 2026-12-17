@@ -181,7 +181,10 @@ class TestSchemaRung:
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
-        assert "Version:    1.2.77" in text, "the header version is stale"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -226,9 +229,18 @@ class TestSchemaRung:
 # rung — gst.reminder_delivery + its 4 policies + trigger).
 # P197 in-step: 41/137/36 -> 42/141/37 (the generic email-outbox rung —
 # core.email_outbox + its 4 §17b policies + its trg_audit trigger).
-        assert objects == 42, f"domain objects moved: {objects}"
-        assert policies == 141, f"policies moved: {policies}"
-        assert triggers == 37, f"covered tables moved: {triggers}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert objects == 43, f"domain objects moved: {objects}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert policies == 144, f"policies moved: {policies}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert triggers == 38, f"covered tables moved: {triggers}"
 
     def test_the_live_databases_carry_the_columns(self) -> None:
         assert _schema_live_columns("core.totp_device", ["last_step_up_at"])

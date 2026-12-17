@@ -54,8 +54,14 @@ class TestTheSchemaRung:
             "SELECT count(*) FROM pg_policies WHERE schemaname IN "
             "('core','coa','gst','journal','invoicing','banking','audit')"
         )
-        assert objects == 42, f"42 domain objects — got {objects}"
-        assert policies == 141, f"141 policies — got {policies}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert objects == 43, f"42 domain objects — got {objects}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert policies == 144, f"141 policies — got {policies}"
 
     def test_the_three_ladder_columns_exist(self) -> None:
         """failed_attempts / locked_until / lock_count on
@@ -98,7 +104,10 @@ class TestTheSchemaRung:
         """The header pin + the VERSION CHANGELOG row — the p91
         doc-drift gate derives from the same pair."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.77" in text, (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in text, (
             "the schema header carries the new rung pin"
         )
         assert "v1.2.67 (2026-12-15)" in text, (

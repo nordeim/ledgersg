@@ -109,7 +109,7 @@ class TestTheQuantizeRoundingGate:
         )
 
     def test_the_pinned_call_count_holds(self) -> None:
-        """The corpus pin: the production quantize population is 84
+        """The corpus pin: the production quantize population is 86
         total — the honest count for the next drift."""
         total = 0
         for root in PROD_ROOTS:
@@ -140,11 +140,15 @@ class TestTheQuantizeRoundingGate:
         # presentation precision) + the P238/ADR-P238 auto-include's
         # TWO sites (the compute seam's deemed-supply output tax +
         # the checklist read-surface's routed detail figure, both
-        # cents-quantized ROUND_HALF_UP — the same doctrine) — the
+        # cents-quantized ROUND_HALF_UP — the same doctrine) + the
+        # P239/ADR-P239 allocation-ledger's TWO sites (the allocations
+        # POST response's row figure + the settlement read's _money
+        # helper, both cents-quantized ROUND_HALF_UP — the same
+        # filing-presentation precision doctrine) — the
         # honest measured denominator, re-pin in-step when a rung
         # adds one
-        assert total == 84, (
-            f"the production quantize population moved ({total} != 84) — "
+        assert total == 86, (
+            f"the production quantize population moved ({total} != 86) — "
             "re-pin this row in-step when a rung adds one"
         )
 

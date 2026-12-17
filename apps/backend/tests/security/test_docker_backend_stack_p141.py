@@ -44,10 +44,10 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # P186 in-step: 39/129 -> 40/133 (the outbox rung's one table + its
 # four policies, v1.2.52 — the FIRST new table since P139)
 # P197 in-step: the census pins ride the email-outbox rung
-P110_OBJECTS_PIN = "42"
-P110_POLICIES_PIN = "141"
-P110_OBJECTS_MESSAGE = "expected 42 domain objects (the P197 email-outbox "
-P110_POLICIES_MESSAGE = "expected 137 policies (the P189 retained-asset rung)"
+P110_OBJECTS_PIN = "43"
+P110_POLICIES_PIN = "144"
+P110_OBJECTS_MESSAGE = "expected 43 domain objects (the P239 settlement-allocation "
+P110_POLICIES_MESSAGE = "expected 144 policies (the P239 settlement-ledger rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -127,7 +127,10 @@ class TestTheContainerCensusCoherence:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.77" in schema_text, (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -138,7 +141,7 @@ class TestTheContainerCensusCoherence:
         text = HEALTH_CHECK.read_text(encoding="utf-8")
         # P197 in-step: the fakes answer the CURRENT census (42/141 —
         # the email-outbox rung)
-        assert 'b"42\\n"' in text, (
-            "the self-test's fake db default must answer 42 domain objects"
+        assert 'b"43\\n"' in text, (
+            "the self-test's fake db default must answer 43 domain objects"
         )
-        assert '"141"' in text, "the fake policies default must answer 141"
+        assert '"144"' in text, "the fake policies default must answer 144"

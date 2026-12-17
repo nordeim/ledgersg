@@ -6,6 +6,88 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.72] — 2026-12-17 — P239: the M05-deeper settlement-allocation ledger wave (the register's recommended next row — the append-only allocations with idempotency keys, liability/cash reconciliation and controlled corrections, ADR-P239), closed by the P239 ledger family (35 rows across 1 new module — THE SCHEMA RUNG: v1.2.77 → v1.2.78, the census MOVES 42/141 → 43/144, the first object move since P197)
+
+The P238 register's remainder named three schema-rung rows; this
+wave executes the recommended one COMPLETELY (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P239.md`; the session log:
+`docs/session_492.md`; the corpus bump:
+`scripts/bump_status_corpus_p239.py` + the census re-pin
+`scripts/p239_repin_corpus.py` + the rung
+`scripts/apply_p239_rung.py`). The last two (M06-deeper the
+claim-then-verify lifecycle, M07-deeper the sole-filer break-glass
+record) stay REGISTERED — each its own rung+ADR wave:
+
+- **The rung (v1.2.78)**: the NEW append-only
+  `gst.settlement_allocation` — SEPARATE from the statutory amounts
+  (a ledger write never mutates the boxes or the P149 stamps): the
+  idempotency UNIQUE `(return_id, idempotency_key)` (the
+  duplicate-retry contract), the PAYMENT/REFUND directions (the
+  amount STRICTLY positive — the TYPE carries the sign), the
+  POSTED/REVERSED statuses, the `reverses_allocation_id`
+  controlled-correction link. The NEW
+  `gst.enforce_allocation_append_only` trigger (the DB-level
+  immutable-evidence guarantee): DELETE never applies; UPDATE is the
+  POSTED→REVERSED flip ONLY (any other column drift refuses); the
+  correction INSERT requires a POSTED same-return target. THREE
+  org-scoped §17b policies (SELECT/INSERT/UPDATE — NO DELETE, NO
+  delete grant: append-only is the doctrine) + the audit trigger +
+  the app-role grant. The census MOVES 42/141 → 43/144 (one table,
+  three policies — the first object move since P197); the covered
+  tables 37 → 38.
+- **The reconciliation state machine** (the position read): the
+  liability is the FILED Box 8; the settled figure is the signed sum
+  of POSTED rows; the states OUTSTANDING → PARTIAL → SETTLED →
+  OVERPAID beside NOTHING_PAYABLE / REFUND_PENDING /
+  REFUND_PARTIAL / REFUND_RECEIVED — with the IRAS sub-S$5
+  disregard at the boundary (iras.gov.sg "Completing GST returns":
+  a net GST payable or refundable below S$5 needs no payment or
+  refund and is not carried forward — the states NO_PAYMENT_REQUIRED
+  and NO_REFUND_MADE carry it, `sub_sgbfive_disregard: true`
+  discloses it). The legacy bridge: a pre-rung P149 stamp
+  contributes implicitly and is disclosed — never a double count.
+- **The seams**: `record_allocation` (the idempotency-first read
+  answers the SAME row on a retry; the row lock + the gst_payment
+  step-up; the PAYMENT gate requires a positive liability, the
+  REFUND gate requires IRAS-side money and refuses beyond it — the
+  typed `refund_exceeds_credit`; the correction dispatch flips the
+  target REVERSED and appends the replacement in one transaction,
+  with the typed `allocation_not_correctable` /
+  `correction_type_mismatch` gates; the pay-seam row is not
+  ledger-correctable — the amendment flow is its remedy, the P149
+  doctrine). `pay_return` KEEPS its one-shot exact contract and
+  appends its own ledger row in the same transaction (the
+  `pay-seam:{return_id}` key — the two surfaces never diverge);
+  on a return whose ledger holds POSTED rows the pay seam answers
+  the typed `already_settled_via_allocations` (the stamps would
+  double-count). The API pair: `POST …/allocations/` (CanFileGST)
+  + `GET …/settlement/` (member-open, the P210 read doctrine).
+- **The acceptance evidence** (the reports' own list, to the cent):
+  full · partial (500 of 900 → PARTIAL, outstanding 400.00) ·
+  under (the next 400 → SETTLED) · over (1000 of 900 → OVERPAID,
+  credit 100.00) · refund (the credit refunded → SETTLED; the
+  refund position received in full → REFUND_RECEIVED) · sub-S$5
+  (a 3.00 liability → NO_PAYMENT_REQUIRED; a −3.00 liability →
+  NO_REFUND_MADE) · duplicate-retry (the same key returns the same
+  row, one contribution) · concurrent-payment (two keys, both land,
+  the sum reconciles) · correction (the mistaken row REVERSED with
+  its evidence retained, the replacement POSTED, the position
+  re-reads to the cent) — and the P237 floor stays green (the
+  one-shot /pay/ contract unchanged).
+
+The matrix on the remediated tree: pytest **4217/4217** (the first
+full run surfaced the expected corpus-pin family — 69 rows, the
+first census move since P197: the p186-era census ladder pins, the
+header/banner family, the docker health/initdb pair, the p187
+quantize population 84 → 86, the p214/p225/p228/p234/p91/p110/
+p141 doc-truth rows — all re-aimed in-step, the second run green) ·
+vitest 1316/1316 · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + the
+tests ratchet 3432/3432 (the 35 new rows annotated in-step) ·
+rls_smoke 17/17 on the restarted :8001 app-role server · the env
+sweep SWEEP OK (44/45/0 + 1/2/0 — zero drift, no new keys); the
+census re-pin rides `scripts/p239_repin_corpus.py` (66 live pins
+moved with the P239 in-step annotation, the p186 convention).
+
 ## [3.99.71] — 2026-12-17 — P238: the M04-deeper compute wave (the register's next row — the F8 auto-include compute + the cross-cancellation straddle family, each with its own ADR: ADR-P238 retires the P111 disclosure freeze for the qualifying class), closed by the P238 auto-include family (11 rows across 1 new module — NO schema rung, v1.2.77 holds, census 42/141)
 
 The P237 register's remainder named four deeper rows; this wave

@@ -297,7 +297,10 @@ class TestTheSchemaShipsTheBandsP131:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.77", (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert header and header.group(1) == "1.2.78", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )
@@ -355,7 +358,10 @@ class TestTheSchemaShipsTheBandsP131:
 # P186/P189 in-step: 39/129/34 -> 40/133/35 -> 41/137/35 (the P189 retained-asset rung)
 # rung — gst.reminder_delivery + its 4 policies + trigger).
         # P197 in-step: 41 -> 42 / 137 -> 141 (the email-outbox rung).
-        assert tables + views == 42, f"the census is 40 tables + 1 view — got {tables + views}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert tables + views == 43, f"the census is 40 tables + 1 view — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -363,4 +369,7 @@ class TestTheSchemaShipsTheBandsP131:
             )
             policies = cursor.fetchone()[0]
         # P197 in-step: 41 -> 42 / 137 -> 141 (the email-outbox rung).
-        assert policies == 141, f"137 policies — got {policies}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert policies == 144, f"137 policies — got {policies}"

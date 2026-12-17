@@ -284,7 +284,10 @@ class TestTheSchemaV1216:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.77", (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert header and header.group(1) == "1.2.78", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
@@ -302,7 +305,10 @@ class TestTheSchemaV1216:
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
         # P197 in-step: 41 -> 42 / 137 -> 141 (the email-outbox rung).
-        assert tables + views == 42, "the P186 outbox rung's census (40 objects)"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert tables + views == 43, "the P186 outbox rung's census (40 objects)"
         # the live policy pin (stable across DBs — no legacy drift class)
         with connection.cursor() as cursor:
             cursor.execute(
@@ -310,7 +316,10 @@ class TestTheSchemaV1216:
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             # P197 in-step: 41 -> 42 / 137 -> 141 (the email-outbox rung).
-            assert cursor.fetchone()[0] == 141, "the P186 outbox rung's census (133 policies)"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+            assert cursor.fetchone()[0] == 144, "the P186 outbox rung's census (133 policies)"
 
     def test_the_seed_txe_carries_no_purchase_box(self) -> None:
         """C1: the seed's TX-E row must drop f5_purchase_box (the label's

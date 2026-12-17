@@ -1,3 +1,120 @@
+## Session 492 / P239 — the M05-deeper settlement-allocation ledger wave: the append-only allocations with idempotency keys, liability/cash reconciliation and controlled corrections (ADR-P239, THE SCHEMA RUNG v1.2.78), 4217/5619 (2026-12-17)
+
+**The task:** the owner's instruction to proceed with the register's
+next items after validating the last wave. The last wave (P238)
+validated FIRST (the full matrix re-run on the fresh environment —
+pytest 4182/4182 · vitest 1316 · tsc/eslint 0 · ruff ×3 0 · mypy
+0/0 + 3432/3432 · rls_smoke 17/17 · e2e:full 86/86 with the mobile-nav
+proof inside; the environment came back alive after the recycle — PG
+17, Redis, the :8000/:8001/:3000 trio all running the P238 tree). The
+plan (`docs/REMEDIATION_PLAN_2026-12-17_P239.md`) records the scope
+decision: the register's recommended next row — M05-deeper — executed
+COMPLETELY with its own ADR; the two remaining schema-rung rows
+(M06-deeper the claim-verify lifecycle, M07-deeper the break-glass
+record) stay REGISTERED.
+
+**The leg (TDD, RED-first; 35 rows in one module):** THE SCHEMA RUNG
+(v1.2.77 → v1.2.78, the first census move since P197) — the NEW
+append-only `gst.settlement_allocation` (the idempotency UNIQUE
+(return_id, idempotency_key) — the duplicate-retry contract; the
+PAYMENT/REFUND directions, amount STRICTLY positive; the
+POSTED/REVERSED statuses; the reverses_allocation_id
+controlled-correction link) + the NEW
+`gst.enforce_allocation_append_only` trigger (DELETE never applies;
+UPDATE is the POSTED→REVERSED flip ONLY — any other column drift
+refuses; the correction INSERT requires a POSTED same-return target)
++ THREE org-scoped §17b policies (SELECT/INSERT/UPDATE — NO DELETE
+policy, NO delete grant: append-only is the doctrine) + the audit
+trigger + the app-role grant · the reconciliation state machine (the
+position read: OUTSTANDING → PARTIAL → SETTLED → OVERPAID beside
+NOTHING_PAYABLE / REFUND_PENDING / REFUND_PARTIAL / REFUND_RECEIVED,
+with the IRAS sub-S$5 disregard at the boundary — NO_PAYMENT_REQUIRED
+/ NO_REFUND_MADE, verified against iras.gov.sg "Completing GST
+returns") · the legacy bridge (a pre-rung P149 stamp contributes
+implicitly, disclosed under legacy_payment_evidence — never a double
+count) · the idempotency-first allocation seam (the row lock + the
+gst_payment step-up + the duplicate-retry answer) · the type gates
+(PAYMENT requires a positive liability — the P237 nothing_payable
+carried; REFUND requires IRAS-side money, refuses beyond it — the
+typed refund_exceeds_credit) · the controlled correction (the target
+flips REVERSED, the replacement POSTED, the evidence retained, the
+position re-reads to the cent; the pay-seam row is not
+ledger-correctable — the amendment flow is its remedy, the P149
+doctrine; the typed allocation_not_correctable /
+correction_type_mismatch) · the pay_return append (the one-shot
+contract UNCHANGED, the pay-seam:{return_id} ledger row lands in the
+same transaction; the typed already_settled_via_allocations when the
+ledger holds POSTED rows — the two surfaces never diverge) · the API
+pair (POST …/allocations/ under CanFileGST; GET …/settlement/
+member-open, the P210 read doctrine) · the P237 floor controls
+green. RED-first: collection-error RED on the absent model (the 27
+service rows + 8 schema rows), then 8+3 schema/pin rows GREEN after
+the rung, 27 RED at the seam, all 35 GREEN after the service + API.
+
+**The corpus:** backend 4182 → 4217 (+35), web holds 1316, e2e holds
+86, badge 5584 → 5619; the census MOVES 42/141 → 43/144 (one table,
+three policies) and the covered tables 37 → 38; the p187 quantize
+population 84 → 86 (the allocations POST response + the settlement
+read's _money, both ROUND_HALF_UP). The first full run surfaced the
+expected corpus-pin family (69 rows — the first census move since
+P197 re-aims EVERY historical census/header pin: the p186-era ladder
+39/129 → 43/144, the covered-tables family, the version-banner
+family, the docker health/initdb container cluster
+check_docker_health.py + 02-test-db.sh re-aimed in-step, the
+p103/p207 guide-head window widened to 40000, the p214 backend-README
+schema/column rows, the p91 DEPLOYMENT §4/§13 + runbook §3 rows); the
+repin rides `scripts/p239_repin_corpus.py` (66 live pins, the p186
+in-step convention) + the hand pins; the second run surfaced the
+second ring (11 rows: the p216/p159/p84/p191 metric rows — the
+AGENTS/PAD Test-Coverage rows, the breakdown tables, the README
+Backend-Suite row, the CLAUDE Database row 42 domain tables / 144
+policies, the poster meta badge) — all re-aimed; the third run one
+flake (the p136 deactivate wrong-password row — the known
+TOTP-timestep/lockout class, re-proven 121/121 green in the MFA
+neighborhood run); the fourth run the clean proof.
+
+**The matrix on the remediated tree** (both daemons RESTARTED first —
+the inherited --noreload servers ran pre-P239 code): pytest 4217/4217
+· vitest 1316/1316 (161 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy
+0/0 + the tests ratchet 3432/3432 (the 35 new rows annotated
+in-step) · rls_smoke 17/17 as ledgersg_app on the restarted :8001 ·
+e2e:full 86/86 (the mobile-nav live proof rides inside) · the env
+sweep SWEEP OK (44/45/0 + 1/2/0 — zero drift, no new keys) · the
+Docker health self-test PASS (the constants re-aimed 43/144 + the
+fake defaults in-step) · the live census probe 43/144 on BOTH live
+DBs (`scripts/apply_p239_rung.py` applied the rung to ledgersg_dev +
+test_ledgersg_dev, idempotent).
+
+**The corpus surfaces re-aimed:** AGENTS 3.99.72, CLAUDE 2.159.0, PAD
+3.99.72 (the headers + the Test-Coverage rows + the breakdown tables
++ the Total rows), the README badge row + Backend-Suite row + the
+Database row v1.2.78, the API guide 3.99.44 (the P239 statement
+PREPENDED to the preserved version ladder; the p207 window widened
+36000 → 40000 with the newest-head assertions extended — 3.99.44 +
+P239 + ADR-P239 + v1.2.78 + the two typed codes), the poster (the
+tiles 42→43/141→144, the meta badge 5,619, the sprint surfaces P239,
+the plan link, the covered-tables count 38), TESTING.md tail,
+DEPLOYMENT §7 + the §4 verify comment + the §13 ladder's v1.2.78 row,
+the Hostinger figures + the p110 arithmetic (4216 + 1 = 4217), the
+docker runner expect-lines, the docker/README expect line, the
+z-summary addendum + the session pointer, the z-sandbox SKILL target
+sentence, the dev-sandbox SKILL header + the runbook census rows
+(43/144). CHANGELOG 3.99.72. The screenshots 2847-2852 on the
+remediated :3000/:8000 pair (the login, the dashboard, the reports
+GST-F5 tab, the banking accounts, the settings organisation card,
+the mobile nav — all six non-blank, distinct hashes).
+
+**The register after this wave:** M06-deeper (the claim-then-verify
+UEN lifecycle — time-limited reservations, audited dispute/transfer,
+verified ownership; a schema-rung wave) and M07-deeper (the
+sole-filer break-glass record — explicit, time-limited, expiring,
+audited, independently reviewed; a schema-rung wave, the
+payment-seam MFA question rides the same ADR) remain REGISTERED —
+each its own rung+ADR wave; the dev/demo-posture family stays
+IGNORED per the owner's standing instruction.
+
+---
+
 ## Session 490 / P238 — the M04-deeper compute wave: the F8 auto-include compute + the cross-cancellation straddle family (ADR-P238), 4182/5584 (2026-12-17)
 
 **The task:** the owner's instruction to proceed with the register's

@@ -501,4 +501,6 @@ class TestTheTwinAndTheDdl:
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
 # P236 in-step: v1.2.76 -> v1.2.77 (the journal trio's DB backstops rung — TRIGGER-BODY-ONLY).
-        assert "1.2.77" in header
+# P239 in-step: v1.2.77 -> v1.2.78 (the settlement-allocation ledger
+# rung — NEW TABLE + trigger + 3 policies; census -> 43/144).
+        assert "1.2.78" in header

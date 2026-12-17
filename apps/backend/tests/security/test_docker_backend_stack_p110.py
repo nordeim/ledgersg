@@ -220,13 +220,13 @@ class TestSchemaFreshBootOrderingP110:
                 "SELECT count(*) FROM information_schema.tables WHERE "
                 "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
             )
-            assert objs.stdout.strip() == "42", (
-                "expected 42 domain objects (the P197 email-outbox "
-                f"rung), got {objs.stdout.strip()!r}"
+            assert objs.stdout.strip() == "43", (
+                "expected 43 domain objects (the P239 settlement-allocation "
+                f"ledger rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "141", (
-                "expected 137 policies (the P189 retained-asset rung), "
+            assert pols.stdout.strip() == "144", (
+                "expected 144 policies (the P239 settlement-ledger rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:
@@ -271,7 +271,10 @@ class TestSchemaFreshBootOrderingP110:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.77" in text, "the header must carry v1.2.75"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

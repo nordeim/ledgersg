@@ -39,15 +39,16 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
    `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
-   the **P238** upstream brief (see the refresh summary) moves the target
-   to **4182 / 1316 / 86** at **v1.2.77** (the M04-deeper compute
-   wave: NO schema rung — v1.2.77 holds, the census HOLDS 42/141; the
-   F8 auto-include compute (ADR-P238) — the qualifying retained-asset
-   deemed supply derives into Boxes 1/6 at the generate_f5 seam, the
-   straddle family + the checklist read-surface honesty beside it;
-   the P236's 4142 at v1.2.77 and the P237's 4171 at v1.2.77 are
-   superseded; the sentence is pinned to the manifest by the
-   p234/p235 corpus-pins gates).
+   the **P239** upstream brief (see the refresh summary) moves the target
+   to **4217 / 1316 / 86** at **v1.2.78** (the M05-deeper
+   settlement-allocation ledger wave: THE SCHEMA RUNG — the NEW
+   append-only gst.settlement_allocation + the append-only trigger +
+   THREE §17b policies, the census MOVES 42/141 → 43/144, the first
+   object move since P197; the idempotency-first allocation seam +
+   the reconciliation read with the IRAS sub-S$5 disregard + the
+   pay-seam ledger append; the P237's 4171 and the P238's 4182 at
+   v1.2.77 are superseded; the sentence is pinned to the manifest by
+   the p234/p235 corpus-pins gates).
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**

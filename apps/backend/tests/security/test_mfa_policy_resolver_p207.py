@@ -459,9 +459,10 @@ class TestTheSourcePins:
         DEFINER, STABLE, the pinned search_path (the M-6a discipline),
         and the schema header (the FUNCTION-only rung; P220 in-step:
         the header moved v1.2.65 → v1.2.66 — the resolver binding +
-        EXECUTE-hygiene rung)."""
+        EXECUTE-hygiene rung; P239 in-step: v1.2.77 → v1.2.78 — the
+        settlement-allocation ledger rung)."""
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.77" in sql, "the schema header rung"
+        assert "Version:    1.2.78" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",
@@ -478,9 +479,12 @@ class TestTheSourcePins:
         assert "STABLE" in block, "the resolver is a read-only consult"
 
     def test_a6b_the_census_holds_42_141(self) -> None:
-        """(A6b) The FUNCTION-only rung moves NEITHER count — the
+        """(A6b) The FUNCTION-only rung moved NEITHER count — the
         p198 census window re-measured (the P134 role-rung precedent:
-        functions live in pg_proc, not information_schema.tables)."""
+        functions live in pg_proc, not information_schema.tables;
+        P239 in-step: the settlement-allocation ledger rung moves the
+        census 42/141 → 43/144 — one table, three policies, the
+        first object move since P197)."""
         from django.db import connection
 
         with connection.cursor() as cursor:
@@ -499,8 +503,8 @@ class TestTheSourcePins:
                 "'audit')"
             )
             policies = int(cursor.fetchone()[0])
-        assert (objects, policies) == (42, 141), (
-            f"the FUNCTION-only rung must hold the census at 42/141 — "
+        assert (objects, policies) == (43, 144), (
+            f"the P239 rung moves the census 42/141 → 43/144 — "
             f"got {objects}/{policies}"
         )
 

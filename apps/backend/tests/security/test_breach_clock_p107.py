@@ -205,13 +205,16 @@ class TestTheClockColumns:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.77", (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert header and header.group(1) == "1.2.78", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
         # P194 in-step: the changelog's newest row moved v1.2.53 ->
         # v1.2.54 (the TOTP ladder rung, report 1's M-3).
-        assert "v1.2.77" in changelog_head, "the changelog's newest row must be v1.2.77"
+        assert "v1.2.78" in changelog_head, "the changelog's newest row must be v1.2.78"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load
@@ -230,7 +233,10 @@ class TestTheClockColumns:
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
 # P197 in-step: 41 -> 42 (the generic email-outbox rung's core.email_outbox).
-        assert tables + views == 42, (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert tables + views == 43, (
             "the P139 webauthn rung moved the census (39 objects)"
         )
         # the live policy pin (stable across DBs — no legacy drift class)
@@ -241,7 +247,10 @@ class TestTheClockColumns:
             )
             # P139 in-step: 123 -> 129 (the webauthn rung's six policies)
             # P197 in-step: 137 -> 141 (the email-outbox rung's four §17b policies)
-            assert cursor.fetchone()[0] == 141
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+            assert cursor.fetchone()[0] == 144
 
 
 # ---------------------------------------------------------------------------

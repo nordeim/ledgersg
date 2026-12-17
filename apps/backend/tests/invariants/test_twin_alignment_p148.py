@@ -493,5 +493,8 @@ class TestTwinSourceGatesP148:
 # P226 in-step: v1.2.68 -> v1.2.69 (the P224-doctrine-completion rung).
 # P227 in-step: v1.2.69 -> v1.2.70 (the fresh-eyes-audit rung — the OOS
 # ordering fix + the is_output alignment THIS suite pins).
-        assert "Version:    1.2.77" in sql, "the header rung"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in sql, "the header rung"
         assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"

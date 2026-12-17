@@ -392,7 +392,10 @@ class TestTheDeliveryEvidence:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.77" in s, "the schema header moves to v1.2.76"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in s, "the schema header moves to v1.2.76"
 
 
 # ---------------------------------------------------------------------------
@@ -422,8 +425,14 @@ class TestTheSchemaRung:
         # rung: 40/133/35 -> 41/137/35)
         # P197 in-step: the census moved again (the email-outbox rung:
         # 41/137/35 -> 42/141/36)
-        assert objects == 42, f"42 domain objects — got {objects}"
-        assert policies == 141, f"141 policies — got {policies}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert objects == 43, f"42 domain objects — got {objects}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert policies == 144, f"141 policies — got {policies}"
 
     def test_the_unique_triple_refuses_a_live_duplicate(self) -> None:
         """The dedup's own DDL: a second (return, milestone, recipient)

@@ -241,9 +241,14 @@ class TestTheGuideRoutesResolve:
         guide header moved to 3.99.43 and the P215 note measured at
         byte 34011 with the P214 note at 34854 — both still INSIDE
         the 36000 window; the window HOLDS this wave (the same
-        in-step measurement convention, recorded either way)."""
+        in-step measurement convention, recorded either way);
+        P239 in-step (2026-12-17, session 491): the guide header
+        moved to 3.99.44 and the P215 note measured at byte
+        38079 with the P214 note at 38922 — past the 36000 window
+        again; the window widens to 40000, the same in-step
+        convention."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:36000]
+        head = text[:40000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
@@ -298,4 +303,22 @@ class TestTheGuideRoutesResolve:
         assert "P238" in head, "the guide's P238 sprint note"
         assert "ADR-P238" in head, (
             "the P238 compute-seam ADR documented in the head"
+        )
+        # P239 in-step (2026-12-17, session 492): the newest head —
+        # the settlement-allocation ledger statement PREPENDED to the
+        # preserved ladder (the 3.99.43 statement rides the ladder
+        # verbatim)
+        assert "3.99.44" in head, "the guide's version header (P239 in-step)"
+        assert "P239" in head, "the guide's P239 sprint note"
+        assert "ADR-P239" in head, (
+            "the P239 settlement-ledger ADR documented in the head"
+        )
+        assert "v1.2.78" in head, (
+            "the P239 schema rung documented in the head"
+        )
+        assert "already_settled_via_allocations" in head, (
+            "the P239 pay-seam typed code documented in the head"
+        )
+        assert "refund_exceeds_credit" in head, (
+            "the P239 allocation-seam typed code documented in the head"
         )

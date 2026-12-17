@@ -143,10 +143,12 @@ class TestDockerBackendStackP104:
         # core.email_outbox, v1.2.56)
         # P207 in-step: the count HOLDS at 42 (the MFA-policy resolver
         # rung v1.2.62 — FUNCTION ONLY, the P134 role-rung precedent)
-        assert m and m.group(1) == "42", (
-            "the outbox rung era (v1.2.64) holds the expected count at 42"
+        # P239 in-step: 42 -> 43 (the settlement-allocation ledger rung's
+        # gst.settlement_allocation, v1.2.78 — the FIRST new table since P197)
+        assert m and m.group(1) == "43", (
+            "the settlement-ledger rung era (v1.2.78) holds the expected count at 43"
         )
-        assert 'b"42\\n"' in text, "the self-test's fake db must answer 42 in step"
+        assert 'b"43\\n"' in text, "the self-test's fake db must answer 43 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"
 
     def test_the_initdb_chain_still_provisions_both_databases(self) -> None:

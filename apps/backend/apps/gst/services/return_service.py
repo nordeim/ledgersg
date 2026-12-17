@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 from calendar import monthrange
+from contextlib import suppress
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -24,7 +25,12 @@ from django.db.models.functions import Coalesce
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
-from apps.core.models import GSTReturn, Organisation, RetainedAsset
+from apps.core.models import (
+    GSTReturn,
+    GSTSettlementAllocation,
+    Organisation,
+    RetainedAsset,
+)
 from apps.gst.services.calculation_service import GSTCalculationService
 from common.exceptions import DuplicateResource, ResourceNotFound, ValidationError
 
@@ -3914,6 +3920,31 @@ class GSTReturnService:
                     code="settlement_amount_mismatch",
                 )
 
+            # P239/M05-deeper (ADR-P239): the two-surface honesty. The
+            # allocation ledger now carries the partial/over/refund/
+            # correction states beside this one-shot seam — when the
+            # ledger already holds POSTED evidence, a fresh /pay/ would
+            # double-count the same money (the stamps + the ledger
+            # row are one payment, never two). The redirect is typed;
+            # the ledger's correction flow is the record for further
+            # settlement evidence on a partially-allocated return.
+            if GSTSettlementAllocation.objects.filter(
+                gst_return_id=return_id, status="POSTED"
+            ).exists():
+                raise ValidationError(
+                    "The return's settlement evidence is already carried "
+                    "on the allocation ledger (POSTED allocation rows "
+                    "exist) — the one-shot /pay/ seam records a FULL "
+                    "settlement from scratch and would double-count the "
+                    "same money. Record further settlement evidence on "
+                    "the ledger (POST /api/v1/{org_id}/gst/returns/"
+                    "{id}/allocations/ — the partial/over/refund/"
+                    "correction states), or reverse the standing "
+                    "allocations through the correction flow first if "
+                    "the one-shot journey is required.",
+                    code="already_settled_via_allocations",
+                )
+
             # P216 (report 6's R10-M3 date half): the service parity
             # gate — the future-date refusal the serializer carries
             # holds HERE too (never trust the view to pre-validate:
@@ -3956,8 +3987,416 @@ class GSTReturnService:
                     "The return's payment is already recorded — one "
                     "payment per return."
                 )
+
+            # P239/M05-deeper (ADR-P239): the ledger row lands in the
+            # SAME transaction — the one-shot evidence and the ledger
+            # never diverge (the deterministic pay-seam key; the
+            # position read counts this row and suppresses the legacy
+            # stamp contribution, so the payment is counted exactly
+            # once). A pre-existing row under the same key (a manual
+            # allocation that used the seam key) is left standing —
+            # the stamps stay the statutory evidence, the ledger row
+            # the reconciliation contribution, never two of either.
+            with suppress(IntegrityError):  # the seam key already carries this
+                GSTSettlementAllocation.objects.create(
+                    org_id=org_id,
+                    gst_return_id=return_id,
+                    idempotency_key=f"pay-seam:{return_id}",
+                    allocation_type="PAYMENT",
+                    amount=payment_amount,
+                    payment_date=payment_date,
+                    payment_reference=payment_reference,
+                    recorded_by_id=actor_id,
+                )
             gst_return.refresh_from_db()
             return gst_return
+
+    # ------------------------------------------------------------------
+    # P239 / M05-deeper (ADR-P239): the settlement-allocation ledger —
+    # the four reports' append-only allocations with full/partial/
+    # over/refund states, idempotency keys, liability/cash
+    # reconciliation and controlled corrections, SEPARATE from the
+    # statutory amounts. docs/REMEDIATION_PLAN_2026-12-17_P239.md.
+    # ------------------------------------------------------------------
+
+    # the IRAS sub-S$5 disregard (iras.gov.sg, "Completing GST
+    # returns": a net GST payable or refundable below S$5 needs no
+    # payment or refund and is not carried forward).
+    SUB_SGFIVE = Decimal("5.00")
+
+    @staticmethod
+    def _ledger_figures(
+        gst_return: GSTReturn, exclude_id: UUID | None = None
+    ) -> tuple[Decimal, Decimal, dict[str, object] | None]:
+        """The position read's own arithmetic: the POSTED payments and
+        refunds sums (a correction judges its replacement against the
+        position WITHOUT its target — ``exclude_id``), plus the legacy
+        bridge (a pre-rung P149 stamp contributes implicitly when the
+        pay-seam ledger row does not exist — the honest reconciliation
+        for rows the ledger never saw; never a double count).
+        """
+        base = GSTSettlementAllocation.objects.filter(
+            gst_return_id=gst_return.id, status="POSTED"
+        )
+        if exclude_id is not None:
+            base = base.exclude(id=exclude_id)
+        payments = Decimal("0")
+        refunds = Decimal("0")
+        for alloc_type, total in (
+            base.values("allocation_type")
+            .annotate(total=Coalesce(models.Sum("amount"), Decimal("0")))
+            .values_list("allocation_type", "total")
+        ):
+            if alloc_type == "PAYMENT":
+                payments = total
+            elif alloc_type == "REFUND":
+                refunds = total
+        legacy: dict[str, object] | None = None
+        if gst_return.paid_at is not None:
+            seam_exists = GSTSettlementAllocation.objects.filter(
+                gst_return_id=gst_return.id,
+                idempotency_key=f"pay-seam:{gst_return.id}",
+            ).exists()
+            if not seam_exists:
+                stamp_amount = gst_return.payment_amount or Decimal("0")
+                payments += stamp_amount
+                legacy = {
+                    "paid_at": timezone.localtime(gst_return.paid_at)
+                    .date()
+                    .isoformat(),
+                    "payment_amount": stamp_amount,
+                    "payment_reference": gst_return.payment_reference or "",
+                }
+        return payments, refunds, legacy
+
+    @staticmethod
+    def record_allocation(
+        org_id: UUID,
+        return_id: UUID,
+        actor_id: UUID,
+        allocation_type: str,
+        amount: Decimal,
+        payment_date: date,
+        payment_reference: str,
+        idempotency_key: str,
+        reverses_allocation_id: UUID | None = None,
+        actor_sid: str | None = None,
+    ) -> GSTSettlementAllocation:
+        """P239/M05-deeper: record one settlement allocation against
+        the FILED Box-8 liability — a PAYMENT (money to IRAS; partial,
+        full or over) or a REFUND (money from IRAS against a credit or
+        a refund position) — or the controlled CORRECTION (a
+        replacement row naming its target via
+        ``reverses_allocation_id``; the target flips to REVERSED in
+        this same transaction, its evidence retained, its contribution
+        dropped).
+
+        The template is ``pay_return``'s own: the row lock first, the
+        step-up seam (the same ``gst_payment`` scope), the typed
+        gates — and the idempotency-first read: a retried call with
+        the same key answers the SAME row, never a second
+        contribution (the DB UNIQUE is the backstop).
+        """
+        from apps.core.services import mfa_service
+
+        with transaction.atomic():
+            gst_return = GSTReturn.objects.select_for_update().get(
+                org_id=org_id, id=return_id
+            )
+
+            # the step-up seam (AFTER the row lock — the pay seam's own
+            # template; the P149/P173 lineage-bound window).
+            mfa_service.require_step_up(
+                actor_id, scope="gst_payment", sid=actor_sid
+            )
+
+            # the idempotency-first read: a retried record (the same
+            # key) answers the SAME row BEFORE any gate can refuse it
+            # (the duplicate-retry contract — the audit's own
+            # scenario).
+            existing = GSTSettlementAllocation.objects.filter(
+                gst_return_id=return_id, idempotency_key=idempotency_key
+            ).first()
+            if existing is not None:
+                return existing
+
+            # the status gates (the pay seam's own copies — the
+            # payment rides the period's FILED/AMENDED statutory
+            # record; the tombstone never takes settlement evidence).
+            if gst_return.status not in ("FILED", "AMENDED"):
+                if gst_return.status == "EXPIRED":
+                    raise ValidationError(
+                        "Cannot record a settlement allocation on a "
+                        "return with status 'EXPIRED' — the IRAS "
+                        "request was deleted (expired) and this row "
+                        "is a retired tombstone: the tombstone never "
+                        "takes settlement evidence. The payment rides "
+                        "the period's FILED/AMENDED statutory record "
+                        "(its own return id — the pay seam); the "
+                        "successor F7 (minted at the retirement) "
+                        "takes its own payment once it files.",
+                        code="return_expired_unpayable",
+                    )
+                raise ValidationError(
+                    f"Cannot record a settlement allocation on a "
+                    f"return with status '{gst_return.status}' — the "
+                    "allocation is evidence against the FILED "
+                    "statutory record (file the return first: "
+                    "POST /api/v1/{org_id}/gst/returns/{id}/file/)."
+                )
+            if amount is None or amount <= 0:
+                raise ValidationError(
+                    f"Invalid allocation amount {amount!s} — the "
+                    "recorded amount must be a positive number (the "
+                    "allocation TYPE carries the direction, never "
+                    "the sign)."
+                )
+            if payment_date > timezone.localdate():
+                raise ValidationError(
+                    "The payment date cannot be in the future — the "
+                    "settlement evidence records what already "
+                    "happened.",
+                    code="future_dated_payment",
+                )
+
+            # the correction gates: the replacement names a POSTED
+            # target on the same return, of the SAME money direction
+            # (a correction replaces mistaken figures — a direction
+            # change is a reversal plus a fresh allocation, never a
+            # rewrite). The pay-seam row is the statutory one-shot
+            # evidence: its correction path is the amendment flow (the
+            # P149 doctrine — the stamps never rewrite), so it is not
+            # ledger-correctable.
+            target: GSTSettlementAllocation | None = None
+            if reverses_allocation_id is not None:
+                target = GSTSettlementAllocation.objects.filter(
+                    gst_return_id=return_id, id=reverses_allocation_id
+                ).first()
+                if (
+                    target is None
+                    or target.status != "POSTED"
+                    or target.idempotency_key == f"pay-seam:{return_id}"
+                ):
+                    raise ValidationError(
+                        "The allocation to correct must be a POSTED "
+                        "ledger row on this return (a REVERSED row is "
+                        "terminal; the pay seam's own row is the "
+                        "statutory one-shot evidence — its correction "
+                        "path is the amendment flow).",
+                        code="allocation_not_correctable",
+                    )
+                if target.allocation_type != allocation_type:
+                    raise ValidationError(
+                        f"The correction's type '{allocation_type}' "
+                        f"does not match the target allocation's type "
+                        f"'{target.allocation_type}' — a correction "
+                        "replaces mistaken FIGURES; the money "
+                        "direction never rewrites (record the "
+                        "replacement with the same type).",
+                        code="correction_type_mismatch",
+                    )
+
+            # the position under the lock — a correction judges its
+            # replacement against the position WITHOUT its target
+            # (the target flips to REVERSED in this same write).
+            payments, refunds, legacy = GSTReturnService._ledger_figures(
+                gst_return, exclude_id=target.id if target else None
+            )
+            liability = gst_return.box8_net_gst or Decimal("0")
+
+            # the type dispatch gates: the P237 doctrine carried onto
+            # the ledger — money paid TO IRAS requires a positive
+            # liability; money FROM IRAS requires IRAS-side money to
+            # receive (the overpaid credit or the refund position
+            # itself) and never exceeds it.
+            if allocation_type == "PAYMENT":
+                if liability <= 0:
+                    raise ValidationError(
+                        "The return has no amount payable — the filed "
+                        f"net GST (Box 8) is S${liability}"
+                        + (
+                            " (a refund position: IRAS owes the refund, "
+                            "and a payment record never applies)"
+                            if liability < 0
+                            else " (nothing to settle)"
+                        )
+                        + ". Settlement allocations record money paid "
+                        "TO IRAS; a zero or refund-position return "
+                        "takes none.",
+                        code="nothing_payable",
+                    )
+            elif allocation_type == "REFUND":
+                if liability == 0:
+                    raise ValidationError(
+                        "The return has no refundable amount — the "
+                        "filed net GST (Box 8) is S$0.00. A refund "
+                        "allocation records money FROM IRAS against "
+                        "an overpaid credit or a refund position.",
+                        code="nothing_payable",
+                    )
+                if liability > 0:
+                    refundable = max(payments - liability, Decimal("0")) - refunds
+                else:
+                    refundable = -liability - refunds
+                if amount > refundable:
+                    raise ValidationError(
+                        f"The refund S${amount} exceeds the refundable "
+                        f"amount S${max(refundable, Decimal('0'))} — the "
+                        "credit IRAS currently owes on this return "
+                        "(the overpaid credit or the refund position "
+                        "itself, less refunds already received). A "
+                        "fabricated refund is never recorded; verify "
+                        "the filed figures or the bank evidence.",
+                        code="refund_exceeds_credit",
+                    )
+            else:
+                raise ValidationError(
+                    f"Unknown allocation type '{allocation_type}' — "
+                    "the ledger carries PAYMENT (money to IRAS) and "
+                    "REFUND (money from IRAS) rows only."
+                )
+
+            # the append (the DB UNIQUE is the concurrent same-key
+            # backstop — the idempotent answer, never a 500).
+            try:
+                allocation = GSTSettlementAllocation.objects.create(
+                    org_id=org_id,
+                    gst_return_id=return_id,
+                    idempotency_key=idempotency_key,
+                    allocation_type=allocation_type,
+                    amount=amount,
+                    payment_date=payment_date,
+                    payment_reference=payment_reference,
+                    reverses_allocation_id=(
+                        target.id if target is not None else None
+                    ),
+                    recorded_by_id=actor_id,
+                )
+            except IntegrityError:
+                raced = GSTSettlementAllocation.objects.filter(
+                    gst_return_id=return_id, idempotency_key=idempotency_key
+                ).first()
+                if raced is not None:
+                    return raced
+                raise
+
+            # the controlled-correction flip: the sole legal UPDATE the
+            # append-only trigger allows (POSTED→REVERSED; the lost
+            # race answers the typed refusal, never a 500).
+            if target is not None:
+                flipped = GSTSettlementAllocation.objects.filter(
+                    id=target.id, status="POSTED"
+                ).update(status="REVERSED", updated_at=timezone.now())
+                if flipped != 1:
+                    raise ValidationError(
+                        "The allocation to correct is no longer "
+                        "POSTED — the correction lost the race; the "
+                        "row was reversed or already corrected.",
+                        code="allocation_not_correctable",
+                    )
+            return allocation
+
+    @staticmethod
+    def get_settlement_position(org_id: UUID, return_id: UUID) -> dict[str, object]:
+        """P239/M05-deeper: the liability/cash reconciliation read —
+        the FILED Box-8 liability, the POSTED payments/refunds sums,
+        the outstanding/credit/refund-outstanding figures, the state
+        (OUTSTANDING → PARTIAL → SETTLED → OVERPAID beside the refund
+        line, with the IRAS sub-S$5 disregard states at the boundary),
+        the legacy-stamp disclosure and the immutable allocation rows
+        themselves.
+        """
+        gst_return = GSTReturn.objects.get(org_id=org_id, id=return_id)
+        if gst_return.status not in ("FILED", "AMENDED"):
+            if gst_return.status == "EXPIRED":
+                raise ValidationError(
+                    "No settlement position on a return with status "
+                    "'EXPIRED' — the retired tombstone never takes "
+                    "settlement evidence. The position rides the "
+                    "period's FILED/AMENDED statutory record.",
+                    code="return_expired_unpayable",
+                )
+            raise ValidationError(
+                f"No settlement position on a return with status "
+                f"'{gst_return.status}' — the reconciliation is "
+                "evidence against the FILED statutory record (file "
+                "the return first: POST /api/v1/{org_id}/gst/"
+                "returns/{id}/file/)."
+            )
+        payments, refunds, legacy = GSTReturnService._ledger_figures(gst_return)
+        liability = gst_return.box8_net_gst or Decimal("0")
+
+        state: str
+        outstanding = Decimal("0")
+        credit = Decimal("0")
+        refund_outstanding = Decimal("0")
+        sub_sgbfive = False
+        if liability > 0:
+            sub_sgbfive = liability < GSTReturnService.SUB_SGFIVE
+            if payments < liability:
+                outstanding = liability - payments
+                if payments == 0:
+                    state = (
+                        "NO_PAYMENT_REQUIRED" if sub_sgbfive else "OUTSTANDING"
+                    )
+                else:
+                    state = "PARTIAL"
+            elif payments == liability:
+                state = "SETTLED"
+            else:
+                credit = payments - liability - refunds
+                state = "OVERPAID" if credit > 0 else "SETTLED"
+        elif liability == 0:
+            state = "NOTHING_PAYABLE"
+        else:
+            refund_outstanding = -liability - refunds
+            sub_sgbfive = -liability < GSTReturnService.SUB_SGFIVE
+            if refunds == 0:
+                state = "NO_REFUND_MADE" if sub_sgbfive else "REFUND_PENDING"
+            elif refunds < -liability:
+                state = "REFUND_PARTIAL"
+            else:
+                state = "REFUND_RECEIVED"
+
+        rows = (
+            GSTSettlementAllocation.objects.filter(gst_return_id=return_id)
+            .order_by("recorded_at", "id")
+        )
+        allocations = [
+            {
+                "id": str(alloc.id),
+                "allocation_type": alloc.allocation_type,
+                "amount": alloc.amount,
+                "payment_date": alloc.payment_date,
+                "payment_reference": alloc.payment_reference,
+                "status": alloc.status,
+                "reverses_allocation_id": (
+                    str(alloc.reverses_allocation_id)
+                    if alloc.reverses_allocation_id
+                    else None
+                ),
+                "recorded_by": (
+                    str(alloc.recorded_by_id) if alloc.recorded_by_id else None
+                ),
+                "recorded_at": alloc.recorded_at,
+            }
+            for alloc in rows
+        ]
+        return {
+            "return_id": str(return_id),
+            "return_status": gst_return.status,
+            "liability": liability,
+            "payments_total": payments,
+            "refunds_total": refunds,
+            "allocated": payments - refunds,
+            "outstanding": outstanding,
+            "credit": credit,
+            "refund_outstanding": refund_outstanding,
+            "state": state,
+            "sub_sgbfive_disregard": sub_sgbfive,
+            "legacy_payment_evidence": legacy,
+            "allocations": allocations,
+        }
 
     @staticmethod
     def get_upcoming_deadlines(org_id: UUID, days: int = 30) -> list[GSTReturn]:

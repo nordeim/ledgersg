@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.77                                                      ║
+-- ║   Version:    1.2.78                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8981,6 +8981,183 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P239. The settlement-allocation ledger rung (v1.2.78 — the register's
+-- recommended next row, M05-deeper: LSG11-M08 / LSG13-M02 / LSG14-M05 /
+-- LSG15-M06, all "Verified live and at source" — the four reports'
+-- one-shot pay seam: no partial, over, refund or correction state, no
+-- idempotency key, no reconciliation surface. ADR-P239:
+-- docs/REMEDIATION_PLAN_2026-12-17_P239.md). ONE table + THREE policies
+-- — the census moves 42/141 → 43/144 (the first object move since
+-- P197; every rung since held it).
+-- (a) gst.settlement_allocation — the append-only ledger, SEPARATE
+--     from the statutory amounts (the gst.return boxes and the P149
+--     one-shot stamps are never mutated by a ledger write): the
+--     idempotency UNIQUE (return_id, idempotency_key) — the
+--     duplicate-retry contract (a retried POST answers the SAME row,
+--     never a second contribution); allocation_type CHECK ∈
+--     ('PAYMENT','REFUND') — the two money directions, amount
+--     STRICTLY positive (the TYPE carries the direction, never the
+--     sign); status CHECK ∈ ('POSTED','REVERSED') — a REVERSED row
+--     contributes zero to the reconciliation but its evidence is
+--     RETAINED; reverses_allocation_id — the controlled-correction
+--     link (the replacement names the row it supersedes, which
+--     flips to REVERSED in the same transaction — the mistaken
+--     evidence survives, its contribution drops).
+-- (b) gst.enforce_allocation_append_only — the DB-level
+--     immutable-evidence guarantee (the audit's "retain immutable
+--     evidence"): DELETE always refuses; UPDATE allows ONLY the
+--     POSTED→REVERSED status flip (any other column drift refuses —
+--     the jsonb-minus-pair comparison; REVERSED is terminal, no
+--     resurrection); an INSERT carrying reverses_allocation_id
+--     requires the target to be POSTED on the SAME return (the
+--     wrong-return and double-reversal forgeries refuse at the
+--     source).
+-- (c) The RLS posture: enabled + forced, THREE org-scoped policies
+--     (SELECT/INSERT/UPDATE) — NO DELETE policy, NO DELETE grant
+--     (append-only is the doctrine; the trigger is the backstop,
+--     the absent grant is the absence beside it). The P133-class
+--     audit trigger rides beside core.set_updated_at; the explicit
+--     ledgersg_app grant follows the P138 self-contained-rung
+--     convention (SELECT/INSERT/UPDATE only).
+-- Idempotence: CREATE TABLE IF NOT EXISTS + CREATE OR REPLACE
+-- FUNCTION + DROP TRIGGER IF EXISTS — the rung re-applies to BOTH
+-- live databases via scripts/apply_p239_rung.py (the apply_p236
+-- precedent; the census probe expects 43/144).
+-- The gates: tests/gst/test_settlement_allocation_ledger_p239.py
+-- (the plan's Leg A–D; the P237 floor rows stay green — the
+-- one-shot /pay/ contract is unchanged).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS gst.settlement_allocation (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id                UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    return_id             UUID NOT NULL REFERENCES gst."return"(id) ON DELETE CASCADE,
+    idempotency_key       VARCHAR(120) NOT NULL,
+    allocation_type       VARCHAR(12) NOT NULL CHECK (allocation_type IN ('PAYMENT', 'REFUND')),
+    amount                NUMERIC(19,4) NOT NULL CHECK (amount > 0),
+    payment_date          DATE NOT NULL,
+    payment_reference     VARCHAR(100) NOT NULL,
+    status                VARCHAR(10) NOT NULL DEFAULT 'POSTED' CHECK (status IN ('POSTED', 'REVERSED')),
+    reverses_allocation_id UUID REFERENCES gst.settlement_allocation(id),
+    recorded_by           UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    recorded_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (return_id, idempotency_key)
+);
+
+DROP TRIGGER IF EXISTS trg_settlement_allocation_updated_at ON gst.settlement_allocation;
+CREATE TRIGGER trg_settlement_allocation_updated_at
+    BEFORE UPDATE ON gst.settlement_allocation
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE gst.settlement_allocation
+    IS 'P239/M05-deeper (v1.2.78): the append-only settlement-allocation ledger — one row per PAYMENT (money to IRAS) or REFUND (money from IRAS) against a return''s FILED Box-8 liability, each with an idempotency key (UNIQUE (return_id, idempotency_key) — the duplicate-retry contract). SEPARATE from the statutory amounts: a ledger write never mutates gst.return''s boxes or the P149 one-shot stamps. status POSTED contributes to the reconciliation; REVERSED (the controlled-correction flip, the sole legal UPDATE) contributes zero but retains its evidence — DELETE never applies (the enforce_allocation_append_only trigger + the absent DELETE grant/policy).';
+
+COMMENT ON COLUMN gst.settlement_allocation.idempotency_key
+    IS 'P239: the caller-supplied retry key — a retried record with the same key answers the SAME row (never a second contribution). The pay seam writes its own deterministic key (pay-seam:{return_id}) so the one-shot stamps and the ledger never diverge.';
+
+COMMENT ON COLUMN gst.settlement_allocation.reverses_allocation_id
+    IS 'P239: the controlled-correction link — the replacement row names the mistaken row it supersedes (same return, currently POSTED — enforced at INSERT by the append-only trigger); the target flips to REVERSED in the same transaction. REVERSED is terminal: no row is corrected twice, no resurrection.';
+
+CREATE OR REPLACE FUNCTION gst.enforce_allocation_append_only()
+RETURNS trigger AS $$
+DECLARE
+    v_target_status  TEXT;
+    v_target_return   UUID;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'gst.settlement_allocation % is append-only — settlement evidence is immutable (P239): DELETE never applies; a mistaken allocation is REVERSED by a correction row (reverses_allocation_id), never erased.',
+            OLD.id;
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF NOT (OLD.status = 'POSTED' AND NEW.status = 'REVERSED') THEN
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — the ONLY legal mutation is the POSTED to REVERSED correction flip (P239); REVERSED is terminal and a POSTED row''s figures are immutable.',
+                OLD.id;
+        END IF;
+        IF to_jsonb(OLD) - 'status' - 'updated_at'
+           IS DISTINCT FROM to_jsonb(NEW) - 'status' - 'updated_at'
+        THEN
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — a column beside status/updated_at drifted (P239: the correction flip is the sole mutation; amounts, dates and references never rewrite).',
+                OLD.id;
+        END IF;
+        RETURN NEW;
+    ELSE  -- INSERT
+        IF NEW.reverses_allocation_id IS NOT NULL THEN
+            SELECT status, return_id
+              INTO v_target_status, v_target_return
+              FROM gst.settlement_allocation
+             WHERE id = NEW.reverses_allocation_id;
+            IF NOT FOUND OR v_target_status <> 'POSTED' OR v_target_return <> NEW.return_id THEN
+                RAISE EXCEPTION
+                    'gst.settlement_allocation INSERT refused — the reverses target % must be a POSTED row on the SAME return (P239: the wrong-return and double-reversal forgeries refuse at the source).',
+                    NEW.reverses_allocation_id;
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_settlement_allocation_append_only ON gst.settlement_allocation;
+CREATE TRIGGER trg_settlement_allocation_append_only
+    BEFORE INSERT OR UPDATE OR DELETE ON gst.settlement_allocation
+    FOR EACH ROW EXECUTE FUNCTION gst.enforce_allocation_append_only();
+
+-- §17b-pattern RLS (the P104/P136/P139/P186 hand-created convention):
+-- enable + force (idempotent), then the THREE org-scoped policies
+-- (SELECT/INSERT/UPDATE — NO DELETE: absence IS the append-only
+-- backstop beside the trigger).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'gst' AND c.relname = 'settlement_allocation'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE gst.settlement_allocation ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE gst.settlement_allocation FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P239: RLS enabled on gst.settlement_allocation';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_settlement_allocation ON gst.settlement_allocation;
+DROP POLICY IF EXISTS rls_insert_settlement_allocation ON gst.settlement_allocation;
+DROP POLICY IF EXISTS rls_update_settlement_allocation ON gst.settlement_allocation;
+
+CREATE POLICY rls_select_settlement_allocation ON gst.settlement_allocation
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_settlement_allocation ON gst.settlement_allocation
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_settlement_allocation ON gst.settlement_allocation
+    FOR UPDATE USING (org_id = core.current_org_id());
+
+-- The P133-class audit trigger: the shared writer lands the ledger's
+-- lifecycle on the immutable trail.
+DROP TRIGGER IF EXISTS trg_audit_settlement_allocation ON gst.settlement_allocation;
+CREATE TRIGGER trg_audit_settlement_allocation
+    AFTER INSERT OR UPDATE OR DELETE ON gst.settlement_allocation
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+CREATE INDEX IF NOT EXISTS idx_settlement_allocation_return
+    ON gst.settlement_allocation (org_id, return_id);
+
+-- The P138 self-contained-rung convention: the explicit app-role
+-- grant (the §15 master block covers fresh loads; this line covers
+-- the ladder re-run on an existing host). NO DELETE — append-only:
+-- the master §15 GRANT carries DELETE, so the rung REVOKEs it (the
+-- P229 app_user precedent — the DELETE revocation is the real
+-- narrowing beside the trigger).
+GRANT SELECT, INSERT, UPDATE ON gst.settlement_allocation TO ledgersg_app;
+REVOKE DELETE ON gst.settlement_allocation FROM ledgersg_app;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P236. The journal-invariant backstop rung (v1.2.77 — the four
 -- 2026-12-17 independent audit reports reconciled + the session-477
 -- fresh-eyes pass, validated at source + live DB; THREE pieces, all
@@ -9420,6 +9597,19 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.78 (2026-12-17) — the P239 settlement-allocation ledger rung
+-- (M05-deeper — the register's recommended next row: LSG11-M08 /
+-- LSG13-M02 / LSG14-M05 / LSG15-M06, the four reports' one-shot pay
+-- seam): the NEW append-only gst.settlement_allocation (idempotency
+-- UNIQUE (return_id, idempotency_key), PAYMENT/REFUND directions,
+-- POSTED/REVERSED statuses, the reverses_allocation_id
+-- controlled-correction link) + the NEW
+-- gst.enforce_allocation_append_only trigger (DELETE never applies;
+-- UPDATE is the POSTED→REVERSED flip ONLY; the correction INSERT
+-- needs a POSTED same-return target) + THREE org-scoped RLS
+-- policies (SELECT/INSERT/UPDATE — NO DELETE, append-only) — ONE
+-- table + THREE policies, the census MOVES 42/141 → 43/144 (the
+-- first object move since P197).
 -- v1.2.77 (2026-12-17) — the P236 journal-invariant backstop rung
 -- (the four 2026-12-17 independent audit reports reconciled + the
 -- session-477 fresh-eyes pass): journal.validate_balance gains the
@@ -11169,5 +11359,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.77 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.78 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

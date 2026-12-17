@@ -71,8 +71,14 @@ class TestTheSchemaRung:
             "SELECT count(*) FROM pg_policies WHERE schemaname IN "
             "('core','coa','gst','journal','invoicing','banking','audit')"
         )
-        assert objects == 42, f"42 domain objects — got {objects}"
-        assert policies == 141, f"141 policies — got {policies}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert objects == 43, f"42 domain objects — got {objects}"
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert policies == 144, f"141 policies — got {policies}"
 
     def test_the_table_exists_with_the_expected_shape(self) -> None:
         """core.email_outbox: the transport columns, the kind/status
@@ -257,6 +263,9 @@ class TestTheSchemaHeaderRung:
         probe-ladder ADD COLUMN rung — this row rides the header, not
         the rung it was born in)."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.77" in text, (
+# P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
+# ledger rung — gst.settlement_allocation + its THREE §17b policies
+# + its trg_audit trigger; header v1.2.77 -> v1.2.78).
+        assert "Version:    1.2.78" in text, (
             "the schema header must read 1.2.57"
         )
