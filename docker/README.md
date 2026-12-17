@@ -22,33 +22,31 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P235 tree at
-> `a19e9a7e`, 2026-12-17): volumes WIPED (by instruction) and
-> re-initdb'd at schema **v1.2.76** (nine rungs above the prior
-> mirror load — F7 supersession lineage, the §11e trigger family,
-> the P229 revocation cutoff, the P235 tombstone backstop; the
-> census holds at 42/141 both databases), a system prune up
-> front (3.43GB reclaimed, disk 94% → 91%), api+web images
-> rebuilt from HEAD (the P226–P235 waves; backend 3879 → 4117).
-> The first canonical run exposed two defects, both fixed
-> in-step: (1) four lint findings in upstream's new
-> `scripts/verify-screenshots-session475.py` (F541 ×4 + E501 ×2
-> + I001 — the p161/p178 scripts gates; fixed at source,
-> behavior-identical); (2) a runner bug of ours — the tee-logging
-> capture `rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}` dies
-> under `set -u` (the first assignment resets PIPESTATUS),
-> killing the script after the backend leg — the three capture
-> sites now snapshot the array in one expansion. Final FULL
-> run: backend **4117 passed** (606s), web **1314 passed (160
-> files)**, e2e **86 passed** (7.9m) — ALL SELECTED SUITES
-> GREEN. Post-load probes: census 42/141 both DBs, the P235
-> tombstone trigger arms present, `chk_event_log_action` words
-> intact. External phase: the seven knobs re-applied
-> (`BUILD_SHA` = HEAD `a19e9a7e`, fresh health token,
-> hint-domain closure intact) — CORS refusal, health +
-> `build_sha`, `rpId`, CSP, browser login + reload-survives all
-> re-verified live.
-> Prior refreshes: P225 (`aca87402`, volumes wiped at v1.2.68,
+> suites were run green inside it — latest refresh (P242 tree at
+> `b6a59f9e`, 2026-12-18): a system prune up front (1.983GB
+> reclaimed, disk 93% → 91%; other projects' volumes untouched),
+> volumes WIPED (by instruction) and re-initdb'd at schema
+> **v1.2.81** (five rungs above the prior mirror load v1.2.76 —
+> v1.2.77 journal-invariant backstop, v1.2.78 settlement ledger,
+> v1.2.79 UEN claim, v1.2.80 filing break-glass, v1.2.81 index
+> rider; the census MOVES 42/141 → **45/150** across the three
+> register rungs, both databases), api+web images rebuilt from
+> HEAD (the P236–P242 waves; backend 4117 → 4292). The runner's
+> census gate was still pinned at the stale 42/141 pair —
+> re-pinned to 45/150 in-step before the run. FULL run green
+> FIRST PASS: backend **4292 passed** (663s), web **1316 passed
+> (161 files)**, e2e **86 passed** (7.8m) — ALL SELECTED SUITES
+> GREEN. Post-load probes: census 45/150 both DBs, the P242
+> `uq_filing_break_glass_one_active` index present both DBs,
+> `chk_event_log_action` words intact. External phase: the
+> seven knobs re-applied (`BUILD_SHA` = HEAD `b6a59f9e`, fresh
+> health token, hint-domain closure intact) — CORS refusal,
+> health + `build_sha`, `rpId`, CSP, browser login +
+> reload-survives all re-verified live.
+> Prior refreshes: P235 (`a19e9a7e`, volumes wiped at v1.2.76
+> after a 3.43GB system prune, full matrix 4117/1314/86 after
+> the upstream scripts-lint fix + the runner's PIPESTATUS
+> capture fix), P225 (`aca87402`, volumes wiped at v1.2.68,
 > full matrix 3879/1314/86 after the poster re-aim + forwarder
 > listen-wait hardening), P222 (`bb420eb8`, volumes wiped at v1.2.67,
 > full matrix 3853/1314/86 first pass; the bug #4 word census
@@ -370,7 +368,7 @@ stays in `/app`.
 | 6 | scripts-lint gate: ruff `Read-only file system … /repo/.ruff_cache` | ro mount | `RUFF_CACHE_DIR=/tmp/ruff-cache`; `-p no:cacheprovider` |
 | 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
 | 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
-| 9 | census reads **above 42** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 42/141 |
+| 9 | census reads **above 45** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 45/150 |
 | 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
 | 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
 | 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
@@ -700,11 +698,13 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-17, P235,
-4117/1314/86 at schema v1.2.76 — volume wipe by instruction + image
-rebuild after a 3.43GB system prune; run 1 exposed the upstream
-scripts-lint findings + the runner's PIPESTATUS capture bug, both
-fixed in-step, the full re-run clean 4117/1314/86; the P225 refresh
+FULL LIVE mirror run is the provenance row above (2026-12-18, P242,
+4292/1316/86 at schema v1.2.81 — system prune + volume wipe by
+instruction + image rebuild, census 42/141 → 45/150, the runner's
+census gate re-pinned in-step, green first pass; the P235 refresh
+before it wiped at v1.2.76 after a 3.43GB system prune and fixed
+the upstream scripts-lint findings + the runner's PIPESTATUS
+capture bug in-step, the full re-run clean 4117/1314/86; the P225 refresh
 before it wiped at v1.2.68 after the poster re-aim + forwarder
 hardening, and the P222 refresh before that was green
 first pass at v1.2.67 with the bug #4 word census verified, and the

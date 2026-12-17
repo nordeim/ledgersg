@@ -10,7 +10,7 @@
 #      /repo-scripts in api, because the suites' repo-relative tests
 #      (parents[4] root resolution, docs/, scripts/, .github/ walks)
 #      need the monorepo layout the per-app build contexts cannot give.
-#   2. Verifies the fail-closed census (42 objects / 141 policies, both
+#   2. Verifies the fail-closed census (45 objects / 150 policies, both
 #      databases) and seeds the demo substrate through the API. P223:
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
@@ -36,7 +36,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P231 matrix — the session_467 form at the manifest counts):
+# EXPECTED (P242 matrix — the session_498 form at the manifest counts):
 #   backend pytest 4292 passed · vitest 1316 passed · e2e 86 passed
 #
 # USAGE
@@ -174,7 +174,7 @@ sudo docker ps --filter name=z_sandbox \
   --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 # ── 3. census verification (both databases, fail-closed pair) ───────
-log "census (expect 42 objects / 141 policies in BOTH databases)"
+log "census (expect 45 objects / 150 policies in BOTH databases)"
 for db in ledgersg_dev test_ledgersg_dev; do
   # the initdb chain's own count (04-demo-substrate.sh): pg_class over
   # the seven schemas EXCLUDING framework tables — a naive
@@ -183,7 +183,7 @@ for db in ledgersg_dev test_ledgersg_dev; do
   pair=$(sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)")
   echo "$db: $pair"
-  [ "$pair" = "42 141" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
+  [ "$pair" = "45 150" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
 done
 
 # ── 4. demo substrate (idempotent; unlocks the demo account first) ──

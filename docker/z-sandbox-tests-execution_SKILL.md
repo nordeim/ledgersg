@@ -37,8 +37,8 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
-   `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
+   the corpus gate. Latest mirror-verified run (2026-12-18, P242 at
+   `b6a59f9e`, fresh volumes at schema v1.2.81): **4292 / 1316 / 86**;
    the **P242** upstream brief (see the refresh summary) moves the target
    to **4292 / 1316 / 86** at **v1.2.81** (the re-baseline audit wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.81 INDEX
@@ -346,7 +346,7 @@ dodge topology outside §9's pattern) → re-run that leg only
 Report back in exactly this shape:
 
 ```
-census:      ledgersg_dev 42/141 · test_ledgersg_dev 42/141
+census:      ledgersg_dev 45/150 · test_ledgersg_dev 45/150
 backend:     <manifest> passed in <time>  (or FAIL <n> — first failing file + signature)
 web:         <manifest> passed (<files> files)
 e2e:         <manifest> passed  (or SKIP forced-reset = arming incomplete)
@@ -551,6 +551,32 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P242 mirror refresh EXECUTED (2026-12-18): system prune first
+(1.983GB reclaimed — stopped containers, dangling images, unused
+networks, build cache; other projects' volumes untouched; disk
+93% → 91%), volumes WIPED by instruction — fresh initdb at schema
+v1.2.81 (five rungs above the prior mirror load v1.2.76: v1.2.77
+journal-invariant backstop, v1.2.78 settlement ledger (census
+42/141 → 43/144), v1.2.79 UEN claim (43/144 → 44/147), v1.2.80
+filing break-glass (44/147 → 45/150), v1.2.81 index rider (holds
+45/150)) — images rebuilt from HEAD `b6a59f9e` (P236–P242 waves;
+backend 4117 → 4292). The runner's census gate still read the
+stale 42/141 pair — re-pinned to 45/150 in-step (the initdb
+chain's own 02-test-db.sh already expected 45/150 fail-closed).
+FULL canonical run green FIRST PASS: backend 4292 (663s) / web
+1316 (161 files) / e2e 86 (7.8m) — ALL SELECTED SUITES GREEN.
+Post-load probes: census 45/150 both DBs, the P242
+uq_filing_break_glass_one_active index present both DBs,
+chk_event_log_action words intact, demo login OK. External
+phase: seven knobs (BUILD_SHA=b6a59f9e, fresh health token,
+hint-domain closure intact), CORS attacker-refused / allowed
+exact, health-only trio + short build_sha public, rpId, CSP,
+browser login → /dashboard/ + full reload stays, zero page
+errors. Harness note: the run was launched detached (setsid) —
+the foreground shell tool's 600s timeout SIGTERM'd the first
+attempt mid-web-export; the relaunch reused the warm build
+cache and its trap restored the census move-aside + .venv shim
+cleanly.
 P235 mirror refresh EXECUTED (2026-12-17): volumes WIPED by
 instruction — fresh initdb at schema v1.2.76 (nine rungs above
 the prior mirror load v1.2.68; census holds 42/141) — after a
