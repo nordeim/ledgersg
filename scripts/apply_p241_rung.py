@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""P241 — the v1.2.80 rung's live application (the apply_p240
+precedent): the sole-filer break-glass record block + the §19
+append_event re-derive (the whitelist gain), applied to BOTH live
+databases, then the census probe (expecting 45/150).
+
+The rung statements are EXTRACTED from apps/backend/database_schema.sql
+itself — the single source of truth (never a copied body): everything
+between the §P241 header and the §P240 header, plus the whole
+``CREATE OR REPLACE FUNCTION audit.append_event`` definition.
+
+Usage (the repo-root convention):
+    python3 scripts/apply_p241_rung.py
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+SCHEMA_FILE = REPO / "apps" / "backend" / "database_schema.sql"
+
+PSQL = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+DBS = ("ledgersg_dev", "test_ledgersg_dev")
+
+
+def _extract(sql: str) -> str:
+    """The §P241 block's executable statements + the §19 writer."""
+    start = sql.index("-- P241. The sole-filer break-glass record rung")
+    end = sql.index("-- P240. The claim-then-verify UEN lifecycle rung")
+    rung = sql[start:end]
+    # drop the trailing separator comment lines (keep pure SQL)
+    rung = rung[: rung.rindex("-- ─────────────")]
+    fn_start = sql.index(
+        "CREATE OR REPLACE FUNCTION audit.append_event("
+    )
+    fn_end = sql.index("$$;", fn_start) + len("$$;")
+    writer = sql[fn_start:fn_end]
+    return rung + "\n\n-- the §19 writer re-derive (the whitelist gain)\n" + writer
+
+
+def apply(db: str) -> None:
+    sql = SCHEMA_FILE.read_text(encoding="utf-8")
+    env = dict(os.environ, PGPASSWORD="ledgersg_secret_to_change")
+    result = subprocess.run(
+        [PSQL, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", "ledgersg",
+         "-d", db, "-c", _extract(sql)],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    if result.returncode != 0:
+        print(f"[apply_p241_rung] FAIL on {db}: {result.stderr[:800]}")
+        sys.exit(1)
+    # the census probe: the rung MOVES the count (one table, three
+    # policies — 44/147 -> 45/150, the register's third object move;
+    # the in-suite filter shape — the Django run-syncdb intrusions
+    # auth_*/token_blacklist_* in core are framework artifacts)
+    probe = subprocess.run(
+        [PSQL, "-tA", "-h", "127.0.0.1", "-U", "ledgersg", "-d", db, "-c",
+         "SELECT (SELECT count(*) FROM information_schema.tables "
+         "WHERE table_schema IN ('core','coa','gst','journal','invoicing',"
+         "'banking','audit') AND table_name NOT LIKE 'auth_%' "
+         "AND table_name NOT LIKE 'django_%' "
+         "AND table_name NOT LIKE 'token_blacklist_%') "
+         "|| '/' || (SELECT count(*) FROM pg_policies)"],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    census = probe.stdout.strip()
+    if census != "45/150":
+        print(f"[apply_p241_rung] CENSUS DRIFT on {db}: {census} (expected 45/150)")
+        sys.exit(1)
+    print(f"[apply_p241_rung] {db}: v1.2.80 rung applied, census MOVES to {census}")
+
+
+if __name__ == "__main__":
+    for name in DBS:
+        apply(name)
+    print("[apply_p241_rung] done — both live databases carry the v1.2.80 rung")

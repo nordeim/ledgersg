@@ -211,14 +211,17 @@ class TestTheClockColumns:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert header and header.group(1) == "1.2.79", (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert header and header.group(1) == "1.2.80", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
         # P194 in-step: the changelog's newest row moved v1.2.53 ->
         # v1.2.54 (the TOTP ladder rung, report 1's M-3).
         # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify rung)
-        assert "v1.2.79" in changelog_head, "the changelog's newest row must be v1.2.79"
+        assert "v1.2.80" in changelog_head, "the changelog's newest row must be v1.2.79"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load
@@ -243,7 +246,10 @@ class TestTheClockColumns:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert tables + views == 44, (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert tables + views == 45, (
             "the P139 webauthn rung moved the census (39 objects)"
         )
         # the live policy pin (stable across DBs — no legacy drift class)
@@ -260,7 +266,10 @@ class TestTheClockColumns:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-            assert cursor.fetchone()[0] == 147
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+            assert cursor.fetchone()[0] == 150
 
 
 # ---------------------------------------------------------------------------

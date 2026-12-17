@@ -136,7 +136,9 @@ class TestTheAdjacentLiteralScannerP222:
         sql = SCHEMA_FILE.read_text(encoding="utf-8")
         # P240 in-step: the site count 7 -> 8 (the claim-then-verify
         # lifecycle rung's own rider block — the newest site).
-        assert len(_vocab_blocks(sql)) == 8
+        # P241 in-step: the site count 8 -> 9 (the sole-filer
+        # break-glass rung's own rider block — the newest site).
+        assert len(_vocab_blocks(sql)) == 9
 
     def test_a3_the_igds_pair_rides_at_every_site(self) -> None:
         """The P221 words are in every block (the single-source

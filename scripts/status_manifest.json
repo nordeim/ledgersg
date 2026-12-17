@@ -1,13 +1,13 @@
 {
-  "backend": 4242,
+  "backend": 4280,
   "web_unit": 1316,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5644,
+  "badge_total": 5682,
   "generated_at": "2026-12-17",
-  "note": "P240 moved backend 4217 \u2192 4242 (+25 the M06-deeper claim-then-verify UEN lifecycle wave \u2014 the register's next row, executed completely with its own ADR: schema rung v1.2.79 \u2014 the NEW core.uen_claim (the reservation lifecycle's own evidence trail: status PENDING/VERIFIED/EXPIRED/RELEASED/TRANSFERRED, the expires_at time-limited window, the supersedes_claim_id transfer chain) + the NEW core.release_expired_uen_claims() SECURITY DEFINER sweeper (the lazy expiry release \u2014 the reservation IS the org row's uen, so the UNIQUE and the neutral duplicate gate keep protecting by construction) + the one-time deactivated-org sweep + THREE org-scoped \u00a717b policies (SELECT/INSERT/UPDATE \u2014 NO DELETE, immutable lifecycle evidence) \u2014 the census MOVES 43/144 \u2192 44/147 (the register's second object move), the covered tables 38 \u2192 39. The service: claim_uen_for_new_org (the create seam, the 14-day window) + get_uen_claim_position (the honest state read with the LEGACY bridge) + verify/transfer/release (the operator shell, the audited dispute/transfer) + the release-on-deactivation + the PATCH re-claim. The API: GET /api/v1/{org_id}/uen-claim/ (member-open, the P210 read doctrine) + the manage.py uen_claim_admin operator command (dry-run default, --commit, the critical UEN_CLAIM_VERIFIED/TRANSFERRED/RELEASED audit rows).",
+  "note": "P241 moved backend 4242 \u2192 4280 (+38 the M07-deeper sole-filer break-glass record wave \u2014 the register's next row, executed completely with its own ADR: schema rung v1.2.80 \u2014 the NEW core.filing_break_glass (the explicit, time-limited, expiring, audited, operator-reviewed emergency grant: reason required, status ACTIVE/EXPIRED/REVOKED, the 7-day FILING_BREAK_GLASS_WINDOW_DAYS window, the reviewed_by/reviewed_at/review_note independent-review stamps) + the NEW core.expire_stale_filing_break_glass() ORG-SCOPED SECURITY DEFINER sweeper (the P144 read-only doctrine's own demand, live-probed: a GET's read-only transaction refuses a direct UPDATE \u2014 the compute-only read doctrine computes the effective EXPIRED state at the position read, the materialising sweep runs at the write seams; the P240 rider applies the same doctrine to the P240 position read \u2014 the latent 500 closed, the z3 acceptance row) + THREE org-scoped \u00a717b policies (SELECT/INSERT/UPDATE \u2014 NO DELETE, immutable evidence) \u2014 the census MOVES 44/147 \u2192 45/150 (the register's third object move), the covered tables 39 \u2192 40. The seam: the filing-gate carve-out (the SOLE-FILER strict-knob shape ALONE \u2014 the census re-read at filing time, the FILING_BREAK_GLASS_USED critical row naming the statutory return) + the payment-seam MFA answer (the register's own question answered YES \u2014 both gst_payment seams refuse a factor-less privileged actor with payment_mfa_required under REQUIRE_FILING_MFA) + the API pair (GET/POST /api/v1/{org_id}/filing-break-glass/) + the manage.py filing_break_glass_admin operator shell (dry-run default, --commit, the critical REVIEWED/REVOKED audit rows).",
   "mypy_tests": 3432,
-  "wave": "P240",
-  "session_log": "session_494"
+  "wave": "P241",
+  "session_log": "session_496"
 }

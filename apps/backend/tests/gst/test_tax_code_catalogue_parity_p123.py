@@ -308,7 +308,10 @@ class TestTheSchemaP123:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert header and header.group(1) == "1.2.79", (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert header and header.group(1) == "1.2.80", (
             "the header must carry the changelog's latest version "
             "(v1.2.51 — the P158 attributable-RC rung)"
         )
@@ -339,7 +342,10 @@ class TestTheSchemaP123:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert tables + views == 44, f"the census is 40 tables + 1 view — got {tables + views}"
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert tables + views == 45, f"the census is 40 tables + 1 view — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -353,4 +359,7 @@ class TestTheSchemaP123:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert policies == 147, f"137 policies — got {policies}"
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert policies == 150, f"137 policies — got {policies}"

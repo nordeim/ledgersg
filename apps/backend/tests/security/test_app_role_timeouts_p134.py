@@ -167,7 +167,10 @@ def test_the_version_header_carries_v130() -> None:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-    assert header and header.group(1) == "1.2.79", (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+    assert header and header.group(1) == "1.2.80", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

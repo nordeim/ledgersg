@@ -51,8 +51,11 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # P240 in-step: the claim-then-verify lifecycle rung (v1.2.79 —
 # core.uen_claim + its THREE §17b policies, NO delete) moves the
 # pair 43/144 -> 44/147 (the register's second object move)
-EXPECTED_DOMAIN_OBJECTS=44
-EXPECTED_POLICIES=147
+# P241 in-step: the sole-filer break-glass record rung (v1.2.80 —
+# core.filing_break_glass + its THREE §17b policies, NO delete)
+# moves the pair 44/147 -> 45/150 (the register's third object move)
+EXPECTED_DOMAIN_OBJECTS=45
+EXPECTED_POLICIES=150
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

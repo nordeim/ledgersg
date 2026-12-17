@@ -102,7 +102,10 @@ class TestSchemaP111:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert header and header.group(1) == "1.2.79", (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert header and header.group(1) == "1.2.80", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -149,7 +152,7 @@ class TestSchemaP111:
         # table since P197)
         # P240 in-step: 42 -> 43 (the claim-then-verify UEN lifecycle
         # rung's one table, core.uen_claim, v1.2.79)
-        assert len(domain_tables) == 43, (
+        assert len(domain_tables) == 44, (
             f"expected 39 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
         )
 

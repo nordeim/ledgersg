@@ -39,17 +39,17 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-15, P225 at
    `aca87402`, fresh volumes at schema v1.2.68): **3879 / 1314 / 86**;
-   the **P240** upstream brief (see the refresh summary) moves the target
-   to **4242 / 1316 / 86** at **v1.2.79** (the M06-deeper
-   claim-then-verify UEN lifecycle wave: THE SCHEMA RUNG — the NEW
-   core.uen_claim + the release_expired_uen_claims sweeper +
-   THREE §17b policies, the census MOVES 43/144 → 44/147, the
-   register's second object move; the claim-then-verify state
-   machine + the lazy expiry release + the operator
-   verify/transfer/release shell + the release-on-deactivation; the
-   P238's 4182 and the P239's 4217 at v1.2.78 are superseded; the
-   sentence is pinned to the manifest by the p234/p235 corpus-pins
-   gates).
+   the **P241** upstream brief (see the refresh summary) moves the target
+   to **4280 / 1316 / 86** at **v1.2.80** (the M07-deeper
+   sole-filer break-glass record wave: THE SCHEMA RUNG — the NEW
+   core.filing_break_glass + the org-scoped expire_stale_filing_
+   break_glass sweeper + THREE §17b policies, the census MOVES
+   44/147 → 45/150, the register's third object move; the sole-filer
+   filing-gate carve-out + the payment-seam MFA answer + the
+   operator review/revoke shell + the compute-only read doctrine
+   (the P144 rider); the P239's 4217 and the P240's 4242 at v1.2.79
+   are superseded; the sentence is pinned to the manifest by the
+   p234/p235 corpus-pins gates).
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**

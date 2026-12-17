@@ -17,6 +17,7 @@ from .document_sequence import DocumentSequence
 from .email_invitation import EmailInvitation
 from .email_outbox import EmailOutbox
 from .exchange_rate import ExchangeRate
+from .filing_break_glass import FilingBreakGlass
 from .fiscal_period import FiscalPeriod
 from .fiscal_year import FiscalYear
 from .gst_return import GSTReturn
@@ -61,6 +62,7 @@ __all__ = [
     "GSTReturn",
     "GSTSettlementAllocation",
     "UENClaim",
+    "FilingBreakGlass",
     "ReminderDelivery",
     "RetainedAsset",
     "ThresholdSnapshot",

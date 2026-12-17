@@ -47,10 +47,12 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # P239 in-step: 42/141 -> 43/144 (the settlement-allocation ledger rung)
 # P240 in-step: 43/144 -> 44/147 (the claim-then-verify UEN lifecycle
 # rung — core.uen_claim + its THREE policies, v1.2.79)
-P110_OBJECTS_PIN = "44"
-P110_POLICIES_PIN = "147"
-P110_OBJECTS_MESSAGE = "expected 44 domain objects (the P240 claim-then-verify "
-P110_POLICIES_MESSAGE = "expected 147 policies (the P240 UEN-lifecycle rung), "
+# P241 in-step: 44/147 -> 45/150 (the sole-filer break-glass record
+# rung — core.filing_break_glass + its THREE policies, v1.2.80)
+P110_OBJECTS_PIN = "45"
+P110_POLICIES_PIN = "150"
+P110_OBJECTS_MESSAGE = "expected 45 domain objects (the P241 sole-filer "
+P110_POLICIES_MESSAGE = "expected 150 policies (the P241 break-glass rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -136,7 +138,10 @@ class TestTheContainerCensusCoherence:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert "Version:    1.2.79" in schema_text, (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert "Version:    1.2.80" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -148,7 +153,7 @@ class TestTheContainerCensusCoherence:
         # P197 in-step: the fakes answer the CURRENT census (42/141 —
         # the email-outbox rung)
         # P240 in-step: 43/144 -> 44/147 (the claim-then-verify rung)
-        assert 'b"44\\n"' in text, (
-            "the self-test's fake db default must answer 44 domain objects"
+        assert 'b"45\\n"' in text, (
+            "the self-test's fake db default must answer 45 domain objects"
         )
-        assert '"147"' in text, "the fake policies default must answer 147"
+        assert '"150"' in text, "the fake policies default must answer 150"

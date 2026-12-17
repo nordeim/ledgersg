@@ -2013,37 +2013,80 @@ class GSTReturnService:
             # the knob off — the toggle IS the documented single-user
             # fallback). Knob off/absent: the P154 count-based gate
             # keeps its own doctrine, unchanged.
+            #
+            # P241/M07-deeper (ADR-P241, LSG11-M05 / LSG13-M05 /
+            # LSG14-M02 / LSG15-M09): the sole-filer break-glass
+            # carve-out — the SOLE-FILER strict-knob shape ALONE. When
+            # the knob is ON, reviewer==filer, and the org's
+            # filing-capable census < 2 (the org CANNOT produce a
+            # second filer), an ACTIVE core.filing_break_glass record
+            # lets the filing PROCEED — the explicit, time-limited,
+            # expiring, audited, operator-reviewed emergency grant the
+            # four reports demanded ("require an explicit time-limited
+            # sole-filer break-glass record with expiry and
+            # independent review"), replacing the standing knob-off
+            # downgrade as the per-incident remedy. The filing emits
+            # its critical FILING_BREAK_GLASS_USED row at the FILED
+            # mutation (the statutory record names its break-glass
+            # evidence). The census is re-read HERE — a record created
+            # as the sole filer never survives a second member
+            # joining; the count gate and every MFA refusal are NEVER
+            # break-glass-able (the record substitutes no credential).
             from apps.core.services.org_policy_service import (
                 four_eyes_filing_enabled,
             )
 
             _four_eyes = four_eyes_filing_enabled(org_id)
-            if (
+            _can_file_census = _org_can_file_count(org_id)
+            _reviewer_is_filer = (
                 gst_return.reviewed_by_id is not None
                 and gst_return.reviewed_by_id == filed_by_id
-                and (_four_eyes or _org_can_file_count(org_id) >= 2)
-            ):
-                raise ValidationError(
-                    "The reviewer and the filer must be different people "
-                    + (
-                        "(four-eyes filing is ENFORCED for this "
-                        "organisation — the require_four_eyes_filing "
-                        "policy is on; a single-member org must add a "
-                        "second filing-capable member, or the org "
-                        "manager turns the policy off): "
-                        if _four_eyes
-                        else "(segregation of duties): "
+            )
+            _break_glass_used: object | None = None
+            if _reviewer_is_filer and (_four_eyes or _can_file_census >= 2):
+                if _four_eyes and _can_file_census < 2:
+                    from apps.core.services import (
+                        filing_break_glass_service,
                     )
-                    + "this return was reviewed by the filing member"
-                    + (
-                        ", and the organisation has other filing-capable "
-                        "members. Have a different member with filing "
-                        "rights file this return, or have them review it."
-                        if not _four_eyes
-                        else "."
-                    ),
-                    code="reviewer_filer_same",
-                )
+
+                    _break_glass_used = (
+                        filing_break_glass_service.active_break_glass(
+                            org_id
+                        )
+                    )
+                if _break_glass_used is None:
+                    raise ValidationError(
+                        "The reviewer and the filer must be different "
+                        "people "
+                        + (
+                            "(four-eyes filing is ENFORCED for this "
+                            "organisation — the require_four_eyes_filing "
+                            "policy is on; the sole filer must either add "
+                            "a second filing-capable member, record the "
+                            "explicit sole-filer break-glass (POST "
+                            "/api/v1/{org_id}/filing-break-glass/ — the "
+                            "time-limited, audited, operator-reviewed "
+                            "emergency record), or the org manager turns "
+                            "the policy off): this return was reviewed by "
+                            "the filing member."
+                            if _four_eyes and _can_file_census < 2
+                            else "(four-eyes filing is ENFORCED for this "
+                            "organisation — the require_four_eyes_filing "
+                            "policy is on): this return was reviewed by "
+                            "the filing member, and the organisation has "
+                            "other filing-capable members. Have a "
+                            "different member with filing rights file "
+                            "this return, or have them review it."
+                            if _four_eyes
+                            else "(segregation of duties): this return "
+                            "was reviewed by the filing member, and the "
+                            "organisation has other filing-capable "
+                            "members. Have a different member with "
+                            "filing rights file this return, or have "
+                            "them review it."
+                        ),
+                        code="reviewer_filer_same",
+                    )
 
             # P208 (audit report 1's F-06): the Box-13 variance gate —
             # a COMPUTED return whose box13_gl_variance is nonzero
@@ -2457,6 +2500,22 @@ class GSTReturnService:
             gst_return.filing_declaration = declaration
 
             gst_return.save()
+
+            # P241/M07-deeper: the break-glass accountability row — the
+            # statutory record NAMES its emergency evidence. The USED
+            # row lands ONLY on the successful FILED mutation (never
+            # at the gate — a later gate refusal must not record a use
+            # that never happened), in the filing's own transaction
+            # (critical — the P126 doctrine: the filing under
+            # break-glass and its audit row are atomic).
+            if _break_glass_used is not None:
+                from apps.core.services import filing_break_glass_service
+
+                filing_break_glass_service.emit_break_glass_used(
+                    _break_glass_used,  # type: ignore[arg-type]
+                    filed_by_id,
+                    gst_return,
+                )
 
             # P231 (c1 — LSG9-M03): the supersession stamp. The F7's
             # FILED transition marks its SOURCE return AMENDED — the
@@ -3827,6 +3886,33 @@ class GSTReturnService:
                 actor_id, scope="gst_payment", sid=actor_sid
             )
 
+            # P241/M07-deeper (ADR-P241 — the register's own question,
+            # answered: YES, the gst_payment family shares the strict
+            # flag): under the strict deployment profile
+            # (REQUIRE_FILING_MFA — production defaults ON, the
+            # dev/testing profiles keep the P150 grandfather doctrine)
+            # a factor-less PRIVILEGED actor is refused at the PAY
+            # seam too — money evidence waits for the factor exactly
+            # like the return itself (one strict profile, one bar,
+            # both statutory-money seams). The factor-holding actor
+            # is untouched (the step-up window above governs); the
+            # unprivileged tier is untouched (the opt-in contract).
+            from django.conf import settings as dj_settings
+
+            if dj_settings.REQUIRE_FILING_MFA and (
+                mfa_service.filing_actor_is_factorless_privileged(actor_id)
+            ):
+                raise ValidationError(
+                    "Multi-factor authentication is required before "
+                    "recording the payment — this deployment refuses a "
+                    "factor-less privileged actor at the payment seam "
+                    "(the enrolment grace does not carry money "
+                    "evidence). Enrol a second factor first (POST "
+                    "/api/v1/auth/mfa/ — TOTP or a passkey), verify "
+                    "it, and re-record with the fresh step-up window.",
+                    code="payment_mfa_required",
+                )
+
             if gst_return.status not in ("FILED", "AMENDED"):
                 # P235/W1: the tombstone's refusal is its OWN copy —
                 # the generic branch's "file the return first" is a
@@ -4119,6 +4205,32 @@ class GSTReturnService:
             ).first()
             if existing is not None:
                 return existing
+
+            # P241/M07-deeper (ADR-P241): the same strict-profile bar at
+            # the allocation ledger — the settlement family's two seams
+            # (the one-shot /pay/ and the ledger) refuse the factor-less
+            # privileged actor identically (the typed
+            # payment_mfa_required; the reports' threat — one
+            # compromised shared account — extends to recording
+            # settlement evidence). The idempotency-first read ABOVE
+            # keeps its own doctrine: a retried key answers its row
+            # before ANY gate (this one included) can refuse it.
+            from django.conf import settings as dj_settings
+
+            if dj_settings.REQUIRE_FILING_MFA and (
+                mfa_service.filing_actor_is_factorless_privileged(actor_id)
+            ):
+                raise ValidationError(
+                    "Multi-factor authentication is required before "
+                    "recording the settlement allocation — this "
+                    "deployment refuses a factor-less privileged "
+                    "actor at the payment seam (the enrolment grace "
+                    "does not carry money evidence). Enrol a second "
+                    "factor first (POST /api/v1/auth/mfa/ — TOTP or "
+                    "a passkey), verify it, and re-record with the "
+                    "fresh step-up window.",
+                    code="payment_mfa_required",
+                )
 
             # the status gates (the pay seam's own copies — the
             # payment rides the period's FILED/AMENDED statutory

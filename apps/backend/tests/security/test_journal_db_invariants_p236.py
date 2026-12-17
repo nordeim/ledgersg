@@ -505,7 +505,10 @@ class TestTheFileTruthPinsP236:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert "Version:    1.2.79" in text, (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert "Version:    1.2.80" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
@@ -515,7 +518,10 @@ class TestTheFileTruthPinsP236:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert "LedgerSG v1.2.79 — PostgreSQL 16 Database Initialization" in (
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert "LedgerSG v1.2.80 — PostgreSQL 16 Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

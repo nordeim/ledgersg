@@ -250,9 +250,13 @@ class TestTheGuideRoutesResolve:
         guide header moved to 3.99.45 and the P215 note measured at
         byte 41784 with the P214 note at 42627 — past the 40000
         window again; the window widens to 44000, the same in-step
+        convention; P241 in-step (2026-12-17, session 496): the
+        guide header moved to 3.99.46 and the P215 note measured at
+        byte 46133 with the P214 note at 46976 — past the 44000
+        window again; the window widens to 48000, the same in-step
         convention."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:44000]
+        head = text[:48000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
@@ -343,4 +347,25 @@ class TestTheGuideRoutesResolve:
         )
         assert "UEN_CLAIM_VERIFIED" in head, (
             "the P240 operator-shell audit word documented in the head"
+        )
+        # P241 in-step (2026-12-17, session 496): the newest head —
+        # the sole-filer break-glass record statement PREPENDED to
+        # the preserved ladder (the 3.99.45 statement rides the
+        # ladder verbatim)
+        assert "3.99.46" in head, "the guide's version header (P241 in-step)"
+        assert "P241" in head, "the guide's P241 sprint note"
+        assert "ADR-P241" in head, (
+            "the P241 break-glass ADR documented in the head"
+        )
+        assert "v1.2.80" in head, (
+            "the P241 schema rung documented in the head"
+        )
+        assert "filing-break-glass" in head, (
+            "the P241 record route documented in the head"
+        )
+        assert "FILING_BREAK_GLASS_USED" in head, (
+            "the P241 filing-seam audit word documented in the head"
+        )
+        assert "payment_mfa_required" in head, (
+            "the P241 payment-seam typed code documented in the head"
         )

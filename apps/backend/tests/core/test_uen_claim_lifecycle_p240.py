@@ -227,9 +227,12 @@ class TestTheRungP240:
                 "('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = int(cur.fetchone()[0])
-        assert (objects, policies) == (44, 147), (
-            f"the v1.2.79 rung moves the census 43/144 → 44/147 — "
-            f"got {objects}/{policies}"
+        assert (objects, policies) == (45, 150), (
+            # P241 in-step: the census re-pin 44/147 -> 45/150 (the
+            # sole-filer break-glass rung's own object move — one
+            # table, three policies; the p186 convention).
+            f"the v1.2.79 rung moved the census 43/144 → 44/147; the "
+            f"v1.2.80 rung moves it to 45/150 — got {objects}/{policies}"
         )
 
     def test_a6_the_audit_vocabulary_carries_the_claim_words(self) -> None:

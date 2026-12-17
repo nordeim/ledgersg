@@ -30,6 +30,7 @@ from apps.core.models import (
     Organisation,
 )
 from apps.core.permissions import (
+    CanFileGST,
     CanManageOrg,
     CanViewReports,
     IsOrgMember,
@@ -411,6 +412,126 @@ class UENClaimPositionView(APIView):
             "legacy_reservation": position["legacy_reservation"],
         }
         return Response({"uen_claim": envelope})
+
+    def _get_org(self, org_id: UUID) -> Organisation:
+        """Get organisation by ID or raise 404 (the family's own
+        honest-miss shape)."""
+        try:
+            return Organisation.objects.get(id=org_id)
+        except Organisation.DoesNotExist as exc:
+            raise UnauthorizedOrgAccess("Organisation not found") from exc
+
+
+class FilingBreakGlassView(APIView):
+    """
+    P241/M07-deeper (ADR-P241): the sole-filer break-glass record's
+    member surface — the explicit, time-limited, expiring, audited,
+    operator-reviewed emergency grant for the sole-filer
+    strict-four-eyes shape (the four reports' own remedy).
+
+    GET reads the org's emergency posture (member-open, the P210 read
+    doctrine: the org's members SEE the break-glass state); POST
+    records the explicit emergency (CanFileGST + the "filing" step-up
+    window — the P194 central policy reuses the filing family's own
+    scope: one 5-minute window covers create-the-record and file-the-
+    return). The review/revocation ride the operator shell
+    (manage.py filing_break_glass_admin) — NO HTTP surface for the
+    privileged actions: the org has no second reviewer BY CONSTRUCTION,
+    the operator shell IS the independent-review channel (the
+    mfa_unlock_totp_device / uen_claim_admin convention).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    def get_permissions(self) -> Sequence[_SupportsHasPermission]:
+        """POST is the filer's own deliberate act — CanFileGST (the
+        write family's typed floor); GET stays member-readable (the
+        P7/F-10 per-method pattern)."""
+        if self.request.method == "POST":
+            return [IsAuthenticated(), IsOrgMember(), CanFileGST()]
+        return super().get_permissions()
+
+    @wrap_response
+    def get(self, request: Request, org_id: UUID) -> Response:
+        """Read the org's break-glass posture (the lazy expiry
+        materialises first — the read is the state machine's own
+        truth)."""
+        org = self._get_org(org_id)
+
+        from apps.core.services.filing_break_glass_service import (
+            get_break_glass_position,
+        )
+
+        position = get_break_glass_position(org)
+        return Response({"filing_break_glass": self._envelope(position)})
+
+    @wrap_response
+    def post(self, request: Request, org_id: UUID) -> Response:
+        """Record the explicit emergency: the reason is required (the
+        service's typed refusals carry the honesty gates — the knob
+        must be on, the org census must be the sole-filer shape, one
+        live record per org)."""
+        from apps.core.services import mfa_service
+        from apps.core.services.filing_break_glass_service import (
+            create_break_glass,
+            get_break_glass_position,
+        )
+
+        org = self._get_org(org_id)
+        caller = request.user
+        if not isinstance(caller, AppUser) or caller.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
+        # the filing family's own scope — the fresh window covers the
+        # create and the filing it enables (the P194 central policy;
+        # no new scope, the 12-scope registry holds).
+        mfa_service.require_step_up(
+            caller.id, scope="filing", sid=mfa_service.actor_sid(request)
+        )
+        raw_reason = (
+            request.data.get("reason")
+            if isinstance(request.data, dict)
+            else None
+        )
+        reason = str(raw_reason).strip() if raw_reason is not None else ""
+        create_break_glass(org=org, user=caller, reason=reason)
+        position = get_break_glass_position(org)
+        return Response(
+            {"filing_break_glass": self._envelope(position)},
+            status=status.HTTP_201_CREATED,
+        )
+
+    def _envelope(self, position: dict[str, object]) -> dict[str, object]:
+        """The honest position envelope (UUID/datetime → wire)."""
+        from datetime import datetime as _dt
+
+        from django.utils import timezone as _tz
+
+        def _iso(value: object) -> str | None:
+            if value is None:
+                return None
+            if isinstance(value, _dt):
+                if value.tzinfo is not None:
+                    return _tz.localtime(value).isoformat()
+                return value.isoformat()
+            return str(value)
+
+        record_id = position["record_id"]
+        created_by = position["created_by"]
+        reviewed_by = position["reviewed_by"]
+        return {
+            "record_id": str(record_id) if record_id is not None else None,
+            "record_status": position["record_status"],
+            "reason": position["reason"],
+            "created_by": str(created_by) if created_by is not None else None,
+            "expires_at": _iso(position["expires_at"]),
+            "days_remaining": position["days_remaining"],
+            "reviewed_by": str(reviewed_by) if reviewed_by is not None else None,
+            "reviewed_at": _iso(position["reviewed_at"]),
+            "review_note": position["review_note"],
+            "revoked_at": _iso(position["revoked_at"]),
+            "window_days": position["window_days"],
+        }
 
     def _get_org(self, org_id: UUID) -> Organisation:
         """Get organisation by ID or raise 404 (the family's own

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.79                                                      ║
+-- ║   Version:    1.2.80                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1863,7 +1863,13 @@ CREATE TABLE audit.event_log (
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -6093,7 +6099,14 @@ BEGIN
             -- UEN_CLAIM_VERIFIED/TRANSFERRED/RELEASED emissions (the
             -- claim carries org_id on its own row, the same live-row
             -- doctrine; the reservation evidence's own subject).
-            ('core', 'uen_claim')
+            ('core', 'uen_claim'),
+            -- P241/M07-deeper (v1.2.80): the sole-filer break-glass
+            -- record — the org-bearing subject of the
+            -- FILING_BREAK_GLASS_CREATED/USED/REVIEWED/REVOKED
+            -- emissions (the record carries org_id on its own row,
+            -- the same live-row doctrine; the emergency grant's own
+            -- subject).
+            ('core', 'filing_break_glass')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -6719,7 +6732,13 @@ ALTER TABLE audit.event_log
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 
 -- ============================================================================
@@ -7321,7 +7340,13 @@ ALTER TABLE audit.event_log
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7605,7 +7630,13 @@ ALTER TABLE audit.event_log
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7864,7 +7895,13 @@ ALTER TABLE audit.event_log
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 
 -- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
@@ -7900,7 +7937,13 @@ ALTER TABLE audit.event_log
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -9011,6 +9054,238 @@ REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P241. The sole-filer break-glass record rung (v1.2.80 — the
+-- register's next row, M07-deeper: LSG11-M05 / LSG13-M05 / LSG14-M02 /
+-- LSG15-M09 — the four reports' filing-governance finding: when strict
+-- four-eyes (the P208 require_four_eyes_filing knob) is on and the org
+-- has only ONE filing-capable member, today's only escape is the
+-- standing org-level downgrade ("the org manager turns the policy
+-- off") — unaudited, unexpiring, unreviewed. The reports' recommended
+-- fix: "require an explicit time-limited sole-filer break-glass record
+-- with expiry and independent review." ADR-P241:
+-- docs/REMEDIATION_PLAN_2026-12-17_P241.md). ONE table + THREE
+-- policies — the census moves 44/147 → 45/150 (the register's third
+-- object move).
+-- (a) core.filing_break_glass — the EXPLICIT emergency record,
+--     SEPARATE from the org policy row (the knob is the org's standing
+--     posture; the record is the per-incident evidence): reason — the
+--     justification, required (the deliberate act's own words);
+--     status CHECK ∈ ('ACTIVE','EXPIRED','REVOKED') — ACTIVE is the
+--     TIME-LIMITED grant (expires_at NOT NULL, the service's window
+--     key FILING_BREAK_GLASS_WINDOW_DAYS, default 7 — deliberately
+--     shorter than every 14-day grace in the repo: an emergency
+--     grant, never a standing policy); EXPIRED the lazy org-scoped
+--     sweep at the position read and the filing gate; REVOKED the
+--     operator's terminal cancellation. The INDEPENDENT review is
+--     METADATA, never a status: reviewed_by + reviewed_at +
+--     review_note stamp the operator's post-hoc review (an ACTIVE
+--     record stays usable within its window after review — the
+--     break-glass use-first-review-after doctrine; the org has no
+--     second reviewer BY CONSTRUCTION).
+-- (b) the ORG-SCOPED SECURITY DEFINER expiry sweeper — the P144
+--     read-only doctrine's own demand (the live-probe shape: a GET's
+--     read-only transaction refuses a direct UPDATE, while the
+--     SELECT-of-SECURITY-DEFINER form passes — the P240 sweeper
+--     precedent re-proven for this rung); org-parameterized (narrower
+--     than the P240 global sweep), the pinned search_path, EXECUTE for
+--     the app role alone (the §19/p226 doctrine).
+-- (c) The RLS posture: enabled + forced, THREE org-scoped policies
+--     (SELECT/INSERT/UPDATE) — NO DELETE policy, NO DELETE grant (the
+--     record is immutable evidence, the P239/P240 precedent; the
+--     master §15 GRANT carries DELETE, so the rung REVOKEs it). The
+--     P133-class audit trigger rides beside core.set_updated_at; the
+--     explicit ledgersg_app grant follows the P138 self-contained-rung
+--     convention (SELECT/INSERT/UPDATE only).
+-- (d) The audit vocabulary: the FOUR lifecycle words
+--     (FILING_BREAK_GLASS_CREATED — the explicit act;
+--     FILING_BREAK_GLASS_USED — the filing that rode the record, the
+--     accountability row naming the statutory return;
+--     FILING_BREAK_GLASS_REVIEWED — the independent review;
+--     FILING_BREAK_GLASS_REVOKED — the cancellation) join EVERY
+--     action-CHECK site in-step (the p222 comma-clean doctrine; no
+--     new site — this rung's own re-derive below is the ninth). The
+--     append_event entity whitelist gains ('core',
+--     'filing_break_glass') at its §19 source (the record carries
+--     org_id on its own row — the live-row doctrine); the live
+--     application re-runs the whole §19 writer (the apply_p241
+--     script extracts it from THIS file — the single source of
+--     truth).
+-- Idempotence: CREATE TABLE IF NOT EXISTS + DROP TRIGGER IF EXISTS —
+-- the rung re-applies to BOTH live databases via
+-- scripts/apply_p241_rung.py (the apply_p240 precedent; the census
+-- probe expects 45/150).
+-- The gates: tests/core/test_filing_break_glass_p241.py (the plan's
+-- Leg A–D; the P237/P154/P208 floor rows stay green — the count gate,
+-- the strict knob and the MFA bars are unchanged and NEVER
+-- break-glass-able).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS core.filing_break_glass (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id       UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    reason       VARCHAR(500) NOT NULL,
+    status       VARCHAR(12) NOT NULL DEFAULT 'ACTIVE'
+                 CHECK (status IN ('ACTIVE', 'EXPIRED', 'REVOKED')),
+    created_by   UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    expires_at   TIMESTAMPTZ NOT NULL,
+    reviewed_by  UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    reviewed_at  TIMESTAMPTZ,
+    review_note  VARCHAR(500),
+    revoked_at   TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_filing_break_glass_updated_at ON core.filing_break_glass;
+CREATE TRIGGER trg_filing_break_glass_updated_at
+    BEFORE UPDATE ON core.filing_break_glass
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE core.filing_break_glass
+    IS 'P241/M07-deeper (v1.2.80): the sole-filer break-glass record — the EXPLICIT, time-limited, expiring, audited, independently reviewed emergency grant (the four reports'' own remedy). One live record per org: ACTIVE is the 7-day grant a sole filing-capable member creates when strict four-eyes (the P208 knob) would otherwise refuse; EXPIRED is the lazy org-scoped sweep; REVOKED is the operator''s terminal cancellation. The review (reviewed_by/reviewed_at/review_note) is METADATA on the record, never a status — the org has no second reviewer BY CONSTRUCTION; the operator shell is the independent-review channel. Immutable evidence — NO DELETE policy, NO DELETE grant, the P239/P240 precedent.';
+COMMENT ON COLUMN core.filing_break_glass.reason
+    IS 'P241: the justification, required — the deliberate act''s own words (an empty reason is the typed break_glass_reason_required refusal; the record is never a silent default).';
+COMMENT ON COLUMN core.filing_break_glass.status
+    IS 'P241: ACTIVE is the TIME-LIMITED grant (the lazy sweep flips it to EXPIRED past expires_at); REVOKED is terminal — a cancelled grant never re-opens; EXPIRED is terminal evidence.';
+COMMENT ON COLUMN core.filing_break_glass.expires_at
+    IS 'P241: the window end — now + FILING_BREAK_GLASS_WINDOW_DAYS (default 7, deliberately shorter than every 14-day grace in the repo: an emergency grant, never a standing policy).';
+COMMENT ON COLUMN core.filing_break_glass.review_note
+    IS 'P241: the independent reviewer''s note (the operator review stamps reviewed_by/reviewed_at beside it — use-first-review-after; the review never mutates the grant).';
+
+-- (b) the org-scoped SECURITY DEFINER expiry sweeper — the P144
+--     read-only doctrine's own demand: the position read is a GET,
+--     and every request-spanning transaction the middleware opens
+--     for a safe method is SET TRANSACTION READ ONLY — a direct
+--     UPDATE inside the read refuses ("cannot execute UPDATE in a
+--     read-only transaction", the live-probe shape), while the
+--     SELECT-of-SECURITY-DEFINER form passes (the P240
+--     release_expired_uen_claims precedent, live-proven again for
+--     this rung). The sweeper is ORG-PARAMETERIZED (narrower than
+--     the P240 global sweep — only the caller's own org's stale
+--     ACTIVE rows flip to EXPIRED; idempotent: a swept record never
+--     re-matches; the generic UPDATE rows land through the P133
+--     audit trigger). The pinned search_path is the M-6a
+--     discipline; EXECUTE is granted to ledgersg_app alone (the
+--     §19/p226 doctrine: a SECURITY DEFINER function never carries
+--     PUBLIC EXECUTE).
+CREATE OR REPLACE FUNCTION core.expire_stale_filing_break_glass(
+    p_org_id uuid
+)
+RETURNS integer
+SECURITY DEFINER
+SET search_path = pg_catalog, core
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_expired integer := 0;
+BEGIN
+    UPDATE core.filing_break_glass
+       SET status = 'EXPIRED'
+     WHERE org_id = p_org_id
+       AND status = 'ACTIVE'
+       AND expires_at < NOW();
+    GET DIAGNOSTICS v_expired = ROW_COUNT;
+    RETURN v_expired;
+END;
+$$;
+
+COMMENT ON FUNCTION core.expire_stale_filing_break_glass(uuid)
+    IS 'P241/M07-deeper (v1.2.80): the lazy expiry sweeper — the org''s ACTIVE records past expires_at flip to EXPIRED. SECURITY DEFINER (the P144 read-only doctrine: the GET position read cannot carry a direct UPDATE; the SELECT-of-function form passes — the P240 precedent), the pinned search_path (M-6a), ORG-PARAMETERIZED (only the caller''s own org — narrower than the P240 global sweep), EXECUTE granted to ledgersg_app alone. Idempotent: a swept record never re-matches.';
+
+GRANT EXECUTE ON FUNCTION core.expire_stale_filing_break_glass(uuid) TO ledgersg_app;
+-- The §19 append_event doctrine (the p226 gate): a SECURITY
+-- DEFINER function never carries PUBLIC EXECUTE — the app role
+-- alone may call the sweeper.
+REVOKE EXECUTE ON FUNCTION core.expire_stale_filing_break_glass(uuid) FROM PUBLIC;
+
+-- (c) the RLS posture — enabled + forced, three org-scoped
+-- policies, NO DELETE (immutable evidence; absence is the backstop).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'filing_break_glass'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.filing_break_glass ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.filing_break_glass FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P241: RLS enabled on core.filing_break_glass';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_filing_break_glass ON core.filing_break_glass;
+DROP POLICY IF EXISTS rls_insert_filing_break_glass ON core.filing_break_glass;
+DROP POLICY IF EXISTS rls_update_filing_break_glass ON core.filing_break_glass;
+
+CREATE POLICY rls_select_filing_break_glass ON core.filing_break_glass
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_filing_break_glass ON core.filing_break_glass
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_filing_break_glass ON core.filing_break_glass
+    FOR UPDATE USING (org_id = core.current_org_id());
+
+-- The P133-class audit trigger: the shared writer lands the break-glass
+-- lifecycle on the immutable trail.
+DROP TRIGGER IF EXISTS trg_audit_filing_break_glass ON core.filing_break_glass;
+CREATE TRIGGER trg_audit_filing_break_glass
+    AFTER INSERT OR UPDATE OR DELETE ON core.filing_break_glass
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+CREATE INDEX IF NOT EXISTS idx_filing_break_glass_org
+    ON core.filing_break_glass (org_id, status);
+
+-- The P138 self-contained-rung convention: the explicit app-role grant
+-- (the §15 master block covers fresh loads; this line covers the
+-- ladder re-run on an existing host). NO DELETE — immutable evidence:
+-- the master §15 GRANT carries DELETE, so the rung REVOKEs it (the
+-- P229/P239/P240 precedent).
+GRANT SELECT, INSERT, UPDATE ON core.filing_break_glass TO ledgersg_app;
+REVOKE DELETE ON core.filing_break_glass FROM ledgersg_app;
+
+-- (d) the LIVE vocabulary re-derive (the P209 drop+re-add form): the
+-- FOUR lifecycle words join the complete list (every action-CHECK
+-- site in the file carries them in-step above — the p222 [-1] parity
+-- anchor holds with no new site).
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT',
+        'RECOVERY_CODE_USED',
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        'MFA_DEVICE_LOCKED',
+        'MFA_DEVICE_OPERATOR_UNLOCK',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle vocabulary —
+        -- the operator verify/transfer/release evidence words.
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation.
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+    ));
+
+-- (d cont.) the append_event whitelist: the §19 source above carries
+-- ('core','filing_break_glass') for fresh loads; the live application
+-- re-runs the whole §19 writer extracted from THIS file (the
+-- apply_p241 script — the single source of truth, never a copied
+-- body).
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P240. The claim-then-verify UEN lifecycle rung (v1.2.79 — the
 -- register's next row, M06-deeper: LSG11-M04 / LSG13-M04 / LSG14-M04 /
 -- LSG15-M08 — the four reports' global-UEN-uniqueness finding: the UEN
@@ -9250,7 +9525,12 @@ ALTER TABLE audit.event_log
         'MFA_DEVICE_OPERATOR_UNLOCK',
         -- P240 (v1.2.79): the claim-then-verify lifecycle vocabulary —
         -- the operator verify/transfer/release evidence words.
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation.
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 
 -- (e cont.) the append_event whitelist: the §19 source above carries
@@ -9875,6 +10155,13 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.80 (2026-12-17) — the P241 sole-filer break-glass record rung
+-- (M07-deeper, LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09): the NEW
+-- core.filing_break_glass — the explicit, time-limited (7-day window),
+-- expiring, audited, independently reviewed emergency grant for the
+-- sole-filer strict-four-eyes shape (three org-scoped policies, no
+-- DELETE; the four lifecycle vocabulary words; the append_event
+-- whitelist member). Census 44/147 → 45/150.
 -- v1.2.79 (2026-12-17) — the P240 claim-then-verify UEN lifecycle
 -- rung (M06-deeper — the register's next row: LSG11-M04 / LSG13-M04 /
 -- LSG14-M04 / LSG15-M08, the four reports' global-UEN-uniqueness
@@ -10422,7 +10709,13 @@ ALTER TABLE audit.event_log
         -- P240 (v1.2.79): the claim-then-verify lifecycle
         -- vocabulary — the operator verify/transfer/release
         -- evidence words (every action-CHECK site identical).
-        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED'
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
     ));
 
 -- v1.2.62 (2026-12-14) — the P207 MFA-policy resolver rung (FUNCTION
@@ -11659,5 +11952,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.79 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.80 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

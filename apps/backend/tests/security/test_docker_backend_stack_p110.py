@@ -222,13 +222,15 @@ class TestSchemaFreshBootOrderingP110:
             )
             # P240 in-step: 43 -> 44 / 144 -> 147 (the claim-then-verify
             # UEN lifecycle rung — core.uen_claim + its THREE policies)
-            assert objs.stdout.strip() == "44", (
-                "expected 44 domain objects (the P240 claim-then-verify "
-                f"UEN lifecycle rung), got {objs.stdout.strip()!r}"
+            # P241 in-step: 44 -> 45 / 147 -> 150 (the sole-filer
+            # break-glass rung — core.filing_break_glass + its THREE policies)
+            assert objs.stdout.strip() == "45", (
+                "expected 45 domain objects (the P241 sole-filer "
+                f"break-glass rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "147", (
-                "expected 147 policies (the P240 UEN-lifecycle rung), "
+            assert pols.stdout.strip() == "150", (
+                "expected 150 policies (the P241 break-glass rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:
@@ -279,7 +281,10 @@ class TestSchemaFreshBootOrderingP110:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert "Version:    1.2.79" in text, "the header must carry v1.2.75"
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert "Version:    1.2.80" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

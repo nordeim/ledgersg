@@ -65,6 +65,19 @@ REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=False, cast=bool)
 # — the P150 enrolment-grace convention, the repo's own grace
 # vocabulary. A VERIFIED claim never expires (the standing reservation).
 UEN_CLAIM_WINDOW_DAYS = config("UEN_CLAIM_WINDOW_DAYS", default=14, cast=int)
+# P241/M07-deeper (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09 — the
+# filing-governance finding): the sole-filer break-glass record's
+# emergency window, in days. A record created under strict four-eyes
+# (the P208 require_four_eyes_filing knob, the sole-filer shape) grants
+# the sole filer's filing for EXACTLY this window — then the lazy
+# sweep flips it to EXPIRED. The default is 7 — deliberately shorter
+# than every 14-day grace in the repo (the P150 enrolment window, the
+# P231 F7 request window): an emergency grant, never a standing
+# policy. The independent review (the operator shell) never mutates
+# the grant — it stamps reviewed_by/reviewed_at beside its own note.
+FILING_BREAK_GLASS_WINDOW_DAYS = config(
+    "FILING_BREAK_GLASS_WINDOW_DAYS", default=7, cast=int
+)
 # P137/H-02 (the second leg): the breach-corpus screening knobs — the
 # HIBP-style corpus files (sha1-hex per line for passwords,
 # sha256-hex for emails). UNSET (the default "") or a missing file

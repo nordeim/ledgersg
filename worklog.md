@@ -1,3 +1,120 @@
+## Session 496 / P241 — the M07-deeper sole-filer break-glass record wave: the explicit, time-limited, expiring, audited, independently reviewed emergency grant + the payment-seam MFA answer (ADR-P241, THE SCHEMA RUNG v1.2.80), 4280/5682 (2026-12-17)
+
+**The task:** the owner's instruction to proceed with the next items
+in the last remediation plan as the next wave, after validating the
+correctness of the last wave. `git pull` brought the owner's
+session_495.md (the head `7502a2ff`); the P240 wave validated FIRST
+on this exact tree (the census 44/147 both DBs, both daemons proven
+current, pytest 4242/4242, vitest 1316, tsc/eslint 0, ruff ×3 0,
+mypy 0/0 + 3432/3432, rls_smoke 17/17, the env sweep 45/46/0, the
+Docker self-test PASS, e2e:full 86/86 — the 39th consecutive
+mobile-nav live proof, NO TailwindCSS v4 bug). This session executes
+the P240 register's ONE remaining row — M07-deeper — completely,
+with its own ADR (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P241.md`). With it the four
+reports' schema-rung register is EMPTY (every deeper row landed its
+own rung).
+
+**The wave itself (TDD, RED-first; 38 rows in one module —
+`tests/core/test_filing_break_glass_p241.py`, all green inside the
+full run):** THE SCHEMA RUNG (v1.2.79 → v1.2.80, the register's
+third object move) — the NEW `core.filing_break_glass` (the explicit
+emergency record, SEPARATE from the org policy row: reason required,
+status ACTIVE/EXPIRED/REVOKED, the 7-day
+`FILING_BREAK_GLASS_WINDOW_DAYS` window — deliberately shorter than
+every 14-day grace in the repo — and the
+`reviewed_by`/`reviewed_at`/`review_note` INDEPENDENT-review stamps,
+metadata never a status: use-first-review-after, the org has no
+second reviewer BY CONSTRUCTION) + the ORG-SCOPED
+`core.expire_stale_filing_break_glass()` SECURITY DEFINER sweeper
+(EXECUTE for the app role alone, the §19/p226 doctrine) + THREE
+org-scoped §17b policies (SELECT/INSERT/UPDATE — NO DELETE,
+immutable emergency evidence) + the audit vocabulary's FOUR
+lifecycle words (FILING_BREAK_GLASS_CREATED/_USED/_REVIEWED/
+_REVOKED) at every action-CHECK site (the rung's own re-derive the
+ninth) + the append_event whitelist member — the census MOVES
+44/147 → 45/150, the covered tables 39 → 40.
+
+**THE P144 CATCH (the wave's own live probe — the design's honest
+turn):** a GET's request-spanning transaction is SET TRANSACTION
+READ ONLY, and the probe proved the read-only check fires on EVERY
+DML command — inside SECURITY DEFINER functions too. The P240
+sweeper only ever passed in GETs because its LOOP skipped the
+UPDATE when nothing needed sweeping. TWO consequences: (1) the
+COMPUTE-ONLY read doctrine — the position read computes a stale
+ACTIVE record's EXPIRED state and writes NOTHING (the materialising
+sweep runs at the write seams: the create's stale-check, the filing
+gate's grant read, the operator review/revoke); (2) **the P240
+rider** — the P240 `get_uen_claim_position` carried its sweeper
+UNCONDITIONALLY: a stale claim + the GET would refuse the read-only
+transaction (the latent 500; it only ever passed because no API test
+carried a stale claim). The rider applies the compute-only doctrine
+to the P240 read — every P240 row green, the z3 acceptance row
+proves the stale-claim GET answers 200 with the computed EXPIRED
+state.
+
+**The seams:** the create's honesty gates (the knob must be ON —
+`break_glass_not_required`; the census must be the sole-filer shape
+— `break_glass_second_filer_available`; one live record —
+`break_glass_already_active`; the reason required); the filing-gate
+carve-out (the SOLE-FILER strict-knob shape ALONE, the census
+re-read at filing time: an ACTIVE record lets the filing proceed
+and emits the critical FILING_BREAK_GLASS_USED row naming the
+statutory return; the refusal copy names the break-glass seam; the
+count gate and every MFA refusal are NEVER break-glassable — the
+record substitutes no credential); **the payment-seam MFA answer
+(the register's own question, answered YES)**: under
+REQUIRE_FILING_MFA both `gst_payment` seams (pay_return +
+record_allocation) refuse a factor-less PRIVILEGED actor with the
+typed `payment_mfa_required` (the idempotency-first read keeps its
+doctrine; the filing seam keeps `filing_mfa_required`); the API pair
+(GET member-open, the P210 read doctrine + POST CanFileGST + the
+"filing" step-up window — the P194 central policy, no new scope);
+the operator shell `manage.py filing_break_glass_admin` (--review /
+--revoke, dry-run default, --commit, the --as-user identity in the
+audit row, NO HTTP surface — the operator shell IS the
+independent-review channel).
+
+**The matrix on the remediated tree** (both backend daemons
+RESTARTED first — the stale-daemon lesson — then PROVEN current:
+the census **45/150 on BOTH live DBs**, the new route answering the
+typed 401 on both daemons; the fresh-boot ON_ERROR_STOP proof ran
+CLEAN and counted 45/150 BEFORE any re-pin): pytest **4280/4280**
+(the canonical bare invocation — the honest arithmetic 4242 + 38;
+run 1 harvested the expected pre-repin corpus family, run 2 the 18
+residual doc-truth rows, run 3 green) · vitest 1316/1316 · tsc 0 ·
+eslint 0 · ruff ×3 0 (the new code's 5 findings caught in-step) ·
+mypy 0/0 + the tests ratchet 3432/3432 (the module fully annotated)
+· rls_smoke 17/17 as ledgersg_app on the restarted :8001 · the env
+sweep SWEEP OK (46/47/0 + 1/2/0 — the new window key rides the
+template) · the Docker health self-test PASS (the constants 45/150 +
+the fakes in-step) · **e2e:full 86/86 (the 40th consecutive
+mobile-nav live proof, NO TailwindCSS v4 bug)**.
+
+**The corpus + the docs:** the re-pin (`scripts/p241_repin_corpus.py`)
+moved **68 live pins** (the p186 convention) + the residual ring by
+hand (p183/p239/p207/p111/p107/p159/p216/p91 + the docker cluster
+p98/p104/p106/p110/p141 + the initdb 02-test-db.sh 45/150); the bump
+(`scripts/bump_status_corpus_p241.py`): backend **4242 → 4280**,
+badge **5682** — every corpus-truth surface re-aimed (AGENTS/PAD/
+CLAUDE headers + rows, the README badge + suite rows, the poster —
+the census tiles 45/150 + the covered tables 40 + the meta 5,682 +
+the sprint surfaces P241 + the plan link, TESTING.md, DEPLOYMENT §4 +
+§4b + the §13 ladder's v1.2.80 row, the API guide 3.99.46 PREPEND +
+the p207 window 44000 → 48000, the Hostinger figures, the docker
+runner expect-lines + docker/README, the z-summary addendum + the
+session pointer, the z-sandbox SKILL, the dev-sandbox SKILL runbook,
+the backend README schema row; CHANGELOG 3.99.74) · the records: the
+plan + session_496.md + this worklog entry + the session-496
+screenshots under `docs/screenshots/` (the session-492/494
+convention).
+
+**The register after this wave: EMPTY** — the four reports'
+schema-rung register is closed (M04-deeper P238, M05-deeper P239,
+M06-deeper P240, M07-deeper P241 — every deeper row landed its own
+rung). The dev/demo-posture family stays IGNORED per the owner's
+standing instruction.
+
 ## Session 494 / P240 — the M06-deeper claim-then-verify UEN lifecycle wave: the time-limited reservations, audited dispute/transfer and verified ownership (ADR-P240, THE SCHEMA RUNG v1.2.79), 4242/5644 (2026-12-17)
 
 **The task:** the owner's instruction to complete the earlier plan and

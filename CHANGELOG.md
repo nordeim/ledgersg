@@ -6,6 +6,97 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.74] — 2026-12-17 — P241: the M07-deeper sole-filer break-glass record wave (the register's next row — the explicit, time-limited, expiring, audited, independently reviewed emergency grant + the payment-seam MFA answer, ADR-P241), closed by the P241 break-glass family (38 rows across 1 new module — THE SCHEMA RUNG: v1.2.79 → v1.2.80, the census MOVES 44/147 → 45/150, the register's third object move)
+
+The P240 register's remainder named ONE row; this wave executes it
+COMPLETELY (the plan:
+`docs/REMEDIATION_PLAN_2026-12-17_P241.md`; the session log:
+`docs/session_496.md`; the corpus bump:
+`scripts/bump_status_corpus_p241.py` + the census re-pin
+`scripts/p241_repin_corpus.py` + the rung
+`scripts/apply_p241_rung.py`). With it, the four reports'
+schema-rung register is EMPTY (M04-deeper P238, M05-deeper P239,
+M06-deeper P240, M07-deeper P241 — every deeper row landed its own
+rung). The dev/demo-posture family stays IGNORED per the owner's
+standing instruction:
+
+- **The rung (v1.2.80)**: the NEW `core.filing_break_glass` — the
+  EXPLICIT emergency record, SEPARATE from the org policy row (the
+  knob is the org's standing posture; the record is the per-incident
+  evidence): the required `reason` (the deliberate act's own words),
+  the status vocabulary ACTIVE (the TIME-LIMITED grant — the 7-day
+  `FILING_BREAK_GLASS_WINDOW_DAYS` window, deliberately shorter than
+  every 14-day grace in the repo) / EXPIRED (the lazy sweep) /
+  REVOKED (the operator's terminal cancellation), the
+  `reviewed_by`/`reviewed_at`/`review_note` INDEPENDENT-review
+  stamps (metadata, never a status — use-first-review-after; the org
+  has no second reviewer BY CONSTRUCTION). The NEW
+  `core.expire_stale_filing_break_glass()` ORG-SCOPED SECURITY
+  DEFINER sweeper (the pinned search_path, EXECUTE for the app role
+  alone — the §19/p226 doctrine). THREE org-scoped §17b policies
+  (SELECT/INSERT/UPDATE — NO DELETE, NO delete grant: immutable
+  emergency evidence) + the audit trigger. The census MOVES 44/147
+  → 45/150 (one table, three policies — the register's third object
+  move); the covered tables 39 → 40. The audit vocabulary gains the
+  FOUR lifecycle words (FILING_BREAK_GLASS_CREATED / _USED /
+  _REVIEWED / _REVOKED) at every action-CHECK site (the p222
+  comma-clean doctrine; no new site) + the append_event whitelist
+  gains ('core','filing_break_glass').
+- **The P144 read-only doctrine (live-probed, the wave's own
+  catch)**: a GET's request-spanning transaction is SET TRANSACTION
+  READ ONLY, and the read-only check fires on EVERY DML command —
+  inside SECURITY DEFINER functions too. The position read
+  therefore COMPUTES a stale ACTIVE record's EXPIRED state and
+  writes NOTHING (the compute-only doctrine); the materialising
+  sweep runs at the WRITE seams (the create's stale-check, the
+  filing gate's grant read, the operator review/revoke). **The
+  P240 rider (the same seam class)**: the P240 position read
+  carried its sweeper UNCONDITIONALLY — a stale claim + the GET
+  would refuse the read-only transaction (the latent 500; it only
+  ever passed because no API test carried a stale claim). The rider
+  applies the compute-only doctrine to the P240 read — the
+  materialising sweep and the uen release keep running at the P240
+  write seams (the duplicate gate, the create/PATCH seams, the
+  operator shell); every P240 row stays green, the z3 acceptance
+  row proves the stale-claim GET answers 200 with the computed
+  EXPIRED state.
+- **The seams**: the create's honesty gates (the knob must be ON —
+  `break_glass_not_required`; the org census must be the sole-filer
+  shape — `break_glass_second_filer_available`; one live record per
+  org — `break_glass_already_active`; the reason required —
+  `break_glass_reason_required`); the filing-gate carve-out (the
+  SOLE-FILER strict-knob shape ALONE, the census re-read at filing
+  time: an ACTIVE record lets the filing proceed and emits the
+  critical FILING_BREAK_GLASS_USED row naming the statutory return;
+  without a record the refusal copy names the break-glass seam);
+  the count gate (knob OFF, ≥2 filers) and every MFA refusal are
+  NEVER break-glass-able (the record substitutes no credential).
+- **The payment-seam MFA answer (the register's own question,
+  answered YES)**: under `REQUIRE_FILING_MFA` (production ON,
+  dev/testing keep the P150 grandfather doctrine) BOTH
+  `gst_payment` seams — `pay_return` and `record_allocation` —
+  refuse a factor-less PRIVILEGED actor with the typed
+  `payment_mfa_required` (money evidence waits for the factor,
+  exactly like the return itself; the filing seam keeps its own
+  `filing_mfa_required`; the idempotency-first read keeps its
+  doctrine — a retried key answers its row before any gate).
+- **The API pair**: `GET /api/v1/{org_id}/filing-break-glass/`
+  (member-open, the P210 read doctrine — the org's members SEE the
+  emergency posture) + `POST` (CanFileGST + the "filing" step-up
+  window — the P194 central policy reuses the filing family's own
+  scope; one 5-minute window covers create-the-record and
+  file-the-return). NO HTTP surface for the review/revocation —
+  the operator shell IS the independent-review channel.
+- **The operator shell** (the mfa_unlock_totp_device /
+  uen_claim_admin convention): `manage.py filing_break_glass_admin`
+  with `--review --record <uuid> --note <text> --as-user <operator>
+  [--commit]` (the INDEPENDENT review stamps — the audit row names
+  the reviewer) and `--revoke --record <uuid> [--reason]
+  --as-user <operator> [--commit]` (the grant dies going forward)
+  — dry-run by default, `--commit` lands the write, every committed
+  action emits its CRITICAL FILING_BREAK_GLASS_REVIEWED /
+  FILING_BREAK_GLASS_REVOKED audit row.
+
 ## [3.99.73] — 2026-12-17 — P240: the M06-deeper claim-then-verify UEN lifecycle wave (the register's next row — the time-limited reservations, audited dispute/transfer and verified ownership, ADR-P240), closed by the P240 lifecycle family (25 rows across 1 new module — THE SCHEMA RUNG: v1.2.78 → v1.2.79, the census MOVES 43/144 → 44/147, the register's second object move)
 
 The P239 register's remainder named two schema-rung rows; this

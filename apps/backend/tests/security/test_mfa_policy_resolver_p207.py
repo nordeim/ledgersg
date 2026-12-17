@@ -465,7 +465,10 @@ class TestTheSourcePins:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-        assert "Version:    1.2.79" in sql, "the schema header rung"
+# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# break-glass rung — core.filing_break_glass + its THREE §17b
+# policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
+        assert "Version:    1.2.80" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",
@@ -508,7 +511,7 @@ class TestTheSourcePins:
                 "'audit')"
             )
             policies = int(cursor.fetchone()[0])
-        assert (objects, policies) == (44, 147), (
+        assert (objects, policies) == (45, 150), (
             f"the P240 rung moves the census 43/144 → 44/147 — "
             f"got {objects}/{policies}"
         )

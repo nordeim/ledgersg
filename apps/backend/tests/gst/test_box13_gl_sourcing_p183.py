@@ -505,4 +505,4 @@ class TestTheTwinAndTheDdl:
 # rung — NEW TABLE + trigger + 3 policies; census -> 43/144).
 # P240 in-step: v1.2.78 -> v1.2.79 (the claim-then-verify UEN lifecycle
 # rung — NEW TABLE core.uen_claim + trigger + 3 policies; census -> 44/147).
-        assert "1.2.79" in header
+        assert "1.2.80" in header

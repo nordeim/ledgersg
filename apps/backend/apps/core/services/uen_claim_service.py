@@ -113,9 +113,20 @@ def _latest_claim(org: Organisation) -> UENClaim | None:
 
 def get_uen_claim_position(org: Organisation) -> dict[str, Any]:
     """The honest state read — the lifecycle's own single source for
-    the API pair. The lazy sweeper runs FIRST (the expiry
-    materialises before the read)."""
-    release_expired_claims()
+    the API pair.
+
+    P241 rider (the live-probe lesson, the P144 read-only doctrine):
+    this read runs inside GETs, and a GET's request-spanning
+    transaction is SET TRANSACTION READ ONLY — the sweeper's UPDATE
+    statement REFUSES the moment it actually executes (the latent
+    500 class: the pre-P241 read called the sweeper unconditionally,
+    which only ever passed because no API test carried a stale
+    claim). The read therefore WRITES NOTHING and COMPUTES the
+    effective state: a PENDING claim past its window reads EXPIRED
+    (days_remaining 0) with the row untouched — the materialising
+    sweep + the uen release run at the WRITE seams (the duplicate
+    gate, the create/PATCH seams, the operator shell), where the
+    transaction is read-write."""
     org.refresh_from_db()
     claim = _latest_claim(org)
     if claim is None:
@@ -151,12 +162,19 @@ def get_uen_claim_position(org: Organisation) -> dict[str, Any]:
             "legacy_reservation": False,
         }
     days_remaining: int | None = None
+    effective_status = claim.status
     if claim.status == "PENDING" and claim.expires_at is not None:
         delta = claim.expires_at - dj_tz.now()
-        days_remaining = max(delta.days, 0)
+        if delta <= timedelta(0):
+            # the effective expiry, COMPUTED — the read writes nothing
+            # (the P144 doctrine); the materialising sweep and the uen
+            # release run at the write seams.
+            effective_status = "EXPIRED"
+        else:
+            days_remaining = max(delta.days, 0)
     return {
         "claim_id": claim.id,
-        "claim_status": claim.status,
+        "claim_status": effective_status,
         "uen": org.uen,
         "claim_uen": claim.uen,
         "entity_name": claim.entity_name,

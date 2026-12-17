@@ -21,6 +21,7 @@ from apps.core.views.members import (
     RoleListView,
 )
 from apps.core.views.organisations import (
+    FilingBreakGlassView,
     FiscalYearListView,
     GSTRegistrationView,
     OrganisationDetailView,
@@ -83,6 +84,16 @@ org_scoped_urlpatterns = [
     # position read (the P210 read doctrine; the privileged lifecycle
     # actions ride the operator shell, never an HTTP surface).
     path("uen-claim/", UENClaimPositionView.as_view(), name="org-uen-claim"),
+    # P241/M07-deeper — the sole-filer break-glass record's member surface:
+    # GET the emergency posture (member-open, the P210 read doctrine),
+    # POST the explicit record (CanFileGST + the "filing" step-up window);
+    # the review/revocation ride the operator shell, never an HTTP
+    # surface (the mfa_unlock_totp_device convention).
+    path(
+        "filing-break-glass/",
+        FilingBreakGlassView.as_view(),
+        name="org-filing-break-glass",
+    ),
     # P102/M-03 — the subject-access export (POST never GET: the
     # individual's identifier never lands in a URL or the audit
     # request_path; can_export_data-gated).
