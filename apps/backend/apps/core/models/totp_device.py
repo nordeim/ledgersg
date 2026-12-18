@@ -63,6 +63,18 @@ class TotpDevice(BaseModel):
         db_column="last_used_counter",
         help_text="the anti-replay timestep pin (the RFC-6238 counter)",
     )
+    skipped_window_start = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="skipped_window_start",
+        help_text=(
+            "P253 (v1.2.87): the ONE-SHOT availability exception's state — "
+            "the start of the timestep window a +1 (future-skew) acceptance "
+            "jumped over (NULL = no pending exception); set at the "
+            "future-jump acceptance, cleared the moment the skipped "
+            "window's code verifies, self-expiring across the window roll"
+        ),
+    )
     failed_attempts = models.IntegerField(
         default=0,
         db_column="failed_attempts",

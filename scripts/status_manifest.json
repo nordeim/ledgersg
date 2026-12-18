@@ -1,13 +1,13 @@
 {
-  "backend": 4411,
+  "backend": 4421,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5840,
+  "badge_total": 5850,
   "generated_at": "2026-12-18",
-  "note": "P252 moved backend 4404 \u2192 4411 (+7 the idempotency-prose-truth gate module) \u2014 the idempotency status-prose drift closure (docs/REMEDIATION_PLAN_2026-12-18_P252.md; the P251 \u00a72.3 promise landed): the seven 'typed 409 idempotency_payload_mismatch' prose sites now name the real HTTP 400 (ValidationError \u2192 wrap_response; the typed code IS the contract); the true-409 family (DuplicateResource: overlapping_period / overlapping_filed_period / allocation_already_reversed / the P149 second-payment refusal; the PDPA retention-floor literal 409 Response) is pinned untouched. Web holds 1343; e2e holds 86; the badge moves 5833 \u2192 5840. The schema HOLDS v1.2.86, the census HOLDS 48/157 (a docs-only wave). The register: the docker z-mirror re-verification stays REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P253 moved backend 4411 \u2192 4421 (+10 the MFA future-window + legacy-recovery gate module) and the schema v1.2.86 \u2192 v1.2.87 (docs/REMEDIATION_PLAN_2026-12-18_P253.md; the session-509 independent sweep's REGISTERED hygiene tail): (a) the TOTP future-window availability fix (report 4's LSG18-L06a) \u2014 the ONE-SHOT skipped_window_start column (ADD COLUMN ONLY, the census HOLDS 48/157) records the window a +1 future-skew acceptance jumped over; the skipped window's own code verifies exactly once (the _replay_refused exception), the +1 code's replay still refused, the monotonic pin and the anti-replay doctrine byte-unchanged; (b) the legacy recovery-code force-re-mint (LSG18-L06b's own named remedy) \u2014 a consumed pre-P145 10-char row revokes its outstanding legacy siblings at the login consume seam (the 128-bit shape keeps the standing batch semantics; the pepper re-key stays REGISTERED \u2014 the dual-read migration story); (c) the sweeper's runtime UUID assert (reports 3 L02 + 5 LSG18-L02's named remedy) beside the P240 typed signature; (d) the doc-truth one-liners (the p177 parenthetical \u2192 v1.2.87, the docker SKILL's vitest leg \u2192 165/1343) and the act()-warnings verify row (zero across the suite). Web holds 1343; e2e holds 86; the badge moves 5840 \u2192 5850. The register: the recovery-code pepper re-key + the docker z-mirror re-verification stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P252",
-  "session_log": "session_509"
+  "wave": "P253",
+  "session_log": "session_510"
 }

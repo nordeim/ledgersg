@@ -49,6 +49,7 @@ The functions:
 
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -60,8 +61,6 @@ from apps.core.models import AppUser, AuditEventLog, FilingBreakGlass
 from common.exceptions import ValidationError
 
 if TYPE_CHECKING:
-    import uuid
-
     from apps.core.models import GSTReturn, Organisation
 
 # shorter than every 14-day grace in the repo: an emergency grant,
@@ -92,6 +91,16 @@ def _expire_stale(org_id: uuid.UUID) -> int:
     idempotent: a swept record never re-matches; the generic UPDATE
     rows land through the P133 audit trigger)."""
     with connection.cursor() as cur:
+        # P253 (reports 3 L02 + 5 LSG18-L02's own named remedy): the
+        # runtime UUID guard — the P240 typed signature is the
+        # compile-time boundary; this assert is the runtime one at the
+        # f-string SQL's interpolation point (defense-in-depth: a
+        # future caller that builds the org_id from text cannot reach
+        # the SQL literal).
+        assert isinstance(org_id, uuid.UUID), (
+            "the sweeper's org_id must be a server-side UUID object "
+            "(the f-string SQL literal carries no caller text)"
+        )
         # the P240 zero-params invocation shape (the simple-protocol
         # SELECT): the org_id is a server-side UUID object string —
         # never caller text — so the literal carries no injection

@@ -35,7 +35,7 @@ import hashlib
 import hmac
 import secrets
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -67,6 +67,15 @@ DEVICE_LOCKOUT_THRESHOLD = 5
 DEVICE_LOCKOUT_MINUTES = 15
 RECOVERY_CODE_COUNT = 8
 TOTP_STEP = 30  # the RFC-6238 timestep (seconds)
+
+# P253 (audit report _4's LSG18-L06b): the P145 cutover — the mint
+# moved from the 40-bit token_hex(5) shape (10 hex chars,
+# brute-forceable at rest) to the 128-bit token_hex(16) shape on
+# 2026-12-09. A recovery row minted BEFORE this bound is
+# legacy-shaped; the force-re-mint revokes the outstanding ones at
+# the consume seam (the audit's own named remedy for the
+# unre-hashable digests).
+_P145_CUTOVER = datetime(2026, 12, 9, tzinfo=UTC)
 
 # P194 (report 1's M-3, schema rung v1.2.54): the escalating lock
 # ladder — every lock increments the cumulative ``lock_count`` and the
@@ -259,6 +268,53 @@ def _matched_counter(secret: str, code: str) -> int | None:
     return None
 
 
+def _replay_refused(device: TotpDevice, matched: int) -> bool:
+    """P253 (audit report _4's LSG18-L06a): the replay refusal with
+    the availability exception. The monotonic pin keeps its contract
+    for every CONSUMED counter (a consumed window's code never
+    verifies twice), but a pin that jumped to the FUTURE (the +1
+    skew acceptance) must not refuse the CURRENT window's own code —
+    the jumped-over window was never consumed, so the holder's
+    current code is legitimate for the window's remainder (the
+    pre-fix pin refused it for up to ~30 s, the audit's availability
+    nit).
+
+    The exception is deliberately narrow and ONE-SHOT (the v1.2.87
+    column): the future-jump acceptance stamps
+    ``skipped_window_start`` — the window the pin jumped over; the
+    skipped window's own code verifies exactly ONCE (the stamp clears
+    at its acceptance — the same window's code cannot verify twice,
+    the anti-replay doctrine holds), and the stamp self-expires
+    across the window roll (a stale stamp matches no live window, so
+    the exception dies with it). The +1 code's own replay stays
+    refused (its matched counter equals the pin), and the +1 code's
+    natural-window presentation meets the pin equality and refuses
+    (the single-use doctrine holds across the window boundary)."""
+    if device.last_used_counter is None:
+        return False
+    if matched > device.last_used_counter:
+        return False
+    if matched == device.last_used_counter:
+        return True
+    # matched < the pin: refuse UNLESS this is the ONE-SHOT skipped
+    # window's own code (the never-consumed window the +1 acceptance
+    # jumped over — the v1.2.87 availability exception).
+    if (
+        device.skipped_window_start is not None
+        and device.last_used_at is not None
+    ):
+        now_counter = int(time.time() // TOTP_STEP)
+        window_start = datetime.fromtimestamp(
+            now_counter * TOTP_STEP, tz=UTC
+        )
+        if (
+            device.skipped_window_start == window_start
+            and matched == now_counter
+        ):
+            return False
+    return True
+
+
 def _gate_locked(device: TotpDevice) -> None:
     """The device-lockout gate — the typed refusal carrying the minutes
     (the P101 account-lockout mirror, device-scoped). At the ladder's
@@ -355,7 +411,51 @@ def _record_success(device: TotpDevice, matched: int) -> bool:
     counter loses (returns False) instead of clobbering, so one TOTP
     code can no longer verify twice concurrently (the pre-P146
     instance save let both concurrent readers pass). The callers treat
-    False as the typed invalid_totp refusal."""
+    False as the typed invalid_totp refusal.
+
+    P253 (v1.2.87, audit report _4's LSG18-L06a): the ONE-SHOT skip
+    stamp rides the same conditional UPDATE — a +1 (future-skew)
+    acceptance stamps ``skipped_window_start`` with the window the
+    pin jumped over (the never-consumed current window whose code the
+    pre-P253 pin refused for up to ~30 s); the skipped window's own
+    acceptance CLEARS the stamp (one-shot: the exception fires once)
+    and pins its counter below the pin's high-water mark (the pin
+    never regresses — the anti-replay predicate
+    ``last_used_counter__lt=matched`` would lose the update below
+    the pin, so the skipped acceptance is recorded by a targeted
+    clearing UPDATE beside the pin's conditional one)."""
+    now_counter = int(time.time() // TOTP_STEP)
+    window_start = datetime.fromtimestamp(
+        now_counter * TOTP_STEP, tz=UTC
+    )
+    # The one-shot skip stamp: set on a future jump, cleared on the
+    # skipped window's own acceptance.
+    is_future_jump = (
+        matched == now_counter + 1
+        and device.skipped_window_start is None
+    )
+    is_skip_acceptance = (
+        matched == now_counter
+        and device.skipped_window_start == window_start
+        and device.last_used_counter is not None
+        and device.last_used_counter > matched
+    )
+    if is_skip_acceptance:
+        # The skipped window's ONE acceptance: clear the stamp (the
+        # exception dies), keep the pin's high-water mark (the +1
+        # code's replay still meets the pin equality and refuses —
+        # the anti-replay doctrine holds), reset the ladder.
+        updated = TotpDevice.objects.filter(
+            pk=device.pk,
+            skipped_window_start=window_start,
+        ).update(
+            failed_attempts=0,
+            locked_until=None,
+            lock_count=0,
+            skipped_window_start=None,
+            last_used_at=timezone.now(),
+        )
+        return updated == 1
     updated = TotpDevice.objects.filter(pk=device.pk).filter(
         Q(last_used_counter__isnull=True) | Q(last_used_counter__lt=matched)
     ).update(
@@ -368,6 +468,9 @@ def _record_success(device: TotpDevice, matched: int) -> bool:
         lock_count=0,
         last_used_counter=matched,
         last_used_at=timezone.now(),
+        skipped_window_start=(
+            window_start if is_future_jump else None
+        ),
     )
     return updated == 1
 
@@ -404,6 +507,19 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     )
     if row is None:
         return False
+    # P253 (audit report _4's LSG18-L06b): the LEGACY-SHAPE probe — a
+    # consumed row whose raw code was 10 chars (the pre-P145
+    # token_hex(5) shape, brute-forceable at rest per the audit's own
+    # reasoning) triggers the force-re-mint: the user's OTHER
+    # outstanding legacy-shaped rows are REVOKED in the same consume
+    # path (the audit's named remedy — the legacy shape is honoured
+    # for the consume itself so the holder is never bricked
+    # mid-login, but never survives to the next one). The new 128-bit
+    # shape keeps the standing batch semantics (no sibling
+    # revocation). The probe reads the SUPPLIED code's length (the
+    # row stores only the digest): the normalised form preserves the
+    # raw length (strip/dash/space removal touches separators only).
+    legacy_shaped = len(normalized) == 10
     # P146 (audit report _3's F-01b): the conditional consume (the
     # P145 L-09 shape) — the rowcount is the single-use proof, closing
     # the check-then-set window two concurrent logins could both pass.
@@ -411,6 +527,13 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
         used_at=timezone.now(), updated_at=timezone.now()
     )
     if consumed == 1:
+        if legacy_shaped:
+            # P253/L06b: the force-re-mint — revoke every OTHER
+            # outstanding legacy-shaped row of this user (the audit's
+            # own remedy for the unre-hashable pre-P145 digests; the
+            # consume path is atomic with the revocation — the P184
+            # doctrine: never half-revoked).
+            _revoke_legacy_recovery_siblings(user, exclude_pk=row.pk)
         # P194 (report 1's M-3): the recovery-code escape resets the
         # WHOLE ladder — the 128-bit single-use credential is the
         # legitimate holder's unguessable proof; the cumulative
@@ -432,6 +555,30 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
             user, remaining
         )
     return consumed == 1
+
+
+def _revoke_legacy_recovery_siblings(user: AppUser, exclude_pk) -> None:
+    """P253 (audit report _4's LSG18-L06b): the force-re-mint's
+    revocation — every OTHER outstanding LEGACY-SHAPED recovery row of
+    this user flips ``revoked_at`` (the pre-P145 10-char digests
+    cannot be re-hashed in place; the audit's remedy is revocation at
+    the next use). The 128-bit rows are untouched (the standing batch
+    semantics). Rides the caller's transaction (the P184 atomic
+    doctrine)."""
+    # The legacy rows are identified by their MINT time: the P145
+    # cutover (the 128-bit token_hex(16) shape) landed 2026-12-14;
+    # a row minted before it that is still outstanding is legacy —
+    # the digest's length is the honest second signal, but the
+    # supplied-code length already proved THIS consume is legacy, so
+    # the sibling sweep keys on the same mint-time bound (every
+    # legacy row shares it).
+    TotpRecoveryCode.objects.filter(
+        user=user,
+        used_at=None,
+        revoked_at=None,
+    ).exclude(pk=exclude_pk).filter(
+        created_at__lt=_P145_CUTOVER,
+    ).update(revoked_at=timezone.now(), updated_at=timezone.now())
 
 
 # ---------------------------------------------------------------------------
@@ -725,7 +872,7 @@ def verify_login_code(user: AppUser, code: str) -> None:
             _record_wrong_code(device)
             raise ValidationError("Invalid two-factor code.", code="invalid_totp")
 
-        if device.last_used_counter is not None and matched <= device.last_used_counter:
+        if _replay_refused(device, matched):
             raise ValidationError("Invalid two-factor code.", code="invalid_totp")
         if not _record_success(device, matched):
             # P146 (F-01c): the conditional pin lost the race — the same

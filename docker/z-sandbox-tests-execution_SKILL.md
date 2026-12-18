@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-18, P250 at
    `b6a59f9e`, fresh volumes at schema v1.2.85): **4388 / 1343 / 86**;
-   the **P252** upstream brief (see the refresh summary) moves the target
-   to **4411 / 1343 / 86** at **v1.2.86** (the idempotency prose wave —
+   the **P253** upstream brief (see the refresh summary) moves the target
+   to **4421 / 1343 / 86** at **v1.2.87** (the MFA future-window wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
    RIDER, the one-live-record backstop on core.filing_break_glass
    (the partial unique index uq_filing_break_glass_one_active — the
@@ -208,8 +208,8 @@ Run from the **image tree** `/app`: its `node_modules` are
 missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
-above its test file). Expected shape: `Test Files 160 passed`,
-`Tests 1314 passed` (counts per manifest at run time).
+above its test file). Expected shape: `Test Files 165 passed`,
+`Tests 1343 passed` (counts per manifest at run time).
 
 ## 7. E2E leg (playwright via the runner, expect manifest `e2e` passed)
 

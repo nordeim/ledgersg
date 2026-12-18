@@ -237,9 +237,11 @@ class TestSchemaRung:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
+# P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY —
+# the census HOLDS 48/157; header/banner 1.2.87).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
-        assert "Version:    1.2.86" in text, "the header version is stale"
+        assert "Version:    1.2.87" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

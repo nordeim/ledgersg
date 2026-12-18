@@ -6,6 +6,63 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.86] — 2026-12-18 — P253: the REGISTERED hygiene tail — the TOTP future-window availability fix (schema rung v1.2.87) + the legacy recovery-code force-re-mint + the sweeper's runtime guard, backend 4411 → 4421
+
+The session-509 independent re-validation sweep's REGISTERED tail, landed
+TDD-first (the plan:
+`docs/REMEDIATION_PLAN_2026-12-18_P253.md`; report 4's LSG18-L06 pair + the
+reports' own named remedies).
+
+**(a) The TOTP future-window availability fix (LSG18-L06a) — schema rung
+v1.2.87, ADD COLUMN ONLY** (`core.totp_device.skipped_window_start`, the
+census HOLDS 48/157): a code accepted from the +1 (future-skew) window
+pinned the monotonic `last_used_counter` above the current window, so the
+legitimate holder's CURRENT code was refused with the typed `invalid_totp`
+for up to ~30 s (the audit's availability nit). The one-shot state: the
+future-jump acceptance stamps the skipped window's start; the skipped
+window's own code verifies EXACTLY ONCE (the `_replay_refused` exception
+clears the stamp at its acceptance — the same window's code cannot verify
+twice), the stamp self-expires across the window roll, and the +1 code's
+own replay still meets the pin equality and refuses — the anti-replay
+doctrine and the monotonic pin byte-unchanged for every consumed window.
+
+**(b) The legacy recovery-code force-re-mint (LSG18-L06b's own named
+remedy)**: the pre-P145 10-char rows are brute-forceable at rest and
+cannot be re-hashed in place, so a consumed legacy row (the mint-time
+probe: minted before the 2026-12-09 cutover) REVOKES its outstanding
+legacy siblings in the same consume path — the holder is never bricked
+mid-login (the legacy row still consumes), but the legacy shape never
+survives to the next use. The 128-bit shape keeps the standing batch
+semantics. The HMAC-pepper re-key stays REGISTERED (the dual-read
+migration story for existing digests).
+
+**(c) The sweeper's runtime UUID guard** (reports 3 L02 + 5 LSG18-L02's
+named remedy): `_expire_stale` gains the runtime
+`assert isinstance(org_id, uuid.UUID)` at the f-string SQL's
+interpolation point — defense-in-depth beside the P240 typed signature.
+
+**(d) The doc-truth one-liners + the verify row**: the p177 parenthetical
+reads v1.2.87; the docker SKILL's manual vitest leg reads 165/1343; the
+act()/DialogTitle warnings row closed by inspection — ZERO `act(...)`
+warnings across the suite (the P243-era banking fix holds).
+
+The gate module `tests/security/test_mfa_future_window_p253.py`
+(**10 rows RED-first all green** — the a-family: the future-window
+availability + the replay refusals + the monotonic contract + the typed
+word; the b-family: the legacy consume + the sibling revocation + the
+new-shape control + the atomicity; the c-family: the guard fires on the
+non-UUID shape, the live UUID sweeps). The full MFA family re-certified
+137/137 on the clean v1.2.87 database.
+
+Backend **4411 → 4421** (+10); web holds **1343**; e2e holds **86** (the
+53rd consecutive mobile-nav proof — the agent-browser live check at
+375px: the drawer opens `expanded=true`, the links visible, the Reports
+navigation lands; the Tailwind v4 standalone-`translate` discipline
+holding; screenshots 2932-2937). The badge **5840 → 5850**. The register
+after the wave: the recovery-code pepper re-key + the docker z-mirror
+re-verification stay REGISTERED; the dev/demo-posture family stays
+IGNORED per the owner's standing instruction.
+
 ## [3.99.85] — 2026-12-18 — P252: the idempotency status-prose drift closure (the P251 §2.3 promise, landed) — the typed 400 named honestly, backend 4404 → 4411
 
 The P251 plan's §2.3 promised the 409-vs-400 doc-side alignment "in

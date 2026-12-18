@@ -151,7 +151,8 @@ class TestTheSelectPolicySourceP160(TestCase):
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
-        self.assertIn("Version:    1.2.86", s, "the header rung")
+        # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
+        self.assertIn("Version:    1.2.87", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

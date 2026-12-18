@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.86                                                      ║
+-- ║   Version:    1.2.87                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10540,6 +10540,22 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.87 (2026-12-18) — the P253 TOTP future-window availability rung
+-- (the session-509 independent sweep's REGISTERED hygiene tail, per
+-- docs/REMEDIATION_PLAN_2026-12-18_P253.md; report 4's LSG18-L06a):
+-- ADD COLUMN ONLY — core.totp_device.skipped_window_start, the
+-- ONE-SHOT availability exception's state. A +1 (future-skew)
+-- acceptance pins the anti-replay counter above the current window
+-- (the RFC-6238 ±1 skew window the login/step-up arms accept), which
+-- refused the legitimate holder's CURRENT-window code for up to ~30 s
+-- (the audit's availability nit). The fix: the future-jump acceptance
+-- stamps the skipped window's start; the skipped window's own code
+-- verifies EXACTLY once (the _replay_refused exception clears the
+-- stamp at its acceptance — the same window's code cannot verify
+-- twice); the stamp self-expires across the window roll; the +1 code's
+-- own replay still meets the pin equality and refuses. The census
+-- HOLDS 48/157 (the P214 app-tier doctrine: an ADD COLUMN adds no
+-- table, no policy, no audit-covered object).
 -- v1.2.86 (2026-12-18) — the P251 logout access-token scoping rung
 -- (the register's last design row, per
 -- docs/REMEDIATION_PLAN_2026-12-18_P251.md; the audit family: the
@@ -12587,7 +12603,38 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.86', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- ════════════════════════════════════════════════════════════════════════════
+-- SCHEMA RUNG v1.2.87 (2026-12-18, P253 — the TOTP future-window availability
+-- fix, audit report _4's LSG18-L06a). ADD COLUMN ONLY — the census HOLDS
+-- 48/157 (the P214 app-tier doctrine: an ADD COLUMN rung adds no table, no
+-- policy, no audit-covered object). The new column records the ONE-SHOT
+-- availability exception's own state: the start of the timestep window a +1
+-- (future-skew) acceptance JUMPED OVER — the window whose code was never
+-- consumed yet the pre-P253 pin refused it for up to ~30 s (the audit's
+-- availability nit). NULL = no pending exception (the standing posture for
+-- every pre-rung row and every normal verify). The service sets it on a
+-- future-jump acceptance and clears it the moment the skipped window's code
+-- is accepted (one-shot: the same window's code cannot verify twice — the
+-- anti-replay doctrine holds; self-expiring: a rolled window leaves the
+-- column stale and the exception dead). NO policy (the device row is
+-- user-owned, the P149 ownership doctrine unchanged); NO audit trigger
+-- addition (the verify seam is not a mutation of record; the P184 critical
+-- emissions are the audit surface). (b) The P253 legacy recovery-code
+-- revocation needs NO rung: the force-re-mint rides the existing revoked_at
+-- column (the pre-P145 10-char rows are revoked at the login consume seam
+-- — the audit's own named remedy, force re-mint at the next use).
+ALTER TABLE core.totp_device
+    ADD COLUMN IF NOT EXISTS skipped_window_start TIMESTAMPTZ;
+
+COMMENT ON COLUMN core.totp_device.skipped_window_start IS
+    'P253 (v1.2.87): the ONE-SHOT availability exception''s state — the start of the timestep window a +1 (future-skew) acceptance jumped over (NULL = no pending exception). Set at the future-jump acceptance; cleared the moment the skipped window''s code verifies; self-expiring across the window roll. The pre-P253 pin refused the never-consumed current window''s code for up to ~30 s (audit report _4 LSG18-L06a).';
+
+-- the v1.2.87 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.87', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.86 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.87 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -510,4 +510,4 @@ class TestTheTwinAndTheDdl:
 # HOLDS at 45/150: an index adds neither a table nor a policy).
         # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
         # header/banner 1.2.86).
-        assert "1.2.86" in header  # P249 in-step: the v1.2.85 re-pin (the coverage rung)
+        assert "1.2.87" in header  # P253 in-step: the v1.2.87 re-pin

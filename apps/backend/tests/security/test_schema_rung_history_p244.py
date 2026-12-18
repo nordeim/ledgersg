@@ -244,7 +244,8 @@ class TestTheLedgerTableP244:
             assert q.returncode == 0, q.stderr[:400]
             # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
             # census 47 → 48/157 — core.session_revoke + its THREE §17b
-            # policies; the header/banner 1.2.86).
+            # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
+            # policies; the header/banner 1.2.87).
             assert q.stdout.strip() == "48|157", q.stdout.strip()
         finally:
             subprocess.run(

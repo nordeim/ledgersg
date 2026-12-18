@@ -158,7 +158,8 @@ class TestTheSchemaCensusP133:
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P251 in-step: the trigger-coverage census moves 41 -> 42 (the
 # v1.2.86 logout-scoping rung — core.session_revoke + its
-# trg_audit_session_revoke; the header/banner 1.2.86).
+# P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
+# trg_audit_session_revoke; the header/banner 1.2.87).
         assert covered == 42, (
             f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
