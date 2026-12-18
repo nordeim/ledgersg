@@ -6,6 +6,40 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.83] — 2026-12-18 — P250: the GST InvoiceNow coverage ledger's web surface (the P249 backend's member panel): the CoverageDialog, web 1336 → 1343
+
+The register's follow-on row (the P246-P248 family's own pattern:
+backend first, then the surface): **the CoverageDialog** on the
+reports page — the per-return posture beside the returns it
+covers. The **position badges** (SUBMITTED / PENDING / OVERDUE /
+EXCLUDED — the backend's computed-at-read figures, never a
+client-side re-derivation), the **never-submitted gap callout**
+(the audit's own "required documents never attempted" — the
+compliance posture's own disclosure), the **activation honesty
+verbatim** (`is_configured` is the AP presence, NOT the C5/IRAS
+activation — the H03 naming ask, rendered in the UI), the **ledger
+rows table** (the direction/channel/reference/counterparty, the
+earlier-of deadline, the computed status badge — the
+OVERDUE_NEVER_SUBMITTED row visually distinct, the evidence ref,
+the exclusion's honest reason), and the **INWARD declaration form**
+(the P249 POST — the typed `coverage_duplicate_document` /
+`coverage_period_filed` refusals surfaced inline, never a generic
+error). The wiring: the returns table's **Coverage** row action
+(the P246 Settlement precedent — the FILED rows) + the conditional
+mount (the P150 payment-dialog pattern — the position query fires
+only when the dialog opens). The **useCoveragePosition /
+useDeclareCoverageDocument** hooks (the use-organisation family) +
+the `invoiceNowCoverage` endpoint (the optional `?return_id=`).
+**7 TDD vitest rows RED-first all green** (the 5-row dialog module
++ the endpoint row + the r5 wiring row; the reports-page family's
+auto-mock extended in-step). Web **1336 → 1343**; the four web
+gates clean (tsc · eslint · vitest 1343/1343 · the standalone
+build); Tailwind v4 discipline held. Backend holds **4388**; e2e
+holds **86**; the badge **5810 → 5817**. The register after the
+wave: the logout access-token scoping stays REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.82] — 2026-12-18 — P249: the GST InvoiceNow coverage ledger (audit 1's LSG16-H03 High — the register's heaviest row): the distinct compliance ledger, backend 4377 → 4388
 
 The H03 remedy's own first item: **the distinct GST InvoiceNow

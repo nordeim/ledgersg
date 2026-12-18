@@ -110,4 +110,16 @@ describe("endpoints.peppol()", () => {
     expect(p.transmissionLog).toBe(`/api/v1/${ORG}/peppol/transmission-log/`);
     expect(p.settings).toBe(`/api/v1/${ORG}/peppol/settings/`);
   });
+
+  // P250: the coverage ledger's member surface (the optional
+  // return_id — the per-return position)
+  it("carries the invoice-now coverage endpoint with the optional return_id", () => {
+    const p = endpoints.peppol(ORG);
+    expect(p.invoiceNowCoverage()).toBe(
+      `/api/v1/${ORG}/peppol/invoice-now-coverage/`
+    );
+    expect(p.invoiceNowCoverage("ret-1")).toBe(
+      `/api/v1/${ORG}/peppol/invoice-now-coverage/?return_id=ret-1`
+    );
+  });
 });

@@ -1,13 +1,13 @@
 {
   "backend": 4388,
-  "web_unit": 1336,
+  "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5810,
+  "badge_total": 5817,
   "generated_at": "2026-12-18",
-  "note": "P249 moved backend 4377 → 4388 (+11: the 7-row coverage service module + the 4-row coverage view module) — the GST InvoiceNow coverage ledger (audit 1's LSG16-H03 High, the register's heaviest row, per docs/REMEDIATION_PLAN_2026-12-18_P249.md): the gst.invoicenow_coverage_document table (schema rung v1.2.85, the census 46 → 47/151), the build/declare/position service (the earlier-of deadline, the computed-at-read status, the never-submitted gap, the activation honesty), and the GET/POST /peppol/invoice-now-coverage/ surface (member-open read + CanFileGST declaration). Web holds 1336; e2e holds 86; the badge moves 5799 → 5810. The register: the coverage ledger's WEB surface (the member panel) and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P250 moved web 1336 → 1343 (+7: the 5-row CoverageDialog module + the endpoint row + the r5 wiring row) — the GST InvoiceNow coverage ledger's web surface (the P249 backend's member panel, per docs/REMEDIATION_PLAN_2026-12-18_P250.md): the CoverageDialog on the reports page (the per-return posture beside the returns it covers — the P246 Settlement precedent's row action + the P150 conditional-mount pattern): the position badges, the never-submitted gap callout, the activation honesty verbatim (the H03 naming ask), the ledger rows with the computed statuses + the earlier-of deadlines, and the INWARD declaration form with the typed 400 refusals surfaced inline. Backend holds 4388; e2e holds 86; the badge moves 5810 → 5817. The register: the logout scoping stays REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P249",
-  "session_log": "session_506"
+  "wave": "P250",
+  "session_log": "session_507"
 }

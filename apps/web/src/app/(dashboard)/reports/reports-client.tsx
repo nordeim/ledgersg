@@ -52,6 +52,7 @@ import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 import { PaymentDialog } from "./payment-dialog";
 import { SettlementDialog } from "./settlement-dialog";
+import { CoverageDialog } from "./coverage-dialog";
 import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
 
@@ -198,6 +199,9 @@ export function ReportsClient() {
   // the position query + the link-cash mutation (the org's payment
   // picker rides the banking hook)
   const [settlingFor, setSettlingFor] = React.useState<string | null>(null);
+  // P250: the GST InvoiceNow coverage ledger's member surface —
+  // the per-return posture (the P246 Settlement precedent)
+  const [coverageFor, setCoverageFor] = React.useState<string | null>(null);
   const settlementPosition = useSettlementPosition(
     orgId ?? "",
     settlingFor
@@ -1027,6 +1031,14 @@ export function ReportsClient() {
                                   >
                                     Settlement
                                   </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-sm"
+                                    onClick={() => setCoverageFor(row.id)}
+                                  >
+                                    Coverage
+                                  </Button>
                                   {!row.paid_at && (
                                     <Button
                                       variant="outline"
@@ -1336,6 +1348,22 @@ export function ReportsClient() {
                   );
                 }}
               />
+
+              {/* P250: the GST InvoiceNow coverage dialog (the P249
+                  backend's member surface — the per-return posture:
+                  the computed statuses, the never-submitted gap, the
+                  activation honesty, the INWARD declaration). The
+                  conditional mount is the P150 payment-dialog
+                  pattern — the position query fires only when the
+                  dialog opens. */}
+              {coverageFor && (
+                <CoverageDialog
+                  open
+                  onClose={() => setCoverageFor(null)}
+                  orgId={orgId ?? ""}
+                  returnId={coverageFor}
+                />
+              )}
 
               {/* P150/Leg B: the payment dialog (the P149 API's web
                   surface — the settlement evidence on the FILED

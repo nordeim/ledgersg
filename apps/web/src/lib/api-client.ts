@@ -720,6 +720,12 @@ export const endpoints = {
   peppol: (orgId: string) => ({
     transmissionLog: `/api/v1/${orgId}/peppol/transmission-log/`,
     settings: `/api/v1/${orgId}/peppol/settings/`,
+    // P250: the GST InvoiceNow coverage ledger (the P249 backend's
+    // member surface — the position read + the declaration)
+    invoiceNowCoverage: (returnId?: string) =>
+      `/api/v1/${orgId}/peppol/invoice-now-coverage/${
+        returnId ? `?return_id=${returnId}` : ""
+      }`,
   }),
 };
 

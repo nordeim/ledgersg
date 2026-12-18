@@ -1418,7 +1418,7 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 1336 vitest tests (164 files, on vitest 4.1.12;
+npm test                    # 1343 vitest tests (165 files, on vitest 4.1.12;
                             #  post-2026-12-04 P89: +14 the email-invitation
                             #  hooks/card/register-claim batches; post-P90:
                             #  the e2e row-scoping hardening keeps the count)

@@ -35,7 +35,7 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
 demo substrate bootstrapped ·
-pytest **4388/4388**, vitest **1336/1336**, rls_smoke **17/17**, ruff/
+pytest **4388/4388**, vitest **1343/1343**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -517,7 +517,7 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **4388** · vitest **1336**
+Manifest for the validated tree: pytest **4388** · vitest **1343**
 (161 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash

@@ -76,6 +76,49 @@ export interface OrganisationSettingsPatch {
   gst_registration_regime?: "NONE" | "DOMESTIC" | "RC" | "OVR";
 }
 
+
+/** P250: the GST InvoiceNow coverage position (the P249 backend's
+ * honest read — the computed-at-read statuses, the never-submitted
+ * gap, the activation honesty). */
+export interface CoveragePosition {
+  return: {
+    id: string;
+    period_start: string;
+    period_end: string;
+    filing_due_date: string;
+  };
+  totals: {
+    submitted: number;
+    pending: number;
+    overdue: number;
+    excluded: number;
+    never_submitted: number;
+  };
+  activation: {
+    ap_configured: boolean;
+    c5_activation_verified: boolean;
+    note: string;
+  };
+  rows: Array<{
+    id: string;
+    direction: string;
+    channel: string;
+    document_type: string;
+    document_ref: string;
+    document_date: string;
+    counterparty_name: string;
+    counterparty_uen: string | null;
+    supply_type: string;
+    net_amount: string;
+    gst_amount: string;
+    deadline: string | null;
+    submitted_at: string | null;
+    evidence_ref: string | null;
+    exclusion_reason: string | null;
+    submission_status: string;
+  }>;
+}
+
 export function useUpdateOrgSettings(orgId: string) {
   const queryClient = useQueryClient();
 
@@ -185,6 +228,44 @@ export function useRecordBreakGlass(orgId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: [orgId, "organisation", "filing-break-glass"],
+      });
+    },
+  });
+}
+
+
+/** GET /{org_id}/peppol/invoice-now-coverage/ — P250: the GST
+ * InvoiceNow coverage ledger's member surface (the P249 backend's
+ * honest position read: the computed statuses, the never-submitted
+ * gap, the activation honesty). */
+export function useCoveragePosition(orgId: string, returnId?: string) {
+  return useQuery({
+    queryKey: [orgId, "peppol", "invoice-now-coverage", returnId ?? "open"],
+    queryFn: () =>
+      api.get<CoveragePosition>(
+        endpoints.peppol(orgId).invoiceNowCoverage(returnId)
+      ),
+    staleTime: 30_000,
+  });
+}
+
+/** POST /{org_id}/peppol/invoice-now-coverage/ — P250: declare a
+ * manual coverage document (the INWARD purchases / the non-Peppol
+ * OUTWARD evidence / the honest exclusions — the filer's own act;
+ * the typed 400 refusals surface through the ApiError family). */
+export function useDeclareCoverageDocument(orgId: string, returnId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      return api.post(
+        endpoints.peppol(orgId).invoiceNowCoverage(returnId),
+        payload
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [orgId, "peppol", "invoice-now-coverage"],
       });
     },
   });

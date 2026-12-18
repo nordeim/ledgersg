@@ -27,6 +27,39 @@ const payMutateMock = vi.fn();
 // drive its callbacks (the P173 pay-block's own shape).
 const fileMutateMock = vi.fn();
 
+vi.mock("@/hooks/use-organisation", () => ({
+  // P250: the coverage hooks' honest default (the empty position —
+  // the dialog's own module owns the full-envelope rows)
+  useCoveragePosition: vi.fn(() => ({
+    data: {
+      return: {
+        id: "ret-1",
+        period_start: "2026-01-01",
+        period_end: "2026-03-31",
+        filing_due_date: "2026-04-30",
+      },
+      totals: {
+        submitted: 0,
+        pending: 0,
+        overdue: 0,
+        excluded: 0,
+        never_submitted: 0,
+      },
+      activation: {
+        ap_configured: false,
+        c5_activation_verified: false,
+        note: "is_configured reports the access-point presence only; C5/IRAS activation and SG Peppol Directory onboarding are the organisation's own setup and are not verified here.",
+      },
+      rows: [],
+    },
+    isLoading: false,
+  })),
+  useDeclareCoverageDocument: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
+}));
+
 vi.mock("@/hooks/use-reports", () => ({
   useFinancialReport: vi.fn(),
   useAgedReport: vi.fn(),
@@ -1346,4 +1379,48 @@ describe("ReportsClient filing flow — the step-up prompt wiring (P175)", () =>
     });
     expect(fileMutateMock).toHaveBeenCalledTimes(1);
   });
+
+  // P250: the coverage dialog's wiring — the returns table's
+  // Coverage action opens the per-return position
+  it("r5: the returns table's Coverage action opens the per-return position dialog", async () => {
+    mockFilingSubstrate();
+    // the row actions gate on FILED rows (the P246 Settlement
+    // precedent) — the coverage action rides the same gate
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({
+        data: {
+          results: [
+            { ...reviewedRow, id: "r-coverage-p250", status: "FILED" },
+          ],
+          count: 1,
+        },
+      })
+    );
+    const user = userEvent.setup();
+
+    renderPage();
+
+    // the returns table renders under the GST tab (the helper's
+    // own idiom — the tab first, then the rows)
+    await user.click(await screen.findByRole("tab", { name: /gst f5/i }));
+    expect(await screen.findByText("FILED")).toBeInTheDocument();
+
+    // the Coverage row action opens the dialog (the conditional
+    // mount — the P150 payment-dialog pattern)
+    const coverageButtons = await screen.findAllByRole("button", {
+      name: "Coverage",
+    });
+    await user.click(coverageButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText("GST InvoiceNow coverage")).toBeInTheDocument();
+    });
+    // the honest empty posture renders (the mocked position)
+    expect(
+      screen.getByText(/No covered documents recorded for this period yet/)
+    ).toBeInTheDocument();
+    // the activation honesty renders verbatim
+    expect(screen.getByText(/access-point presence only/)).toBeInTheDocument();
+  });
 });
+
