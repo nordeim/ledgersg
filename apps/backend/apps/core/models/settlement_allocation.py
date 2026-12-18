@@ -153,6 +153,57 @@ class GSTSettlementAllocation(models.Model):
             "idempotency payload fingerprint (P243)"
         ),
     )
+    # P245 (the audit reports' LSG16-M03/M03/LSG18-M03 cash half):
+    # the linked-evidence family — the org-scoped cash object that
+    # proves money moved for THIS allocation. The at-most-one CHECK
+    # (chk_settlement_cash_one_evidence) + the three partial uniques
+    # enforce the single-evidence discipline and the
+    # duplicate-cash-reuse refusal. The DECLARED_SETTLED vs
+    # CASH_RECONCILED split rides the position read.
+    linked_payment = models.ForeignKey(
+        "Payment",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        db_column="linked_payment_id",
+        related_name="settlement_allocations",
+        help_text=(
+            "the banking.payment cash evidence (P245) — the DB proof "
+            "money moved"
+        ),
+    )
+    linked_bank_transaction = models.ForeignKey(
+        "BankTransaction",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        db_column="linked_bank_transaction_id",
+        related_name="settlement_allocations",
+        help_text="the imported bank_transaction cash evidence (P245)",
+    )
+    linked_journal_entry = models.ForeignKey(
+        "JournalEntry",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        db_column="linked_journal_entry_id",
+        related_name="settlement_allocations",
+        help_text="the explicit journal.entry GL evidence (P245)",
+    )
+    linked_at = models.DateTimeField(
+        db_column="linked_at",
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="when the cash evidence was linked (P245)",
+    )
+    linked_by = models.CharField(
+        db_column="linked_by",
+        max_length=100,
+        null=True,
+        blank=True,
+        help_text="the link's provenance label (P245)",
+    )
     recorded_by = models.ForeignKey(
         "AppUser",
         null=True,

@@ -4560,6 +4560,155 @@ class GSTReturnService:
             return allocation
 
     @staticmethod
+    def link_cash_evidence(
+        org_id: UUID,
+        allocation_id: UUID,
+        payment_id: UUID | None = None,
+        bank_transaction_id: UUID | None = None,
+        journal_entry_id: UUID | None = None,
+        linked_by: str | None = None,
+    ) -> Any:
+        """P245 (the audit reports' LSG16-M03/M03/LSG18-M03 cash
+        half): link ONE cash object — an org-scoped banking.payment,
+        an imported bank_transaction, or an explicit journal.entry —
+        to a POSTED allocation: the DB proof that money moved.
+
+        The typed refusal family (the audit's own order): the
+        one-only discipline, the reversed-row discipline, the
+        org-scoped existence guard, then the duplicate-cash-reuse
+        refusal (the read + the partial unique backstop convert the
+        genuine race). An identical re-link (the same evidence key on
+        the same allocation) is idempotent — the P243 replay doctrine.
+        """
+        from apps.core.models import GSTSettlementAllocation
+
+        given = [
+            (name, value)
+            for name, value in (
+                ("payment_id", payment_id),
+                ("bank_transaction_id", bank_transaction_id),
+                ("journal_entry_id", journal_entry_id),
+            )
+            if value is not None
+        ]
+        if len(given) != 1:
+            raise ValidationError(
+                "Exactly one cash-evidence key is required (payment_id, "
+                "bank_transaction_id, or journal_entry_id) — one "
+                "allocation links ONE cash object; a second cash object "
+                "is a SECOND allocation (the append-only doctrine).",
+                code="cash_evidence_one_only",
+            )
+        kind, evidence_id = given[0]
+
+        with transaction.atomic():
+            allocation = GSTSettlementAllocation.objects.select_for_update().get(
+                org_id=org_id, id=allocation_id
+            )
+            if allocation.status == "REVERSED":
+                raise ValidationError(
+                    "This allocation is REVERSED — a reversed row never "
+                    "takes a new cash link (its historical link rides the "
+                    "append-only evidence); the replacement allocation "
+                    "links fresh evidence.",
+                    code="allocation_reversed",
+                )
+
+            # the idempotent re-link (the P243 replay doctrine)
+            _field_for = {
+                "payment_id": "linked_payment_id",
+                "bank_transaction_id": "linked_bank_transaction_id",
+                "journal_entry_id": "linked_journal_entry_id",
+            }
+            current = getattr(allocation, _field_for[kind], None)
+            if current == evidence_id:
+                return allocation
+            if current is not None:
+                raise ValidationError(
+                    "This allocation already carries a cash-evidence "
+                    "link — unlink first (a new evidence object is a new "
+                    "allocation; the append-only doctrine).",
+                    code="cash_evidence_already_linked",
+                )
+
+            # the org-scoped existence guard (the audit's own
+            # validation order): the evidence must exist on THIS org
+            from apps.core.models import BankTransaction, JournalEntry, Payment
+
+            model: Any = {
+                "payment_id": Payment,
+                "bank_transaction_id": BankTransaction,
+                "journal_entry_id": JournalEntry,
+            }[kind]
+            try:
+                evidence = model.objects.get(org_id=org_id, id=evidence_id)
+            except model.DoesNotExist:
+                raise ValidationError(
+                    "The cash-evidence object does not exist on this "
+                    "organisation — the link is org-scoped by "
+                    "construction (the RLS/GUC family).",
+                    code="cash_evidence_org_mismatch",
+                ) from None
+
+            # the currency guard (the audit's own family)
+            if kind == "payment_id":
+                evidence_currency = str(
+                    getattr(evidence, "currency", "") or ""
+                ).upper()
+                org_currency = str(
+                    Organisation.objects.filter(id=org_id)
+                    .values_list("base_currency", flat=True)
+                    .first()
+                    or "SGD"
+                )
+                if evidence_currency and evidence_currency != org_currency:
+                    raise ValidationError(
+                        f"The payment's currency ({evidence_currency}) "
+                        f"does not match the organisation's base currency "
+                        f"({org_currency}) — the cash evidence must "
+                        "denominate in the statutory base.",
+                        code="cash_evidence_currency_mismatch",
+                    )
+
+            # the duplicate-cash-reuse refusal (the read; the unique
+            # backstop below converts the genuine race)
+            field = _field_for[kind]
+            if (
+                GSTSettlementAllocation.objects.filter(
+                    **{field: evidence_id}
+                )
+                .exclude(status="REVERSED")
+                .exists()
+            ):
+                raise ValidationError(
+                    "This cash-evidence object already backs a live "
+                    "allocation — one cash object backs at most ONE "
+                    "live allocation (the duplicate-cash-reuse "
+                    "backstop).",
+                    code="cash_evidence_already_linked",
+                )
+
+            setattr(allocation, field, evidence_id)
+            allocation.linked_at = timezone.now()
+            if linked_by is not None:
+                allocation.linked_by = linked_by[:100]
+            try:
+                allocation.save(update_fields=[field, "linked_at", "linked_by"])
+            except IntegrityError:
+                raise ValidationError(
+                    "This cash-evidence object already backs a live "
+                    "allocation (the DB backstop) — one cash object "
+                    "backs at most ONE live allocation.",
+                    code="cash_evidence_already_linked",
+                ) from None
+
+            # the evidence IS the row itself (the P239 precedent:
+            # record_allocation writes no separate Python audit event
+            # — the allocation row + the linkage stamps + the
+            # append-only trigger's own trail are the evidence).
+            return allocation
+
+    @staticmethod
     def get_settlement_position(org_id: UUID, return_id: UUID) -> dict[str, object]:
         """P239/M05-deeper: the liability/cash reconciliation read —
         the FILED Box-8 liability, the POSTED payments/refunds sums,
@@ -4645,6 +4794,61 @@ class GSTReturnService:
             }
             for alloc in rows
         ]
+        # P245 (LSG16-M03's cash half): the cash arm — the linked
+        # sums beside the declared sums. DECLARED_SETTLED (no linked
+        # evidence — the honest P239 posture), PARTIAL_CASH_LINKED,
+        # or CASH_RECONCILED (the linked POSTED sums cover the filed
+        # Box-8 liability). The unlinked residue is the declared
+        # evidence still lacking its cash object (the exception
+        # queue's own figure); the unmatched-cash figure is the
+        # bank-side residue (the linked cash objects' own sums that
+        # exceed their allocations' amounts).
+        live = [
+            a
+            for a in rows
+            if a.status != "REVERSED"
+        ]
+        linked_rows = [
+            a
+            for a in live
+            if a.linked_payment_id is not None
+            or a.linked_bank_transaction_id is not None
+            or a.linked_journal_entry_id is not None
+        ]
+        linked_sum = sum(
+            (a.amount for a in linked_rows), Decimal("0.00")
+        )
+        unlinked_amount = sum(
+            (a.amount for a in live if a not in linked_rows),
+            Decimal("0.00"),
+        )
+        unmatched_cash = Decimal("0.00")
+        for a in linked_rows:
+            evidence_amount: Decimal | None = None
+            if a.linked_payment_id is not None:
+                evidence_amount = getattr(
+                    a.linked_payment, "amount", None
+                )
+            elif a.linked_bank_transaction_id is not None:
+                evidence_amount = getattr(
+                    a.linked_bank_transaction, "amount", None
+                )
+            if (
+                evidence_amount is not None
+                and evidence_amount > a.amount
+            ):
+                unmatched_cash += evidence_amount - a.amount
+
+        if not linked_rows:
+            cash_state = "DECLARED_SETTLED"
+        elif (
+            (liability > 0 and linked_sum >= liability)
+            or (liability <= 0 and linked_sum >= -liability)
+        ):
+            cash_state = "CASH_RECONCILED"
+        else:
+            cash_state = "PARTIAL_CASH_LINKED"
+
         return {
             "return_id": str(return_id),
             "return_status": gst_return.status,
@@ -4659,6 +4863,11 @@ class GSTReturnService:
             "sub_sgbfive_disregard": sub_sgbfive,
             "legacy_payment_evidence": legacy,
             "allocations": allocations,
+            # P245: the cash arm
+            "cash_state": cash_state,
+            "linked_sum": linked_sum,
+            "unlinked_amount": unlinked_amount,
+            "unmatched_cash": unmatched_cash,
         }
 
     @staticmethod

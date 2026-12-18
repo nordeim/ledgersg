@@ -136,7 +136,8 @@ class TestTheSchemaRung:
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
-        assert "Version:    1.2.83" in text, (
+# P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
+        assert "Version:    1.2.84" in text, (
             "the schema header carries the new rung pin"
         )
         assert "v1.2.67 (2026-12-15)" in text, (

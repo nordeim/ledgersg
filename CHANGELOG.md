@@ -6,6 +6,36 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.78] — 2026-12-18 — P245: the settlement cash/GL linkage wave (the audit reports' LSG16-M03/M03/LSG18-M03 cash half — the linked-evidence rung + the DECLARED_SETTLED vs CASH_RECONCILED split, executed TDD-first), closed by the P245 families (7 rows — THE RUNG: v1.2.83 → v1.2.84, the census HOLDS 46/151)
+
+The P244 register's settlement row. **THE v1.2.84 RUNG**: the
+linked-evidence column family on `gst.settlement_allocation` —
+`linked_payment_id` / `linked_bank_transaction_id` /
+`linked_journal_entry_id` (the nullable FK trio to
+`banking.payment` / `bank_transaction` / `journal.entry`) + the
+at-most-one CHECK (`chk_settlement_cash_one_evidence`) + the THREE
+duplicate-cash-reuse partial uniques (`uq_settlement_allocation_payment`
+/ `_bank_txn` / `_journal` — one cash object backs at most ONE live
+allocation; REVERSED rows keep their historical links) + the
+append-only trigger's linkage carve-out (the status-unchanged
+linked_* attachment — the declared figures stay frozen). **The
+service seam** (`link_cash_evidence`): the audit's own validation
+order — the one-only discipline, the reversal discipline, the
+org-scoped existence guard, the currency guard, then the
+duplicate-cash-reuse refusal (the read + the unique backstop
+convert the race; the identical re-link is idempotent — the P243
+replay doctrine). **The position read's cash arm**:
+`DECLARED_SETTLED` (no linked evidence — the honest P239 posture) /
+`PARTIAL_CASH_LINKED` / `CASH_RECONCILED` + `linked_sum` +
+`unlinked_amount` (the exception queue's figure) + `unmatched_cash`
+(the bank-side residue). 7 TDD rows RED-first, all green; applied to
+both live DBs. The corpus re-pin: 43 version pins v1.2.83 → v1.2.84
++ the counts (backend 4377 · web 1318 · badge 5781). The register
+after the wave: the InvoiceNow purchases/C5 wave (H03), the web UI
+surfaces trio, and the logout scoping stay REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.77] — 2026-12-18 — P244: the schema-rung ledger wave (the P243 register's two self-contained rows — the migration-ledger rung + the F7 correction boundary batch, executed TDD-first), closed by the P244 families (10 rows across the ledger module — THE RUNG: v1.2.82 → v1.2.83, the census MOVES 45/150 → 46/151)
 
 The two self-contained rows of the P243 register

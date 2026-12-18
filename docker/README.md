@@ -34,7 +34,7 @@ differences, stated plainly:
 > HEAD (the P236–P242 waves; backend 4117 → 4292). The runner's
 > census gate was still pinned at the stale 42/141 pair —
 > re-pinned to 46/151 in-step before the run. FULL run green
-> FIRST PASS: backend **4370 passed** (663s), web **1318 passed
+> FIRST PASS: backend **4377 passed** (663s), web **1318 passed
 > (161 files)**, e2e **86 passed** (7.8m) — ALL SELECTED SUITES
 > GREEN. Post-load probes: census 46/151 both DBs, the P242
 > `uq_filing_break_glass_one_active` index present both DBs,
@@ -475,7 +475,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **4370 passed** · web **1318
+Expected suite totals: backend **4377 passed** · web **1318
 passed (161 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`

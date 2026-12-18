@@ -126,7 +126,8 @@ class TestTheSchemaRungP177:
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
-        assert "Version:    1.2.83" in sql, "the header bump"
+# P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
+        assert "Version:    1.2.84" in sql, "the header bump"
         assert "v1.2.67 (2026-12-15)" in sql, (
             "the historical changelog ladder keeps its older rows "
             "(the newest is v1.2.82 — this row pins the ladder's "

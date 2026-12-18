@@ -151,5 +151,6 @@ class TestMfaWritePolicySourceP147:
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
-        assert "Version:    1.2.83" in s, "the header rung"
+# P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
+        assert "Version:    1.2.84" in s, "the header rung"
         assert "v1.2.67 (2026-12-15)" in s, "the changelog row"

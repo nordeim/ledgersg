@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.83                                                      ║
+-- ║   Version:    1.2.84                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -9962,6 +9962,131 @@ END $$;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P245. The settlement cash/GL linkage rung (v1.2.84 — the 2026-12-18
+-- audit reports' LSG16-M03/M03/LSG18-M03 cash half, validated and
+-- remediated per docs/REMEDIATION_PLAN_2026-12-18_P245.md). The
+-- linked-evidence family: the DB proof that money moved. The census
+-- HOLDS 46/151 (columns + partial unique indexes move neither the
+-- table count nor the policy count — the P243 precedent).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE gst.settlement_allocation
+    ADD COLUMN IF NOT EXISTS linked_payment_id UUID
+        REFERENCES banking.payment(id),
+    ADD COLUMN IF NOT EXISTS linked_bank_transaction_id UUID
+        REFERENCES banking.bank_transaction(id),
+    ADD COLUMN IF NOT EXISTS linked_journal_entry_id UUID
+        REFERENCES journal.entry(id),
+    ADD COLUMN IF NOT EXISTS linked_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS linked_by VARCHAR(100);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'chk_settlement_cash_one_evidence'
+    ) THEN
+        ALTER TABLE gst.settlement_allocation
+            ADD CONSTRAINT chk_settlement_cash_one_evidence
+            CHECK (num_nonnulls(linked_payment_id,
+                                linked_bank_transaction_id,
+                                linked_journal_entry_id) <= 1);
+    END IF;
+END $$;
+
+-- the duplicate-cash-reuse backstops (the P242 one-active
+-- precedent): one cash object backs at most ONE live allocation —
+-- the REVERSED rows keep their historical links (the append-only
+-- evidence), a replacement links fresh evidence.
+-- P245 (v1.2.84): the append-only trigger's evidence-linkage
+-- carve-out — the linked_* family (the cash evidence attachment)
+-- may UPDATE on an UNCHANGED row; the declared figures stay frozen
+-- (the audit's own distinction: the linkage is evidence, never a
+-- mutation of the amounts/dates/references).
+CREATE OR REPLACE FUNCTION gst.enforce_allocation_append_only()
+RETURNS trigger AS $$
+DECLARE
+    v_target_status  TEXT;
+    v_target_return   UUID;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'gst.settlement_allocation % is append-only — settlement evidence is immutable (P239): DELETE never applies; a mistaken allocation is REVERSED by a correction row (reverses_allocation_id), never erased.',
+            OLD.id;
+    ELSIF TG_OP = 'UPDATE' THEN
+        -- P245: the cash-evidence linkage carve-out — the status
+        -- UNCHANGED and the ONLY drift is the linked_* family (the
+        -- evidence attachment: the DB proof that money moved, never
+        -- a rewrite of the declared figures).
+        IF OLD.status = NEW.status
+           AND to_jsonb(OLD) - 'linked_payment_id'
+                        - 'linked_bank_transaction_id'
+                        - 'linked_journal_entry_id' - 'linked_at'
+                        - 'linked_by' - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'linked_payment_id'
+                            - 'linked_bank_transaction_id'
+                            - 'linked_journal_entry_id' - 'linked_at'
+                            - 'linked_by' - 'updated_at'
+        THEN
+            RETURN NEW;
+        END IF;
+        IF NOT (OLD.status = 'POSTED' AND NEW.status = 'REVERSED') THEN
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — the ONLY legal mutations are the POSTED to REVERSED correction flip (P239) and the P245 cash-evidence linkage (the status-unchanged linked_* attachment); REVERSED is terminal and a POSTED row''s figures are immutable.',
+                OLD.id;
+        END IF;
+        IF to_jsonb(OLD) - 'status' - 'updated_at'
+           IS DISTINCT FROM to_jsonb(NEW) - 'status' - 'updated_at'
+        THEN
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — a column beside status/updated_at drifted (P239: the correction flip is the sole figure mutation; the P245 linkage rides its own carve-out); amounts, dates and references never rewrite.',
+                OLD.id;
+        END IF;
+        RETURN NEW;
+    ELSE  -- INSERT
+        IF NEW.reverses_allocation_id IS NOT NULL THEN
+            SELECT status, return_id
+              INTO v_target_status, v_target_return
+              FROM gst.settlement_allocation
+             WHERE id = NEW.reverses_allocation_id;
+            IF NOT FOUND OR v_target_status <> 'POSTED' OR v_target_return <> NEW.return_id THEN
+                RAISE EXCEPTION
+                    'gst.settlement_allocation INSERT refused — the reverses target % must be a POSTED row on the SAME return (P239: the wrong-return and double-reversal forgeries refuse at the source).',
+                    NEW.reverses_allocation_id;
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_settlement_allocation_append_only ON gst.settlement_allocation;
+CREATE TRIGGER trg_settlement_allocation_append_only
+    BEFORE INSERT OR UPDATE OR DELETE ON gst.settlement_allocation
+    FOR EACH ROW EXECUTE FUNCTION gst.enforce_allocation_append_only();
+CREATE UNIQUE INDEX IF NOT EXISTS uq_settlement_allocation_payment
+    ON gst.settlement_allocation(linked_payment_id)
+    WHERE linked_payment_id IS NOT NULL AND status <> 'REVERSED';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_settlement_allocation_bank_txn
+    ON gst.settlement_allocation(linked_bank_transaction_id)
+    WHERE linked_bank_transaction_id IS NOT NULL
+      AND status <> 'REVERSED';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_settlement_allocation_journal
+    ON gst.settlement_allocation(linked_journal_entry_id)
+    WHERE linked_journal_entry_id IS NOT NULL
+      AND status <> 'REVERSED';
+
+COMMENT ON COLUMN gst.settlement_allocation.linked_payment_id IS
+    'P245 (v1.2.84): the M03 cash-evidence link — the org-scoped banking.payment (or bank_transaction / journal_entry beside it) that proves money moved for THIS allocation. The at-most-one CHECK + the three partial uniques enforce the single-evidence discipline and the duplicate-cash-reuse refusal (a REVERSED row keeps its historical link; a replacement links fresh evidence). The DECLARED_SETTLED vs CASH_RECONCILED split rides the position read: the linked sums beside the declared sums.';
+
+DO $$
+BEGIN
+    RAISE NOTICE '§P245: the settlement cash/GL linkage landed (v1.2.84 — the census HOLDS 46/151)';
+END $$;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P236. The journal-invariant backstop rung (v1.2.77 — the four
 -- 2026-12-17 independent audit reports reconciled + the session-477
 -- fresh-eyes pass, validated at source + live DB; THREE pieces, all
@@ -10401,6 +10526,18 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.84 (2026-12-18) — the P245 settlement cash/GL linkage rung
+-- (the audit reports' LSG16-M03/M03/LSG18-M03 cash half, per
+-- docs/REMEDIATION_PLAN_2026-12-18_P245.md). THE CENSUS HOLDS
+-- 46/151 (columns + partial unique indexes move neither count):
+-- the linked-evidence column family on gst.settlement_allocation
+-- (linked_payment_id / linked_bank_transaction_id /
+-- linked_journal_entry_id + the at-most-one CHECK + the three
+-- duplicate-reuse partial uniques) + the link_cash_evidence service
+-- seam (the org/currency/reuse/refusal family) + the position
+-- read's cash arm (DECLARED_SETTLED vs PARTIAL_CASH_LINKED vs
+-- CASH_RECONCILED + the unlinked residue + the unmatched-cash
+-- figure). Gates: tests/gst/test_settlement_cash_linkage_p245.py.
 -- v1.2.83 (2026-12-18) — the P244 schema-rung ledger rung (the P243
 -- register's two self-contained rows: docs/REMEDIATION_PLAN_2026-12-18_P244.md).
 -- THE CENSUS MOVES 45/150 -> 46/151: the NEW core.schema_rung_history
@@ -12228,5 +12365,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.83 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.84 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

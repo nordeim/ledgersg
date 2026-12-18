@@ -136,7 +136,8 @@ class TestTheBackstopRungP242:
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
-        assert "v1.2.83" in tail, "the END banner carries v1.2.81"
+# P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
+        assert "v1.2.84" in tail, "the END banner carries v1.2.81"
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,

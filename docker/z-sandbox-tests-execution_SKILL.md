@@ -37,10 +37,10 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-18, P244 at
-   `b6a59f9e`, fresh volumes at schema v1.2.83): **4370 / 1318 / 86**;
-   the **P244** upstream brief (see the refresh summary) moves the target
-   to **4370 / 1318 / 86** at **v1.2.83** (the re-baseline audit wave —
+   the corpus gate. Latest mirror-verified run (2026-12-18, P245 at
+   `b6a59f9e`, fresh volumes at schema v1.2.84): **4377 / 1318 / 86**;
+   the **P245** upstream brief (see the refresh summary) moves the target
+   to **4377 / 1318 / 86** at **v1.2.84** (the re-baseline audit wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
    RIDER, the one-live-record backstop on core.filing_break_glass
    (the partial unique index uq_filing_break_glass_one_active — the
@@ -563,7 +563,7 @@ filing break-glass (44/147 → 46/151), v1.2.82 index rider (holds
 backend 4117 → 4292). The runner's census gate still read the
 stale 42/141 pair — re-pinned to 46/151 in-step (the initdb
 chain's own 02-test-db.sh already expected 46/151 fail-closed).
-FULL canonical run green FIRST PASS: backend 4370 (663s) / web
+FULL canonical run green FIRST PASS: backend 4377 (663s) / web
 1316 (161 files) / e2e 86 (7.8m) — ALL SELECTED SUITES GREEN.
 Post-load probes: census 46/151 both DBs, the P242
 uq_filing_break_glass_one_active index present both DBs,
