@@ -723,3 +723,43 @@ if SENTRY_DSN:
         traces_sample_rate=0.1,
         profiles_sample_rate=0.1,
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# P243 (ADR-12, the 2026-12-18 audits' L03 rows): the lifecycle-window
+# boot bounds — each window knob must land in [1, 365] or manage.py
+# check fails loudly naming the setting (a config typo must never
+# silently weaken the time limits the governance rungs introduced).
+# Registered at the base profile: every settings profile inherits it.
+from django.core import checks as _p243_checks  # noqa: E402
+
+
+@_p243_checks.register("compatibility")
+def check_lifecycle_window_bounds(  # noqa: ARG001 — the checks contract
+    app_configs: object, **kwargs: object
+) -> list[object]:
+    from django.conf import settings as _settings
+
+    errors: list[Any] = []
+    for name in ("UEN_CLAIM_WINDOW_DAYS", "FILING_BREAK_GLASS_WINDOW_DAYS"):
+        value = getattr(_settings, name, None)
+        if value is None:
+            continue
+        try:
+            as_int = int(value)
+        except (TypeError, ValueError):
+            as_int = -1  # the non-numeric shape falls to the range refusal
+        if not (1 <= as_int <= 365):
+            errors.append(
+                _p243_checks.Error(
+                    f"{name} = {value!r} is outside the accepted range "
+                    "[1, 365] — a lifecycle window must be a positive, "
+                    "upper-bounded number of days (a typo here silently "
+                    "weakens the exact time limits the governance rungs "
+                    "introduced).",
+                    id="ledgersg.E110",
+                    hint="Set a value between 1 and 365 (the defaults: "
+                    "UEN_CLAIM_WINDOW_DAYS=14, FILING_BREAK_GLASS_WINDOW_DAYS=7).",
+                )
+            )
+    return errors

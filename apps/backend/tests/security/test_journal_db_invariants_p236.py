@@ -146,6 +146,25 @@ def _teardown_substrate(org_id: str) -> None:
         conn.execute("RESET session_replication_role")
 
 
+def _seed_pair(
+    conn: psycopg.Connection[Any], sub: dict[str, str], entry_id: str
+) -> None:
+    """A balanced SGD line pair (P243 companion): the v1.2.82
+    min-lines deferred trigger refuses a header-only commit — the
+    date-window/txid probes' fixtures gain the pair their own
+    service contract always mandated (the arm under test is never
+    the line count)."""
+    conn.execute(
+        """INSERT INTO journal.line
+           (entry_id, org_id, line_number, account_id, description,
+            debit, credit, currency, base_debit, base_credit)
+           VALUES (%s, %s, 1, %s, 'p236 DR', 50, 0, 'SGD', 50, 0),
+                  (%s, %s, 2, %s, 'p236 CR', 0, 50, 'SGD', 0, 50)""",
+        [entry_id, sub["org"], sub["acct_dr"],
+         entry_id, sub["org"], sub["acct_cr"]],
+    )
+
+
 def _insert_entry(
     conn: psycopg.Connection[Any],
     sub: dict[str, str],
@@ -209,9 +228,9 @@ class TestTheBalanceBackstopP236:
                         description, debit, credit, currency,
                         exchange_rate, base_debit, base_credit)
                        VALUES (%s, %s, 1, %s, 'forged DR', 50, 0,
-                               'SGD', 1.000000, 0, 0),
+                               'SGD', 1.000000, 40, 0),
                               (%s, %s, 2, %s, 'forged CR', 0, 50,
-                               'SGD', 1.000000, 0, 0)""",
+                               'SGD', 1.000000, 0, 40)""",
                     [entry_id, sub["org"], sub["acct_dr"],
                      entry_id, sub["org"], sub["acct_cr"]],
                 )
@@ -297,7 +316,10 @@ class TestThePeriodWindowBackstopP236:
                     "SELECT set_config('app.current_org_id', %s, false)",
                     [sub["org"]],
                 )
-                _insert_entry(conn, sub, marker, entry_date="2024-01-15")
+                entry_id = _insert_entry(
+                    conn, sub, marker, entry_date="2024-01-15"
+                )
+                _seed_pair(conn, sub, entry_id)
                 conn.commit()
         finally:
             _teardown_substrate(sub["org"])
@@ -361,6 +383,7 @@ class TestThePostingTxidForceP236:
                 entry_id = _insert_entry(
                     conn, sub, marker, posting_txid=42
                 )
+                _seed_pair(conn, sub, entry_id)
                 conn.commit()
             with psycopg.connect(_DSN) as conn:
                 stored = conn.execute(
@@ -393,6 +416,7 @@ class TestThePostingTxidForceP236:
                     [sub["org"]],
                 )
                 entry_id = _insert_entry(conn, sub, marker)
+                _seed_pair(conn, sub, entry_id)
                 live = conn.execute(
                     "SELECT txid_current()"
                 ).fetchone()
@@ -432,6 +456,7 @@ class TestThePostingTxidForceP236:
                 entry_id = _insert_entry(
                     conn, sub, marker, posting_txid=0
                 )
+                _seed_pair(conn, sub, entry_id)
                 # the INSERT-carried 0 is coerced to the live txid —
                 # the sentinel is now a BACKFILL-ONLY artifact
                 stored = conn.execute(

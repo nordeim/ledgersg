@@ -111,4 +111,30 @@ class CORSJWTAuthentication(JWTAuthentication):
                     "Session revoked by a security event; sign in again.",
                     code="access_revoked",
                 )
+        # P243 (v1.2.82): the EPOCH exact-match — the same-second
+        # residual of the cutoff's floored strict-< comparison closes
+        # by construction (the five 2026-12-18 audit reports' M01
+        # rows). The token's ``tv`` claim must equal the user's
+        # CURRENT ``token_version``: a MISSING ``tv`` reads as 0 — the
+        # pre-rung token back-compat (existing tokens keep working;
+        # the first event bumps the row to 1 and they die — fail-closed,
+        # never a blanket logout-everyone-on-deploy), and a
+        # non-numeric ``tv`` (a malformed or foreign-coined payload)
+        # answers the SAME typed refusal, never a 500.
+        tv = validated_token.payload.get("tv") if hasattr(
+            validated_token, "payload"
+        ) else None
+        current_version = getattr(user, "token_version", 0) or 0
+        try:
+            token_version = 0 if tv is None else int(tv)
+        except (TypeError, ValueError):
+            raise AuthenticationFailed(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            ) from None
+        if token_version != current_version:
+            raise AuthenticationFailed(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            )
         return user

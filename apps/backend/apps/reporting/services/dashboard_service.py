@@ -250,15 +250,26 @@ class DashboardService:
         except FiscalYear.DoesNotExist:
             return Decimal("0.0000")
 
-        result = InvoiceDocument.objects.filter(
+        counted = InvoiceDocument.objects.filter(
             org_id=org_uuid,
             document_type__in=["SALES_INVOICE", "SALES_DEBIT_NOTE"],
-            status__in=["APPROVED", "PARTIALLY_PAID", "PAID"],
+            status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=fiscal_year.start_date,
             issue_date__lte=fiscal_year.end_date,
         ).aggregate(total=Sum("total_excl"))
-
-        return money(result.get("total") or Decimal("0.0000"))
+        # P243 (ADR-7): the same-window approved credit notes net
+        # (the books-mirror fix — the live 1,500-vs-1,300 shape).
+        credited = InvoiceDocument.objects.filter(
+            org_id=org_uuid,
+            document_type="SALES_CREDIT_NOTE",
+            status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
+            issue_date__gte=fiscal_year.start_date,
+            issue_date__lte=fiscal_year.end_date,
+        ).aggregate(total=Sum("total_excl"))
+        net = (counted.get("total") or Decimal("0.0000")) - (
+            credited.get("total") or Decimal("0.0000")
+        )
+        return money(max(net, Decimal("0.0000")))
 
     # P47/BE-P47-M1: the credit-note netting (the per-document
     # allocation model, shipped — see aged_service._netting_map for the

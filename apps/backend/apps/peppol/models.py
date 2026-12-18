@@ -241,13 +241,30 @@ class OrganisationPeppolSettings(models.Model):
 
     @property
     def is_configured(self) -> bool:
-        """Check if Peppol is fully configured."""
-        return bool(
+        """Check if Peppol is fully configured.
+
+        P243 (ADR-6, the 2026-12-18 audits' M07/M09/M11 rows): the
+        completeness is PROVIDER-AWARE — a Storecove org also needs
+        its mandatory ``access_point_legal_entity_id`` (the
+        DocumentSubmission contract P81 itself landed: a missing
+        legalEntityId fails only at the AP boundary, after the full
+        XML work, with an operator message that never named the
+        field). A partial Storecove configuration reads
+        ``is_configured = False`` — the pre-dispatch seam refuses
+        BEFORE any XML generation or AP call.
+        """
+        base = bool(
             self.is_active
             and self.access_point_provider
             and self.access_point_api_url
             and self.access_point_api_key
         )
+        if not base:
+            return False
+        if (self.access_point_provider or "").lower() == "storecove":
+            legal_entity = (self.access_point_legal_entity_id or "").strip()
+            return bool(legal_entity and legal_entity.isdigit())
+        return True
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """P97/A15 (audit report 2's H-02): the AP key is SEALED at

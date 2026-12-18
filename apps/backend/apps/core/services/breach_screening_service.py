@@ -38,6 +38,7 @@ import os
 from typing import Any
 
 from django.conf import settings
+from django.db.models import F
 from django.utils import timezone
 
 logger = logging.getLogger("ledgersg.security")
@@ -221,16 +222,24 @@ def _alert_user(user: Any) -> None:
     second and SURVIVES (the P137 availability doctrine), while every
     OTHER device's pre-flag token dies at its next request with the
     typed 401 ``access_revoked``; the sweep's flag (no login in
-    flight) kills every outstanding pre-flag token."""
+    flight) kills every outstanding pre-flag token.
+
+    P243 (v1.2.82): the EPOCH bumps in the same atomic write — the
+    same-second residual of the cutoff's floored strict-< comparison
+    closes by construction (the tv claim exact-match at the resource
+    layer); the discovery login's mint re-reads the post-bump epoch
+    and survives."""
     now = timezone.now()
     user.breach_alerted_at = now
     user.password_reset_required_at = now
     user.access_revoked_before = now
+    user.token_version = F("token_version") + 1
     user.save(
         update_fields=[
             "breach_alerted_at",
             "password_reset_required_at",
             "access_revoked_before",
+            "token_version",
             "updated_at",
         ]
     )

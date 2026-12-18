@@ -133,6 +133,26 @@ class GSTSettlementAllocation(models.Model):
             "to REVERSED in the same transaction)"
         ),
     )
+    # P243 (v1.2.82): the idempotency PAYLOAD FINGERPRINT — sha256 of
+    # the canonicalised mutable request fields (allocation_type,
+    # amount, payment_date, payment_reference, reverses_allocation_id).
+    # An identical replay answers the original row; a CHANGED payload
+    # answers the typed 409 idempotency_payload_mismatch (the five
+    # 2026-12-18 audit reports' M04 rows — report _18_3's E31
+    # live-verified the stale-row replay). Pre-rung rows carry NULL
+    # and answer unchanged (the fingerprint compares only when both
+    # sides carry one — the honest back-compat).
+    request_hash = models.CharField(
+        db_column="request_hash",
+        editable=False,
+        max_length=64,
+        null=True,
+        blank=True,
+        help_text=(
+            "the canonical sha256 of the mutable request fields — the "
+            "idempotency payload fingerprint (P243)"
+        ),
+    )
     recorded_by = models.ForeignKey(
         "AppUser",
         null=True,

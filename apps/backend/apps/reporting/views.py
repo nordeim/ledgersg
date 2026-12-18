@@ -129,6 +129,23 @@ class FinancialReportView(APIView):
         end_date = request.query_params.get("end_date")
         as_at_date = request.query_params.get("as_at_date")
 
+        # P243 (ADR-11, report _18_4's L02 row — its live shape: a
+        # mistyped ?report=balance-sheet silently answered the default
+        # profit-and-loss, a plausible-but-wrong statutory report):
+        # the strict allowlist on this statutory surface — an unknown
+        # query-param NAME answers the typed 400 naming the offending
+        # key and the accepted set.
+        accepted = {"report_type", "start_date", "end_date", "as_at_date"}
+        unknown = set(request.query_params.keys()) - accepted
+        if unknown:
+            raise ValidationError(
+                "Unknown query parameter(s) "
+                f"{sorted(unknown)} — this report accepts {sorted(accepted)} "
+                "(a mistyped parameter name would silently return the "
+                "default report, a plausible-but-wrong statutory answer).",
+                code="unknown_query_param",
+            )
+
         if report_type not in ["profit_loss", "balance_sheet", "trial_balance"]:
             raise ValidationError(f"Invalid report type: {report_type}")
 

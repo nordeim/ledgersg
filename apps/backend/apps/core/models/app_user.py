@@ -228,6 +228,29 @@ class AppUser(AbstractBaseUser, BaseModel):
         ),
     )
 
+    # P243 (v1.2.82): the MONOTONIC SECURITY EPOCH — the five
+    # 2026-12-18 audit reports' M01/M02 rows (the same-second residual
+    # of the cutoff's floored strict-< comparison + the unlocked
+    # refresh mint-span race). Every security-lifecycle event bumps it
+    # atomically; both minting surfaces stamp the CURRENT value into
+    # the tv claim; the resource layer exact-matches (a MISSING tv
+    # reads as 0 — the pre-rung token back-compat: existing tokens
+    # keep working, the first event kills them). The +1s-stamp
+    # alternative was REJECTED: it would refuse the breach-corpus
+    # discovery login's own fresh mint (the P137 availability
+    # doctrine).
+    token_version = models.IntegerField(
+        null=False,
+        default=0,
+        db_column="token_version",
+        help_text=(
+            "the monotonic security epoch (P243): bumped by every "
+            "security-lifecycle event; the tv claim exact-match at the "
+            "resource layer closes the same-second cutoff residual by "
+            "construction"
+        ),
+    )
+
     objects = AppUserManager()
 
     USERNAME_FIELD = "email"

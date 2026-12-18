@@ -104,6 +104,35 @@ F5_DECLARATION_BOX_KEYS = (
 )
 
 
+def _allocation_request_hash(
+    *,
+    allocation_type: str,
+    amount: Decimal,
+    payment_date: date,
+    payment_reference: str,
+    reverses_allocation_id: UUID | None,
+) -> str:
+    """P243 (v1.2.82): the idempotency PAYLOAD FINGERPRINT — the
+    sha256 of the canonicalised mutable request fields. An identical
+    replay answers the original row; a CHANGED payload answers the
+    typed 409 ``idempotency_payload_mismatch`` (the five 2026-12-18
+    audit reports' M04 rows — a caller that retries with a corrected
+    amount/reference must never receive the stale row's success).
+    """
+    import hashlib
+
+    canonical = "|".join(
+        [
+            str(allocation_type),
+            f"{amount:.4f}",
+            payment_date.isoformat(),
+            payment_reference.strip(),
+            str(reverses_allocation_id) if reverses_allocation_id else "",
+        ]
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _derive_igds_boxes(gst_return: GSTReturn, org_id: UUID) -> bool:
     """P201 (audits 2026-12-12_4 N-1 / _5 R5-H1 / _7 R5-H1): the ONE
     IGDS gate for the 18/20 pair — the same derivation at every seam
@@ -1665,6 +1694,34 @@ class GSTReturnService:
                 "statutory evidence the P151 declaration promises).",
                 code="filing_reference_blank",
             )
+        # P243 (ADR-4, the 2026-12-18 audits' M06/M07 rows): the UEN
+        # statutory-use gate — the org-level require_verified_uen_filing
+        # knob (the P208 four-eyes precedent). Knob ON: a PENDING or
+        # effectively-EXPIRED claim refuses typed; VERIFIED and LEGACY
+        # (the pre-rung bridge) proceed; knob OFF (the default) keeps
+        # the demo/sandbox posture.
+        from apps.core.services.org_policy_service import (
+            require_verified_uen_enabled,
+        )
+        if require_verified_uen_enabled(org_id):
+            from apps.core.services import uen_claim_service
+
+            org_row = Organisation.objects.filter(id=org_id).first()
+            if org_row is not None:
+                position = uen_claim_service.get_uen_claim_position(
+                    org_row
+                )
+                if position["claim_status"] in ("PENDING", "EXPIRED"):
+                    raise ValidationError(
+                        "The organisation's UEN reservation is "
+                        f"{position['claim_status']} — an unverified "
+                        "reservation cannot reach the statutory filing "
+                        "workflow (require_verified_uen_filing is on). "
+                        "Have an operator verify the claim "
+                        "(uen_claim_admin --verify) or turn the policy "
+                        "off.",
+                        code="uen_claim_unverified",
+                    )
 
         # P14/H-05b: box NAMES are validated first (the H-12 allow-list is
         # the older contract — an unknown key must surface as an invalid-box
@@ -4199,11 +4256,38 @@ class GSTReturnService:
             # the idempotency-first read: a retried record (the same
             # key) answers the SAME row BEFORE any gate can refuse it
             # (the duplicate-retry contract — the audit's own
-            # scenario).
+            # scenario). P243 (v1.2.82): the PAYLOAD FINGERPRINT — the
+            # replay answers the original row only when the mutable
+            # request fields are byte-identical; a CHANGED payload
+            # answers the typed 409 idempotency_payload_mismatch (the
+            # five 2026-12-18 audit reports' M04 rows — report _18_3's
+            # E31 live-verified the stale-row replay). A pre-rung row
+            # (NULL hash) answers unchanged — the fingerprint compares
+            # only when both sides carry one (the honest back-compat).
             existing = GSTSettlementAllocation.objects.filter(
                 gst_return_id=return_id, idempotency_key=idempotency_key
             ).first()
             if existing is not None:
+                fingerprint = _allocation_request_hash(
+                    allocation_type=allocation_type,
+                    amount=amount,
+                    payment_date=payment_date,
+                    payment_reference=payment_reference,
+                    reverses_allocation_id=reverses_allocation_id,
+                )
+                if (
+                    existing.request_hash is not None
+                    and existing.request_hash != fingerprint
+                ):
+                    raise ValidationError(
+                        "This idempotency key was already used with a "
+                        "DIFFERENT payload — a retry must repeat the "
+                        f"original request verbatim (recorded: "
+                        f"{existing.amount}, "
+                        f"{existing.payment_date}, "
+                        f"'{existing.payment_reference}').",
+                        code="idempotency_payload_mismatch",
+                    )
                 return existing
 
             # P241/M07-deeper (ADR-P241): the same strict-profile bar at
@@ -4369,7 +4453,12 @@ class GSTReturnService:
                 )
 
             # the append (the DB UNIQUE is the concurrent same-key
-            # backstop — the idempotent answer, never a 500).
+            # backstop — the idempotent answer, never a 500). P243:
+            # the row carries the request fingerprint; the reversal
+            # backstop's race (the v1.2.82 partial unique index) is
+            # narrowed to its OWN constraint (SQLSTATE 23505 +
+            # uq_settlement_allocation_reverses — any other integrity
+            # error propagates honestly, the P234 doctrine).
             try:
                 allocation = GSTSettlementAllocation.objects.create(
                     org_id=org_id,
@@ -4382,9 +4471,38 @@ class GSTReturnService:
                     reverses_allocation_id=(
                         target.id if target is not None else None
                     ),
+                    request_hash=_allocation_request_hash(
+                        allocation_type=allocation_type,
+                        amount=amount,
+                        payment_date=payment_date,
+                        payment_reference=payment_reference,
+                        reverses_allocation_id=reverses_allocation_id,
+                    ),
                     recorded_by_id=actor_id,
                 )
-            except IntegrityError:
+            except IntegrityError as exc:
+                # the genuine double-correction race: two transactions
+                # past the service's status-flip gate — the second
+                # INSERT blocked on the new partial unique index
+                # until the first commits (the P242 race-catch
+                # doctrine, mirrored). NARROWED to the constraint's
+                # own name (the P234 doctrine — any other integrity
+                # error propagates honestly, never the false
+                # already-reversed translation).
+                message = " ".join(
+                    str(part)
+                    for part in (
+                        getattr(exc, "pgerror", None), exc
+                    )
+                    if part
+                )
+                if "uq_settlement_allocation_reverses" in message:
+                    raise ValidationError(
+                        "This allocation is already being corrected — "
+                        "one replacement row per target (a second "
+                        "correction lost the race).",
+                        code="allocation_already_reversed",
+                    ) from exc
                 raced = GSTSettlementAllocation.objects.filter(
                     gst_return_id=return_id, idempotency_key=idempotency_key
                 ).first()
@@ -4528,11 +4646,47 @@ class GSTReturnService:
         # P11/M-11: REVIEWED is the state between compute and file — a
         # return reviewed but not yet filed was invisible to the deadline
         # banner exactly one step before the statutory deadline.
+        # P243 (ADR-8, report _18_4's M04 row): the lower bound drops
+        # for the unfiled statuses — an OVERDUE return surfaces (the
+        # penalty-bearing state is exactly the one the banner must
+        # not hide; the pre-fix __gte=today bound hid it silently).
         return list(
             GSTReturn.objects.filter(
                 org_id=org_id,
                 status__in=["DRAFT", "COMPUTED", "REVIEWED"],
                 filing_due_date__lte=deadline,
-                filing_due_date__gte=today,
             ).order_by("filing_due_date")
         )
+
+    @staticmethod
+    def get_missing_filing_periods(org_id: UUID) -> list[dict[str, Any]]:
+        """P243 (ADR-8 arm b): the expected periods with NO return row
+        — derived from the org's ``gst_filing_frequency`` +
+        ``gst_reg_date`` up to today (the audit's missing-period
+        disclosure)."""
+        org = Organisation.objects.filter(id=org_id).first()
+        if org is None or not org.gst_registered:
+            return []
+        frequency = (org.gst_filing_frequency or "MONTHLY").upper()
+        if frequency not in ("MONTHLY", "QUARTERLY"):
+            return []
+        start = org.gst_reg_date or org.created_at.date()
+        today = timezone.localdate()
+        step = {"MONTHLY": 1, "QUARTERLY": 3}[frequency]
+        missing: list[dict[str, Any]] = []
+        cursor = date(start.year, start.month, 1)
+        while cursor <= today:
+            if step == 1 or (cursor.month - 1) % step == 0:
+                year, month = (cursor.year + 1, 1) if cursor.month == 12 else (cursor.year, cursor.month + 1)
+                period_end = date(year, month, 1) - timedelta(days=1)
+                if not GSTReturn.objects.filter(
+                    org_id=org_id, period_start=cursor
+                ).exists():
+                    missing.append({
+                        "period_start": cursor,
+                        "period_end": period_end,
+                        "filing_frequency": frequency,
+                    })
+            year, month = (cursor.year + 1, 1) if cursor.month == 12 else (cursor.year, cursor.month + 1)
+            cursor = date(year, month, 1)
+        return missing

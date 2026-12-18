@@ -53,6 +53,10 @@ CLASSIFICATION_KEY = "gst_org_classification"
 # org-level maker-checker knob (reviewer != filer made an enforceable
 # org policy; the single-user fallback documented honestly).
 FOUR_EYES_KEY = "require_four_eyes_filing"
+# P243 (ADR-4, the 2026-12-18 audits' M06/M07 rows): the UEN
+# statutory-use gate — VERIFIED and LEGACY orgs proceed; the knob IS
+# the audits' own "time-bounded, reviewed exception" made explicit.
+VERIFIED_UEN_KEY = "require_verified_uen_filing"
 FORECAST_KEY = "gst_registration_forecast"
 # P203 (the ADR-P202 execution contract) — the two regime-declaration
 # keys: the RC prospective (the §10.1.1(b) imported-services
@@ -88,6 +92,13 @@ _POLICY_DESCRIPTIONS: dict[str, str] = {
         "regulation 34 business (IRAS 'GST: Partial Exemption and Input "
         "Tax Recovery', para 5.1: banks, insurers, pawnbrokers, debt "
         "factors and the like). Drives the apportionment disclosure only."
+    ),
+    VERIFIED_UEN_KEY: (
+        "P243: the UEN statutory-use gate — when enabled, the filing "
+        "seam and the Peppol pre-dispatch refuse an unverified "
+        "(PENDING / effectively-EXPIRED) UEN claim with the typed "
+        "uen_claim_unverified; VERIFIED and LEGACY orgs proceed. The "
+        "filing receipt discloses the claim state either way."
     ),
     FOUR_EYES_KEY: (
         "P208 (audit 2's R9-M2): the four-eyes filing toggle — when "
@@ -147,6 +158,19 @@ def _has_confirmed_factor(user_id: uuid.UUID) -> bool:
 # ---------------------------------------------------------------------------
 # the readers
 # ---------------------------------------------------------------------------
+
+
+def require_verified_uen_enabled(org_id: Any) -> bool:
+    """P243 (ADR-4): the four-eyes-style consult — the knob's enabled
+    flag (absent key = OFF, the default demo/sandbox posture)."""
+    try:
+        org = Organisation.objects.get(id=org_id)
+    except Organisation.DoesNotExist:
+        return False
+    policy = get_policy(org, VERIFIED_UEN_KEY)
+    if not policy:
+        return False
+    return bool(policy.get("enabled", False))
 
 
 def get_policy(org: Organisation, key: str) -> dict[str, Any] | None:
@@ -575,6 +599,8 @@ def _make_regime_forecast_validator(amount_field: str) -> Any:
 
 
 POLICY_VALIDATORS: dict[str, Any] = {
+    VERIFIED_UEN_KEY: _validate_bool_flag,
+
     MFA_POLICY_KEY: _validate_mfa_roles,
     CLASSIFICATION_KEY: _validate_classification,
     # P208 (R9-M2): the four-eyes filing toggle rides the same

@@ -206,6 +206,17 @@ def create_break_glass(
         # surfaces HERE, and the typed-refusal doctrine converts it:
         # the race answers the SAME break_glass_already_active refusal
         # the gate answers, never a raw IntegrityError 500.
+        # P243 (ADR-3): the catch is NARROWED to the one-active index's
+        # own violation (the constraint's name — the P234 SQLSTATE
+        # doctrine; any OTHER integrity error propagates honestly,
+        # never the false break_glass_already_active translation the
+        # 2026-12-18 audits' M03/M06 rows named).
+        message = " ".join(
+            str(part) for part in
+            (getattr(exc, "pgerror", None), exc) if part
+        )
+        if "uq_filing_break_glass_one_active" not in message:
+            raise
         raise ValidationError(
             "A live break-glass record already stands for this "
             "organisation — one emergency grant at a time. Let it "
@@ -348,6 +359,30 @@ def review_break_glass(
         ) from exc
     _expire_stale(record.org_id)  # the write-context materialisation
     record.refresh_from_db()
+    # P243 (ADR-3): the re-review immutability — the review evidence
+    # never rewrites (the append-only doctrine the record itself
+    # carries; the operator shell's repeated --review must not
+    # silently overwrite the first reviewer's stamps).
+    if record.reviewed_by_id is not None:
+        raise ValidationError(
+            "This break-glass record has already been reviewed — the "
+            "review evidence is immutable (recorded by "
+            f"{record.reviewed_by_id}); a re-review never rewrites it.",
+            code="break_glass_already_reviewed",
+        )
+    # P243 (ADR-3): the self-review refusal — the emergency's own
+    # creator never stamps the "independent" review (the five
+    # 2026-12-18 audit reports' M05/M06 rows; the honest label is
+    # "operator attestation", and an attestation by the creator is
+    # not even that).
+    if operator.id == record.created_by_id:
+        raise ValidationError(
+            "The break-glass creator cannot be its independent reviewer "
+            "— the review requires a different person than the "
+            "emergency's creator (select another operator with "
+            "--as-user).",
+            code="reviewer_same_as_creator",
+        )
     if record.status == "REVOKED":
         raise ValidationError(
             "Only an ACTIVE or EXPIRED record can be reviewed — this "

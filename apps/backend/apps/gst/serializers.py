@@ -334,6 +334,22 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
             rounding=ROUND_HALF_UP))
 
 
+    # P243 (ADR-8): the additive overdue flag — the deadline banner
+    # renders the state (an unfiled return past its due date).
+    overdue = serializers.SerializerMethodField()
+
+    def get_overdue(self, obj: Any) -> bool:
+        from django.utils import timezone as _tz
+
+        due = getattr(obj, "filing_due_date", None)
+        if due is None:
+            return False
+        try:
+            return bool(due < _tz.localdate())
+        except TypeError:
+            return False
+
+
 class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
     """Detailed serializer for GST return views."""
 
@@ -1024,6 +1040,27 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
         from apps.gst.services.return_service import build_final_return_checklist
 
         return build_final_return_checklist(obj)
+
+
+    # P243 (ADR-4): the statutory artifact discloses the UEN claim
+    # state (the "disclose state on each filing receipt" ask —
+    # knob-independent).
+    uen_claim_status = serializers.SerializerMethodField()
+
+    def get_uen_claim_status(self, obj: Any) -> str:
+        from apps.core.services import uen_claim_service
+
+        org = getattr(obj, "org", None)
+        if org is None:
+            return "NONE"
+        try:
+            return str(
+                uen_claim_service.get_uen_claim_position(org).get(
+                    "claim_status", "NONE"
+                )
+            )
+        except Exception:  # noqa: BLE001 — the disclosure never breaks the read
+            return "NONE"
 
 
 class GSTRetainedAssetSerializer(serializers.Serializer[dict[str, Any]]):

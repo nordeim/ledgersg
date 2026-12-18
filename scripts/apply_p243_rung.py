@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""P243 — the v1.2.82 five-report rung's live application (the
+apply_p242 precedent, PORTABILITY-HARDENED per ADR-13: the five
+2026-12-18 external audit reports' M08 rows — the apply family's
+hardcoded sandbox psql path, host, database pair, and password literal
+move behind the process environment with the sandbox defaults
+preserved; default-parity contract — env unset → byte-identical
+behavior, the P215 doctrine).
+
+The rung statements are EXTRACTED from apps/backend/database_schema.sql
+itself — the single source of truth (never a copied body): everything
+between the §P243 header and the §P240 header.
+
+The five riders (the census HOLDS at 45/150 — no table, no policy):
+  (a) core.app_user.token_version — the monotonic security epoch
+  (b) gst.settlement_allocation.request_hash — the payload fingerprint
+  (c) uq_settlement_allocation_reverses — the reversal backstop
+  (d) core.release_expired_uen_claims() — SKIP LOCKED + status guard
+  (e) journal.enforce_min_two_lines() — the deferred min-lines trigger
+
+Usage:
+    python3 scripts/apply_p243_rung.py            # the default pair
+    python3 scripts/apply_p243_rung.py --resolve-only   # the portability probe
+
+Environment (all optional — the sandbox defaults in parentheses):
+    PG_BIN (the sandbox rootless path, then shutil.which('psql'))
+    PGHOST (127.0.0.1)   PGUSER (ledgersg)
+    PGDATABASE (ledgersg_dev)   PGTESTDATABASE (test_ledgersg_dev)
+    PGPASSWORD — REQUIRED through the environment (never a literal here;
+    the sandbox convention exports it before the call)
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+SCHEMA_FILE = REPO / "apps" / "backend" / "database_schema.sql"
+
+_SANDBOX_PSQL = (
+    "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+)
+
+
+def _resolve_psql() -> str:
+    """PG_BIN, then the sandbox rootless path, then the PATH's own
+    psql — any host's binary (the portability contract)."""
+    env_bin = os.environ.get("PG_BIN")
+    if env_bin:
+        return env_bin
+    if Path(_SANDBOX_PSQL).exists():
+        return _SANDBOX_PSQL
+    which = shutil.which("psql")
+    if which:
+        return which
+    print("[apply_p243_rung] FAIL: no psql found (set PG_BIN)")
+    sys.exit(1)
+
+
+PSQL = _resolve_psql()
+HOST = os.environ.get("PGHOST", "127.0.0.1")
+USER = os.environ.get("PGUSER", "ledgersg")
+DBS = (
+    os.environ.get("PGDATABASE", "ledgersg_dev"),
+    os.environ.get("PGTESTDATABASE", "test_ledgersg_dev"),
+)
+
+
+def _resolve_only() -> None:
+    """The portability probe (the tests' env-honour shape): print the
+    resolved configuration and exit — never a password."""
+    print(f"PG_BIN={PSQL}")
+    print(f"PGHOST={HOST}")
+    print(f"PGUSER={USER}")
+    print(f"PGDATABASE={DBS[0]}")
+    print(f"PGTESTDATABASE={DBS[1]}")
+
+
+def _extract(sql: str) -> str:
+    """The §P243 block's executable statements.
+
+    The block rides AFTER the §P239 settlement table and the §P240
+    uen_claim machinery it touches, immediately before the §P236
+    header (the DDL region is dependency-ordered — the p110 fresh-boot
+    gate caught the first draft riding above its own table, the P242
+    lesson re-learned).
+    """
+    start = sql.index("-- P243. The five-report validation rung")
+    end = sql.index("-- P236. The journal-invariant backstop rung")
+    rung = sql[start:end]
+    # drop the trailing separator comment lines (keep pure SQL)
+    rung = rung[: rung.rindex("-- ─────────────")]
+    return rung
+
+
+# The canonical census probe (the information_schema shape — the
+# _18_3#L03 alignment: the apply family and the docker runner read
+# the SAME query).
+_CENSUS_SQL = (
+    "SELECT (SELECT count(*) FROM information_schema.tables "
+    "WHERE table_schema IN ('core','coa','gst','journal','invoicing',"
+    "'banking','audit') AND table_name NOT LIKE 'auth_%' "
+    "AND table_name NOT LIKE 'django_%' "
+    "AND table_name NOT LIKE 'token_blacklist_%') "
+    "|| '/' || (SELECT count(*) FROM pg_policies)"
+)
+
+
+def apply(db: str) -> None:
+    sql = SCHEMA_FILE.read_text(encoding="utf-8")
+    env = dict(os.environ)
+    if "PGPASSWORD" not in env:
+        print(
+            "[apply_p243_rung] FAIL: PGPASSWORD must ride the process "
+            "environment (never a literal in a script — ADR-13)"
+        )
+        sys.exit(1)
+    result = subprocess.run(
+        [PSQL, "-v", "ON_ERROR_STOP=1", "-h", HOST, "-U", USER,
+         "-d", db, "-c", _extract(sql)],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    if result.returncode != 0:
+        print(f"[apply_p243_rung] FAIL on {db}: {result.stderr[:800]}")
+        sys.exit(1)
+    # the census probe: the five riders HOLD the count (no table, no
+    # policy — the second census-HOLD rung)
+    probe = subprocess.run(
+        [PSQL, "-tA", "-h", HOST, "-U", USER, "-d", db, "-c",
+         _CENSUS_SQL],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    census = probe.stdout.strip()
+    if census != "45/150":
+        print(f"[apply_p243_rung] CENSUS DRIFT on {db}: {census} (expected 45/150)")
+        sys.exit(1)
+    # the backstop probes: the three visible objects + the trigger
+    idx = subprocess.run(
+        [PSQL, "-tA", "-h", HOST, "-U", USER, "-d", db, "-c",
+         "SELECT (SELECT count(*) FROM information_schema.columns "
+         "WHERE table_schema='core' AND table_name='app_user' "
+         "AND column_name='token_version') + "
+         "(SELECT count(*) FROM information_schema.columns "
+         "WHERE table_schema='gst' AND table_name='settlement_allocation' "
+         "AND column_name='request_hash') + "
+         "(SELECT count(*) FROM pg_indexes WHERE indexname = "
+         "'uq_settlement_allocation_reverses') + "
+         "(SELECT count(*) FROM pg_trigger WHERE tgname = "
+         "'trg_journal_entry_min_lines')"],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    if idx.stdout.strip() != "4":
+        print(f"[apply_p243_rung] RIDER MISSING on {db}: {idx.stdout.strip()} of 4")
+        sys.exit(1)
+    print(f"[apply_p243_rung] {db}: v1.2.82 riders applied, census HOLDS "
+          f"at {census}, all four probes green")
+
+
+if __name__ == "__main__":
+    if "--resolve-only" in sys.argv:
+        _resolve_only()
+        sys.exit(0)
+    for name in DBS:
+        apply(name)
+    print("[apply_p243_rung] done — both live databases carry the v1.2.82 riders")

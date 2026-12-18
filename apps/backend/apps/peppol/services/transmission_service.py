@@ -117,14 +117,32 @@ class TransmissionService:
 
         settings = OrganisationPeppolSettings.objects.filter(org_id=log.org_id).first()
         if not settings or not settings.is_configured:
+            # P243 (ADR-6): the refusal NAMES the missing field when
+            # the provider is Storecove and the legal entity id is
+            # the gap (the audits' ask — the operator's remedy is the
+            # field name, not a provider 4xx after the XML work).
+            missing = "access point settings"
+            if settings is not None and not settings.is_configured:
+                provider = (settings.access_point_provider or "").lower()
+                legal = (settings.access_point_legal_entity_id or "").strip()
+                if provider == "storecove" and not legal:
+                    missing = (
+                        "access_point_legal_entity_id (the Storecove "
+                        "DocumentSubmission contract's mandatory "
+                        "legalEntityId)"
+                    )
             log.status = "FAILED"
             log.error_code = "NOT_CONFIGURED"
-            log.error_message = "Organisation is not configured for Peppol transmission"
+            log.error_message = (
+                f"Organisation is not configured for Peppol transmission: "
+                f"missing {missing}"
+            )
             log.response_at = timezone.now()
             log.save()
             raise ValueError(
                 f"Organization {log.org_id} is not configured for Peppol "
-                "transmission. Please configure access point settings first."
+                f"transmission — missing {missing}. Configure it in the "
+                "Peppol settings first."
             )
 
         log.status = "TRANSMITTING"

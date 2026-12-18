@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.81                                                      ║
+-- ║   Version:    1.2.82                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -17,7 +17,7 @@
 -- ║   • Immutable audit log (append-only, no UPDATE/DELETE grants)             ║
 -- ║   • Double-entry integrity enforced via triggers + constraints             ║
 -- ║   • Singapore GST tax codes seeded per IRAS classification                 ║
--- ║   • GST F5 Return structure with all 15 primary boxes                      ║
+-- ║   • GST F5 Return: the 21-box model (15 primary + LVG/marketplace + IGDS)   ║
 -- ║   • Chart of Accounts aligned with SFRS for Small Entities                 ║
 -- ║                                                                            ║
 -- ║   Execution Order:                                                         ║
@@ -783,7 +783,8 @@ COMMENT ON COLUMN gst.tax_code.f5_tax_box
 -- 5b. GST Return (GST F5 / F7 / F8)
 -- ──────────────────────────────────────────────
 -- Stores computed GST return data aligned with IRAS GST F5 form structure.
--- All 15 primary boxes modelled as separate NUMERIC(19,4) columns.
+-- All 21 boxes modelled as separate NUMERIC(19,4) columns (the 15 primary
+-- F5 boxes + the LVG/marketplace and IGDS sections — the P111 doctrine).
 
 CREATE TABLE gst.return (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -9760,6 +9761,149 @@ REVOKE DELETE ON gst.settlement_allocation FROM ledgersg_app;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P243. The five-report validation rung (v1.2.82 — the 2026-12-18
+-- external audit round: docs/Independent_Code_Review_Audit_Report_
+-- 2026-12-18_{1..5}.md, every row validated against the tree and
+-- remediated per docs/REMEDIATION_PLAN_2026-12-18_P243.md). FIVE
+-- riders — two columns, one partial unique index, one function-body
+-- re-create, one deferred constraint trigger — the census HOLDS at
+-- 45/150 (none of the five adds a table or a policy; the second
+-- census-HOLD rung after P242's index rider).
+--
+-- PLACEMENT (the P242 lesson, re-learned on this very rung — the
+-- p110 fresh-boot gate caught the first draft riding above its own
+-- table): the DDL region is DEPENDENCY-ORDERED — this block rides
+-- AFTER the §P239 settlement_allocation table and the §P240
+-- uen_claim machinery it touches (both above in the dependency
+-- chain), immediately before the §P236 header.
+--
+-- (a) core.app_user.token_version — the MONOTONIC EPOCH (ADR-1; the
+--     five reports' M01/M02 rows: the floored strict-< cutoff lets a
+--     same-second pre-event mint survive every security-lifecycle
+--     event, and the unlocked _mint_time_cutoff re-read leaves the
+--     refresh mint-span race). The seven-event seam bumps it
+--     atomically; both minting surfaces stamp the CURRENT epoch into
+--     the tv claim; the resource layer exact-matches (a MISSING tv
+--     reads as 0 — the pre-rung token back-compat: existing tokens
+--     keep working, the first event kills them). The +1s-stamp
+--     alternative was REJECTED: it would refuse the breach-corpus
+--     discovery login's own fresh mint (screen_login runs BEFORE
+--     generate_tokens — the P137 availability doctrine).
+-- (b) gst.settlement_allocation.request_hash — the idempotency
+--     PAYLOAD FINGERPRINT (ADR-2; the four reports' M04 rows,
+--     LIVE-VERIFIED by report 3's E31: a reused key with a changed
+--     amount returned the stale row). The canonical sha256 of the
+--     mutable request fields; identical replay answers the original
+--     row, a changed payload answers the typed 409
+--     idempotency_payload_mismatch. Pre-rung rows (NULL hash) answer
+--     unchanged — the honest back-compat.
+-- (c) uq_settlement_allocation_reverses — the reversal DB backstop
+--     (ADR-2; report 4's execution proof: two REFUND rows against
+--     one POSTED target both committed). The P242 precedent's exact
+--     shape for the correction chain: ONE replacement row per
+--     reverses_allocation_id.
+-- (d) core.release_expired_uen_claims() — the sweeper concurrency
+--     body (ADR-5; the reports' M05/M08 rows): FOR UPDATE SKIP
+--     LOCKED on the candidate SELECT + the AND status = 'PENDING'
+--     guard on the UPDATE (two concurrent sweepers can no longer
+--     double-process one claim).
+-- (e) journal.enforce_min_two_lines() — the header-only/zero-line DB
+--     backstop (ADR-10; report 4's T9/T10 execution proofs: a
+--     header-only entry and an all-zero-line entry committed clean).
+--     DEFERRABLE INITIALLY DEFERRED — the lines land in the same
+--     transaction, the check fires at commit (COUNT(lines) >= 2 AND
+--     SUM(base_debit) > 0). The GC's two-phase JE delete is a DELETE
+--     — the INSERT-only trigger never touches it.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN core.app_user.token_version
+    IS 'P243 (v1.2.82): the monotonic security epoch — bumped atomically by every security-lifecycle event (the six-event blacklist seam + the breach flag; ADR-P243). Both minting surfaces stamp the CURRENT value into the tv claim; the resource layer exact-matches it (a MISSING tv reads as 0 — the pre-rung token back-compat). The same-second residual of the access_revoked_before cutoff''s floored strict-< comparison closes by construction.';
+
+ALTER TABLE gst.settlement_allocation
+    ADD COLUMN IF NOT EXISTS request_hash VARCHAR(64);
+
+COMMENT ON COLUMN gst.settlement_allocation.request_hash
+    IS 'P243 (v1.2.82): the idempotency payload fingerprint — sha256 of the canonicalised mutable request fields (allocation_type, amount, payment_date, payment_reference, reverses_allocation_id). An identical replay answers the original row; a CHANGED payload answers the typed 409 idempotency_payload_mismatch (never the stale row''s success). Pre-rung rows carry NULL and answer unchanged (the honest back-compat: the fingerprint compares only when both sides carry one).';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_settlement_allocation_reverses
+    ON gst.settlement_allocation (reverses_allocation_id)
+    WHERE reverses_allocation_id IS NOT NULL;
+
+COMMENT ON INDEX gst.uq_settlement_allocation_reverses
+    IS 'P243 (v1.2.82): the correction chain''s own DB backstop — ONE replacement row per reverses_allocation_id (report _18_4''s execution proof landed two REFUND rows against one POSTED target). The P242 one-active precedent''s exact shape; the service seam converts the genuine race''s unique violation to the typed allocation_already_reversed refusal.';
+
+CREATE OR REPLACE FUNCTION core.release_expired_uen_claims()
+RETURNS integer
+SECURITY DEFINER
+SET search_path = pg_catalog, core
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_row       RECORD;
+    v_released  integer := 0;
+BEGIN
+    FOR v_row IN
+        SELECT id, org_id, uen FROM core.uen_claim
+        WHERE status = 'PENDING' AND expires_at < NOW()
+        FOR UPDATE SKIP LOCKED
+    LOOP
+        UPDATE core.uen_claim
+           SET status = 'EXPIRED', released_at = NOW()
+         WHERE id = v_row.id
+           AND status = 'PENDING';
+        IF NOT FOUND THEN
+            CONTINUE;
+        END IF;
+        UPDATE core.organisation
+           SET uen = NULL
+         WHERE id = v_row.org_id AND uen = v_row.uen;
+        v_released := v_released + 1;
+    END LOOP;
+    RETURN v_released;
+END;
+$$;
+
+COMMENT ON FUNCTION core.release_expired_uen_claims()
+    IS 'P240 (v1.2.79) + P243 (v1.2.82): the lazy expiry sweeper — FOR UPDATE SKIP LOCKED on the candidate SELECT (a concurrent sweeper SKIPS the locked rows instead of double-processing them) + the AND status = ''PENDING'' guard on the UPDATE (the exact-once release). P241: called at the WRITE seams only (the read path computes expiry read-only — the P144 doctrine).';
+
+CREATE OR REPLACE FUNCTION journal.enforce_min_two_lines()
+RETURNS trigger AS $$
+DECLARE
+    v_count  integer;
+    v_total  numeric;
+BEGIN
+    SELECT count(*), coalesce(sum(base_debit), 0)
+      INTO v_count, v_total
+      FROM journal.line
+     WHERE entry_id = NEW.id;
+    IF v_count < 2 OR v_total <= 0 THEN
+        RAISE EXCEPTION
+            'journal.entry % is not a journal entry: % line(s), Σbase_debit = % — an entry carries at least two lines and a non-zero total (P243, the service''s own ≥2-line contract made DDL; the header-only and all-zero shapes are permanent statutory debris otherwise — immutable rows that consumed a gap-free entry_number).',
+            NEW.id, v_count, v_total;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_journal_entry_min_lines ON journal.entry;
+CREATE CONSTRAINT TRIGGER trg_journal_entry_min_lines
+    AFTER INSERT ON journal.entry
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION journal.enforce_min_two_lines();
+
+COMMENT ON FUNCTION journal.enforce_min_two_lines()
+    IS 'P243 (v1.2.82): the min-lines DB backstop — a deferred constraint trigger (the lines land in the same transaction, the check fires at commit): COUNT(lines) >= 2 AND Σbase_debit > 0. The service/serializer gates keep their typed 400s; this closes the direct-SQL class (report _18_4''s T9/T10 execution proofs).';
+
+DO $$
+BEGIN
+    RAISE NOTICE '§P243: token_version epoch + settlement fingerprint/backstop + UEN sweeper concurrency + journal min-lines landed (v1.2.82 — the census HOLDS 45/150)';
+END $$;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P236. The journal-invariant backstop rung (v1.2.77 — the four
 -- 2026-12-17 independent audit reports reconciled + the session-477
 -- fresh-eyes pass, validated at source + live DB; THREE pieces, all
@@ -10199,6 +10343,15 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.82 (2026-12-18) — the P243 five-report validation rung (the
+-- 2026-12-18 external audit round's validated rows: the token_version
+-- epoch column on core.app_user (the same-second cutoff + refresh
+-- mint-span races), the settlement request_hash fingerprint column +
+-- the uq_settlement_allocation_reverses partial unique index, the
+-- release_expired_uen_claims SKIP LOCKED + status-guard body, and
+-- the journal.enforce_min_two_lines deferred constraint trigger). The
+-- census HOLDS at 45/150 (no table, no policy — the second
+-- census-HOLD rung).
 -- v1.2.81 (2026-12-17) — the P242 re-baseline index rider (the audit's RB1:
 -- the one-live-record invariant's own DB backstop — the partial unique
 -- index uq_filing_break_glass_one_active ON core.filing_break_glass
@@ -12002,5 +12155,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.81 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.82 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -81,6 +81,12 @@ def _pre_cutoff(iat_claim: Any, cutoff: datetime) -> bool:
     survives — the JWT iat claim carries whole seconds). A missing or
     non-coercible iat is refused outright (fail-closed — SimpleJWT
     always sets it; a garbage claim is never a working session).
+
+    P243 (ADR-1): the same-second residual this predicate documents is
+    closed by the EPOCH (``token_version`` — the tv claim's
+    exact-match at the resource layer, no second granularity); this
+    predicate keeps its role for the cutoff-timestamp consults, with
+    the epoch as the absolute backstop beside it.
     """
     if iat_claim is None:
         return True
@@ -89,27 +95,6 @@ def _pre_cutoff(iat_claim: Any, cutoff: datetime) -> bool:
     except (TypeError, ValueError, OverflowError, OSError):
         return True
     return minted_at < cutoff.replace(microsecond=0)
-
-
-def _mint_time_cutoff(user_pk: Any) -> datetime | None:
-    """P231/C1 — the mint-time re-read: the caller's CURRENT cutoff,
-    fetched as a single indexed PK read immediately before a successor
-    mint. The rotation's first gate reads the row ONCE at the top (the
-    whole gate block runs on that snapshot); a six-event stamp
-    committing between that read and the successor mint would pass the
-    gate and resurrect a full lineage. This fetch is the second
-    consult — the window shrinks from the gate-block span to the mint
-    span (the full linearisation — a select_for_update on the app_user
-    row + the stamp-order analysis — is REGISTERED, not taken: the
-    deadlock surface vs the stamp's sweep is a heavier change than the
-    residual it closes).
-    """
-    row = (
-        AppUser.objects.filter(pk=user_pk)
-        .values_list("access_revoked_before", flat=True)
-        .first()
-    )
-    return row
 
 
 def register_user(
@@ -443,6 +428,17 @@ def generate_tokens(user: AppUser) -> dict[str, Any]:
     # M-06b: another session's step-up must never open the window).
     refresh["sid"] = uuid4().hex
 
+    # P243 (v1.2.82): the tv claim — the user's CURRENT security epoch,
+    # re-read FRESH (one indexed PK fetch; the in-memory instance may
+    # be stale after screen_login's mid-login bump). The breach-corpus
+    # discovery login's mint therefore carries the POST-bump epoch and
+    # survives (the P137 availability doctrine), while every
+    # pre-event token — same-second or otherwise — dies at the
+    # resource layer's exact-match.
+    refresh["tv"] = AppUser.objects.filter(pk=user.pk).values_list(
+        "token_version", flat=True
+    ).first() or 0
+
     # Add default_org_id claim to token
     user_org = UserOrganisation.objects.filter(user=user, is_default=True).first()
     if user_org:
@@ -646,85 +642,112 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         # gate above consulted the row fetched ONCE at the top of the
         # rotation; a six-event stamp committing between that read and
         # this point would pass the gate and mint a successor whose
-        # own lineage outlives the stamp. The re-read — one indexed PK
-        # fetch, immediately before the mint — consults the CURRENT
-        # cutoff with the SAME floored STRICT-< semantics and the SAME
-        # typed refusal (the best-effort blacklist first, the P194
-        # shape). The straddle residual shrinks to the mint span
-        # itself; the full linearisation is REGISTERED (see
-        # _mint_time_cutoff's own record).
-        mint_cutoff = _mint_time_cutoff(refresh["user_id"])
-        if mint_cutoff is not None and _pre_cutoff(
-            refresh.get("iat"), mint_cutoff
-        ):
-            try:
-                refresh.blacklist()
-            except (AttributeError, TokenError):
-                logger.warning(
-                    "mint-time cutoff re-read could not blacklist "
-                    "(revocation store state) — rotation refused"
-                )
-            logger.warning(
-                "refresh refused (mint-time re-read: pre-cutoff "
-                "lineage user=%s) — a security event landed mid-rotation",
-                user_row.pk,
+        # own lineage outlives the stamp. The re-read below consults
+        # the CURRENT cutoff with the SAME floored STRICT-< semantics
+        # and the SAME typed refusal (the best-effort blacklist
+        # first, the P194 shape).
+        #
+        # P243 (ADR-1b): the re-read is now the LOCKED read — the
+        # mint-span race closes entirely. The successor mint runs
+        # inside ``transaction.atomic()`` under the AppUser row lock
+        # (``select_for_update``): the cutoff AND the security epoch
+        # are read under the lock, the checks consult the locked row,
+        # and the successor carries the locked row's
+        # ``token_version``. The lock order matches the event seam's
+        # own (app_user first, OutstandingToken second — the reorder
+        # the same rung landed): a security event that waits on the
+        # lock bumps the epoch AFTER this commit, and the successor's
+        # stale tv dies at its first request — no interleaving can
+        # slip an event between the read and the mint.
+        with transaction.atomic():
+            locked_row = (
+                AppUser.objects.select_for_update()
+                .filter(pk=refresh["user_id"])
+                .first()
             )
-            raise ValidationError(
-                "Session revoked by a security event; sign in again.",
-                code="access_revoked",
-            ) from None
+            mint_cutoff = getattr(locked_row, "access_revoked_before", None)
+            mint_tv = getattr(locked_row, "token_version", 0) or 0
+            if mint_cutoff is not None and _pre_cutoff(
+                refresh.get("iat"), mint_cutoff
+            ):
+                try:
+                    refresh.blacklist()
+                except (AttributeError, TokenError):
+                    logger.warning(
+                        "mint-time cutoff re-read could not blacklist "
+                        "(revocation store state) — rotation refused"
+                    )
+                logger.warning(
+                    "refresh refused (mint-time re-read: pre-cutoff "
+                    "lineage user=%s) — a security event landed mid-rotation",
+                    user_row.pk,
+                )
+                raise ValidationError(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                ) from None
 
-    try:
-        # Preserve the org context claims across rotation
-        default_org_id = refresh.get("default_org_id")
-        default_org_name = refresh.get("default_org_name")
-        # P149/Leg B: the session lineage survives the rotation (the sid
-        # is the lineage, not the token — the step-up window must not
-        # close on a mid-session refresh)
-        sid = refresh.get("sid")
+            try:
+                # Preserve the org context claims across rotation
+                default_org_id = refresh.get("default_org_id")
+                default_org_name = refresh.get("default_org_name")
+                # P149/Leg B: the session lineage survives the rotation (the sid
+                # is the lineage, not the token — the step-up window must not
+                # close on a mid-session refresh)
+                sid = refresh.get("sid")
 
-        # Blacklist the predecessor, then mint the successor
-        try:
-            refresh.blacklist()
-        except AttributeError:
-            # token_blacklist app not available — fail closed rather than
-            # silently skipping revocation
-            raise ValidationError("Token revocation is not available.") from None
+                # Blacklist the predecessor, then mint the successor
+                try:
+                    refresh.blacklist()
+                except AttributeError:
+                    # token_blacklist app not available — fail closed rather
+                    # than silently skipping revocation
+                    raise ValidationError(
+                        "Token revocation is not available."
+                    ) from None
 
-        new_refresh = RefreshToken()
-        new_refresh["user_id"] = refresh["user_id"]
-        if default_org_id:
-            new_refresh["default_org_id"] = default_org_id
-        if default_org_name:
-            new_refresh["default_org_name"] = default_org_name
-        if sid:
-            new_refresh["sid"] = sid
+                new_refresh = RefreshToken()
+                new_refresh["user_id"] = refresh["user_id"]
+                if default_org_id:
+                    new_refresh["default_org_id"] = default_org_id
+                if default_org_name:
+                    new_refresh["default_org_name"] = default_org_name
+                if sid:
+                    new_refresh["sid"] = sid
+                # P243: the successor carries the LOCKED epoch (the
+                # linearised mint) — the exact-match at the resource
+                # layer has no second granularity.
+                new_refresh["tv"] = mint_tv
 
-        # P105/C (the sprint's second live find): the successor must land in
-        # the outstanding list THE MOMENT it is minted — the simplejwt
-        # canonical rotation's own `outstand()` step. The pre-P105 seam
-        # minted a BARE token that stayed untracked until the lazy
-        # blacklist: the sessions surface could not see the live rotated
-        # token (the is_current marker could never match), and
-        # revoke_all_sessions (the password-change bulk revoke, H-05)
-        # iterates the outstanding list — an active rotated token SURVIVED
-        # a credential change.
-        new_refresh.outstand()
+                # P105/C (the sprint's second live find): the successor must land in
+                # the outstanding list THE MOMENT it is minted — the simplejwt
+                # canonical rotation's own `outstand()` step. The pre-P105 seam
+                # minted a BARE token that stayed untracked until the lazy
+                # blacklist: the sessions surface could not see the live rotated
+                # token (the is_current marker could never match), and
+                # revoke_all_sessions (the password-change bulk revoke, H-05)
+                # iterates the outstanding list — an active rotated token SURVIVED
+                # a credential change.
+                new_refresh.outstand()
 
-        access_lifetime = django_settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
-        return {
-            "access": str(new_refresh.access_token),
-            "refresh": str(new_refresh),
-            "access_expires": timezone.now() + access_lifetime,
-        }
-    except ValidationError:
-        raise
-    except TokenError as e:
-        # P112: the rotation block's token operations (blacklist /
-        # outstand / claim copy) raise the typed base — fixed message,
-        # the root cause chained for the server log only.
-        logger.warning("refresh rejected (rotation token error): %s", e)
-        raise ValidationError("Invalid or expired refresh token.") from e
+                access_lifetime = django_settings.SIMPLE_JWT[
+                    "ACCESS_TOKEN_LIFETIME"
+                ]
+                return {
+                    "access": str(new_refresh.access_token),
+                    "refresh": str(new_refresh),
+                    "access_expires": timezone.now() + access_lifetime,
+                }
+            except ValidationError:
+                raise
+            except TokenError as e:
+                # P112: the rotation block's token operations (blacklist /
+                # outstand / claim copy) raise the typed base — fixed message,
+                # the root cause chained for the server log only.
+                logger.warning("refresh rejected (rotation token error): %s", e)
+                raise ValidationError(
+                    "Invalid or expired refresh token."
+                ) from e
 
 
 def verify_password_with_lockout(
@@ -927,7 +950,7 @@ def blacklist_all_user_tokens(user: AppUser) -> int:
 def _blacklist_all_user_tokens(user: AppUser) -> int:
     """
     Blacklist every outstanding refresh token for a user + stamp the
-    P229 access-revocation cutoff.
+    P229 access-revocation cutoff + bump the P243 security epoch.
 
     Used by the six security-lifecycle events (the TOTP arm/disarm,
     the passkey arm/remove, change_password, the email-token reset)
@@ -939,6 +962,15 @@ def _blacklist_all_user_tokens(user: AppUser) -> int:
     The stamp rides the caller's existing transaction (an UPDATE on
     the actor's row, never visible through any endpoint — the
     service layer's stamp seam is the sole writer).
+
+    P243 (v1.2.82): the epoch bump (``token_version = F + 1``) rides
+    the SAME UPDATE — the same-second residual of the floored
+    strict-``<`` comparison closes by construction (the tv claim
+    exact-match at the resource layer has no second granularity).
+    The app_user UPDATE moves BEFORE the OutstandingToken sweep: the
+    shared lock order with the linearised refresh rotation (app_user
+    row first, token rows second) — the reverse order was the classic
+    deadlock the unlocked design's own docstring feared.
     """
     from rest_framework_simplejwt.token_blacklist.models import (
         BlacklistedToken,
@@ -946,13 +978,15 @@ def _blacklist_all_user_tokens(user: AppUser) -> int:
     )
 
     revoked = 0
+    AppUser.objects.filter(pk=user.pk).update(
+        access_revoked_before=timezone.now(),
+        token_version=F("token_version") + 1,
+        updated_at=timezone.now(),
+    )
     for outstanding in OutstandingToken.objects.filter(user=user):
         _, created = BlacklistedToken.objects.get_or_create(token=outstanding)
         if created:
             revoked += 1
-    AppUser.objects.filter(pk=user.pk).update(
-        access_revoked_before=timezone.now(), updated_at=timezone.now()
-    )
     return revoked
 
 
@@ -966,7 +1000,9 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
-def _emit_account_audit(user: AppUser, action: str) -> None:
+def _emit_account_audit(
+    user: AppUser, action: str, *, critical: bool = False
+) -> None:
     """Emit the auth-shape audit row for an account-security event.
 
     The P11 LOGIN/LOGOUT emission contract (schema v1.2.10 extends the
@@ -1269,10 +1305,21 @@ def confirm_email_verification(token: str) -> AppUser:
     with transaction.atomic():
         user.email_verified_at = timezone.now()
         user.save(update_fields=["email_verified_at", "updated_at"])
-        row.used_at = timezone.now()
-        row.save(update_fields=["used_at", "updated_at"])
-
-    _emit_account_audit(user, "EMAIL_VERIFIED")
+        # P243 (ADR-9, reports _18_3#M10 / _18_5#M13): the
+        # CONDITIONAL consume — the check-then-set window (two
+        # concurrent verification clicks can both pass the plain
+        # used_at read) closes: the UPDATE lands only when used_at is
+        # still NULL, and the rowcount is the single-use proof (the
+        # P145 pattern confirm_password_reset itself carries).
+        consumed = EmailVerificationToken.objects.filter(
+            pk=row.pk, used_at__isnull=True
+        ).update(used_at=timezone.now(), updated_at=timezone.now())
+        if consumed != 1:
+            raise ValidationError(
+                "This verification link has already been used",
+                code="token_used",
+            )
+        _emit_account_audit(user, "EMAIL_VERIFIED")
     return user
 
 
@@ -1315,7 +1362,11 @@ def unlock_member_account(
             failed_login_attempts=0,
             locked_until=None,
         )
-        _emit_account_audit(target, "ACCOUNT_UNLOCKED")
+        # P243 (ADR-9): the emission is CRITICAL — an admin unlock
+        # that cannot write its security evidence rolls back (the
+        # P184 criticality doctrine; the pre-fix best-effort shape
+        # left an unlogged unlock).
+        _emit_account_audit(target, "ACCOUNT_UNLOCKED", critical=True)
 
     target.refresh_from_db()
     return {
