@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 
     from rest_framework.permissions import _SupportsHasPermission
     from rest_framework.request import Request
+
+    from apps.core.models import GSTReturn, Organisation
 from common.views import wrap_response
 
 
@@ -322,7 +324,7 @@ class InvoiceNowCoverageView(APIView):
     authentication_classes = [CORSJWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
-    def get_permissions(self):
+    def get_permissions(self) -> Sequence[_SupportsHasPermission]:
         """POST is the filer's deliberate act — CanFileGST; GET stays
         member-readable (the per-method pattern)."""
         if self.request.method == "POST":
@@ -381,7 +383,7 @@ class InvoiceNowCoverageView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
-    def _get_org(self, org_id: UUID):
+    def _get_org(self, org_id: UUID) -> Organisation:
         from apps.core.models import Organisation
 
         try:
@@ -391,7 +393,7 @@ class InvoiceNowCoverageView(APIView):
 
             raise UnauthorizedOrgAccess("Organisation not found") from exc
 
-    def _get_return(self, request: Request, org_id: UUID):
+    def _get_return(self, request: Request, org_id: UUID) -> GSTReturn:
         """The ?return_id= target (404-shaped on an unknown id, the
         honest-miss family) or the org's open return (the latest
         non-FILED — the period a declaration targets)."""

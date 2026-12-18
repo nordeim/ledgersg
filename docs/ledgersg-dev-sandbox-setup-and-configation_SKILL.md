@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4431/0F/0S — the P254 count; the corpus re-aims with
+backend pytest (4434/0F/0S — the P255 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,26 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P255 rebuild lessons (2026-12-19, session 512)
+
+The sandbox was recycled between sessions and rebuilt via the
+scripts above; three lessons beyond the standing sequence: (1) the
+PG **data directory survives** the recycle (it lives under
+/home/z/my-project) — the server needs only its EMPTY runtime
+subdirs recreated (`pg_notify`, `pg_stat_tmp`, `pg_stat`,
+`pg_serial`, `pg_snapshots`, `pg_commit_ts`, `pg_twophase`,
+`pg_replslot`, `pg_tblspc`, `pg_logical/snapshots`,
+`pg_logical/mappings`) plus the stale `postmaster.pid` cleared;
+initdb is NOT re-run — both databases held at v1.2.87 with the
+full schema intact. (2) The recycle takes `.env` — restore it from
+`.env.example` with the dev values BEFORE the backend boot (the
+`SECRET_KEY not found` refusal). (3) After any rebuild, run BOTH
+mypy ratchets COLD (`make lint-mypy` + `make lint-mypy-tests`) —
+the z-mirror's P254 lesson executed at home: a warm cache can hide
+product-tree findings (the P249 typing tail shipped precisely
+because the authoring cert never re-ran the product ratchet
+cold).
 
 
 ## P223 notes (2026-12-15, session 451)

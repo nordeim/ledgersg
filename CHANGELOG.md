@@ -6,6 +6,46 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.88] — 2026-12-19 — P255: the z-mirror refresh validated + the P249 typing tail closed + the coverage property-call regression pin — backend 4431 → 4434
+
+The owner executed the P254 z-mirror refresh on the real Docker host
+(`7a1223e2`: volumes wiped, fresh initdb at v1.2.87, census 45/150 →
+48/157, the FULL canonical run **4431/1343/86 ALL GREEN** after their
+in-step fixes). This wave **validated the independent changes** and
+closed what they exposed (the plan:
+`docs/REMEDIATION_PLAN_2026-12-19_P255.md`):
+
+**The genuine runtime bug the mirror caught (MY P249's own defect):**
+`coverage_position` called `is_configured` — a `@property` — WITH
+PARENS: `TypeError: 'bool' object is not callable` for every org
+holding a Peppol settings row (the coverage read broke for exactly
+the configured orgs the ledger serves). The owner's fix validated
+LIVE this wave; the module
+`tests/peppol/test_coverage_property_regression_p255.py` (**3 rows**)
+pins it both ways — the RED claim proven live by scratch-reverting
+the one-line fix (a1 fails with the exact TypeError; a3 the source
+scan fires), restored → 3/3 GREEN. **The bug class can't return
+silently** (a3: no `.is_configured()` paren call anywhere in apps/).
+
+**The P249 typing tail** (the cold-cache product ratchet's +3): the
+three untyped defs in `apps/peppol/views.py` — `get_permissions`
+(restored to the file's own `Sequence[_SupportsHasPermission]`
+house shape P249's diff had replaced), `_get_org → Organisation`,
+`_get_return → GSTReturn`. The product ratchet **3 > 0 → 0/0**
+again, zero behavior change (the peppol family 91/91). The other
+mirror findings (the auth_service `cast("Token", …)` pair, the
+mfa_service `exclude_pk: uuid.UUID`, the E100 `_rows` narrowing)
+were the owner's own at-source fixes — all examined, executed, and
+confirmed this wave (the affected families 84/84 + the module 10/10).
+
+**The z-mirror register row moves**: the P254 refresh **VALIDATED**
+(the cycle's row CLOSED); the NEXT refresh (the P255+ tree) stays
+REGISTERED as standing posture.
+
+Backend **4431 → 4434** (+3); web holds **1343**; e2e holds **86**
+(the 55th consecutive mobile-nav proof); the badge **5860 → 5863**.
+NO schema rung (the census HOLDS 48/157, the schema HOLDS v1.2.87).
+
 ## [3.99.87] — 2026-12-18 — P254: the recovery-code pepper re-key (the REGISTERED hardening half of L06b) — HMAC-SHA-256 + the server pepper + the dual-read window + the E100 boot gate, backend 4421 → 4431
 
 The P253 plan's REGISTERED half, landed TDD-first (the plan:
