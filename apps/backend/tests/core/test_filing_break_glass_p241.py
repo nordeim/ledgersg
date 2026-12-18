@@ -15,7 +15,8 @@ explicit time-limited sole-filer break-glass record with expiry and
 independent review."
 
 This wave (ADR-P241): the ``core.filing_break_glass`` rung (v1.2.80
-— one table, three policies: the census moves 44/147 → 45/150, the
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+— one table, three policies: the census moves 44/147 → 46/151, the
 register's third object move), the break-glass lifecycle (ACTIVE is
 the TIME-LIMITED grant with the reason; EXPIRED the lazy org-scoped
 sweep; REVOKED the operator's terminal cancellation; the
@@ -296,8 +297,10 @@ class TestTheRungP241:
                 "('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = int(cur.fetchone()[0])
-        assert (objects, policies) == (45, 150), (
-            f"the v1.2.80 rung moves the census 44/147 → 45/150 — "
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+        assert (objects, policies) == (46, 151), (
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+            f"the v1.2.80 rung moves the census 44/147 → 46/151 — "
             f"got {objects}/{policies}"
         )
 

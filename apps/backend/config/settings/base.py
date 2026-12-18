@@ -797,7 +797,7 @@ def check_schema_rung_ledger(
                 "SELECT max(version) FROM core.schema_rung_history"
             )
             row = _cur.fetchone()
-    except Exception:
+    except Exception:  # noqa: BLE001 — the boot gate must never crash the check registry: a missing table (the pre-rung volume) is a HINT, any introspection failure the same
         return [
             _p243_checks.Info(
                 "The core.schema_rung_history ledger is not present on "

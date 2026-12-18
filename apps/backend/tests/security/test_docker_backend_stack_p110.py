@@ -230,7 +230,7 @@ class TestSchemaFreshBootOrderingP110:
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
             assert pols.stdout.strip() == "151", (
-                "expected 151 policies (the P241 break-glass rung), "
+                "expected 151 policies (the P244 ledger rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:

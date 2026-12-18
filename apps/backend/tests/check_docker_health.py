@@ -50,7 +50,7 @@ CELERY_CONTAINER = "ledgersg_celery"
 BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 
 # P98: the P62 both-databases doctrine, asserted inside the db container.
-# 42 domain objects = 41 domain tables + the 1 domain view (P91; P101 in-step
+# 46 domain objects = 45 domain tables + the 1 domain view (P91's derivation + the P244 ledger rung
 # adds the password_reset_token + email_verification_token tables;
 # P102 adds the consent_record table; P104 adds the pdpa_breach_log
 # table; P136 adds the totp_device + totp_recovery_code tables — the
@@ -75,7 +75,7 @@ DOMAIN_OBJECTS_SQL = (
 # core.uen_claim — the register's second census move)
 # P241 in-step: 44 -> 45 (the sole-filer break-glass record rung's
 # core.filing_break_glass — the register's third census move)
-EXPECTED_DOMAIN_OBJECTS = 45
+EXPECTED_DOMAIN_OBJECTS = 46
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
@@ -94,7 +94,7 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # THREE §17b policies — NO delete: immutable lifecycle evidence)
 # P241 in-step: 147 -> 150 (the sole-filer break-glass record rung's
 # THREE §17b policies — NO delete: immutable emergency evidence)
-EXPECTED_POLICIES = 150
+EXPECTED_POLICIES = 151
 # P223 (report 6's LSG8-M09 class): the audit-vocabulary word census
 # probe — the count pair above cannot see a merged-word defect (the
 # P221 missing-comma class concatenated two literals into one bogus
@@ -1137,7 +1137,8 @@ class FakeContainer:
         # answer for the pre-P106 fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
-            return 0, ((self._policies if self._policies is not None else "150") + "\n").encode()
+            # P244 in-step: the healthy default is the live census (151)
+            return 0, ((self._policies if self._policies is not None else "151") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
@@ -1202,6 +1203,17 @@ class FakeContainer:
                 if needle in joined:
                     return 0, (answer + "\n").encode()
             return 0, b"1\n"
+        if "schema_rung_history" in joined:
+            # the P244 rung probes: the table-presence query and the
+            # seeded-row query both answer 1 (the healthy shape); a
+            # fake can set _rung_probes to a dict of substring->answer
+            # to prove the stale-volume path (a pre-v1.2.83 volume
+            # answers 0 — the missing-ledger shape).
+            overrides = self._rung_probes or {}
+            for needle, answer in overrides.items():
+                if needle in joined:
+                    return 0, (answer + "\n").encode()
+            return 0, b"1\n"
         if "audit.append_event" in joined:
             # the P223 existence probe: the fixed writer RAISES (exit 1
             # with the 'audit append' refusal); a fake carrying the
@@ -1214,7 +1226,8 @@ class FakeContainer:
             # census (43 objects — the settlement-allocation rung)
             # P240 in-step: 43 -> 44 (the claim-then-verify rung)
             # P241 in-step: 44 -> 45 (the break-glass rung)
-            return 0, b"45\n"
+            # P244 in-step: 45 -> 46 (the schema-rung ledger rung)
+            return 0, b"46\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

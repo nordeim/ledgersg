@@ -26,6 +26,9 @@ def _peppol_row(org, **kw):
     defaults = {
         "access_point_provider": "Storecove",
         "access_point_api_key": "sk-live-test-1234567890",
+        # P243/P244: the Storecove legalEntityId joins is_configured
+        # (the adapter construction's own contract)
+        "access_point_legal_entity_id": "1234567890",
         "access_point_client_id": "client-1",
         "access_point_api_url": "https://api.storecove.com",
         "auto_transmit": False,

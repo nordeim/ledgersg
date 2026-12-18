@@ -141,7 +141,8 @@ class TestDockerCloudStackP106:
         # P197 in-step: 137 -> 141 (the email-outbox rung's four policies)
         # P240 in-step: 144 -> 147 (the claim-then-verify rung's THREE policies)
         # P241 in-step: 147 -> 150 (the sole-filer break-glass rung's THREE policies)
-        assert m and m.group(1) == "150", "the policy-count pin rides the both-databases probe"
+        # P244 in-step: 150 -> 151 (the schema-rung ledger's ONE policy)
+        assert m and m.group(1) == "151", "the policy-count pin rides the both-databases probe"
 
     def test_the_initdb_echoes_the_policy_count(self) -> None:
         """E4: the stale-volume drift echo names the policy count."""

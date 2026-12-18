@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501  # the P59 wrap-pair-data convention
 """P244 — the corpus bump: the schema-rung ledger wave's counts land
 across every corpus-truth surface (the bump_status_corpus_p243
 convention): backend 4360 → 4370 (+10 the ledger rung's TDD rows +

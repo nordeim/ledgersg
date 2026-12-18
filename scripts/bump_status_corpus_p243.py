@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501  # the P59 wrap-pair-data convention
 """P243 — the corpus bump: the five-report wave's counts land across
 every corpus-truth surface (the bump_status_corpus_p242 convention,
 pattern-driven): backend 4292 → 4360 (+68: the twelve TDD modules' 67

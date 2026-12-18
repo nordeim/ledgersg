@@ -566,7 +566,7 @@
 | **Test Coverage** | **5,774 Tests Passing** | 4370 Backend + 1318 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
-| **Database** | **7 Schemas** | 45 domain objects (44 tables + 1 view — the §4 verification census; P236-corrected from the stale pre-P91 "33 Tables" row), Row-Level Security Enforced (150 policies) |
+| **Database** | **7 Schemas** | 46 domain objects (45 tables + 1 view — the §4 verification census; P236-corrected from the stale pre-P91 "33 Tables" row), Row-Level Security Enforced (150 policies) |
 | **Lint Register** | **ESLint 0 errors / 0 warnings (src+e2e) · ruff closed classes 0 (whole tree)** | ESLint clean since P19; the P30 production closure (650 mechanical) + the P31 extension (B904 ×66 chained + the tests tree 221 closed — production 277 → 211, tests 379 → 157) + the P32 dead-code/shadow/suppress closure + the tests-tree residual (production 211 → 148, tests 158 → 73; `make lint-mechanical` + the CI step gate the extended class set over production + tests); the residual semantic findings stay registered; npm audit **0 across dev+prod** |
 
 ### Key Metrics correction note (corrected 2026-12-11, P159)
@@ -581,7 +581,7 @@ suite and the standing p84 corpus gate.
 ### Test Breakdown (corrected 2026-12-11, P159 — the pre-P159 block carried the P57-era 2,026: 779 web / 1199 backend / 48 e2e)
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 1316 (161 files) | 100% | Vitest + RTL | ✅ Passing |
+| **Frontend Unit** | 1318 (161 files) | 100% | Vitest + RTL | ✅ Passing |
 | **Backend (pytest)** | 4370 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
 | **Total Passing** | **5,774** | — | Mixed | ✅ Verified |

@@ -10401,6 +10401,21 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.83 (2026-12-18) — the P244 schema-rung ledger rung (the P243
+-- register's two self-contained rows: docs/REMEDIATION_PLAN_2026-12-18_P244.md).
+-- THE CENSUS MOVES 45/150 -> 46/151: the NEW core.schema_rung_history
+-- migration ledger (reports _18_1#LSG16-M08 arm 2 / _18_5#LSG18-M09
+-- arm 2 — the durable version/checksum/provenance record a
+-- held-volume host reads at boot: the five-column table with the
+-- UNIQUE version + the identity-PK arrival order, the ONE §17b
+-- SELECT policy [GRANT SELECT + the explicit REVOKE of the write
+-- kinds + ENABLE RLS — the global-table shape], the fresh-boot
+-- FRESH-BOOT sentinel seed, the apply-path stamp family
+-- [scripts/apply_p244_rung.py + scripts/_stamp_schema_rung.py])
+-- + the E111 rung-drift boot check (the ledger's MAX(version) vs
+-- the schema file's header) + the F7 correction boundary batch
+-- (the five-year window, the typed f7_correction_window_expired).
+-- Gates: tests/security/test_schema_rung_history_p244.py (10 rows).
 -- v1.2.82 (2026-12-18) — the P243 five-report validation rung (the
 -- 2026-12-18 external audit round's validated rows: the token_version
 -- epoch column on core.app_user (the same-second cutoff + refresh

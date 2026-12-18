@@ -262,7 +262,10 @@ class TestTheGuideRoutesResolve:
         (the sweep-note row pins P214 INSIDE the head), the window
         widens to 52000, the same in-step convention."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:52000]
+        # P244 in-step: 52000 -> 56000 (the guide's head grows with
+        # each wave's version entry — the window's purpose is the
+        # notes' presence, not a byte budget)
+        head = text[:56000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
@@ -363,8 +366,10 @@ class TestTheGuideRoutesResolve:
         assert "ADR-P241" in head, (
             "the P241 break-glass ADR documented in the head"
         )
-# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
         assert "v1.2.83" in head, (
             "the P242 index rider documented in the head (the repin's "
             "live token; the P241-era message re-aimed)"

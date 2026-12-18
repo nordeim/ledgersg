@@ -3849,6 +3849,20 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              tests/core/test_filing_break_glass_p241.py
 #              + the p103/p207 in-step pins + the corpus repin
 #              scripts/p241_repin_corpus.py.
+#   v1.2.81  → apply v1.2.81 (P242 — the re-baseline index rider:
+#              the uq_filing_break_glass_one_active partial unique
+#              index. The canonical bodies + the apply path:
+#              scripts/apply_p242_rung.py.
+#   v1.2.82  → apply v1.2.82 (P243 — the five-report validation
+#              riders: the token_version epoch column, the settlement
+#              request_hash + the reversal index, the UEN sweeper's
+#              SKIP LOCKED, the journal min-lines trigger. The apply
+#              path: scripts/apply_p243_rung.py (env-parameterized).
+#   v1.2.83  → apply v1.2.83 (P244 — the schema-rung ledger rung:
+#              the NEW core.schema_rung_history migration ledger +
+#              the E111 boot check; the census MOVES 45/150 → 46/151.
+#              The apply path: scripts/apply_p244_rung.py (env-
+#              parameterized, stamps the ledger row).
 #   v1.2.79  → apply v1.2.79 (P240 — the claim-then-verify UEN
 #              lifecycle rung [M06-deeper, the register's next row:
 #              LSG11-M04 / LSG13-M04 / LSG14-M04 / LSG15-M08, the

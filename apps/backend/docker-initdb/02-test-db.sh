@@ -29,7 +29,7 @@ TEST_DB="${POSTGRES_TEST_DB:-test_ledgersg_dev}"
 DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 
 # P110: the expected end-state — the same pair check_docker_health.py
-# pins (42 domain objects across the seven domain schemas / 141 RLS
+# pins (46 domain objects across the seven domain schemas / 151 RLS
 # policies — the live census at v1.2.51+: the P139 webauthn rung's two
 # tables + six policies [37/123 -> 39/129, the P141 repair]; P186 adds
 # gst.retained_asset + its four §17b policies [40/133 -> 41/137,
@@ -54,8 +54,8 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # P241 in-step: the sole-filer break-glass record rung (v1.2.80 —
 # core.filing_break_glass + its THREE §17b policies, NO delete)
 # moves the pair 44/147 -> 45/150 (the register's third object move)
-EXPECTED_DOMAIN_OBJECTS=45
-EXPECTED_POLICIES=150
+EXPECTED_DOMAIN_OBJECTS=46
+EXPECTED_POLICIES=151
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

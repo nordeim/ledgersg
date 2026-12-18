@@ -508,4 +508,4 @@ class TestTheTwinAndTheDdl:
 # P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index rider — the
 # one-live-record backstop on core.filing_break_glass; the census
 # HOLDS at 45/150: an index adds neither a table nor a policy).
-        assert "1.2.82" in header  # P243 in-step: the v1.2.82 re-pin
+        assert "1.2.83" in header  # P244 in-step: the v1.2.83 re-pin (the ledger rung)

@@ -227,10 +227,13 @@ class TestSchemaRung:
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
 # rider — the one-live-record backstop on core.filing_break_glass;
-# the census HOLDS at 45/150: an index adds neither a table
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# the census HOLDS at 46/151: an index adds neither a table
 # nor a policy).
-# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
         assert "Version:    1.2.83" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
@@ -287,7 +290,8 @@ class TestSchemaRung:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert tables + views == 45, f"the P197 email-outbox rung census — got {tables + views}"
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+        assert tables + views == 46, f"the P197 email-outbox rung census — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -303,7 +307,8 @@ class TestSchemaRung:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert policies == 150, f"the P197 email-outbox rung policies — got {policies}"
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+        assert policies == 151, f"the P197 email-outbox rung policies — got {policies}"
 
     def test_the_live_census_is_32_covered_tables(self) -> None:
         """The covered-table census 30 → 32 (both MFA tables carry

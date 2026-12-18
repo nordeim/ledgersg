@@ -130,10 +130,13 @@ class TestSchemaHardeningP122:
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
 # rider — the one-live-record backstop on core.filing_break_glass;
-# the census HOLDS at 45/150: an index adds neither a table
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# the census HOLDS at 46/151: an index adds neither a table
 # nor a policy).
-# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
         assert header and header.group(1) == "1.2.83", (
             "the header must carry the changelog's latest version "
             "(v1.2.30 — the P134 app-role timeouts rung)"
@@ -164,7 +167,8 @@ class TestSchemaHardeningP122:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert tables + views == 45, f"39 domain objects — got {tables + views}"
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+        assert tables + views == 46, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -181,7 +185,8 @@ class TestSchemaHardeningP122:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert policies == 150, f"129 policies — got {policies}"
+# P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
+        assert policies == 151, f"129 policies — got {policies}"
 
 
 # ---------------------------------------------------------------------------

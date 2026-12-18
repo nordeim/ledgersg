@@ -49,10 +49,10 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # rung — core.uen_claim + its THREE policies, v1.2.79)
 # P241 in-step: 44/147 -> 46/151 (the sole-filer break-glass record
 # rung — core.filing_break_glass + its THREE policies, v1.2.80)
-P110_OBJECTS_PIN = "45"
-P110_POLICIES_PIN = "150"
-P110_OBJECTS_MESSAGE = "expected 45 domain objects (the P241 sole-filer "
-P110_POLICIES_MESSAGE = "expected 150 policies (the P241 break-glass rung), "
+P110_OBJECTS_PIN = "46"
+P110_POLICIES_PIN = "151"
+P110_OBJECTS_MESSAGE = "expected 46 domain objects (the P244 schema-rung "
+P110_POLICIES_MESSAGE = "expected 151 policies (the P244 ledger rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -159,7 +159,7 @@ class TestTheContainerCensusCoherence:
         # P197 in-step: the fakes answer the CURRENT census (42/141 —
         # the email-outbox rung)
         # P240 in-step: 43/144 -> 44/147 (the claim-then-verify rung)
-        assert 'b"45\\n"' in text, (
-            "the self-test's fake db default must answer 45 domain objects"
+        assert 'b"46\\n"' in text, (
+            "the self-test's fake db default must answer 46 domain objects"
         )
-        assert '"150"' in text, "the fake policies default must answer 150"
+        assert '"151"' in text, "the fake policies default must answer 151"
