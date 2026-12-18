@@ -561,6 +561,103 @@ class GSTReturnAllocationsView(APIView):
         )
 
 
+class GSTAllocationLinkCashView(APIView):
+    """
+    P245 (the audit reports' LSG16-M03/M03/LSG18-M03 cash half):
+    link ONE cash-evidence object — an org-scoped banking.payment,
+    an imported bank_transaction, or an explicit journal.entry — to
+    a POSTED allocation: the DB proof that money moved. Exactly one
+    evidence key per call (the at-most-one discipline); an identical
+    re-link returns the row unchanged (the P243 replay doctrine).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(
+        self,
+        request: Request,
+        org_id: str,
+        return_id: str,
+        allocation_id: str,
+    ) -> Response:
+        """Link cash evidence to one allocation (P245)."""
+        import uuid as uuid_mod
+
+        from apps.gst.services import GSTReturnService
+
+        def _as_uuid(raw: object, field: str) -> uuid_mod.UUID | None:
+            if raw is None:
+                return None
+            try:
+                return uuid_mod.UUID(str(raw))
+            except (TypeError, ValueError):
+                raise ValidationError(
+                    f"'{field}' must be a UUID — got {raw!r}",
+                    code="cash_evidence_not_a_uuid",
+                ) from None
+
+        payment_id = _as_uuid(request.data.get("payment_id"), "payment_id")
+        bank_txn_id = _as_uuid(
+            request.data.get("bank_transaction_id"), "bank_transaction_id"
+        )
+        journal_id = _as_uuid(
+            request.data.get("journal_entry_id"), "journal_entry_id"
+        )
+        try:
+            allocation = GSTReturnService.link_cash_evidence(
+                org_id=uuid_mod.UUID(org_id),
+                allocation_id=uuid_mod.UUID(allocation_id),
+                payment_id=payment_id,
+                bank_transaction_id=bank_txn_id,
+                journal_entry_id=journal_id,
+                linked_by=getattr(request.user, "email", None) or "api",
+            )
+        except ValidationError as exc:
+            status_code = (
+                status.HTTP_409_CONFLICT
+                if exc.code == "cash_evidence_already_linked"
+                else status.HTTP_400_BAD_REQUEST
+            )
+            return Response(
+                {
+                    "error": {
+                        "code": exc.code,
+                        "message": exc.message,
+                    }
+                },
+                status=status_code,
+            )
+        return Response(
+            {
+                "id": str(allocation.id),
+                "status": allocation.status,
+                "linked_payment_id": (
+                    str(allocation.linked_payment_id)
+                    if allocation.linked_payment_id
+                    else None
+                ),
+                "linked_bank_transaction_id": (
+                    str(allocation.linked_bank_transaction_id)
+                    if allocation.linked_bank_transaction_id
+                    else None
+                ),
+                "linked_journal_entry_id": (
+                    str(allocation.linked_journal_entry_id)
+                    if allocation.linked_journal_entry_id
+                    else None
+                ),
+                "linked_at": (
+                    allocation.linked_at.isoformat()
+                    if allocation.linked_at
+                    else None
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class GSTReturnSettlementView(APIView):
     """
     P239/M05-deeper (ADR-P239): the liability/cash reconciliation

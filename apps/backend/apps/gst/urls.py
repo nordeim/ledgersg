@@ -7,6 +7,7 @@ Routes for tax codes, GST calculations, and GST returns.
 from django.urls import path
 
 from .views import (
+    GSTAllocationLinkCashView,
     GSTCalculateDocumentView,
     GSTCalculateView,
     GSTReturnAllocationsView,
@@ -80,6 +81,14 @@ urlpatterns = [
         "returns/<uuid:return_id>/allocations/",
         GSTReturnAllocationsView.as_view(),
         name="gst-return-allocations",
+    ),
+    # P245 (LSG16-M03's cash half): the allocation's cash-evidence
+    # link — the member-level write beside the ledger's own rows.
+    path(
+        "returns/<uuid:return_id>/allocations/<uuid:allocation_id>/"
+        "link-cash/",
+        GSTAllocationLinkCashView.as_view(),
+        name="gst-allocation-link-cash",
     ),
     path(
         "returns/<uuid:return_id>/settlement/",

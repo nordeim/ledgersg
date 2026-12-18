@@ -131,7 +131,7 @@ class TestTheBackstopRungP242:
         tail = sql[-2000:]
         # the top banner's own form carries the bare number (the end
         # banner carries the v-prefixed form — both checked)
-        assert "1.2.83" in head, (
+        assert "1.2.84" in head, (
             "the top banner carries 1.2.83 — P244 in-step (the ledger rung)"
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).

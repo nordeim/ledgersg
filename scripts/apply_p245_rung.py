@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501  # the P59 wrap-pair-data convention
 """P245 — the settlement cash/GL linkage rung apply script (the env-
 parameterized apply_p243 precedent).
 

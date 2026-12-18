@@ -52,6 +52,12 @@ ALLOWED_FUNCTION_MULTI_DEFS = {
     # — the P227 doctrine's supersession arm, the invariant row below
     # pins the ordering)
     "core.release_expired_uen_claims",
+    # P245 in-step (v1.2.84): the append-only trigger's linkage
+    # carve-out — the §P245 re-creation supersedes the §P239
+    # original (the status-unchanged linked_* attachment arm rides
+    # BEFORE the original arms; the later definition in file order
+    # wins at fresh load — the sweeper-pair precedent)
+    "gst.enforce_allocation_append_only",
 }
 
 # the enumerated legitimate trigger-name multi-definitions — the
@@ -72,7 +78,11 @@ ALLOWED_TRIGGER_MULTI_DEFS = {
     # sync)
     "trg_journal_entry_period_window",
     "trg_journal_entry_txid_force",
+    # P245 in-step: the re-armed trigger (the same name, the
+    # carve-out body)
+    "trg_settlement_allocation_append_only",
 }
+
 
 
 def _function_definition_counts() -> dict[str, int]:

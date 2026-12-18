@@ -143,9 +143,11 @@ class TestTheLedgerTableP244:
         """The apply-time arm: the apply script's stamp carries the
         schema file's OWN SHA-256 (the held-volume host's proof the
         volume's file matches the tree it serves)."""
+        # P245 in-step: the label-agnostic form — the CURRENT
+        # header's apply-path row (the wave that stamped it last)
         stamped = _live(
             "SELECT checksum FROM core.schema_rung_history "
-            "WHERE version = %s AND applied_by = 'apply_p244_rung'",
+            "WHERE version = %s AND applied_by != 'fresh-boot'",
             [_schema_header_version()],
         )
         live_hash = hashlib.sha256(SCHEMA.read_bytes()).hexdigest()

@@ -10080,6 +10080,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_settlement_allocation_journal
 COMMENT ON COLUMN gst.settlement_allocation.linked_payment_id IS
     'P245 (v1.2.84): the M03 cash-evidence link — the org-scoped banking.payment (or bank_transaction / journal_entry beside it) that proves money moved for THIS allocation. The at-most-one CHECK + the three partial uniques enforce the single-evidence discipline and the duplicate-cash-reuse refusal (a REVERSED row keeps its historical link; a replacement links fresh evidence). The DECLARED_SETTLED vs CASH_RECONCILED split rides the position read: the linked sums beside the declared sums.';
 
+
+-- the v1.2.84 fresh-boot seed (the ledger family's convention: each
+-- rung's block seeds its own row)
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.84', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 DO $$
 BEGIN
     RAISE NOTICE '§P245: the settlement cash/GL linkage landed (v1.2.84 — the census HOLDS 46/151)';

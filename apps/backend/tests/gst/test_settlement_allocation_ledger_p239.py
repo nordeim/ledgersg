@@ -130,6 +130,12 @@ class TestTheRungP239:
             "payment_reference": "character varying",
             # P243 in-step: the idempotency payload fingerprint column
             "request_hash": "character varying",
+            # P245 in-step (v1.2.84): the linked-evidence family
+            "linked_payment_id": "uuid",
+            "linked_bank_transaction_id": "uuid",
+            "linked_journal_entry_id": "uuid",
+            "linked_at": "timestamp with time zone",
+            "linked_by": "character varying",
             "status": "character varying",
             "reverses_allocation_id": "uuid",
             "recorded_by": "uuid",

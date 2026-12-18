@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501  # the P59 wrap-pair-data convention
 """P245 — the version re-pin: v1.2.83 -> v1.2.84 (the census HOLDS
 46/151 — the five-report rung adds NEITHER a table NOR a policy: two
 columns, one partial unique index, one function-body re-create, one
