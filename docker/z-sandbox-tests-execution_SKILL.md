@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-18, P250 at
    `b6a59f9e`, fresh volumes at schema v1.2.85): **4388 / 1343 / 86**;
-   the **P251** upstream brief (see the refresh summary) moves the target
-   to **4404 / 1343 / 86** at **v1.2.86** (the re-baseline audit wave —
+   the **P252** upstream brief (see the refresh summary) moves the target
+   to **4411 / 1343 / 86** at **v1.2.86** (the idempotency prose wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
    RIDER, the one-live-record backstop on core.filing_break_glass
    (the partial unique index uq_filing_break_glass_one_active — the

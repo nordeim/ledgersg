@@ -6,6 +6,47 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.85] — 2026-12-18 — P252: the idempotency status-prose drift closure (the P251 §2.3 promise, landed) — the typed 400 named honestly, backend 4404 → 4411
+
+The P251 plan's §2.3 promised the 409-vs-400 doc-side alignment "in
+the same wave"; the register tail recorded it CLOSED, but the seven
+prose sites were never edited. This wave lands the promise honestly:
+the `idempotency_payload_mismatch` refusal raises
+`common.exceptions.ValidationError` — **HTTP 400** (the
+`wrap_response` envelope) — while seven prose sites (the schema rung
+banner + the `request_hash` column comment, the service docstring +
+the replay-check comment, the model field comment, the P243 module
+header + the b2 docstring) said "typed 409". The prose now names the
+real 400 + the typed code (the code IS the machine-readable refusal).
+**The scope limit is pinned by the gate**: the OTHER 409 prose is TRUE
+and stays — `overlapping_period` / `overlapping_filed_period` /
+`allocation_already_reversed` / the P149 second-payment refusal raise
+`DuplicateResource` (the literal 409), and the PDPA retention-floor
+refusal answers a literal `HTTP_409_CONFLICT` Response.
+
+The TDD gate module `tests/security/test_idempotency_prose_truth_p252.py`
+(**7 rows RED-first all green**): the a-family scans the schema file +
+the app code + the test tree for any line naming the idempotency code
+beside the wrong status (the drift class dies structurally; the gate
+never audits itself); the b-family re-proves the P243 row at the
+service seam (the changed-payload replay raises the 400-class refusal,
+the identical replay still answers the original row); the c-family
+pins the scope limit (the true-409 family's prose must survive a
+future "simplification" untouched). The P243 family re-certified green
+beside it (16/16).
+
+Backend **4404 → 4411** (+7 the gate module); web holds **1343**; e2e
+holds **86** (the 52nd consecutive mobile-nav proof — the agent-browser
+live check at 375px re-proved: the drawer opens `expanded=true`, the
+links visible, the navigation lands; the Tailwind v4
+standalone-`translate` discipline holding); the badge **5833 → 5840**.
+The schema holds **v1.2.86**, the census holds **48/157** — a
+docs-only wave, NO object moves. The screenshots 2927-2931 (the
+session-509 set). The register after the wave: the docker z-mirror
+re-verification stays REGISTERED (needs a Docker host); the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.84] — 2026-12-18 — P251: the logout access-token scoping (the register's last design row) + the UEN pre-dispatch gate + the strict calculate serializer, backend 4388 → 4404
 
 The register's logout row (the LSG18-M01 family — "access token survives

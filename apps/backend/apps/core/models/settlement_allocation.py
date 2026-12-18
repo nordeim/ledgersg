@@ -137,7 +137,8 @@ class GSTSettlementAllocation(models.Model):
     # the canonicalised mutable request fields (allocation_type,
     # amount, payment_date, payment_reference, reverses_allocation_id).
     # An identical replay answers the original row; a CHANGED payload
-    # answers the typed 409 idempotency_payload_mismatch (the five
+    # answers the typed 400 idempotency_payload_mismatch (ValidationError →
+# HTTP 400, the P252 prose alignment; the five
     # 2026-12-18 audit reports' M04 rows — report _18_3's E31
     # live-verified the stale-row replay). Pre-rung rows carry NULL
     # and answer unchanged (the fingerprint compares only when both

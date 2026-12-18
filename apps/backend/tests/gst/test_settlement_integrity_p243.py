@@ -24,7 +24,8 @@ row returned ``201 Created`` with the stale row):
 The fix (ADR-P243 §ADR-2): the canonical ``request_hash`` (sha256 of
 the canonicalised mutable fields, stored on the row — identical
 replay answers the original row, a changed payload answers the typed
-``409 idempotency_payload_mismatch`` naming the differing field;
+``400 idempotency_payload_mismatch`` naming the differing field (the
+P252 prose alignment: ValidationError maps to HTTP 400);
 pre-rung NULL-hash rows answer unchanged — the honest back-compat) +
 the partial unique index ``uq_settlement_allocation_reverses`` (the
 P242 precedent's exact shape) with the service catch narrowed to
@@ -140,8 +141,9 @@ class TestThePayloadFingerprintP243:
         self, test_organisation: Organisation, test_user: AppUser
     ) -> None:
         """The headline row (``_18_3`` E31's live shape): the same
-        idempotency key with a CHANGED amount answers the typed 409
-        ``idempotency_payload_mismatch`` — never the stale row's
+        idempotency key with a CHANGED amount answers the typed 400
+        ``idempotency_payload_mismatch`` (ValidationError → HTTP 400,
+        the P252 prose alignment) — never the stale row's
         success. RED on the unfixed tree (201 with the original)."""
         row = _filed_f5(test_organisation, "900.00")
         first = _allocate(row, test_user, "50.00", "p243-b2-key")

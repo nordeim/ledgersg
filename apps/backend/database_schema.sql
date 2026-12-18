@@ -9799,8 +9799,10 @@ REVOKE DELETE ON gst.settlement_allocation FROM ledgersg_app;
 --     LIVE-VERIFIED by report 3's E31: a reused key with a changed
 --     amount returned the stale row). The canonical sha256 of the
 --     mutable request fields; identical replay answers the original
---     row, a changed payload answers the typed 409
---     idempotency_payload_mismatch. Pre-rung rows (NULL hash) answer
+--     row, a changed payload answers the typed 400
+--     idempotency_payload_mismatch (the P252 prose alignment:
+--     ValidationError maps to HTTP 400, common/exceptions.py — the
+--     typed code IS the contract). Pre-rung rows (NULL hash) answer
 --     unchanged — the honest back-compat.
 -- (c) uq_settlement_allocation_reverses — the reversal DB backstop
 --     (ADR-2; report 4's execution proof: two REFUND rows against
@@ -9831,7 +9833,7 @@ ALTER TABLE gst.settlement_allocation
     ADD COLUMN IF NOT EXISTS request_hash VARCHAR(64);
 
 COMMENT ON COLUMN gst.settlement_allocation.request_hash
-    IS 'P243 (v1.2.82): the idempotency payload fingerprint — sha256 of the canonicalised mutable request fields (allocation_type, amount, payment_date, payment_reference, reverses_allocation_id). An identical replay answers the original row; a CHANGED payload answers the typed 409 idempotency_payload_mismatch (never the stale row''s success). Pre-rung rows carry NULL and answer unchanged (the honest back-compat: the fingerprint compares only when both sides carry one).';
+    IS 'P243 (v1.2.82): the idempotency payload fingerprint — sha256 of the canonicalised mutable request fields (allocation_type, amount, payment_date, payment_reference, reverses_allocation_id). An identical replay answers the original row; a CHANGED payload answers the typed 400 idempotency_payload_mismatch (never the stale row''s success; ValidationError maps to HTTP 400, the P252 prose alignment). Pre-rung rows carry NULL and answer unchanged (the honest back-compat: the fingerprint compares only when both sides carry one).';
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_settlement_allocation_reverses
     ON gst.settlement_allocation (reverses_allocation_id)

@@ -122,7 +122,8 @@ def _allocation_request_hash(
     """P243 (v1.2.82): the idempotency PAYLOAD FINGERPRINT — the
     sha256 of the canonicalised mutable request fields. An identical
     replay answers the original row; a CHANGED payload answers the
-    typed 409 ``idempotency_payload_mismatch`` (the five 2026-12-18
+    typed 400 ``idempotency_payload_mismatch`` (ValidationError maps
+    to HTTP 400, the P252 prose alignment; the five 2026-12-18
     audit reports' M04 rows — a caller that retries with a corrected
     amount/reference must never receive the stale row's success).
     """
@@ -4292,8 +4293,9 @@ class GSTReturnService:
             # scenario). P243 (v1.2.82): the PAYLOAD FINGERPRINT — the
             # replay answers the original row only when the mutable
             # request fields are byte-identical; a CHANGED payload
-            # answers the typed 409 idempotency_payload_mismatch (the
-            # five 2026-12-18 audit reports' M04 rows — report _18_3's
+            # answers the typed 400 idempotency_payload_mismatch (the
+            # five 2026-12-18 audit reports; ValidationError → HTTP 400,
+            # the P252 prose alignment' M04 rows — report _18_3's
             # E31 live-verified the stale-row replay). A pre-rung row
             # (NULL hash) answers unchanged — the fingerprint compares
             # only when both sides carry one (the honest back-compat).

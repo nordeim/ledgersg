@@ -1,13 +1,13 @@
 {
-  "backend": 4404,
+  "backend": 4411,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5833,
+  "badge_total": 5840,
   "generated_at": "2026-12-18",
-  "note": "P251 moved backend 4388 → 4404 (+16: the 9-row logout sid-scoping module + the 5-row UEN pre-dispatch gate module + the 2-row strict-calculate serializer module) — the logout access-token scoping wave (docs/REMEDIATION_PLAN_2026-12-18_P251.md; the register's last design row + the P243 ADR-4 transmission half + the LSG18-L02 remainder): the core.session_revoke schema rung v1.2.86 (the sid-keyed lineage revocation — the census 47/154 → 48/157), logout_user writes the lineage's revocation row, the resource-layer sid check answers the typed 401 access_revoked (per-lineage, never global), the rotation cross-artifact fence (the typed refresh_revoked), the sessions console's lineage_revoked honesty, the UEN VERIFIED gate on the Peppol pre-dispatch (the typed uen_claim_unverified before the transmission-log row), and the strict calculate serializer (the typed unknown_request_field 400). Web holds 1343; e2e holds 86; the badge moves 5817 → 5833. The register: the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P252 moved backend 4404 \u2192 4411 (+7 the idempotency-prose-truth gate module) \u2014 the idempotency status-prose drift closure (docs/REMEDIATION_PLAN_2026-12-18_P252.md; the P251 \u00a72.3 promise landed): the seven 'typed 409 idempotency_payload_mismatch' prose sites now name the real HTTP 400 (ValidationError \u2192 wrap_response; the typed code IS the contract); the true-409 family (DuplicateResource: overlapping_period / overlapping_filed_period / allocation_already_reversed / the P149 second-payment refusal; the PDPA retention-floor literal 409 Response) is pinned untouched. Web holds 1343; e2e holds 86; the badge moves 5833 \u2192 5840. The schema HOLDS v1.2.86, the census HOLDS 48/157 (a docs-only wave). The register: the docker z-mirror re-verification stays REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P251",
-  "session_log": "session_508"
+  "wave": "P252",
+  "session_log": "session_509"
 }
