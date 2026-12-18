@@ -1,3 +1,5 @@
+> **Version**: 3.99.54 (the P249 sprint — the GST InvoiceNow coverage ledger: `GET/POST /api/v1/{org_id}/peppol/invoice-now-coverage/` — the member-open position read [the honest activation note: `is_configured` is the AP presence, NOT the C5/IRAS activation] + the filer-gated declaration [CanFileGST; the typed refusals `coverage_duplicate_document` / `coverage_period_filed`]).
+
 > **Version**: 3.99.53 (the P248 sprint — the break-glass record web surface: the settings card + the File refusal's sole-filer flavour link; no API shape changed this wave — the GET/POST /{org_id}/filing-break-glass/ contract stands.)
 
 > **Version**: 3.99.52 (the P247 sprint — the UEN claim position web surface: the settings page now shows the claim lifecycle; no API shape changed this wave — the GET /{org_id}/uen-claim/ read stands.)

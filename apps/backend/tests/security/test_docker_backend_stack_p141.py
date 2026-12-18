@@ -51,8 +51,8 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # rung — core.filing_break_glass + its THREE policies, v1.2.80)
 P110_OBJECTS_PIN = "46"
 P110_POLICIES_PIN = "151"
-P110_OBJECTS_MESSAGE = "expected 46 domain objects (the P244 schema-rung "
-P110_POLICIES_MESSAGE = "expected 151 policies (the P244 ledger rung), "
+P110_OBJECTS_MESSAGE = "expected 47 domain objects (the P249 coverage "
+P110_POLICIES_MESSAGE = "expected 154 policies (the P244 ledger rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -147,8 +147,10 @@ class TestTheContainerCensusCoherence:
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+# P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
+# the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.84" in schema_text, (
+        assert "Version:    1.2.85" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 

@@ -131,13 +131,15 @@ class TestTheBackstopRungP242:
         tail = sql[-2000:]
         # the top banner's own form carries the bare number (the end
         # banner carries the v-prefixed form — both checked)
-        assert "1.2.84" in head, (
+        assert "1.2.85" in head, (
             "the top banner carries 1.2.83 — P244 in-step (the ledger rung)"
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+# P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
+# the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "v1.2.84" in tail, "the END banner carries v1.2.81"
+        assert "v1.2.85" in tail, "the END banner carries v1.2.81"
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,
@@ -241,5 +243,5 @@ class TestTheFloorsStayGreenP242:
     def test_z2_the_census_holds_45_150(self) -> None:
         """The index rider adds NEITHER a table NOR a policy — the
         first census-HOLD rung with an object change since P204: the
-        canonical probe still answers 46/151."""
-        assert _census() == "46/151"
+        canonical probe still answers 47/154."""
+        assert _census() == "47/154"

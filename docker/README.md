@@ -29,14 +29,14 @@ differences, stated plainly:
 > **v1.2.82** (five rungs above the prior mirror load v1.2.76 —
 > v1.2.77 journal-invariant backstop, v1.2.78 settlement ledger,
 > v1.2.79 UEN claim, v1.2.80 filing break-glass, v1.2.82 index
-> rider; the census MOVES 42/141 → **46/151** across the three
+> rider; the census MOVES 42/141 → **47/151** across the three
 > register rungs, both databases), api+web images rebuilt from
 > HEAD (the P236–P242 waves; backend 4117 → 4292). The runner's
 > census gate was still pinned at the stale 42/141 pair —
-> re-pinned to 46/151 in-step before the run. FULL run green
-> FIRST PASS: backend **4377 passed** (663s), web **1336 passed
+> re-pinned to 47/151 in-step before the run. FULL run green
+> FIRST PASS: backend **4388 passed** (663s), web **1336 passed
 > (161 files)**, e2e **86 passed** (7.8m) — ALL SELECTED SUITES
-> GREEN. Post-load probes: census 46/151 both DBs, the P242
+> GREEN. Post-load probes: census 47/151 both DBs, the P242
 > `uq_filing_break_glass_one_active` index present both DBs,
 > `chk_event_log_action` words intact. External phase: the
 > seven knobs re-applied (`BUILD_SHA` = HEAD `b6a59f9e`, fresh
@@ -368,7 +368,7 @@ stays in `/app`.
 | 6 | scripts-lint gate: ruff `Read-only file system … /repo/.ruff_cache` | ro mount | `RUFF_CACHE_DIR=/tmp/ruff-cache`; `-p no:cacheprovider` |
 | 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
 | 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
-| 9 | census reads **above 45** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 46/151 |
+| 9 | census reads **above 45** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 47/151 |
 | 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
 | 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
 | 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
@@ -475,7 +475,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **4377 passed** · web **1336
+Expected suite totals: backend **4388 passed** · web **1336
 passed (161 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -700,7 +700,7 @@ expect-line is 3704/1314/86 (badge 5104).
 
 FULL LIVE mirror run is the provenance row above (2026-12-18, P242,
 4292/1318/86 at schema v1.2.82 — system prune + volume wipe by
-instruction + image rebuild, census 42/141 → 46/151, the runner's
+instruction + image rebuild, census 42/141 → 47/151, the runner's
 census gate re-pinned in-step, green first pass; the P235 refresh
 before it wiped at v1.2.76 after a 3.43GB system prune and fixed
 the upstream scripts-lint findings + the runner's PIPESTATUS

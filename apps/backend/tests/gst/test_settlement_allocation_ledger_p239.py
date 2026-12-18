@@ -376,7 +376,7 @@ class TestTheRungP239:
         # P240 in-step: 43/144 -> 44/147 (the claim-then-verify
         # lifecycle rung — core.uen_claim + its THREE §17b policies).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert (objects, policies) == (46, 151), (
+        assert (objects, policies) == (47, 154), (
             f"the census at the v1.2.79 rung reads 44/147 — "
             f"got {objects}/{policies}"
         )

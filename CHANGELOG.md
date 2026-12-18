@@ -6,6 +6,41 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.82] — 2026-12-18 — P249: the GST InvoiceNow coverage ledger (audit 1's LSG16-H03 High — the register's heaviest row): the distinct compliance ledger, backend 4377 → 4388
+
+The H03 remedy's own first item: **the distinct GST InvoiceNow
+compliance ledger** — one row per covered document, BOTH directions
+(the supplies AND the purchases), Peppol and non-Peppol, with the
+**earlier-of deadline** (the relevant GST filing date vs the
+document's own due date — IRAS's rule), the submission evidence,
+the honest exclusions, and the **never-submitted coverage** the
+transmission-log exception queue cannot see (the audit: "required
+documents never attempted"). **The model** (`gst.invoicenow_coverage_document`,
+schema rung **v1.2.85** — the census 46 → 47/151): the unique
+identity (org + period + direction + type + reference), the
+computed-at-read status (a row without evidence past its deadline
+is OVERDUE_NEVER_SUBMITTED — never a silently stored green), the
+exclusion's honest reason. **The service**
+(`peppol/services/coverage_service.py`): `build_coverage_ledger`
+(the idempotent materialisation from the source documents — the
+Peppol channel + the IRAS evidence ride the transmission log),
+`declare_document` (the manual INWARD purchases / the non-Peppol
+OUTWARD evidence / the exclusions — the typed refusals:
+`coverage_duplicate_document`, `coverage_period_filed`),
+`coverage_position` (the honest read: the totals, the
+never-submitted gap, the overdue set, the **activation honesty**
+— `is_configured` is the AP presence, NOT the C5/IRAS activation).
+**The API** (`GET/POST /api/v1/{org_id}/peppol/invoice-now-coverage/`):
+the member-open position read (the UEN-claim/break-glass read
+doctrine) + the filer-gated declaration (CanFileGST, the filing
+family's floor). 11 TDD rows RED-first (the 7-row service module +
+the 4-row view module). Backend **4377 → 4388**; web holds 1336;
+e2e holds 86. The register after the wave: the coverage ledger's
+WEB surface (the member panel — the P246-P248 family's own
+pattern) and the logout access-token scoping stay REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.81] — 2026-12-18 — P248: the break-glass record web surface (the web UI trio's LAST row — the trio COMPLETE) — the BreakGlassCard, web 1330 → 1336
 
 The trio's LAST row — **the web UI surfaces trio is COMPLETE**

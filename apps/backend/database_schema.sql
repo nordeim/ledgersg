@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.84                                                      ║
+-- ║   Version:    1.2.85                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6107,7 +6107,12 @@ BEGIN
             -- emissions (the record carries org_id on its own row,
             -- the same live-row doctrine; the emergency grant's own
             -- subject).
-            ('core', 'filing_break_glass')
+            ('core', 'filing_break_glass'),
+            -- P249/LSG16-H03 (v1.2.85): the InvoiceNow coverage
+            -- ledger — the org-bearing subject of the coverage
+            -- declaration/lifecycle emissions (the row carries
+            -- org_id on its own row, the same live-row doctrine).
+            ('gst', 'invoicenow_coverage_document')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -10533,6 +10538,13 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.85 (2026-12-18) — the P249 GST InvoiceNow coverage ledger rung
+-- (audit 1's LSG16-H03 High, per
+-- docs/REMEDIATION_PLAN_2026-12-18_P249.md): the distinct compliance
+-- ledger — gst.invoicenow_coverage_document (BOTH directions, Peppol
+-- and non-Peppol, the earlier-of deadline, the computed-at-read
+-- status, the never-submitted coverage). THE CENSUS MOVES 46/151 →
+-- 47/154 (one new gst table + its three RLS policies).
 -- v1.2.84 (2026-12-18) — the P245 settlement cash/GL linkage rung
 -- (the audit reports' LSG16-M03/M03/LSG18-M03 cash half, per
 -- docs/REMEDIATION_PLAN_2026-12-18_P245.md). THE CENSUS HOLDS
@@ -12370,7 +12382,115 @@ ALTER TABLE audit.event_log
 -- Full RLS implementation, double-entry integrity, GST F5 support (boxes 1-8, 13-14)
 
 
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- §P249. The GST InvoiceNow coverage ledger rung (v1.2.85 — the
+-- 2026-12-18 audit reports' LSG16-H03 High, validated and remediated
+-- per docs/REMEDIATION_PLAN_2026-12-18_P249.md). The distinct
+-- compliance ledger the audit asked for: one row per covered
+-- document, BOTH directions (the supplies AND the purchases),
+-- Peppol and non-Peppol, with the earlier-of deadline (the relevant
+-- GST filing date vs the document's own due date), the submission
+-- evidence, the honest exclusions, and the never-submitted coverage
+-- the transmission log cannot see. The census moves 46 → 47/151
+-- (one new gst table).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS gst.invoicenow_coverage_document (
+    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    gst_return_id       UUID NOT NULL REFERENCES gst.return(id) ON DELETE CASCADE,
+    direction           VARCHAR(8) NOT NULL
+                         CHECK (direction IN ('OUTWARD', 'INWARD')),
+    channel             VARCHAR(12) NOT NULL
+                         CHECK (channel IN ('PEPPOL', 'NON_PEPPOL')),
+    document_type       VARCHAR(16) NOT NULL
+                         CHECK (document_type IN ('INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE')),
+    document_ref        VARCHAR(50) NOT NULL,
+    document_date       DATE NOT NULL,
+    counterparty_name   VARCHAR(200) NOT NULL,
+    counterparty_uen   VARCHAR(20),
+    supply_type         VARCHAR(16) NOT NULL
+                         CHECK (supply_type IN ('STANDARD_RATED', 'ZERO_RATED', 'EXEMPT', 'OUT_OF_SCOPE')),
+    net_amount          NUMERIC(19,4) NOT NULL DEFAULT 0,
+    gst_amount          NUMERIC(19,4) NOT NULL DEFAULT 0,
+    deadline            DATE NOT NULL,
+    submitted_at        TIMESTAMPTZ,
+    evidence_ref        VARCHAR(100),
+    exclusion_reason    TEXT,
+    source_document_id  UUID REFERENCES invoicing.document(id) ON DELETE SET NULL,
+    created_by_id       UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_invoicenow_coverage_document
+        UNIQUE (org_id, gst_return_id, direction, document_type, document_ref)
+);
+
+DROP TRIGGER IF EXISTS trg_invoicenow_coverage_updated_at ON gst.invoicenow_coverage_document;
+CREATE TRIGGER trg_invoicenow_coverage_updated_at
+    BEFORE UPDATE ON gst.invoicenow_coverage_document
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+CREATE INDEX IF NOT EXISTS idx_invoicenow_coverage_org_return
+    ON gst.invoicenow_coverage_document(org_id, gst_return_id);
+CREATE INDEX IF NOT EXISTS idx_invoicenow_coverage_deadline
+    ON gst.invoicenow_coverage_document(org_id, deadline);
+
+COMMENT ON TABLE gst.invoicenow_coverage_document
+    IS 'P249/LSG16-H03 (v1.2.85): the GST InvoiceNow coverage ledger — the distinct compliance ledger for covered supplies AND purchases, including documents not issued through Peppol (the audit''s own remedy''s first item). The deadline is the EARLIER of the relevant GST filing date and the document''s own due date (IRAS''s rule). The submission status is COMPUTED at the read (the service''s coverage_position): a row without evidence past its deadline is OVERDUE_NEVER_SUBMITTED — the "required documents never attempted" the transmission-log exception queue cannot see. is_configured (the settings row) is the AP presence only; C5/IRAS activation and SG Peppol Directory onboarding are the organisation''s own setup — never verified here (the H03 naming honesty).';
+COMMENT ON COLUMN gst.invoicenow_coverage_document.deadline
+    IS 'P249: the earlier of the period''s filing_due_date and the document''s own due date — IRAS''s InvoiceNow submission deadline rule for covered documents.';
+COMMENT ON COLUMN gst.invoicenow_coverage_document.evidence_ref
+    IS 'P249: the AP/IRAS submission evidence (the Peppol rows carry the transmission log''s iras_submission_id; the non-Peppol declarations carry the org''s own submission receipt).';
+COMMENT ON COLUMN gst.invoicenow_coverage_document.exclusion_reason
+    IS 'P249: the honest exclusion — why this document is out of the InvoiceNow obligation (an approved-scheme import, an out-of-scope supply). An exclusion without a reason never lands (the row is evidence, never a silent default).';
+
+GRANT SELECT, INSERT, UPDATE ON gst.invoicenow_coverage_document TO ledgersg_app;
+
+-- the RLS posture (the P241 rung's own shape — enabled + forced,
+-- three org-scoped policies; NO DELETE: the coverage rows are
+-- evidence, the append-only doctrine) + the P133-class audit
+-- trigger (the shared immutable-trail writer).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'gst' AND c.relname = 'invoicenow_coverage_document'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE gst.invoicenow_coverage_document ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE gst.invoicenow_coverage_document FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P249: RLS enabled on gst.invoicenow_coverage_document';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_invoicenow_coverage ON gst.invoicenow_coverage_document;
+DROP POLICY IF EXISTS rls_insert_invoicenow_coverage ON gst.invoicenow_coverage_document;
+DROP POLICY IF EXISTS rls_update_invoicenow_coverage ON gst.invoicenow_coverage_document;
+
+CREATE POLICY rls_select_invoicenow_coverage ON gst.invoicenow_coverage_document
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_invoicenow_coverage ON gst.invoicenow_coverage_document
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_invoicenow_coverage ON gst.invoicenow_coverage_document
+    FOR UPDATE USING (org_id = core.current_org_id());
+
+-- The P133-class audit trigger: the coverage lifecycle on the
+-- immutable trail.
+DROP TRIGGER IF EXISTS trg_audit_invoicenow_coverage ON gst.invoicenow_coverage_document;
+CREATE TRIGGER trg_audit_invoicenow_coverage
+    AFTER INSERT OR UPDATE OR DELETE ON gst.invoicenow_coverage_document
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- the v1.2.85 fresh-boot seed (the ledger family's convention: each
+-- rung appends its own row; the apply script's stamp overwrites).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.85', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.84 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.85 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

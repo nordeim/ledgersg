@@ -156,7 +156,7 @@ class TestTheSchemaCensusP133:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert covered == 40, (
+        assert covered == 41, (
             f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
 

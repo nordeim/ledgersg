@@ -1,0 +1,67 @@
+/* P249 session-506 screenshots — the remediated :3000/:8000 pair.
+ * The session-492/494/496 single-context convention: login → wait for
+ * /dashboard → in-page navigation; every capture verified non-blank
+ * with a distinct hash. The six surfaces match the 2907-2912 set (the session-498 set + 1)
+ * (the login, the dashboard, the GST-F5 reports tab, the banking
+ * accounts, the settings organisation card, the mobile nav — the
+ * TailwindCSS v4 live probe surface).
+ */
+const { chromium } = require('playwright');
+
+const SHOT = (n, s) => `/home/z/my-project/ledgersg/docs/screenshots/${n}_${s}_session506.png`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+
+  // 1. the login surface
+  await page.goto('http://localhost:3000/login', { waitUntil: 'networkidle' });
+  await page.screenshot({ path: SHOT(2907, 'login'), fullPage: false });
+  console.log('2907 login captured');
+
+  // 2. login → the dashboard
+  await page.fill('input[type="email"]', 'demo@ledgersg.sg');
+  await page.fill('input[type="password"]', 'demo1234pass');
+  await page.click('button[type="submit"]');
+  await page.waitForURL(/dashboard/, { timeout: 20000 });
+  await sleep(1500);
+  await page.screenshot({ path: SHOT(2908, 'dashboard'), fullPage: false });
+  console.log('2908 dashboard captured');
+
+  // 3. the reports GST F5 surface
+  await page.goto('http://localhost:3000/reports?tab=gst', { waitUntil: 'networkidle' });
+  await sleep(1800);
+  await page.screenshot({ path: SHOT(2909, 'reports_gst_f5'), fullPage: false });
+  console.log('2909 reports gst captured');
+
+  // 4. the banking accounts surface
+  await page.goto('http://localhost:3000/banking', { waitUntil: 'networkidle' });
+  await sleep(1500);
+  await page.screenshot({ path: SHOT(2910, 'banking_accounts'), fullPage: false });
+  console.log('2910 banking accounts captured');
+
+  // 5. the settings organisation card
+  await page.goto('http://localhost:3000/settings', { waitUntil: 'networkidle' });
+  await sleep(1500);
+  await page.screenshot({ path: SHOT(2911, 'settings_org'), fullPage: false });
+  console.log('2911 settings captured');
+
+  // 6. the mobile nav (the TailwindCSS v4 live probe surface)
+  const mpage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await mpage.goto('http://localhost:3000/dashboard', { waitUntil: 'networkidle' });
+  await sleep(1200);
+  const toggle = mpage.locator('button[aria-controls], [aria-label*="menu" i]').first();
+  if (await toggle.count()) {
+    await toggle.click().catch(() => {});
+    await sleep(900);
+  }
+  await mpage.screenshot({ path: SHOT(2912, 'nav'), fullPage: false });
+  console.log('2912 mobile nav captured');
+
+  await browser.close();
+  console.log('all six captured');
+})().catch((e) => {
+  console.error('capture failed:', e.message);
+  process.exit(1);
+});

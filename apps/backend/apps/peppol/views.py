@@ -15,7 +15,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.authentication import CORSJWTAuthentication
-from apps.core.permissions import CanManageOrg, IsOrgMember
+from apps.core.models import AppUser
+from apps.core.permissions import CanFileGST, CanManageOrg, IsOrgMember
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -298,3 +299,116 @@ class PeppolExceptionQueueView(APIView):
         from apps.peppol.services.acknowledgement_service import AcknowledgementService
 
         return Response(AcknowledgementService.exception_queue(UUID(str(org_id))))
+
+
+class InvoiceNowCoverageView(APIView):
+    """P249/LSG16-H03: the GST InvoiceNow coverage ledger's member
+    surface — the distinct compliance ledger the audit asked for
+    (sales AND purchases, non-Peppol documents, the earlier-of
+    deadline, the never-submitted coverage).
+
+    GET reads the period's honest position (member-open — the
+    compliance posture is the members' business, the UEN-claim /
+    break-glass read doctrine): the rows with their COMPUTED
+    status (a row without evidence past its deadline is
+    OVERDUE_NEVER_SUBMITTED), the totals, and the activation
+    honesty (the AP presence vs the C5/IRAS activation — the H03
+    naming ask). POST declares a manual document (an INWARD
+    purchase received outside the app, the non-Peppol OUTWARD
+    evidence, or the honest exclusion) — CanFileGST (the filer's
+    own act, the filing family's floor).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    def get_permissions(self):
+        """POST is the filer's deliberate act — CanFileGST; GET stays
+        member-readable (the per-method pattern)."""
+        if self.request.method == "POST":
+            return [IsAuthenticated(), IsOrgMember(), CanFileGST()]
+        return super().get_permissions()
+
+    @wrap_response
+    def get(self, request: Request, org_id: UUID) -> Response:
+        """Read the period's coverage position (the honest state —
+        the computed statuses, the totals, the activation honesty)."""
+        from apps.peppol.services.coverage_service import coverage_position
+
+        gst_return = self._get_return(request, org_id)
+        position = coverage_position(org=self._get_org(org_id), gst_return=gst_return)
+        return Response(position)
+
+    @wrap_response
+    def post(self, request: Request, org_id: UUID) -> Response:
+        """Declare a manual coverage document (the INWARD
+        purchases / the non-Peppol evidence / the exclusions) — the
+        typed refusals ride the CoverageError family."""
+        from apps.peppol.services.coverage_service import (
+            CoverageError,
+            declare_document,
+        )
+
+        org = self._get_org(org_id)
+        gst_return = self._get_return(request, org_id)
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        try:
+            row = declare_document(
+                org=org,
+                gst_return=gst_return,
+                payload=payload,
+                user=request.user if isinstance(request.user, AppUser) else None,
+            )
+        except CoverageError as exc:
+            return Response(
+                {"detail": str(exc), "code": exc.code},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {
+                "coverage_document": {
+                    "id": str(row.id),
+                    "direction": row.direction,
+                    "channel": row.channel,
+                    "document_type": row.document_type,
+                    "document_ref": row.document_ref,
+                    "deadline": row.deadline.isoformat(),
+                    "evidence_ref": row.evidence_ref,
+                    "exclusion_reason": row.exclusion_reason,
+                }
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    def _get_org(self, org_id: UUID):
+        from apps.core.models import Organisation
+
+        try:
+            return Organisation.objects.get(id=org_id)
+        except Organisation.DoesNotExist as exc:
+            from common.exceptions import UnauthorizedOrgAccess
+
+            raise UnauthorizedOrgAccess("Organisation not found") from exc
+
+    def _get_return(self, request: Request, org_id: UUID):
+        """The ?return_id= target (404-shaped on an unknown id, the
+        honest-miss family) or the org's open return (the latest
+        non-FILED — the period a declaration targets)."""
+        from apps.core.models import GSTReturn
+        from common.exceptions import UnauthorizedOrgAccess
+
+        return_id = request.query_params.get("return_id") or (
+            request.data.get("return_id") if isinstance(request.data, dict) else None
+        )
+        qs = GSTReturn.objects.filter(org_id=org_id)
+        if return_id:
+            qs = qs.filter(id=return_id)
+            try:
+                return qs.get()
+            except GSTReturn.DoesNotExist as exc:
+                raise UnauthorizedOrgAccess("Return not found") from exc
+        obj = qs.exclude(status="FILED").order_by("-period_end").first()
+        if obj is None:
+            raise UnauthorizedOrgAccess("No open GST return for this organisation")
+        return obj

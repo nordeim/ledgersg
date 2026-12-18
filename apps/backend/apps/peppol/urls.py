@@ -7,6 +7,7 @@ Routes for InvoiceNow/Peppol integration endpoints.
 from django.urls import path
 
 from .views import (
+    InvoiceNowCoverageView,
     PeppolAckIngestView,
     PeppolExceptionQueueView,
     PeppolSettingsView,
@@ -24,4 +25,15 @@ urlpatterns = [
 urlpatterns += [
     path("acks/", PeppolAckIngestView.as_view(), name="peppol-ack-ingest"),
     path("exception-queue/", PeppolExceptionQueueView.as_view(), name="peppol-exception-queue"),
+]
+
+# P249/LSG16-H03: the GST InvoiceNow coverage ledger — the distinct
+# compliance ledger (sales AND purchases, non-Peppol documents, the
+# earlier-of deadline, the never-submitted coverage).
+urlpatterns += [
+    path(
+        "invoice-now-coverage/",
+        InvoiceNowCoverageView.as_view(),
+        name="peppol-invoicenow-coverage",
+    ),
 ]

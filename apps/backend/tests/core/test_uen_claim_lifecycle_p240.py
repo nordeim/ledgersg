@@ -228,14 +228,14 @@ class TestTheRungP240:
             )
             policies = int(cur.fetchone()[0])
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert (objects, policies) == (46, 151), (
+        assert (objects, policies) == (47, 154), (
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
             # P241 in-step: the census re-pin 44/147 -> 46/151 (the
             # sole-filer break-glass rung's own object move — one
             # table, three policies; the p186 convention).
             f"the v1.2.79 rung moved the census 43/144 → 44/147; the "
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-            f"v1.2.80 rung moves it to 46/151 — got {objects}/{policies}"
+            f"v1.2.80 rung moves it to 47/154 — got {objects}/{policies}"
         )
 
     def test_a6_the_audit_vocabulary_carries_the_claim_words(self) -> None:

@@ -1,13 +1,13 @@
 {
-  "backend": 4377,
+  "backend": 4388,
   "web_unit": 1336,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5799,
+  "badge_total": 5810,
   "generated_at": "2026-12-18",
-  "note": "P248 moved web 1330 → 1336 (+6 the sole-filer break-glass web surface — the web UI trio's LAST row, per docs/REMEDIATION_PLAN_2026-12-18_P248.md; audit 3's LSG17-M04 productization: 'P241 break-glass dialog when filing under strict four-eyes'): the BreakGlassCard (the settings page's org-identity section — the posture badge NONE / ACTIVE / EXPIRED / REVIEWED / REVOKED, the record's own words + the window countdown, the record action gated on can_file_gst with the typed 400 refusals inline) + the useBreakGlassPosition/useRecordBreakGlass hooks + the filingBreakGlass endpoint + the File flow's sole-filer four-eyes flavour link (the settings card's own path). Backend holds 4377; e2e holds 86. THE WEB UI TRIO IS COMPLETE (P246 settlement · P247 UEN claim · P248 break-glass). The register: the InvoiceNow purchases/C5 wave (H03) and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P249 moved backend 4377 → 4388 (+11: the 7-row coverage service module + the 4-row coverage view module) — the GST InvoiceNow coverage ledger (audit 1's LSG16-H03 High, the register's heaviest row, per docs/REMEDIATION_PLAN_2026-12-18_P249.md): the gst.invoicenow_coverage_document table (schema rung v1.2.85, the census 46 → 47/151), the build/declare/position service (the earlier-of deadline, the computed-at-read status, the never-submitted gap, the activation honesty), and the GET/POST /peppol/invoice-now-coverage/ surface (member-open read + CanFileGST declaration). Web holds 1336; e2e holds 86; the badge moves 5799 → 5810. The register: the coverage ledger's WEB surface (the member panel) and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P248",
-  "session_log": "session_505"
+  "wave": "P249",
+  "session_log": "session_506"
 }

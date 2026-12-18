@@ -320,8 +320,10 @@ class TestTheSchemaP123:
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+# P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
+# the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert header and header.group(1) == "1.2.84", (
+        assert header and header.group(1) == "1.2.85", (
             "the header must carry the changelog's latest version "
             "(v1.2.51 — the P158 attributable-RC rung)"
         )
@@ -356,7 +358,7 @@ class TestTheSchemaP123:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert tables + views == 46, (
+        assert tables + views == 47, (
             f"the census is 45 tables + 1 view (the P244 in-step) "
             f"— got {tables + views}"
         )
@@ -377,4 +379,4 @@ class TestTheSchemaP123:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 151, f"137 policies — got {policies}"
+        assert policies == 154, f"137 policies — got {policies}"

@@ -281,3 +281,105 @@ class OrganisationPeppolSettings(models.Model):
         if self.access_point_api_key and not is_sealed(self.access_point_api_key):
             self.access_point_api_key = seal(self.access_point_api_key)
         super().save(*args, **kwargs)
+
+
+class InvoiceNowCoverageDocument(models.Model):
+    """P249/LSG16-H03 (audit 1's High): the GST InvoiceNow coverage
+    ledger — one row per covered document, BOTH directions (the
+    supplies AND the purchases), Peppol and non-Peppol, with the
+    earlier-of deadline (the relevant GST filing date vs the
+    document's own due date), the submission evidence, the honest
+    exclusions, and the never-submitted coverage the transmission
+    log cannot see (the audit: "the exception queue covers
+    overdue/stuck/rejected transmissions, not required documents
+    never attempted").
+
+    The status is COMPUTED at the read (coverage_position) — a
+    row without evidence past its deadline is
+    OVERDUE_NEVER_SUBMITTED, never silently green.
+    """
+
+    DIRECTIONS = [
+        ("OUTWARD", "Outward supply (issued by the organisation)"),
+        ("INWARD", "Inward supply (received by the organisation)"),
+    ]
+    CHANNELS = [
+        ("PEPPOL", "Transmitted through Peppol"),
+        ("NON_PEPPOL", "Not issued/received through Peppol"),
+    ]
+    DOCUMENT_TYPES = [
+        ("INVOICE", "Invoice"),
+        ("CREDIT_NOTE", "Credit note"),
+        ("DEBIT_NOTE", "Debit note"),
+    ]
+    SUPPLY_TYPES = [
+        ("STANDARD_RATED", "Standard-rated"),
+        ("ZERO_RATED", "Zero-rated"),
+        ("EXEMPT", "Exempt"),
+        ("OUT_OF_SCOPE", "Out of scope (excluded)"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="id")
+    org = models.ForeignKey("core.Organisation", on_delete=models.CASCADE, db_column="org_id")
+    gst_return = models.ForeignKey(
+        "core.GSTReturn", on_delete=models.CASCADE, db_column="gst_return_id"
+    )
+    direction = models.CharField(max_length=8, choices=DIRECTIONS, db_column="direction")
+    channel = models.CharField(max_length=12, choices=CHANNELS, db_column="channel")
+    document_type = models.CharField(
+        max_length=16, choices=DOCUMENT_TYPES, db_column="document_type"
+    )
+    document_ref = models.CharField(max_length=50, db_column="document_ref")
+    document_date = models.DateField(db_column="document_date")
+    counterparty_name = models.CharField(max_length=200, db_column="counterparty_name")
+    counterparty_uen = models.CharField(
+        max_length=20, null=True, blank=True, db_column="counterparty_uen"
+    )
+    supply_type = models.CharField(
+        max_length=16, choices=SUPPLY_TYPES, db_column="supply_type"
+    )
+    net_amount = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="net_amount"
+    )
+    gst_amount = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="gst_amount"
+    )
+    deadline = models.DateField(db_column="deadline")
+    submitted_at = models.DateTimeField(null=True, blank=True, db_column="submitted_at")
+    evidence_ref = models.CharField(
+        max_length=100, null=True, blank=True, db_column="evidence_ref"
+    )
+    exclusion_reason = models.TextField(
+        null=True, blank=True, db_column="exclusion_reason"
+    )
+    source_document = models.ForeignKey(
+        "core.InvoiceDocument",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="source_document_id",
+    )
+    created_by = models.ForeignKey(
+        "core.AppUser",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="created_by_id",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_column="created_at")
+    updated_at = models.DateTimeField(auto_now=True, db_column="updated_at")
+
+    class Meta:
+        managed = False
+        db_table = 'gst"."invoicenow_coverage_document'
+        verbose_name = "InvoiceNow Coverage Document"
+        verbose_name_plural = "InvoiceNow Coverage Documents"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["org", "gst_return", "direction", "document_type", "document_ref"],
+                name="uq_invoicenow_coverage_document",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.direction} {self.document_type} {self.document_ref}"

@@ -224,13 +224,13 @@ class TestSchemaFreshBootOrderingP110:
             # UEN lifecycle rung — core.uen_claim + its THREE policies)
             # P241 in-step: 44 -> 45 / 147 -> 150 (the sole-filer
             # break-glass rung — core.filing_break_glass + its THREE policies)
-            assert objs.stdout.strip() == "46", (
-                "expected 46 domain objects (the P244 schema-rung "
+            assert objs.stdout.strip() == "47", (
+                "expected 47 domain objects (the P249 coverage "
                 f"ledger rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "151", (
-                "expected 151 policies (the P244 ledger rung), "
+            assert pols.stdout.strip() == "154", (
+                "expected 154 policies (the P244 ledger rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:
@@ -290,8 +290,10 @@ class TestSchemaFreshBootOrderingP110:
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+# P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
+# the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.84" in text, "the header must carry v1.2.75"
+        assert "Version:    1.2.85" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

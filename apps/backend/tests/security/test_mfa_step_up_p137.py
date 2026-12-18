@@ -199,8 +199,10 @@ class TestSchemaRung:
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+# P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
+# the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.84" in text, "the header version is stale"
+        assert "Version:    1.2.85" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -255,7 +257,7 @@ class TestSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert objects == 46, f"domain objects moved: {objects}"
+        assert objects == 47, f"domain objects moved: {objects}"
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
@@ -266,7 +268,7 @@ class TestSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 151, f"policies moved: {policies}"
+        assert policies == 154, f"policies moved: {policies}"
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
@@ -276,7 +278,7 @@ class TestSchemaRung:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert triggers == 40, f"covered tables moved: {triggers}"
+        assert triggers == 41, f"covered tables moved: {triggers}"
 
     def test_the_live_databases_carry_the_columns(self) -> None:
         assert _schema_live_columns("core.totp_device", ["last_step_up_at"])

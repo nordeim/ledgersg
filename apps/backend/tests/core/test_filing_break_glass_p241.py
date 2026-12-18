@@ -298,7 +298,7 @@ class TestTheRungP241:
             )
             policies = int(cur.fetchone()[0])
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert (objects, policies) == (46, 151), (
+        assert (objects, policies) == (47, 154), (
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
             f"the v1.2.80 rung moves the census 44/147 → 46/151 — "
             f"got {objects}/{policies}"
