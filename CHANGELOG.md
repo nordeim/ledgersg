@@ -6,6 +6,57 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.87] — 2026-12-18 — P254: the recovery-code pepper re-key (the REGISTERED hardening half of L06b) — HMAC-SHA-256 + the server pepper + the dual-read window + the E100 boot gate, backend 4421 → 4431
+
+The P253 plan's REGISTERED half, landed TDD-first (the plan:
+`docs/REMEDIATION_PLAN_2026-12-18_P254.md`; report 4's LSG18-L06b
+storage half — the audit's exact words: "Recovery hashes are unsalted
+SHA-256, which is fine for 128-bit codes but weak for legacy 10-char
+codes" — with the remedy "use HMAC-SHA-256 with a server pepper").
+
+**The peppered mint**: the new `MFA_RECOVERY_PEPPER` settings knob
+(base.py, the MFA_ENCRYPTION_KEY house block); with it set, the mint
+writes `HMAC-SHA-256(pepper, code)` digests (the `_recovery_digest`
+helper) — a leaked `code_hash` column alone cannot be brute-forced
+offline (the pepper is not in the database). With no pepper the mint
+keeps the standing plain sha256 (the dev/testing postures and every
+pre-existing test row byte-identical — the back-compat contract).
+
+**The dual-read migration window** (the E097/E098 rotation precedent
+the codebase already carries): the consume probes BOTH forms — the
+peppered HMAC beside the plain sha256 — so rows minted before the
+pepper keep consuming (never bricks a holder mid-login, the P253
+availability doctrine). The P253 force-re-mint is digest-form-agnostic
+(the mint-time probe) — the interplay row pinned: a legacy consume
+still revokes the legacy siblings under the pepper.
+
+**The production boot gate `ledgersg.E100`** (the seventh registered
+check, the E098 mirror): a deployment holding outstanding
+recovery-code rows with NO pepper refuses the production boot; a
+too-weak pepper (< 32 chars — the entropy floor) refuses it too; no
+rows + no pepper is CLEAN (MFA unused — the platform runs). The
+dev/testing profiles keep the empty default (the z_sandbox family
+stays IGNORED per the owner's standing instruction).
+
+**The env contract**: both `.env.example` templates carry the
+annotated block (the root index map + the backend executable row);
+the sweep re-run live: **SWEEP OK — zero drift**; the runbook lands
+as DEPLOYMENT §12.9c (the pepper posture + the E100 gate + the
+window-retirement note); the docker env doc carries the knob note
+(the mirror refresh itself stays REGISTERED — Docker unavailable in
+the authoring sandbox this session).
+
+The gate module `tests/security/test_recovery_pepper_p254.py`
+(**10 rows RED-first all green** — the a-family: the peppered mint,
+the round-trip, the dual-read window, the back-compat control, the
+P253 interplay; the b-family: the E100 registration, the weak-pepper
+refusal, the posture refusal, the clean shapes).
+
+Backend **4421 → 4431** (+10); web holds **1343**; e2e holds **86**
+(the 54th consecutive mobile-nav proof); the badge **5850 → 5860**.
+NO schema rung (the pepper is service/settings-level; the census
+HOLDS 48/157, the schema HOLDS v1.2.87).
+
 ## [3.99.86] — 2026-12-18 — P253: the REGISTERED hygiene tail — the TOTP future-window availability fix (schema rung v1.2.87) + the legacy recovery-code force-re-mint + the sweeper's runtime guard, backend 4411 → 4421
 
 The session-509 independent re-validation sweep's REGISTERED tail, landed

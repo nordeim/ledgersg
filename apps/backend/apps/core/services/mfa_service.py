@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import uuid
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import (
     Case,
@@ -76,6 +77,23 @@ TOTP_STEP = 30  # the RFC-6238 timestep (seconds)
 # the consume seam (the audit's own named remedy for the
 # unre-hashable digests).
 _P145_CUTOVER = datetime(2026, 12, 9, tzinfo=UTC)
+
+
+def _recovery_digest(raw: str) -> str:
+    """P254 (report _4's LSG18-L06b hardening half): the recovery
+    digest at mint — the server-peppered HMAC-SHA-256 when
+    ``MFA_RECOVERY_PEPPER`` is set (the audit's named remedy: a
+    leaked ``code_hash`` column alone cannot be brute-forced offline —
+    the pepper is not in the database), the standing plain sha256
+    when it is not (the dev/testing postures and every pre-existing
+    test row byte-identical; the E100 production gate forces the
+    pepper in production)."""
+    pepper = getattr(settings, "MFA_RECOVERY_PEPPER", "") or ""
+    if pepper:
+        return hmac.new(
+            pepper.encode(), raw.encode("ascii"), hashlib.sha256
+        ).hexdigest()
+    return hashlib.sha256(raw.encode("ascii")).hexdigest()
 
 # P194 (report 1's M-3, schema rung v1.2.54): the escalating lock
 # ladder — every lock increments the cumulative ``lock_count`` and the
@@ -491,10 +509,26 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     normalized = code.strip().replace(" ", "").replace("-", "")
     if not normalized:
         return False
-    candidates = {
-        hashlib.sha256(variant.encode("ascii", "ignore")).hexdigest()
-        for variant in {normalized, normalized.upper(), normalized.lower()}
-    }
+    # P254 (L06b): the dual-read migration window — with the pepper
+    # set, the candidates probe BOTH forms (the peppered HMAC beside
+    # the plain sha256 — the pre-pepper rows keep consuming; the
+    # E097/E098 rotation precedent). The legacy probe below rides the
+    # MINT TIME, unchanged — the pepper changes the digest BYTES,
+    # not the force-re-mint semantics.
+    pepper = getattr(settings, "MFA_RECOVERY_PEPPER", "") or ""
+    candidates = set()
+    for variant in {normalized, normalized.upper(), normalized.lower()}:
+        candidates.add(
+            hashlib.sha256(variant.encode("ascii", "ignore")).hexdigest()
+        )
+        if pepper:
+            candidates.add(
+                hmac.new(
+                    pepper.encode(),
+                    variant.encode("ascii", "ignore"),
+                    hashlib.sha256,
+                ).hexdigest()
+            )
     row = (
         TotpRecoveryCode.objects.filter(
             user=user,
@@ -725,7 +759,7 @@ def confirm_enrollment(
             TotpRecoveryCode(
                 device=device,
                 user=user,
-                code_hash=hashlib.sha256(raw.encode("ascii")).hexdigest(),
+                code_hash=_recovery_digest(raw),
             )
             for raw in raw_codes
         )

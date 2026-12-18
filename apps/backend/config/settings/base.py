@@ -47,6 +47,16 @@ AP_ENCRYPTION_KEY_PREVIOUS = config("AP_ENCRYPTION_KEY_PREVIOUS", default="")
 # gate is ledgersg.E098 (production.py) + the runbook DEPLOYMENT §12.9.
 MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
 MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
+# P254 (report _4's LSG18-L06b hardening half): the recovery-digest
+# server pepper — with it set, the recovery-code mint writes
+# HMAC-SHA-256 digests under the pepper (a leaked code_hash column
+# alone cannot be brute-forced offline; the pepper is not in the
+# database), and the consume probes BOTH forms (the dual-read
+# migration window — pre-pepper rows keep consuming; the E097/E098
+# rotation precedent). The production boot gate is ledgersg.E100
+# (production.py) + the runbook DEPLOYMENT §12.9c: recovery rows
+# with no pepper refuse the production boot.
+MFA_RECOVERY_PEPPER = config("MFA_RECOVERY_PEPPER", default="")
 # P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09 — the
 # filing-governance secure default): when True, the filing seam
 # refuses a factor-less PRIVILEGED filer even inside the 14-day

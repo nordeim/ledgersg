@@ -237,3 +237,19 @@ Volumes wiped by instruction → fresh initdb at schema **v1.2.76** (nine rungs 
 # Execution addendum — 2026-12-18 P242 mirror refresh
 
 Volumes wiped by instruction → fresh initdb at schema **v1.2.82** (five rungs above the mirror's prior v1.2.76 load — v1.2.77 journal-invariant backstop, v1.2.78 settlement ledger, v1.2.79 UEN claim, v1.2.80 filing break-glass, v1.2.82 index rider; the census MOVES **42/141 → 46/151** across the three register rungs, both DBs), preceded by a system prune (1.983GB reclaimed — stopped containers, dangling images, unused networks, build cache; other projects' volumes untouched; disk 93% → 91%). Images rebuilt from HEAD `b6a59f9e`; FULL run green **first pass**: backend **4292** (663s) / web **1316** (161 files) / e2e **86** (7.8m). In-step: the runner's census gate re-pinned from the stale 42/141 pair to **46/151** (the initdb chain's 02-test-db.sh already expected 46/151 fail-closed — the runner gate would have failed the run); harness note — the first launch died to the shell tool's 600s timeout SIGTERM mid-web-export, relaunched detached (setsid) on the warm build cache, trap restored cleanly. Post-load: census 46/151 both DBs, the P242 `uq_filing_break_glass_one_active` index present both DBs, vocab census intact, demo login OK. Seven knobs re-applied: public health = trio + short `build_sha` `b6a59f9e` (token'd body full), closure intact (browser login → full reload stays `/dashboard/`), CORS attacker-refused / allowed exact, `rpId` = ledgersg.jesspete.shop, token fresh. The `Z_SANDBOX_*` family is unchanged by the P236–P242 waves (the census moves are schema-level — settlement/uen_claim/filing_break_glass tables + policies; no new env knob).
+
+# Knob note — 2026-12-18 P254 (upstream; the mirror refresh stays REGISTERED)
+
+Upstream P254 lands **one new backend knob**: `MFA_RECOVERY_PEPPER` (the
+recovery-digest server pepper — report _4's LSG18-L06b hardening half):
+with it set, the recovery-code mint writes HMAC-SHA-256 digests under the
+pepper and the consume probes BOTH forms (the dual-read migration window
+— pre-pepper rows keep consuming); the production boot gate is
+`ledgersg.E100` (recovery rows with no pepper refuse the production
+boot). The dev mirror keeps the EMPTY default (the z_sandbox dev
+doctrine — IGNORED per the owner's standing instruction): no mirror knob
+change, no census change, no schema rung (the pepper is
+service/settings-level). The mirror refresh itself stays REGISTERED
+(Docker unavailable in the authoring sandbox this session); the next
+refresh applies the knob documentation only — `apps/backend/.env.example`
+carries the annotated block.

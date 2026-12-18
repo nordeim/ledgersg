@@ -721,3 +721,80 @@ def check_webauthn_rp_pair(
         ]
 
     return []
+
+
+# P254 (report _4's LSG18-L06b hardening half) — the recovery-digest
+# pepper's boot gate (the E098 mirror, the seventh registered check):
+# ledgersg.E100. The recovery-code rows hold digest-only secrets;
+# without a server pepper an unsalted digest leaks to offline brute
+# force with the database alone (the audit's own reasoning for the
+# low-entropy legacy shapes). The refusal shapes: (1) a pepper set
+# but too weak (< 32 chars — the gate's entropy floor); (2) recovery
+# rows present with NO pepper (the posture refusal — the operator
+# sets MFA_RECOVERY_PEPPER before production serves MFA). No rows +
+# no pepper is CLEAN (MFA unused — the platform runs; the dev and
+# testing profiles keep their documented throwaway defaults). An
+# unreachable/uninitialized database returns no finding (the E096
+# conservative precedent).
+@checks.register("database")  # type: ignore[unused-ignore]
+def check_mfa_recovery_pepper(
+    app_configs: object, **kwargs: object  # noqa: ARG001 — the checks contract
+) -> list[checks.Error]:
+    """Refuse to boot into an un-peppered recovery-digest posture."""
+    from django.conf import settings as dj_settings
+    from django.db import connection
+
+    _pepper: object = kwargs.pop("_pepper", None)
+    if _pepper is None:
+        _pepper = getattr(dj_settings, "MFA_RECOVERY_PEPPER", "") or ""
+    _rows: object = kwargs.pop("_rows", None)
+    assert isinstance(_pepper, str)
+    # the kwargs contract (the tests' injection seam — the E098
+    # _key/_previous precedent)
+
+    def _error(msg: str, hint: str = "") -> checks.Error:
+        return checks.Error(msg, id="ledgersg.E100", hint=hint or None)
+
+    # (1) the entropy floor — a pepper below 32 chars adds no work
+    # factor worth the name
+    if _pepper and len(_pepper) < 32:
+        return [
+            _error(
+                f"MFA_RECOVERY_PEPPER is too weak ({len(_pepper)} chars "
+                "— the floor is 32): the recovery digests' offline "
+                "brute-force resistance rides the pepper's entropy.",
+                "Generate a 32+ char random secret (e.g. openssl rand "
+                "-base64 32) and set MFA_RECOVERY_PEPPER.",
+            )
+        ]
+
+    if _rows is None:
+        try:
+            with connection.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FROM core.totp_recovery_code "
+                    "WHERE used_at IS NULL AND revoked_at IS NULL"
+                )
+                row = cur.fetchone()
+            outstanding = int(row[0]) if row else 0
+        except Exception:  # noqa: BLE001 — the E096 conservative precedent
+            # an uninitialized/unreachable DB returns no finding (the
+            # boot must not fail on a DB that is not there yet)
+            return []
+    else:
+        outstanding = len(list(_rows))
+
+    # (2) the posture refusal — recovery rows with no pepper
+    if outstanding and not _pepper:
+        return [
+            _error(
+                f"{outstanding} outstanding recovery-code row(s) with no "
+                "MFA_RECOVERY_PEPPER — the digests are unsalted at rest; "
+                "a database leak alone suffices for offline brute force "
+                "(audit report _4 LSG18-L06b).",
+                "Set MFA_RECOVERY_PEPPER (32+ chars) — the dual-read "
+                "window keeps the pre-pepper rows consuming; the runbook "
+                "is docs/DEPLOYMENT.md §12.9c.",
+            )
+        ]
+    return []

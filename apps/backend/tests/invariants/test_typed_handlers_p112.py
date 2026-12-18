@@ -272,6 +272,10 @@ class TestTreeGateP112:
         pinned by the P211 module's availability control row) —
         examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
+        # P254 in-step: 59 -> 60 — the E100 recovery-pepper boot
+        # gate's except-Exception (the un-reachable/uninitialized-DB
+        # conservative precedent — the E096/E098 probe class: the
+        # check registry never crashes; # noqa: BLE001-annotated)
         # P244 in-step: 58 -> 59 — the E111 boot gate's
         # except-Exception (the missing-ledger fail-open HINT — the
         # check registry never crashes; # noqa: BLE001-annotated)
@@ -281,7 +285,7 @@ class TestTreeGateP112:
         # never-break-the-read class as the dashboard's P79 pair
         # (examined, deliberate, the disclosure returns "NONE" on any
         # failure of the position read).
-        assert len(annotated) <= 59, (
-            "the annotated broad-except set grew beyond the post-P243 freeze "
+        assert len(annotated) <= 60, (
+            "the annotated broad-except set grew beyond the post-P254 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

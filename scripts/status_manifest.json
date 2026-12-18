@@ -1,13 +1,13 @@
 {
-  "backend": 4421,
+  "backend": 4431,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5850,
+  "badge_total": 5860,
   "generated_at": "2026-12-18",
-  "note": "P253 moved backend 4411 \u2192 4421 (+10 the MFA future-window + legacy-recovery gate module) and the schema v1.2.86 \u2192 v1.2.87 (docs/REMEDIATION_PLAN_2026-12-18_P253.md; the session-509 independent sweep's REGISTERED hygiene tail): (a) the TOTP future-window availability fix (report 4's LSG18-L06a) \u2014 the ONE-SHOT skipped_window_start column (ADD COLUMN ONLY, the census HOLDS 48/157) records the window a +1 future-skew acceptance jumped over; the skipped window's own code verifies exactly once (the _replay_refused exception), the +1 code's replay still refused, the monotonic pin and the anti-replay doctrine byte-unchanged; (b) the legacy recovery-code force-re-mint (LSG18-L06b's own named remedy) \u2014 a consumed pre-P145 10-char row revokes its outstanding legacy siblings at the login consume seam (the 128-bit shape keeps the standing batch semantics; the pepper re-key stays REGISTERED \u2014 the dual-read migration story); (c) the sweeper's runtime UUID assert (reports 3 L02 + 5 LSG18-L02's named remedy) beside the P240 typed signature; (d) the doc-truth one-liners (the p177 parenthetical \u2192 v1.2.87, the docker SKILL's vitest leg \u2192 165/1343) and the act()-warnings verify row (zero across the suite). Web holds 1343; e2e holds 86; the badge moves 5840 \u2192 5850. The register: the recovery-code pepper re-key + the docker z-mirror re-verification stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P254 moved backend 4421 \u2192 4431 (+10 the recovery-pepper gate module) and added the MFA_RECOVERY_PEPPER knob (docs/REMEDIATION_PLAN_2026-12-18_P254.md; the P253 plan's REGISTERED hardening half \u2014 report 4's LSG18-L06b storage half, the audit's named remedy): the mint writes HMAC-SHA-256 digests under the server pepper when it is set (a leaked code_hash column alone cannot be brute-forced offline \u2014 the pepper is not in the database); the consume probes BOTH forms (the dual-read migration window \u2014 pre-pepper rows keep consuming, the E097/E098 rotation precedent; the P253 force-re-mint is digest-form-agnostic \u2014 the interplay row pinned); with no pepper the mint keeps the plain sha256 (the dev/testing postures byte-identical). The production boot gate ledgersg.E100 (the seventh registered check, the E098 mirror): recovery rows with no pepper refuse the production boot; a <32-char pepper refuses it too; no rows + no pepper is clean. The runbook: DEPLOYMENT \u00a712.9c; both .env.example templates carry the annotated block (the sweep re-run live: SWEEP OK \u2014 zero drift). No schema rung (the pepper is service/settings-level; the census HOLDS 48/157, the schema HOLDS v1.2.87). Web holds 1343; e2e holds 86; the badge moves 5850 \u2192 5860. The register: the docker z-mirror re-verification stays REGISTERED (Docker unavailable in the authoring sandbox this session); the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P253",
-  "session_log": "session_510"
+  "wave": "P254",
+  "session_log": "session_511"
 }
