@@ -418,6 +418,97 @@ export function useFileGSTReturn(orgId: string) {
  * evidence on the FILED statutory record (the P149 payment rung's web
  * surface; one-shot — the second payment is the backend's typed
  * refusal, the amendment path is the remedy). */
+/** GET /gst/returns/{id}/settlement/ — P246: the settlement
+ * position read (the P239 declared figures + the P245 cash arm —
+ * the cash_state/linked_sum/unlinked_amount/unmatched_cash
+ * disclosure) + the append-only allocation rows. */
+export function useSettlementPosition(orgId: string, returnId: string | null) {
+  return useQuery({
+    queryKey: [orgId, "gst", returnId, "settlement"],
+    queryFn: () =>
+      api.get<{
+        return_id: string;
+        return_status: string;
+        liability: string;
+        payments_total: string;
+        refunds_total: string;
+        allocated: string;
+        outstanding: string;
+        credit: string;
+        refund_outstanding: string;
+        state: string;
+        sub_sgbfive_disregard: boolean;
+        legacy_payment_evidence: string | null;
+        cash_state: string;
+        linked_sum: string;
+        unlinked_amount: string;
+        unmatched_cash: string;
+        allocations: Array<{
+          id: string;
+          allocation_type: string;
+          amount: string;
+          payment_date: string;
+          payment_reference: string;
+          status: string;
+          reverses_allocation_id: string | null;
+          linked_payment_id: string | null;
+          linked_bank_transaction_id: string | null;
+          linked_journal_entry_id: string | null;
+          linked_at: string | null;
+          linked_by: string | null;
+        }>;
+      }>(endpoints.gst(orgId).returnSettlement(returnId!)),
+    enabled: !!returnId,
+    staleTime: 15_000,
+  });
+}
+
+/** POST /gst/returns/{rid}/allocations/{aid}/link-cash/ — P246: the
+ * P245 link-cash endpoint's web surface (the payment picker + the
+ * typed-refusal surfacing: the 409 duplicate-reuse conflict IS the
+ * disclosure, never a generic failure toast). */
+export function useLinkCashEvidence(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      returnId: string;
+      allocationId: string;
+      paymentId: string;
+    }) => {
+      const { returnId, allocationId, paymentId } = payload;
+      return api.post(
+        endpoints.gst(orgId).allocationLinkCash(returnId, allocationId),
+        { payment_id: paymentId }
+      );
+    },
+    onSuccess: () => {
+      toast({
+        title: "Cash evidence linked",
+        description:
+          "The allocation now carries its DB proof that money moved (the DECLARED_SETTLED vs CASH_RECONCILED posture updates on the next read).",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      if (error instanceof ApiError) {
+        toast({
+          title: "Link refused",
+          description: error.message,
+          variant: "error",
+        });
+        return;
+      }
+      toast({
+        title: "Link failed",
+        description:
+          "The cash-evidence link could not be recorded — retry.",
+        variant: "error",
+      });
+    },
+  });
+}
+
 export function usePayGSTReturn(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({

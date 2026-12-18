@@ -1,13 +1,13 @@
 {
   "backend": 4377,
-  "web_unit": 1318,
+  "web_unit": 1325,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5781,
+  "badge_total": 5788,
   "generated_at": "2026-12-18",
-  "note": "P245 moved backend 4370 → 4377 (+7 the settlement cash/GL linkage wave — the audit reports' LSG16-M03/M03/LSG18-M03 cash half, per docs/REMEDIATION_PLAN_2026-12-18_P245.md): the v1.2.84 rung (the census HOLDS 46/151 — the linked-evidence column family on gst.settlement_allocation [linked_payment_id / linked_bank_transaction_id / linked_journal_entry_id + the at-most-one CHECK + the three duplicate-cash-reuse partial uniques + the append-only trigger's linkage carve-out] + the link_cash_evidence service seam [the org/currency/reuse refusal family] + the position read's cash arm [DECLARED_SETTLED vs PARTIAL_CASH_LINKED vs CASH_RECONCILED + the unlinked residue + the unmatched-cash figure]). The register after the wave: the InvoiceNow purchases/C5 wave [H03], the web UI surfaces trio, and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P246 moved web 1318 → 1325 (+7 the settlement-ledger web surface wave — the web UI trio's first row, per docs/REMEDIATION_PLAN_2026-12-18_P246.md): the SettlementDialog (the P239 position figures + the P245 cash arm [the DECLARED_SETTLED vs CASH_RECONCILED disclosure with the linked/unlinked/unmatched figures] + the append-only allocations table + the link-cash action with the typed-refusal surfacing) + the useSettlementPosition/useLinkCashEvidence hooks + the returnSettlement/allocationLinkCash endpoints + the reports page's Settlement row action. Backend holds 4377; e2e holds 86. The register after the wave: the web UI trio's REMAINING two surfaces (the UEN claim position, the break-glass record), the InvoiceNow purchases/C5 wave (H03), and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P245",
-  "session_log": "session_502"
+  "wave": "P246",
+  "session_log": "session_503"
 }

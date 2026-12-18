@@ -35,6 +35,14 @@ vi.mock("@/hooks/use-reports", () => ({
   useReviewGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useAmendGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   usePayGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useSettlementPosition: vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+  })),
+  useLinkCashEvidence: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
   useCreateGSTReturnPeriods: vi.fn(() => ({
     mutate: vi.fn(),
     isPending: false,

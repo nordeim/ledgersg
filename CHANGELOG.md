@@ -6,6 +6,33 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.79] — 2026-12-18 — P246: the settlement-ledger web surface (the web UI trio's first row, executed TDD-first) — the SettlementDialog + the hooks + the row action, web 1318 → 1325
+
+The P245 register's productization row. **The SettlementDialog**
+(`apps/web/src/app/(dashboard)/reports/settlement-dialog.tsx`):
+the P239 position figures (the liability/payments/outstanding +
+the state badge) beside the P245 cash arm (the DECLARED_SETTLED /
+PARTIAL_CASH_LINKED / CASH_RECONCILED disclosure with the
+linked_sum / unlinked_amount / unmatched_cash figures — the
+two-tier evidence posture), the append-only allocations table
+(the POSTED/REVERSED badges), and the link-cash action (the
+payment picker + the typed-refusal surfacing — the 409
+duplicate-reuse conflict IS the disclosure). **The seams**: the
+`useSettlementPosition` / `useLinkCashEvidence` hooks (the
+use-reports family) + the `returnSettlement` /
+`allocationLinkCash` endpoints + the reports page's Settlement
+row action on the FILED rows (the PaymentDialog family's third
+dialog). Tailwind v4 discipline held (the compiled-in utility
+family only — no arbitrary-value runtime classes). 7 TDD rows
+RED-first; the reports family's eight mock blocks extended
+in-step; web 1318 → 1325; backend holds 4377; e2e holds 86 (the
+next proof is the 46th mobile-nav run). The register after the
+wave: the web UI trio's REMAINING two surfaces (the UEN claim
+position, the break-glass record), the InvoiceNow purchases/C5
+wave (H03), and the logout scoping stay REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.78] — 2026-12-18 — P245: the settlement cash/GL linkage wave (the audit reports' LSG16-M03/M03/LSG18-M03 cash half — the linked-evidence rung + the DECLARED_SETTLED vs CASH_RECONCILED split, executed TDD-first), closed by the P245 families (7 rows — THE RUNG: v1.2.83 → v1.2.84, the census HOLDS 46/151)
 
 The P244 register's settlement row. **THE v1.2.84 RUNG**: the

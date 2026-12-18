@@ -38,7 +38,10 @@ import {
   useGSTReturn,
   useTurnoverStatus,
   type FinancialReportLine,
+  useLinkCashEvidence,
+  useSettlementPosition,
 } from "@/hooks/use-reports";
+import { usePayments } from "@/hooks/use-banking";
 import { ApiError } from "@/lib/api-client";
 // P137/H-02 (the second leg): the per-operation step-up surface — the
 // filing action's typed 403 branch (the MFA-enabled filer without a
@@ -47,6 +50,7 @@ import { ApiError } from "@/lib/api-client";
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 import { PaymentDialog } from "./payment-dialog";
+import { SettlementDialog } from "./settlement-dialog";
 import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
 
@@ -189,6 +193,21 @@ export function ReportsClient() {
     period_end: string;
   } | null>(null);
   const payReturn = usePayGSTReturn(orgId ?? "");
+  // P246: the settlement-ledger surface — the dialog's open state +
+  // the position query + the link-cash mutation (the org's payment
+  // picker rides the banking hook)
+  const [settlingFor, setSettlingFor] = React.useState<string | null>(null);
+  const settlementPosition = useSettlementPosition(
+    orgId ?? "",
+    settlingFor
+  );
+  const linkCash = useLinkCashEvidence(orgId ?? "");
+  const [linkErrorCode, setLinkErrorCode] = React.useState<string | null>(
+    null
+  );
+  // the org's payments — the link-cash picker's options (the
+  // banking family's own query, RECEIVED rows)
+  const payments = usePayments(orgId, { payment_type: "RECEIVED" });
 
   // P173 (the sid-seam repair's web half): the payment action's
   // step-up state — the typed 403 refusal renders the prompt (the
@@ -991,6 +1010,17 @@ export function ReportsClient() {
                               )}
                               {canFileGst && row.status === "FILED" && (
                                 <>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 rounded-sm"
+                                    onClick={() => {
+                                      setSettlingFor(row.id);
+                                      setLinkErrorCode(null);
+                                    }}
+                                  >
+                                    Settlement
+                                  </Button>
                                   {!row.paid_at && (
                                     <Button
                                       variant="outline"
@@ -1226,6 +1256,52 @@ export function ReportsClient() {
                   }}
                 />
               )}
+
+              {/* P246: the settlement-ledger dialog (the web UI
+                  trio's first row — the P239 position read + the
+                  P245 cash arm + the link-cash action). */}
+              <SettlementDialog
+                open={!!settlingFor}
+                onOpenChange={(open) => {
+                  if (!open) {
+                    setSettlingFor(null);
+                    setLinkErrorCode(null);
+                  }
+                }}
+                position={settlementPosition.data ?? null}
+                allocations={settlementPosition.data?.allocations ?? []}
+                payments={(payments.data?.results ?? []).map((pm: {
+                  id: string;
+                  payment_number: string;
+                  amount: string;
+                }) => ({
+                  id: pm.id,
+                  payment_number: pm.payment_number,
+                  amount: pm.amount,
+                }))}
+                isLinkPending={linkCash.isPending}
+                linkErrorCode={linkErrorCode}
+                onLinkCash={(allocationId, paymentId) => {
+                  if (!settlingFor) return;
+                  linkCash.mutate(
+                    {
+                      returnId: settlingFor,
+                      allocationId,
+                      paymentId,
+                    },
+                    {
+                      onError: (error: Error) => {
+                        setLinkErrorCode(
+                          error instanceof ApiError
+                            ? (error.code ?? null)
+                            : null
+                        );
+                      },
+                      onSuccess: () => setLinkErrorCode(null),
+                    }
+                  );
+                }}
+              />
 
               {/* P150/Leg B: the payment dialog (the P149 API's web
                   surface — the settlement evidence on the FILED

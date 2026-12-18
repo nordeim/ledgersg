@@ -52,6 +52,14 @@ const computeMock = vi.fn().mockResolvedValue({});
 vi.mock("@/hooks/use-reports", () => ({
   useF7Proposal: vi.fn(() => ({ data: proposalFixture, isLoading: false })),
   useGenerateGSTReturn: () => ({ mutate: computeMock, isPending: false }),
+  useSettlementPosition: vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+  })),
+  useLinkCashEvidence: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
 }));
 
 vi.mock("@/hooks/use-toast", () => ({

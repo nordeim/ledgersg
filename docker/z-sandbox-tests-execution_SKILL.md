@@ -37,10 +37,10 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-18, P245 at
-   `b6a59f9e`, fresh volumes at schema v1.2.84): **4377 / 1318 / 86**;
-   the **P245** upstream brief (see the refresh summary) moves the target
-   to **4377 / 1318 / 86** at **v1.2.84** (the re-baseline audit wave —
+   the corpus gate. Latest mirror-verified run (2026-12-18, P246 at
+   `b6a59f9e`, fresh volumes at schema v1.2.84): **4377 / 1325 / 86**;
+   the **P246** upstream brief (see the refresh summary) moves the target
+   to **4377 / 1325 / 86** at **v1.2.84** (the re-baseline audit wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
    RIDER, the one-live-record backstop on core.filing_break_glass
    (the partial unique index uq_filing_break_glass_one_active — the

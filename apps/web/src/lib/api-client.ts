@@ -675,6 +675,12 @@ export const endpoints = {
     // P150/Leg B: the P149 payment rung — the settlement evidence on
     // the FILED statutory record (one-shot).
     returnPay: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/pay/`,
+    // P246: the settlement-ledger web surface — the position read
+    // (the P239 read + the P245 cash arm) + the link-cash action.
+    returnSettlement: (id: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/settlement/`,
+    allocationLinkCash: (returnId: string, allocationId: string) =>
+      `/api/v1/${orgId}/gst/returns/${returnId}/allocations/${allocationId}/link-cash/`,
   }),
 
   // Reports (org-scoped) — P8: financial statements (P&L / balance sheet /

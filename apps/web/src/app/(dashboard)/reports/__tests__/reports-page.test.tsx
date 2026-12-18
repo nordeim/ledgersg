@@ -39,6 +39,14 @@ vi.mock("@/hooks/use-reports", () => ({
   // P150/Leg B: the payment mutation (the dialog's own); P173: the
   // shared mock (the step-up wiring rows drive its callbacks)
   usePayGSTReturn: vi.fn(() => ({ mutate: payMutateMock, isPending: false })),
+  useSettlementPosition: vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+  })),
+  useLinkCashEvidence: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
   useCreateGSTReturnPeriods: vi.fn(() => ({
     mutate: createPeriodsMutateMock,
     isPending: false,
