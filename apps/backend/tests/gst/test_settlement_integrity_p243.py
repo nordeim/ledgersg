@@ -35,6 +35,7 @@ error propagates honestly).
 
 from __future__ import annotations
 
+import uuid  # noqa: TC003 — the helper annotation import (P243)
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
