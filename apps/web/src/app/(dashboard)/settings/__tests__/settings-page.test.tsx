@@ -34,7 +34,24 @@ vi.mock("@/providers/auth-provider", () => ({
   useAuth: () => __testAuth,
 }));
 
-vi.mock("@/hooks/use-organisation");
+// P247: the auto-mock's own shape, reproduced with the one new
+// export given its honest default — every export stays a bare
+// vi.fn (the vi.mocked(...).mockReturnValue contract the rows
+// below ride), the UEN claim card's hook returns the empty read
+vi.mock("@/hooks/use-organisation", async (importOriginal) => {
+  const actual = await importOriginal<
+    Record<string, unknown>
+  >();
+  const mocked: Record<string, unknown> = {};
+  for (const key of Object.keys(actual)) {
+    mocked[key] = vi.fn();
+  }
+  mocked.useUenClaimPosition = vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+  }));
+  return mocked;
+});
 
 // P88/T3: the members card — benign stubs, the same reason (the
 // org-settings assertions above stay focused).

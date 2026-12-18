@@ -6,6 +6,32 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.80] — 2026-12-18 — P247: the UEN claim position web surface (the web UI trio's second row — LSG16-M06's productization) — the UenClaimCard, web 1325 → 1330
+
+The trio's second row. **The UenClaimCard**
+(`apps/web/src/app/(dashboard)/settings/components/uen-claim-card.tsx`
+— the settings page's org-identity section, beside the GST
+classification card): the claim lifecycle badge (PENDING / VERIFIED
+/ EXPIRED / RELEASED / LEGACY) with the honest posture copy (a
+PENDING claim is a *reservation*, not a verified identity), the
+reservation window countdown (days_remaining + expires_at), the
+evidence record (the operator's verification reference + date on
+VERIFIED), and the **filing-gate disclosure** (the
+`require_verified_uen_filing` statutory control named — never a
+silent surprise at File time; the LEGACY pre-rung holding
+disclosed, never re-released by the sweeper). DISCLOSURE-ONLY by
+design: the lifecycle actions ride the operator shell (the P210
+read doctrine). **The seams**: the `useUenClaimPosition` hook (the
+use-organisation family) + the `uenClaim` endpoint. 5 TDD rows
+RED-first; the settings-page family's auto-mock reproduced with
+the new hook's honest default (the vi.mocked contract preserved);
+web 1325 → 1330; backend holds 4377; e2e holds 86 (the 47th
+mobile-nav proof at the close). The register after the wave: the
+trio's LAST surface (the break-glass record), the InvoiceNow
+purchases/C5 wave (H03), and the logout scoping stay REGISTERED;
+the dev/demo-posture family stays IGNORED per the owner's
+standing instruction.
+
 ## [3.99.79] — 2026-12-18 — P246: the settlement-ledger web surface (the web UI trio's first row, executed TDD-first) — the SettlementDialog + the hooks + the row action, web 1318 → 1325
 
 The P245 register's productization row. **The SettlementDialog**

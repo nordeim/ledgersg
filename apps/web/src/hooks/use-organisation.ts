@@ -113,6 +113,35 @@ export function useUpdateOrgSettings(orgId: string) {
   });
 }
 
+/** GET /{org_id}/uen-claim/ — P247: the UEN claim position's
+ * member surface (the P240/P241 lifecycle's honest state read —
+ * the computed effective state, never a GET-path write; the
+ * lifecycle actions ride the operator shell). */
+export function useUenClaimPosition(orgId: string) {
+  return useQuery({
+    queryKey: [orgId, "organisation", "uen-claim"],
+    queryFn: () =>
+      api.get<{
+        uen_claim: {
+          claim_id: string | null;
+          claim_status: string;
+          uen: string | null;
+          claim_uen: string | null;
+          entity_name: string | null;
+          claimed_at: string | null;
+          expires_at: string | null;
+          days_remaining: number | null;
+          evidence_reference: string | null;
+          verified_at: string | null;
+          released_at: string | null;
+          window_days: number | null;
+          legacy_reservation: boolean;
+        };
+      }>(endpoints.organisations.uenClaim(orgId)),
+    staleTime: 30_000,
+  });
+}
+
 export function useOrganisation(orgId: string | null | undefined) {
   return useQuery({
     queryKey: [orgId, "organisation"],

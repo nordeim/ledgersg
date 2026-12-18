@@ -1,13 +1,13 @@
 {
   "backend": 4377,
-  "web_unit": 1325,
+  "web_unit": 1330,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5788,
+  "badge_total": 5793,
   "generated_at": "2026-12-18",
-  "note": "P246 moved web 1318 → 1325 (+7 the settlement-ledger web surface wave — the web UI trio's first row, per docs/REMEDIATION_PLAN_2026-12-18_P246.md): the SettlementDialog (the P239 position figures + the P245 cash arm [the DECLARED_SETTLED vs CASH_RECONCILED disclosure with the linked/unlinked/unmatched figures] + the append-only allocations table + the link-cash action with the typed-refusal surfacing) + the useSettlementPosition/useLinkCashEvidence hooks + the returnSettlement/allocationLinkCash endpoints + the reports page's Settlement row action. Backend holds 4377; e2e holds 86. The register after the wave: the web UI trio's REMAINING two surfaces (the UEN claim position, the break-glass record), the InvoiceNow purchases/C5 wave (H03), and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P247 moved web 1325 → 1330 (+5 the UEN claim position web surface — the web UI trio's second row, per docs/REMEDIATION_PLAN_2026-12-18_P247.md; audit 1's LSG16-M06 productization half): the UenClaimCard (the settings page's org-identity section — the lifecycle badge PENDING / VERIFIED / EXPIRED / RELEASED / LEGACY, the reservation window countdown, the evidence record, the filing-gate disclosure) + the useUenClaimPosition hook + the uenClaim endpoint. Backend holds 4377; e2e holds 86. The register after the wave: the web UI trio's LAST surface (the break-glass record), the InvoiceNow purchases/C5 wave (H03), and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P246",
-  "session_log": "session_503"
+  "wave": "P247",
+  "session_log": "session_504"
 }
