@@ -1109,6 +1109,27 @@ symptom, skip straight to the fix.
     indexes) is the mirror lesson: a fresh `ON_ERROR_STOP`
     load is the only proof a schema file boots clean — this
     host's wipe path exercises it every refresh.
+35. **The P255 instance: sandbox-absolute paths entered the
+    suite, and the wipe path gained a stamp step.** The P244
+    rung-history probes hardcode the canonical sandbox's psql
+    path (`/home/z/my-project/pg/root/...`) and `-h 127.0.0.1`
+    subprocess hosts; the P245 linkage probe hardcodes a
+    `host=127.0.0.1` DSN — the localhost-DSN class's second
+    spelling. The VPS patch set is now six files (the four
+    journal files at 5 sites + P244 + P245), and two discipline
+    points bind it: (a) patch EVERY file in one pass before the
+    battery — this instance's run 2 restored run 1's patches
+    and re-failed 14 rows on the missing half; (b) never sed
+    `host=127.0.0.1` tree-wide — the P215 seam gate carries it
+    as assertion data and breaks. The second new step: the
+    P244 ledger gate (a3) demands an apply-path stamp row for
+    the header version, which a fresh load cannot produce (it
+    seeds only the `fresh-boot` sentinel) — `scripts/
+    _stamp_schema_rung.py` (env: PGHOST/PGUSER/PGPASSWORD/
+    PG_BIN/PGDATABASE/PGTESTDATABASE) writes it honestly for a
+    wipe-installed file, and belongs in the wipe sequence
+    between the framework placement fix and the service start.
+    Census this wave: 48/157 dev, 50/157 test.
 
 ---
 

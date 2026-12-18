@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-17 (P242 wipe-and-redeploy, Addenda 9–14)
-- **Current status:** see the latest Addendum (Addendum 14 — P242 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-18 (P255 wipe-and-redeploy, Addenda 9–15)
+- **Current status:** see the latest Addendum (Addendum 15 — P255 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`)
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -950,3 +950,51 @@ Local pending (uncommitted): this addendum + SKILL lesson 34.
 The CR-5 candidate (TEST_PG_HOST seam through the five
 localhost DSN sites) remains the one open upstream item from
 the P235 instance — now spanning four files.
+
+---
+
+## Addendum 15 (2026-12-18) — P255 wipe-and-redeploy executed (fresh v1.2.87 load, census 48/157); battery green after a two-class host patch + ledger stamp
+
+**Purge first (as ordered).** `~/backups/pre-wipe-20261217T174232`
+deleted; fresh pre-wipe dump pair taken
+(`~/backups/pre-wipe-20261218T210827/`, TOC-verified 1072/1073)
+— purgeable on acceptance.
+
+**Wipe + fresh load.** VPS at `d7f7a25d` (P255). Anchored stop,
+both DBs dropped/recreated, v1.2.87 loaded fresh (rc=0, zero
+ERROR lines), census 48/157 both. Migrate both + framework
+placement: **dev 48/157, test 50/157**, FK re-added. **Ledger
+stamp (new wipe step):** `scripts/_stamp_schema_rung.py
+--applied-by wipe-fresh-load` stamped v1.2.87's live hash into
+both DBs — the P244 a3 gate demands an apply-path row the
+fresh-boot sentinel cannot satisfy, and the stamp is true
+(the file WAS installed by this wipe). Web rebuilt (26 `src/`
+files changed; build rc=0, static copied). Redis flushed.
+
+**Services + substrate.** Watchdog converged 7/7; guard
+restored (pidfile == actual); bootstrap minted demo org
+`9e551477-...`; **RESET OK** (canonical 12, aged 1417.00).
+
+**Battery.** ruff x3 clean, tsc 0, eslint 0. pytest run 1:
+4427/7 — the P244/P245 probes exec a hardcoded sandbox psql
+path and `127.0.0.1` hosts (the localhost class's second
+spelling). Run 2 (stamp applied, P244/P245 patched, but run
+1's journal patches restored): 4420/14 — the patch set must
+be applied WHOLE in one pass. Run 3 (all six files patched):
+**4434 passed / 0 failed / 0 skipped**; tree restored clean.
+The p215 seam gate's `host=127.0.0.1` assertion data was
+deliberately excluded from the sed (tree-wide patching breaks
+it; it passed untouched). rls_smoke 17/17. vitest 1343/1343
+(165 files). e2e mobile-nav-ci: 11/4, the unchanged cage
+signature.
+
+**External.** Root 307, login 200, health 200, unauth 401;
+demo login 200; org list shows `9e551477`; settings 200;
+filing-break-glass `NONE`, uen-claim `PENDING`, GST returns
+200. Poller healthy throughout.
+
+**Current state:** VPS clean at `d7f7a25d` (P255), 7/7 UP.
+Local pending (uncommitted): this addendum + SKILL lesson 35.
+Open upstream candidate unchanged: CR-5 (env seams) — now
+covering the localhost DSNs, the sandbox psql path, and the
+`127.0.0.1` subprocess hosts in one seam family.
