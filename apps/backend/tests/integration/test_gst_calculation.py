@@ -26,7 +26,9 @@ def test_gst_standard_rated_calculation(auth_client, test_organisation, test_tax
     response = auth_client.post(
         url,
         {
-            "org_id": str(test_organisation.id),
+            # P251 in-step: the strict calculate serializer (the
+            # LSG18-L02 remainder) refuses unknown body-field NAMES —
+            # org_id is the URL kwarg, never a body key.
             "amount": "100.00",
             "rate": "0.09",
             "is_bcrs_deposit": False,
@@ -49,7 +51,9 @@ def test_gst_zero_rated_calculation(auth_client, test_organisation, test_tax_cod
     response = auth_client.post(
         url,
         {
-            "org_id": str(test_organisation.id),
+            # P251 in-step: the strict calculate serializer (the
+            # LSG18-L02 remainder) refuses unknown body-field NAMES —
+            # org_id is the URL kwarg, never a body key.
             "amount": "1000.00",
             "rate": "0.00",
             "is_bcrs_deposit": False,
@@ -72,7 +76,9 @@ def test_gst_bcrs_exemption(auth_client, test_organisation, test_tax_codes) -> N
     response = auth_client.post(
         url,
         {
-            "org_id": str(test_organisation.id),
+            # P251 in-step: the strict calculate serializer (the
+            # LSG18-L02 remainder) refuses unknown body-field NAMES —
+            # org_id is the URL kwarg, never a body key.
             "amount": "0.10",  # BCRS deposit amount
             "rate": "0.09",
             "is_bcrs_deposit": True,
@@ -128,7 +134,9 @@ def test_gst_precision_rounding(auth_client, test_organisation, test_tax_codes) 
     response = auth_client.post(
         url,
         {
-            "org_id": str(test_organisation.id),
+            # P251 in-step: the strict calculate serializer (the
+            # LSG18-L02 remainder) refuses unknown body-field NAMES —
+            # org_id is the URL kwarg, never a body key.
             "amount": "33.33",  # GST = 2.9997, should round to 3.00
             "rate": "0.09",
             "is_bcrs_deposit": False,
@@ -276,7 +284,9 @@ def test_gst_subcent_base_rounds_to_cents(auth_client, test_organisation, test_t
     response = auth_client.post(
         url,
         {
-            "org_id": str(test_organisation.id),
+            # P251 in-step: the strict calculate serializer (the
+            # LSG18-L02 remainder) refuses unknown body-field NAMES —
+            # org_id is the URL kwarg, never a body key.
             "amount": "100.05",
             "rate": "0.09",
             "is_bcrs_deposit": False,
@@ -303,7 +313,9 @@ def test_gst_half_cent_rounds_half_up_to_cents(auth_client, test_organisation, t
     response = auth_client.post(
         url,
         {
-            "org_id": str(test_organisation.id),
+            # P251 in-step: the strict calculate serializer (the
+            # LSG18-L02 remainder) refuses unknown body-field NAMES —
+            # org_id is the URL kwarg, never a body key.
             "amount": "100.06",
             "rate": "0.09",
             "is_bcrs_deposit": False,

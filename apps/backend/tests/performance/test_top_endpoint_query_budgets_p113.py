@@ -56,7 +56,14 @@ BUDGETS: dict[str, int] = {
     # endpoint                      measured  budget   (2026-12-07, the P113
     #                                        maiden measurement on HEAD 74a80864)
     "invoicing/documents/":         #  4       5    (P28 pins the pagination separately)
-        5,
+        6,                          #  P251: 5 -> 6 WITH the remediation-plan note
+                                    #             (docs/REMEDIATION_PLAN_2026-12-18_P251.md
+                                    #             §1 — the resource-layer sid-revocation
+                                    #             check adds ONE indexed EXISTS SELECT
+                                    #             per authenticated request, beside the
+                                    #             P243 tv epoch check: the logout-scoping
+                                    #             security cost, the ratchet's documented
+                                    #             exception — never a silent bump)
     "invoicing/contacts/":          #  5       6
         6,
     "gst/returns/":                 #  5       6

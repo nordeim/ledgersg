@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4388/0F/0S — the P244 count; the corpus re-aims with
+backend pytest (4404/0F/0S — the P251 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -81,8 +81,8 @@ first — they are the mistakes that repeat.
 6. **`pytest --create-db` wipes the test DB** — after any `--create-db`,
    reload `database_schema.sql` into `test_ledgersg_dev` — **ONLY into the disposable test DB: the file's §1 fresh-load path DROPs all seven schemas CASCADE (lines 78-84), so running it against `ledgersg_dev` wipes the demo substrate + all dev data; a live DB is upgraded via the §13 rungs alone, and a wiped dev substrate is restored with `scripts/bootstrap_demo_substrate_session40.sh`** (documented in
    pytest.ini's own comment).
-7. **The schema count is 43 product tables + 1 domain view (the §3
-   information_schema query prints 46) / 154 policies** in the seven domain
+7. **The schema count is 44 product tables + 1 domain view (the §3
+   information_schema query prints 48) / 157 policies** in the seven domain
    schemas (`core,coa,gst,journal,invoicing,banking,audit`). Verify after
    every load; a lower count means the load hit the wrong database or a
    later DROP landed between your load and the suite run.
@@ -288,12 +288,12 @@ psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # the verification (DEPLOYMENT §4's own numbers):
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 47 (46 product tables + the 1 domain view — P91's derivation + the P244 ledger rung + the P249 coverage rung)
+# 48 (47 product tables + the 1 domain view — P91's derivation + the P244 ledger rung + the P249 coverage rung + the P251 logout-scoping rung)
 # account-security token tables; P102 adds core.consent_record;
 # P104 adds core.pdpa_breach_log; P136 adds core.totp_device +
 # core.totp_recovery_code — the MFA/TOTP rung v1.2.31; the P137 step-up rung v1.2.32 adds two columns only; the P186 rung v1.2.51 adds gst.reminder_delivery; the P189 rung v1.2.52 adds gst.retained_asset; the P197 rung v1.2.56 adds core.email_outbox; the P239 rung v1.2.78 adds gst.settlement_allocation — the FIRST new table since P197; the P240 rung v1.2.79 adds core.uen_claim)
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
-# 154 (the P89 §17b policy set + the P101 auth-namespace policies + the P244 ledger's ONE §17b SELECT policy + the P249 coverage ledger's three org-scoped policies — the in-step census 47/154
+# 157 (the P89 §17b policy set + the P101 auth-namespace policies + the P244 ledger's ONE §17b SELECT policy + the P249 coverage ledger's three org-scoped policies + the P251 revoke rung's three §17b policies — the in-step census 48/157
 # P102 consent-record org-scoped set + the P104 breach-log set + the
 # P131/P132 trigger-era re-derives + the P136 totp pair's three-per-table
 # policy set + the P139 webauthn pair's three-per-table policy set —

@@ -27,6 +27,7 @@ from apps.peppol.services.ap_storecove_adapter import StorecoveAdapter
 from apps.peppol.services.xml_generator_service import XMLGeneratorService
 from apps.peppol.services.xml_mapping_service import XMLMappingService
 from apps.peppol.services.xml_validation_service import XMLValidationService
+from common.exceptions import ValidationError
 
 
 def _format_validation_error_messages(errors: Iterable[Any]) -> str:
@@ -214,6 +215,38 @@ class TransmissionService:
                 f"Organization {org_id} is not configured for Peppol transmission. "
                 "Please configure access point settings first."
             )
+
+        # P251 (the P243 ADR-4 transmission half, per
+        # docs/REMEDIATION_PLAN_2026-12-18_P251.md §2.1; the audits'
+        # M06/M07 "UEN verification is not a statutory-use gate"
+        # family): the UEN statutory-use gate on the InvoiceNow
+        # egress — the file gate's own idiom (the P208 four-eyes
+        # precedent). Knob ON: a PENDING or effectively-EXPIRED claim
+        # refuses typed BEFORE the transmission-log row is created
+        # and before any XML generation or adapter call (the refused
+        # attempt leaves no transmission evidence); VERIFIED and
+        # LEGACY (the pre-rung bridge, the grandfather doctrine)
+        # proceed; knob OFF (the default) keeps the demo/sandbox
+        # posture.
+        from apps.core.services.org_policy_service import (
+            require_verified_uen_enabled,
+        )
+
+        if require_verified_uen_enabled(org_uuid):
+            from apps.core.services import uen_claim_service
+
+            position = uen_claim_service.get_uen_claim_position(org)
+            if position["claim_status"] in ("PENDING", "EXPIRED"):
+                raise ValidationError(
+                    "The organisation's UEN reservation is "
+                    f"{position['claim_status']} — an unverified "
+                    "reservation cannot reach the InvoiceNow "
+                    "transmission workflow (require_verified_uen_filing "
+                    "is on). Have an operator verify the claim "
+                    "(uen_claim_admin --verify) or turn the policy "
+                    "off.",
+                    code="uen_claim_unverified",
+                )
 
         # Create transmission log
         log = PeppolTransmissionLog.objects.create(

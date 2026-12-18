@@ -480,7 +480,9 @@ class TestTheSourcePins:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.85" in sql, "the schema header rung"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert "Version:    1.2.86" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",
@@ -524,7 +526,9 @@ class TestTheSourcePins:
             )
             policies = int(cursor.fetchone()[0])
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert (objects, policies) == (47, 154), (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47/154 → 48/157 — core.session_revoke + its THREE §17b policies).
+        assert (objects, policies) == (48, 157), (
             f"the P240 rung moves the census 43/144 → 44/147 — "
             f"got {objects}/{policies}"
         )

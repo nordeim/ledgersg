@@ -154,5 +154,7 @@ class TestMfaWritePolicySourceP147:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.85" in s, "the header rung"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert "Version:    1.2.86" in s, "the header rung"
         assert "v1.2.67 (2026-12-15)" in s, "the changelog row"

@@ -1,13 +1,13 @@
 {
-  "backend": 4388,
+  "backend": 4404,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5817,
+  "badge_total": 5833,
   "generated_at": "2026-12-18",
-  "note": "P250 moved web 1336 → 1343 (+7: the 5-row CoverageDialog module + the endpoint row + the r5 wiring row) — the GST InvoiceNow coverage ledger's web surface (the P249 backend's member panel, per docs/REMEDIATION_PLAN_2026-12-18_P250.md): the CoverageDialog on the reports page (the per-return posture beside the returns it covers — the P246 Settlement precedent's row action + the P150 conditional-mount pattern): the position badges, the never-submitted gap callout, the activation honesty verbatim (the H03 naming ask), the ledger rows with the computed statuses + the earlier-of deadlines, and the INWARD declaration form with the typed 400 refusals surfaced inline. Backend holds 4388; e2e holds 86; the badge moves 5810 → 5817. The register: the logout scoping stays REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P251 moved backend 4388 → 4404 (+16: the 9-row logout sid-scoping module + the 5-row UEN pre-dispatch gate module + the 2-row strict-calculate serializer module) — the logout access-token scoping wave (docs/REMEDIATION_PLAN_2026-12-18_P251.md; the register's last design row + the P243 ADR-4 transmission half + the LSG18-L02 remainder): the core.session_revoke schema rung v1.2.86 (the sid-keyed lineage revocation — the census 47/154 → 48/157), logout_user writes the lineage's revocation row, the resource-layer sid check answers the typed 401 access_revoked (per-lineage, never global), the rotation cross-artifact fence (the typed refresh_revoked), the sessions console's lineage_revoked honesty, the UEN VERIFIED gate on the Peppol pre-dispatch (the typed uen_claim_unverified before the transmission-log row), and the strict calculate serializer (the typed unknown_request_field 400). Web holds 1343; e2e holds 86; the badge moves 5817 → 5833. The register: the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P250",
-  "session_log": "session_507"
+  "wave": "P251",
+  "session_log": "session_508"
 }

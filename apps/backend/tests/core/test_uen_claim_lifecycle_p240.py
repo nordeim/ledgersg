@@ -228,7 +228,9 @@ class TestTheRungP240:
             )
             policies = int(cur.fetchone()[0])
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert (objects, policies) == (47, 154), (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47/154 → 48/157 — core.session_revoke + its THREE §17b policies).
+        assert (objects, policies) == (48, 157), (
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
             # P241 in-step: the census re-pin 44/147 -> 46/151 (the
             # sole-filer break-glass rung's own object move — one

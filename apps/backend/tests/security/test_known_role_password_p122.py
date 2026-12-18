@@ -140,7 +140,9 @@ class TestSchemaHardeningP122:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert header and header.group(1) == "1.2.85", (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert header and header.group(1) == "1.2.86", (
             "the header must carry the changelog's latest version "
             "(v1.2.30 — the P134 app-role timeouts rung)"
         )
@@ -171,7 +173,9 @@ class TestSchemaHardeningP122:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert tables + views == 47, f"39 domain objects — got {tables + views}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47 → 48 — core.session_revoke; the header/banner 1.2.86).
+        assert tables + views == 48, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -189,7 +193,9 @@ class TestSchemaHardeningP122:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 154, f"129 policies — got {policies}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 154 → 157 policies — core.session_revoke's THREE §17b policies).
+        assert policies == 157, f"129 policies — got {policies}"
 
 
 # ---------------------------------------------------------------------------

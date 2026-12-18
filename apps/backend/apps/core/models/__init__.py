@@ -33,6 +33,7 @@ from .pdpa_breach_log import PdpaBreachLog
 from .reminder_delivery import ReminderDelivery
 from .retained_asset import RetainedAsset
 from .role import Role
+from .session_revoke import SessionRevoke
 from .settlement_allocation import GSTSettlementAllocation
 from .tax_code import TaxCode
 from .threshold_snapshot import ThresholdSnapshot
@@ -63,6 +64,7 @@ __all__ = [
     "GSTSettlementAllocation",
     "UENClaim",
     "FilingBreakGlass",
+    "SessionRevoke",
     "ReminderDelivery",
     "RetainedAsset",
     "ThresholdSnapshot",

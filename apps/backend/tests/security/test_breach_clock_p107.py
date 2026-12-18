@@ -226,7 +226,9 @@ class TestTheClockColumns:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert header and header.group(1) == "1.2.85", (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert header and header.group(1) == "1.2.86", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
@@ -243,7 +245,8 @@ class TestTheClockColumns:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "v1.2.85" in changelog_head, "the changelog's newest row must be v1.2.79"
+        # P251 in-step: the changelog's newest-row pin (the v1.2.86 row).
+        assert "v1.2.86" in changelog_head, "the changelog's newest row must be v1.2.79"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load
@@ -272,7 +275,9 @@ class TestTheClockColumns:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert tables + views == 47, (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47 → 48 — core.session_revoke; the header/banner 1.2.86).
+        assert tables + views == 48, (
             "the P139 webauthn rung moved the census (39 objects)"
         )
         # the live policy pin (stable across DBs — no legacy drift class)
@@ -292,7 +297,9 @@ class TestTheClockColumns:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-            assert cursor.fetchone()[0] == 154
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 154 → 157 policies — core.session_revoke's THREE §17b policies).
+            assert cursor.fetchone()[0] == 157
 
 
 # ---------------------------------------------------------------------------

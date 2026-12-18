@@ -54,8 +54,8 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # P241 in-step: the sole-filer break-glass record rung (v1.2.80 —
 # core.filing_break_glass + its THREE §17b policies, NO delete)
 # moves the pair 44/147 -> 45/150 (the register's third object move)
-EXPECTED_DOMAIN_OBJECTS=46
-EXPECTED_POLICIES=151
+EXPECTED_DOMAIN_OBJECTS=48
+EXPECTED_POLICIES=157
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

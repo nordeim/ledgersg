@@ -115,7 +115,9 @@ class TestSchemaP111:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert header and header.group(1) == "1.2.85", (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert header and header.group(1) == "1.2.86", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -162,7 +164,11 @@ class TestSchemaP111:
         # table since P197)
         # P240 in-step: 42 -> 43 (the claim-then-verify UEN lifecycle
         # rung's one table, core.uen_claim, v1.2.79)
-        assert len(domain_tables) == 46, (
+        # P249 in-step: 45 -> 46 (the coverage rung's one table,
+        # gst.invoicenow_coverage, v1.2.85)
+        # P251 in-step: 46 -> 47 (the logout-scoping rung's one
+        # table, core.session_revoke, v1.2.86)
+        assert len(domain_tables) == 47, (
             f"expected 45 domain-schema CREATE TABLE statements "
             f"(the P244 ledger rung in-step), got {len(domain_tables)}"
         )

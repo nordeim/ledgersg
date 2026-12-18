@@ -6,6 +6,58 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.84] — 2026-12-18 — P251: the logout access-token scoping (the register's last design row) + the UEN pre-dispatch gate + the strict calculate serializer, backend 4388 → 4404
+
+The register's logout row (the LSG18-M01 family — "access token survives
+logout", carried since the five 2026-12-18 reports; the plan:
+`docs/REMEDIATION_PLAN_2026-12-18_P251.md`): the **sid-keyed lineage
+revocation**. THE SCHEMA RUNG: **v1.2.86** — the NEW `core.session_revoke`
+(one table, THREE §17b policies, NO DELETE, the audit trigger; the census
+MOVES **47/154 → 48/157**). The seams: `logout_user` writes the lineage's
+revocation row (the sid read from the pre-decoded payload —
+`decode(verify=False)` keeps the SIGNATURE gate but skips the blacklist
+gate, so an ALREADY-BLACKLISTED predecessor still records the kill);
+the resource-layer sid check (`CORSJWTAuthentication.get_user`, beside
+the P243 `tv` epoch check) refuses every access token whose sid names a
+revoked lineage with the typed 401 `access_revoked` — **exactly the
+logged-out lineage dies** (the other devices' sessions — a DIFFERENT sid —
+keep working; logout is a per-session act, never logout-everywhere);
+the rotation cross-artifact fence (a revoked-lineage refresh token
+cannot mint a successor — the typed `refresh_revoked`, fenced BEFORE
+the blacklist lookup so the honest lineage-scoped refusal surfaces);
+the sessions console's `lineage_revoked` honesty (the outstanding
+successors of a dead lineage show the honest state, never a live
+imposture). **9 TDD rows RED-first all green** (the a1-a7 family + the
+view-wiring row + the fence row).
+
+The P243 ADR-4 transmission half (the M06/M07 "UEN verification is not
+a statutory-use gate" family): the **UEN VERIFIED gate on the Peppol
+pre-dispatch** — when the org-level `require_verified_uen_filing` knob
+is ON, a PENDING or effectively-EXPIRED claim refuses `transmit_invoice`
+with the typed `uen_claim_unverified` BEFORE the transmission-log row
+is created (the refused attempt leaves no transmission evidence);
+VERIFIED and LEGACY (the grandfather bridge) proceed; knob OFF (the
+default) keeps the demo/sandbox posture. **5 TDD rows RED-first all
+green**.
+
+The LSG18-L02 remainder: the **strict calculate serializer** — an
+unknown body-field NAME on `/gst/calculate/` answers the typed 400
+`unknown_request_field` naming the offending key and the accepted set
+(never the silent drop that computed a plausible-but-wrong statutory
+answer). **2 TDD rows RED-first all green**. The P113 note: the
+resource-layer sid check adds ONE indexed EXISTS SELECT per
+authenticated request — the `invoicing/documents/` budget moves
+5 → 6 with the rung's own remediation-plan note (the ratchet's
+documented cost, never a silent bump).
+
+Backend **4388 → 4404** (+16); web holds **1343**; e2e holds **86**; the
+badge **5817 → 5833**. The corpus re-pin: the manifest P251/session_508,
+the runner expect-lines (4404/1343/86 + the census 48/157), the z-summary,
+the README badge + the database cell v1.2.86, the AGENTS header matrix,
+the CLAUDE backend cell, the DEPLOYMENT §13 ladder step. The register
+after the wave: the dev/demo-posture family stays IGNORED per the
+owner's standing instruction.
+
 ## [3.99.83] — 2026-12-18 — P250: the GST InvoiceNow coverage ledger's web surface (the P249 backend's member panel): the CoverageDialog, web 1336 → 1343
 
 The register's follow-on row (the P246-P248 family's own pattern:

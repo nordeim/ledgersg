@@ -140,4 +140,36 @@ class CORSJWTAuthentication(JWTAuthentication):
                     "Session revoked by a security event; sign in again.",
                     code="access_revoked",
                 )
+        # P251 (v1.2.86): the LOGOUT scoping — the sid-keyed revocation
+        # check, the last unscoped surface. The logout writes ONE
+        # core.session_revoke row for the session lineage (the P149 sid
+        # claim, preserved by the refresh rotation); this check refuses
+        # every tv-carrying access token whose sid names a revoked
+        # lineage with the SAME typed 401 access_revoked. The scoping is
+        # per-lineage, never global: the other devices' sessions (a
+        # DIFFERENT sid) keep working (the P105 doctrine — logout is a
+        # per-session act; the logout-everywhere posture belongs to the
+        # change-password/MFA-event family via token_version). A MISSING
+        # sid (a pre-P149 mint, a raw SimpleJWT helper mint) KEEPS the
+        # stock semantics — the check never widens the pre-rung shape;
+        # a non-string sid (a malformed or foreign-coined payload)
+        # fails CLOSED, never a 500.
+        sid = validated_token.payload.get("sid") if hasattr(
+            validated_token, "payload"
+        ) else None
+        if tv is not None and sid is not None:
+            if not isinstance(sid, str):
+                raise AuthenticationFailed(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                )
+            from apps.core.models import SessionRevoke
+
+            if SessionRevoke.objects.filter(
+                user_id=user.pk, sid=sid
+            ).exists():
+                raise AuthenticationFailed(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                )
         return user

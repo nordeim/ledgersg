@@ -64,7 +64,7 @@ class TestTheSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert objects == 47, f"42 domain objects — got {objects}"
+        assert objects == 48, f"the P251 census reads 48 domain objects — got {objects}"
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
@@ -75,7 +75,7 @@ class TestTheSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 154, f"141 policies — got {policies}"
+        assert policies == 157, f"the P251 census reads 157 policies — got {policies}"
 
     def test_the_three_ladder_columns_exist(self) -> None:
         """failed_attempts / locked_until / lock_count on
@@ -139,7 +139,9 @@ class TestTheSchemaRung:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.85" in text, (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert "Version:    1.2.86" in text, (
             "the schema header carries the new rung pin"
         )
         assert "v1.2.67 (2026-12-15)" in text, (

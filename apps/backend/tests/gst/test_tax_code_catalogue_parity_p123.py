@@ -323,7 +323,9 @@ class TestTheSchemaP123:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert header and header.group(1) == "1.2.85", (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert header and header.group(1) == "1.2.86", (
             "the header must carry the changelog's latest version "
             "(v1.2.51 — the P158 attributable-RC rung)"
         )
@@ -358,7 +360,9 @@ class TestTheSchemaP123:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert tables + views == 47, (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47 → 48 — core.session_revoke; the header/banner 1.2.86).
+        assert tables + views == 48, (
             f"the census is 45 tables + 1 view (the P244 in-step) "
             f"— got {tables + views}"
         )
@@ -379,4 +383,6 @@ class TestTheSchemaP123:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 154, f"137 policies — got {policies}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 154 → 157 policies — core.session_revoke's THREE §17b policies).
+        assert policies == 157, f"137 policies — got {policies}"

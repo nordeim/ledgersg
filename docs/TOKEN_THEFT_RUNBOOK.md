@@ -82,6 +82,20 @@ The victim re-authenticates; the thief's cookie is now dead.
 Run §3.2's logout-all immediately. The access token still has
 its ≤15-minute window — monitor per §3.1 until it lapses.
 
+> **P251 update (schema v1.2.86):** the logout seam is now scoped —
+> `POST /auth/logout/` writes ONE `core.session_revoke` row for the
+> session lineage (the `sid` claim, preserved by the refresh rotation),
+> and the resource layer refuses that lineage's access tokens with the
+> typed 401 `access_revoked` IMMEDIATELY — the ≤15-minute window at
+> §3.1 is CLOSED for the logged-out lineage (the other devices'
+> sessions — a different sid — are untouched; the logout-everywhere
+> posture stays the password-change rung §3.4). The rotation refuses a
+> revoked-lineage refresh token with the typed `refresh_revoked`
+> (the cross-artifact fence: a retained successor cannot resurrect
+> a logged-out lineage). The §3.1 monitoring run is now only needed
+> for a theft where the thief holds a token from a lineage that was
+> NOT logged out.
+
 ### 3.4 Credential compromise — the password change
 
 The escalation rung: the password change revokes every

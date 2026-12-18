@@ -514,6 +514,34 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         logger.warning("refresh rejected (token error): %s", e)
         raise ValidationError("Invalid or expired refresh token.") from e
 
+    # P251: the cross-artifact fence — a revoked-LINEAGE refresh token
+    # cannot mint a successor. The logout blacklists the presented
+    # refresh token AND writes the sid revocation row; a lineage may
+    # still hold rotated PREDECESSORS (each rotation blacklists its own
+    # predecessor, but an offline/retained successor of a logged-out
+    # lineage must not resurrect it). The check rides the token's own
+    # sid claim (the P149 lineage id); a MISSING sid keeps the stock
+    # semantics (never a regression of the pre-rung shape). It runs
+    # BEFORE the blacklist lookup: the logout seam blacklists the
+    # presented token itself, so a row-of-the-logged-out-lineage would
+    # otherwise answer the generic "has been revoked" text first and
+    # the honest lineage-scoped refusal (code refresh_revoked) would
+    # never surface.
+    sid = refresh.get("sid")
+    if sid:
+        from apps.core.models import SessionRevoke
+
+        if SessionRevoke.objects.filter(
+            user_id=refresh["user_id"], sid=str(sid)
+        ).exists():
+            logger.warning(
+                "refresh refused (revoked lineage sid) user=%s",
+                refresh["user_id"],
+            )
+            raise ValidationError(
+                "Refresh token has been revoked.", code="refresh_revoked"
+            )
+
     # Reject already-blacklisted tokens (logout / password change / reuse)
     try:
         from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
@@ -915,11 +943,25 @@ def get_user_organisations(
 
 def logout_user(refresh_token: str) -> None:
     """
-    Blacklist refresh token on logout (H-05).
+    Blacklist refresh token on logout (H-05) + scope the lineage's
+    access tokens (P251).
 
     With the token_blacklist app installed (schema §15b) this now actually
     revokes the token. Failures are logged rather than silently swallowed:
     a logout that does not revoke is a security defect, not a no-op.
+
+    P251 (the register's last design row; the five 2026-12-18 reports'
+    "access token survives logout" rows — LSG18-M01 et al): the logout
+    ALSO writes the ``core.session_revoke`` row for the session LINEAGE —
+    the refresh token's own ``sid`` claim (the P149 lineage id, preserved
+    by the rotation; every access token in the lineage carries it). The
+    resource layer refuses the lineage's access tokens (the typed 401
+    ``access_revoked``, beside the P243 ``tv`` epoch check) and the
+    rotation refuses a revoked-lineage refresh token — the cross-artifact
+    fence. Exactly the logged-out lineage dies: the other devices'
+    sessions (a DIFFERENT sid) keep working (the P105 doctrine; a global
+    ``token_version`` bump would be the logout-everywhere posture — the
+    change-password/MFA-event semantics, NOT the per-device sign-out).
 
     Args:
         refresh_token: Refresh token string
@@ -929,6 +971,20 @@ def logout_user(refresh_token: str) -> None:
     logger = logging.getLogger(__name__)
 
     from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.state import token_backend
+
+    # P251: the payload read runs BEFORE/INDEPENDENTLY of the blacklist
+    # attempt — decode(verify=False) still verifies the SIGNATURE (a
+    # forged token never reaches the write) but skips the blacklist/
+    # expiry gates, so an ALREADY-BLACKLISTED predecessor (the rotation
+    # blacklists its own predecessor; a logout may present a stale row)
+    # still records the lineage kill. A decode failure leaves an empty
+    # payload and the write is skipped — the presented artifact itself
+    # is already refused at the rotation.
+    try:
+        payload: dict[str, Any] = token_backend.decode(refresh_token, verify=False)
+    except TokenError:
+        payload = {}
 
     try:
         # same simplejwt annotation gap (P165) — the runtime takes the str.
@@ -940,6 +996,25 @@ def logout_user(refresh_token: str) -> None:
         logger.warning("logout_user: could not blacklist token (typed): %s", e)
     except Exception as e:  # noqa: BLE001 — logout idempotency must never fail the caller (L-04); the typed base covers the known domain, this is the escape that keeps logout 200
         logger.warning("logout_user: could not blacklist token: %s", e, exc_info=True)
+
+    # P251: the sid-scoped revocation row — the cross-artifact fence.
+    # The sid/user_id come from the pre-decoded payload (independent of
+    # the blacklist attempt above). The write rides the caller's
+    # transaction (the logout view's own atomic block); a failure to
+    # write MUST fail the logout honestly (a logout that leaves the
+    # lineage alive is the security defect the runbook's §3.3 documents
+    # — never silently swallowed). get_or_create on (user, sid): a second
+    # logout of the same lineage rewrites nothing.
+    sid = payload.get("sid")
+    user_id = payload.get("user_id")
+    if sid and user_id:
+        from apps.core.models import SessionRevoke
+
+        SessionRevoke.objects.get_or_create(
+            user_id=user_id,
+            sid=str(sid),
+            defaults={"reason": "LOGOUT", "revoked_at": timezone.now()},
+        )
 
 
 def blacklist_all_user_tokens(user: AppUser) -> int:
@@ -1408,7 +1483,11 @@ def list_sessions(
             HttpOnly cookie the browser sends on /api/v1/auth/ paths),
             or None when no cookie rode the request.
     """
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.state import token_backend
     from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+
+    from apps.core.models import SessionRevoke
 
     sessions = []
     outstanding = (
@@ -1416,13 +1495,34 @@ def list_sessions(
         .exclude(blacklistedtoken__isnull=False)
         .order_by("-created_at")
     )
+    # P251: the revoked-lineage set — the console's honesty arm. The
+    # outstanding rows whose sid names a revoked lineage show the
+    # honest state (the logged-out lineage's not-yet-blacklisted
+    # predecessors/retained successors are dead at the resource layer
+    # and the rotation; the console says so instead of implying a live
+    # session).
+    revoked_sids = set(
+        SessionRevoke.objects.filter(user=user).values_list("sid", flat=True)
+    )
     for row in outstanding:
+        try:
+            # decode(verify=False): the stored token rows may be expired
+            # by the wall clock while still honest lineage evidence —
+            # the sid claim is read for the honesty marker, never for
+            # an auth decision (an undecodable row cannot name a
+            # lineage; the stock shape stands — never a console crash).
+            payload = token_backend.decode(row.token, verify=False)
+            sid = payload.get("sid")
+        except TokenError:
+            sid = None
         sessions.append(
             {
                 "jti": row.jti,
                 "created_at": row.created_at,
                 "expires_at": row.expires_at,
                 "is_current": current_jti is not None and row.jti == current_jti,
+                "sid": sid,
+                "lineage_revoked": bool(sid and str(sid) in revoked_sids),
             }
         )
     return sessions

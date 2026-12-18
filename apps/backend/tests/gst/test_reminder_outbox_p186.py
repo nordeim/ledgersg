@@ -413,7 +413,9 @@ class TestTheDeliveryEvidence:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.85" in s, "the schema header moves to v1.2.76"
+        # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+        # header/banner 1.2.86).
+        assert "Version:    1.2.86" in s, "the schema header moves to v1.2.76"
 
 
 # ---------------------------------------------------------------------------
@@ -453,7 +455,9 @@ class TestTheSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert objects == 47, f"42 domain objects — got {objects}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47 → 48 objects — core.session_revoke; the header/banner 1.2.86).
+        assert objects == 48, f"42 domain objects — got {objects}"
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).
@@ -464,7 +468,9 @@ class TestTheSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 154, f"141 policies — got {policies}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 154 → 157 policies — core.session_revoke's THREE §17b policies).
+        assert policies == 157, f"141 policies — got {policies}"
 
     def test_the_unique_triple_refuses_a_live_duplicate(self) -> None:
         """The dedup's own DDL: a second (return, milestone, recipient)

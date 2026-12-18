@@ -36,8 +36,8 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P242 matrix — the session_498 form at the manifest counts):
-#   backend pytest 4388 passed · vitest 1316 passed · e2e 86 passed
+# EXPECTED (P251 matrix — the session_508 form at the manifest counts):
+#   backend pytest 4404 passed · vitest 1343 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -174,7 +174,7 @@ sudo docker ps --filter name=z_sandbox \
   --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 # ── 3. census verification (both databases, fail-closed pair) ───────
-log "census (expect 46 objects / 151 policies in BOTH databases)"
+log "census (expect 48 objects / 157 policies in BOTH databases)"
 for db in ledgersg_dev test_ledgersg_dev; do
   # the initdb chain's own count (04-demo-substrate.sh): pg_class over
   # the seven schemas EXCLUDING framework tables — a naive
@@ -183,7 +183,7 @@ for db in ledgersg_dev test_ledgersg_dev; do
   pair=$(sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)")
   echo "$db: $pair"
-  [ "$pair" = "45 150" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
+  [ "$pair" = "48 157" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
 done
 
 # ── 4. demo substrate (idempotent; unlocks the demo account first) ──
@@ -312,7 +312,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 4388 passed)"
+  log "backend suite — pytest from /repo/apps/backend (expect 4404 passed)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own

@@ -49,10 +49,10 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # rung — core.uen_claim + its THREE policies, v1.2.79)
 # P241 in-step: 44/147 -> 46/151 (the sole-filer break-glass record
 # rung — core.filing_break_glass + its THREE policies, v1.2.80)
-P110_OBJECTS_PIN = "46"
-P110_POLICIES_PIN = "151"
-P110_OBJECTS_MESSAGE = "expected 47 domain objects (the P249 coverage "
-P110_POLICIES_MESSAGE = "expected 154 policies (the P244 ledger rung), "
+P110_OBJECTS_PIN = "48"
+P110_POLICIES_PIN = "157"
+P110_OBJECTS_MESSAGE = "expected 48 domain objects (the P251 logout-scoping "
+P110_POLICIES_MESSAGE = "expected 157 policies (the P251 logout-scoping rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -150,7 +150,9 @@ class TestTheContainerCensusCoherence:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.85" in schema_text, (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert "Version:    1.2.86" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -162,7 +164,7 @@ class TestTheContainerCensusCoherence:
         # P197 in-step: the fakes answer the CURRENT census (42/141 —
         # the email-outbox rung)
         # P240 in-step: 43/144 -> 44/147 (the claim-then-verify rung)
-        assert 'b"46\\n"' in text, (
+        assert 'b"48\\n"' in text, (
             "the self-test's fake db default must answer 46 domain objects"
         )
-        assert '"151"' in text, "the fake policies default must answer 151"
+        assert '"157"' in text, "the fake policies default must answer 157"

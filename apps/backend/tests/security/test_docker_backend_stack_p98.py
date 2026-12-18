@@ -164,9 +164,9 @@ class TestDockerBackendStackP98:
         text = HEALTH_CHECK.read_text()
         # P240 in-step: 43 -> 44 (the claim-then-verify UEN lifecycle
         # rung's core.uen_claim, v1.2.79)
-        assert "DOMAIN_OBJECTS_SQL" in text and "EXPECTED_DOMAIN_OBJECTS = 46" in text, (
+        assert "DOMAIN_OBJECTS_SQL" in text and "EXPECTED_DOMAIN_OBJECTS = 48" in text, (
             "the both-databases probe must exist with the "
-            "P91/P101/P102/P104/P136/P139/P141/P189/P197/P239/P240/P244 count (46)"
+            "P91/P101/P102/P104/P136/P139/P141/P189/P197/P239/P240/P244/P249/P251 count (48)"
         )
         assert "ledgersg_dev" in text and "test_ledgersg_dev" in text
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted

@@ -222,7 +222,36 @@ class GSTCalculationRequestSerializer(serializers.Serializer[dict[str, Any]]):
     is_bcrs_deposit = serializers.BooleanField(default=False)
 
     def validate(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Validate that either a tax code or an explicit rate is provided."""
+        """Validate that either a tax code or an explicit rate is provided.
+
+        P251 (the plan's §2.2; the LSG18-L02 remainder — the strict
+        allowlist the reporting seam got at P243): an unknown
+        body-field NAME answers the field's own error naming the
+        offending key and the accepted set — never a silent drop (a
+        mistyped argument would otherwise yield a plausible-but-wrong
+        statutory answer, the exact class the audit's is_inclusive
+        probe proved live).
+        """
+        accepted = set(self.fields.keys())
+        if hasattr(self, "initial_data"):
+            try:
+                supplied = set(self.initial_data.keys())
+            except (AttributeError, TypeError):
+                supplied = set()
+        else:  # pragma: no cover — DRF always sets initial_data on data=
+            supplied = set()
+        unknown = supplied - accepted
+        if unknown:
+            raise serializers.ValidationError(
+                {
+                    "_request": (
+                        f"Unknown request field(s) {sorted(unknown)} — this "
+                        f"endpoint accepts {sorted(accepted)} (a mistyped "
+                        "field name would silently compute the default "
+                        "answer, a plausible-but-wrong statutory figure)."
+                    )
+                }
+            )
         if not data.get("tax_code") and not data.get("tax_code_id") and data.get("rate") is None:
             raise serializers.ValidationError("Either tax_code or rate must be provided.")
         return data

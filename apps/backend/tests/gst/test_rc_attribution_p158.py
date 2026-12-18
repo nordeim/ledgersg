@@ -407,7 +407,9 @@ class TestTheSchemaRungP158:
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert header and header.group(1) == "1.2.85", (
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert header and header.group(1) == "1.2.86", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 

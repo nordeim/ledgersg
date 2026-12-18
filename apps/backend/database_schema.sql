@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.85                                                      ║
+-- ║   Version:    1.2.86                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10538,6 +10538,19 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.86 (2026-12-18) — the P251 logout access-token scoping rung
+-- (the register's last design row, per
+-- docs/REMEDIATION_PLAN_2026-12-18_P251.md; the audit family: the
+-- five 2026-12-18 reports' "access token survives logout" rows —
+-- LSG18-M01 et al): the sid-keyed session revocation artifact —
+-- core.session_revoke, one row per logged-out session LINEAGE (the
+-- P149 sid claim, minted once per login and preserved by the refresh
+-- rotation; every access token in the lineage carries it). Logout
+-- writes the row; the resource layer refuses the lineage's access
+-- tokens (the typed 401 access_revoked, beside the P243 tv epoch
+-- check); the rotation refuses a revoked-lineage refresh token.
+-- THE CENSUS MOVES 47/154 → 48/157 (one new core table + its three
+-- RLS policies).
 -- v1.2.85 (2026-12-18) — the P249 GST InvoiceNow coverage ledger rung
 -- (audit 1's LSG16-H03 High, per
 -- docs/REMEDIATION_PLAN_2026-12-18_P249.md): the distinct compliance
@@ -12490,7 +12503,89 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.85', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- §P251. The logout access-token scoping rung (v1.2.86 — the register's
+-- last design row, per docs/REMEDIATION_PLAN_2026-12-18_P251.md; the
+-- audit family: the five 2026-12-18 reports' "access token survives
+-- logout" rows — LSG18-M01 et al). The sid-keyed revocation artifact:
+-- one row per logged-out session LINEAGE. The P149 sid claim is
+-- minted once per login (apps/core/services/auth_service.py
+-- generate_tokens) and PRESERVED by the refresh rotation — every
+-- access token in the lineage carries it, so the row needs NO new
+-- claims and NO migration of outstanding tokens.
+--
+-- [CLASSIFICATION: NEW TABLE + RLS + POLICIES — the census moves
+-- 47/154 → 48/157]
+--
+-- (a) the table: UNIQUE (user_id, sid) — the lineage's own identity;
+--     NO DELETE (immutable evidence, the P239/P240/P241 precedent).
+CREATE TABLE IF NOT EXISTS core.session_revoke (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    sid         VARCHAR(64) NOT NULL,
+    reason      VARCHAR(30) NOT NULL DEFAULT 'LOGOUT',
+    revoked_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, sid)
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_revoke_lookup
+    ON core.session_revoke (user_id, sid);
+
+COMMENT ON TABLE core.session_revoke
+    IS 'P251 (v1.2.86): the sid-keyed logout revocation — one row per logged-out session lineage (the P149 sid claim). The resource layer (CORSJWTAuthentication.get_user) refuses every tv-carrying access token whose sid names a revoked lineage (the typed 401 access_revoked, beside the P243 epoch check); the refresh rotation refuses a revoked-lineage refresh token (the cross-artifact fence). Exactly the logged-out lineage dies — the other devices'' sessions (a DIFFERENT sid) keep working (the P105 doctrine: logout is a per-session act, never logout-everywhere — that is the change-password/MFA-event semantics via token_version). NO DELETE — immutable evidence.';
+COMMENT ON COLUMN core.session_revoke.sid
+    IS 'P251: the P149 session-LINEAGE id — the sid claim minted once per login and preserved by the refresh rotation; the lineage''s own identity, never a global epoch.';
+COMMENT ON COLUMN core.session_revoke.reason
+    IS 'P251: the emission''s word — LOGOUT at this rung (the operator session-revoke console may carry its own word at a later rung).';
+
+-- (b) the RLS posture — enabled + forced, three user-scoped policies,
+--     NO DELETE (immutable evidence; absence is the backstop).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'session_revoke'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.session_revoke ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.session_revoke FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P251: RLS enabled on core.session_revoke';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_session_revoke ON core.session_revoke;
+DROP POLICY IF EXISTS rls_insert_session_revoke ON core.session_revoke;
+DROP POLICY IF EXISTS rls_update_session_revoke ON core.session_revoke;
+
+CREATE POLICY rls_select_session_revoke ON core.session_revoke
+    FOR SELECT USING (user_id = core.current_user_id());
+CREATE POLICY rls_insert_session_revoke ON core.session_revoke
+    FOR INSERT WITH CHECK (user_id = core.current_user_id());
+CREATE POLICY rls_update_session_revoke ON core.session_revoke
+    FOR UPDATE USING (user_id = core.current_user_id());
+
+-- The P133-class audit trigger: the revocation lifecycle on the
+-- immutable trail.
+DROP TRIGGER IF EXISTS trg_audit_session_revoke ON core.session_revoke;
+CREATE TRIGGER trg_audit_session_revoke
+    AFTER INSERT OR UPDATE OR DELETE ON core.session_revoke
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- The P138 self-contained-rung convention: the explicit app-role grant
+-- (the §15 master block covers fresh loads; this covers the ladder
+-- re-run on an existing host). NO DELETE — immutable evidence.
+GRANT SELECT, INSERT, UPDATE ON core.session_revoke TO ledgersg_app;
+REVOKE DELETE ON core.session_revoke FROM ledgersg_app;
+
+-- the v1.2.86 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.86', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.85 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.86 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -75,7 +75,9 @@ DOMAIN_OBJECTS_SQL = (
 # core.uen_claim — the register's second census move)
 # P241 in-step: 44 -> 45 (the sole-filer break-glass record rung's
 # core.filing_break_glass — the register's third census move)
-EXPECTED_DOMAIN_OBJECTS = 46
+# P251 in-step: 46/151 -> 48/157 (the logout-scoping rung —
+# core.session_revoke + its THREE §17b policies).
+EXPECTED_DOMAIN_OBJECTS = 48
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
@@ -94,7 +96,7 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # THREE §17b policies — NO delete: immutable lifecycle evidence)
 # P241 in-step: 147 -> 150 (the sole-filer break-glass record rung's
 # THREE §17b policies — NO delete: immutable emergency evidence)
-EXPECTED_POLICIES = 151
+EXPECTED_POLICIES = 157
 # P223 (report 6's LSG8-M09 class): the audit-vocabulary word census
 # probe — the count pair above cannot see a merged-word defect (the
 # P221 missing-comma class concatenated two literals into one bogus
@@ -1138,7 +1140,9 @@ class FakeContainer:
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
             # P244 in-step: the healthy default is the live census (151)
-            return 0, ((self._policies if self._policies is not None else "151") + "\n").encode()
+            # P251 in-step: 151 -> 157 (the logout-scoping rung's THREE
+            # §17b policies + the P249 coverage rung's THREE)
+            return 0, ((self._policies if self._policies is not None else "157") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
@@ -1227,7 +1231,9 @@ class FakeContainer:
             # P240 in-step: 43 -> 44 (the claim-then-verify rung)
             # P241 in-step: 44 -> 45 (the break-glass rung)
             # P244 in-step: 45 -> 46 (the schema-rung ledger rung)
-            return 0, b"46\n"
+            # P249 in-step: 46 -> 47 (the InvoiceNow coverage rung)
+            # P251 in-step: 47 -> 48 (the logout-scoping rung)
+            return 0, b"48\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

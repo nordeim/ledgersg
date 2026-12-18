@@ -211,7 +211,9 @@ class TestSchemaRung:
 # P249 in-step: the v1.2.85 coverage rung re-pin (the census 46 → 47/154,
 # the header/banner 1.2.85).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        assert "Version:    1.2.85" in text, "the header version is stale"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
+# header/banner 1.2.86).
+        assert "Version:    1.2.86" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -283,7 +285,9 @@ class TestSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert tables + views == 47, f"the P197 email-outbox rung census — got {tables + views}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 47 → 48 — core.session_revoke; the header/banner 1.2.86).
+        assert tables + views == 48, f"the P197 email-outbox rung census — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
@@ -300,7 +304,9 @@ class TestSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 154, f"the P197 email-outbox rung policies — got {policies}"
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
+# 154 → 157 policies — core.session_revoke's THREE §17b policies).
+        assert policies == 157, f"the P197 email-outbox rung policies — got {policies}"
 
     def test_the_live_census_is_34_covered_tables(self) -> None:
         """The covered-table census 32 → 34 (both webauthn tables carry
@@ -331,7 +337,9 @@ class TestSchemaRung:
 # P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
-        assert covered == 41, f"the webauthn rung census — got {covered}"
+# P251 in-step: the trigger-coverage census moves 41 → 42
+# (core.session_revoke's trg_audit_session_revoke).
+        assert covered == 42, f"the webauthn rung census — got {covered}"
 
     def test_the_live_db_carries_both_tables(self) -> None:
         with connection.cursor() as cursor:

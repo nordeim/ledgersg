@@ -97,7 +97,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        self.assertIn("v1.2.84", sentence, msg=sentence)
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
+        self.assertIn("v1.2.86", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -136,7 +137,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        self.assertIn("v1.2.84", head)
+# P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
+        self.assertIn("v1.2.86", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
