@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Loader2,
   Building2,
@@ -297,6 +298,11 @@ export function ReportsClient() {
   const [filingSegregationError, setFilingSegregationError] = React.useState(
     false
   );
+  // P248 (the trio's LAST row): the refusal's sole-filer four-eyes
+  // flavour — the backend's own remedy copy names the break-glass
+  // record; the disclosure links the settings card.
+  const [filingSegregationSoleFiler, setFilingSegregationSoleFiler] =
+    React.useState(false);
 
   // P137 (the second leg): the verified retry — the window is open, the
   // same filing mutation re-fires with the FULL captured payload.
@@ -1159,6 +1165,25 @@ export function ReportsClient() {
                           rights must file it (or review it themselves).
                         </p>
                       )}
+                      {filingSegregationSoleFiler && (
+                        <p
+                          role="alert"
+                          className="text-sm text-alert text-left"
+                          data-testid="segregation-sole-filer"
+                        >
+                          Sole-filer four-eyes: record the break-glass
+                          emergency in{" "}
+                          <Link
+                            href="/settings"
+                            className="underline underline-offset-2"
+                          >
+                            Settings
+                          </Link>{" "}
+                          — the explicit, time-limited, operator-reviewed
+                          grant (or have the org manager turn the policy
+                          off).
+                        </p>
+                      )}
                       <Button
                         variant="outline"
                         onClick={() => setFilingConfirm(null)}
@@ -1175,6 +1200,7 @@ export function ReportsClient() {
                             return;
                           }
                           setFilingSegregationError(false);
+                          setFilingSegregationSoleFiler(false);
                           setFilingReferenceError(false);
                           fileReturn.mutate(
                             {
@@ -1231,6 +1257,14 @@ export function ReportsClient() {
                                   // actionable copy — the dialog only
                                   // closes on success or cancel.
                                   setFilingSegregationError(true);
+                                  // P248: the sole-filer four-eyes flavour
+                                  // (the remedy copy names the break-glass)
+                                  // links the settings card.
+                                  setFilingSegregationSoleFiler(
+                                    /break-glass/i.test(
+                                      error.message ?? ""
+                                    )
+                                  );
                                 }
                               },
                             }

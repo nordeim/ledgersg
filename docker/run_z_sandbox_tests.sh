@@ -21,7 +21,7 @@
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
-#   4. Runs the web suite (1330) from the image tree (/app — its
+#   4. Runs the web suite (1336) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -335,7 +335,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — /docs symlink into the mounted repo"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1330 passed)"
+  log "web suite — vitest from /app (expect 1336 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}

@@ -528,6 +528,11 @@ export const endpoints = {
     // position's member read (the P240/P241 lifecycle's honest
     // state; the lifecycle actions ride the operator shell).
     uenClaim: (id: string) => `/api/v1/${id}/uen-claim/`,
+    // P248 (the web UI trio's LAST row) — the sole-filer
+    // break-glass record's member surface: GET the posture
+    // (member-open), POST the explicit record (the filer's own
+    // deliberate act; the review/revocation ride the shell).
+    filingBreakGlass: (id: string) => `/api/v1/${id}/filing-break-glass/`,
     // P157 (audit 1's M-12 + the reg-34 rider) — the org policy
     // surface: the FIRST API consumer of core.organisation_setting.
     // GET lists the rows (member-readable); PUT upserts one key

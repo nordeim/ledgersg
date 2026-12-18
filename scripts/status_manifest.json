@@ -1,13 +1,13 @@
 {
   "backend": 4377,
-  "web_unit": 1330,
+  "web_unit": 1336,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5793,
+  "badge_total": 5799,
   "generated_at": "2026-12-18",
-  "note": "P247 moved web 1325 → 1330 (+5 the UEN claim position web surface — the web UI trio's second row, per docs/REMEDIATION_PLAN_2026-12-18_P247.md; audit 1's LSG16-M06 productization half): the UenClaimCard (the settings page's org-identity section — the lifecycle badge PENDING / VERIFIED / EXPIRED / RELEASED / LEGACY, the reservation window countdown, the evidence record, the filing-gate disclosure) + the useUenClaimPosition hook + the uenClaim endpoint. Backend holds 4377; e2e holds 86. The register after the wave: the web UI trio's LAST surface (the break-glass record), the InvoiceNow purchases/C5 wave (H03), and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "note": "P248 moved web 1330 → 1336 (+6 the sole-filer break-glass web surface — the web UI trio's LAST row, per docs/REMEDIATION_PLAN_2026-12-18_P248.md; audit 3's LSG17-M04 productization: 'P241 break-glass dialog when filing under strict four-eyes'): the BreakGlassCard (the settings page's org-identity section — the posture badge NONE / ACTIVE / EXPIRED / REVIEWED / REVOKED, the record's own words + the window countdown, the record action gated on can_file_gst with the typed 400 refusals inline) + the useBreakGlassPosition/useRecordBreakGlass hooks + the filingBreakGlass endpoint + the File flow's sole-filer four-eyes flavour link (the settings card's own path). Backend holds 4377; e2e holds 86. THE WEB UI TRIO IS COMPLETE (P246 settlement · P247 UEN claim · P248 break-glass). The register: the InvoiceNow purchases/C5 wave (H03) and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P247",
-  "session_log": "session_504"
+  "wave": "P248",
+  "session_log": "session_505"
 }

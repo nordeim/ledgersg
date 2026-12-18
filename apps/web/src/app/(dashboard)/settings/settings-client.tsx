@@ -23,6 +23,7 @@ import { PasskeyCard } from "./components/passkey-card"; // P139/H-02 — the pa
 import { MfaPolicyCard } from "./components/mfa-policy-card"; // P157 — audit 1's M-12
 import { GstClassificationCard } from "./components/gst-classification-card"; // P157 — the reg-34 classification
 import { UenClaimCard } from "./components/uen-claim-card"; // P247 — the claim position (the trio's second row)
+import { BreakGlassCard } from "./components/break-glass-card"; // P248 — the sole-filer emergency record (the trio's LAST row)
 // P203 (the ADR-P202 execution contract) — the registration-class card
 import { RegistrationClassCard } from "./components/registration-class-card";
 // P194 (audit 2's M-08): the GST toggle's step-up prompt + the enrolment
@@ -299,6 +300,12 @@ export function SettingsClient() {
           (audit 1's LSG16-M06 productization). DISCLOSURE-ONLY:
           the lifecycle actions ride the operator shell. */}
       <UenClaimCard orgId={currentOrg.id} />
+
+      {/* P248 (the web UI trio's LAST row): the sole-filer
+          break-glass record — the P241 family's member surface
+          (audit 3's LSG17-M04). The record action is the filer's
+          own; the review/revocation ride the operator shell. */}
+      <BreakGlassCard orgId={currentOrg.id} />
 
       {/* P203 (the ADR-P202 execution contract): the registration
           class — the four-word vocabulary; the Reports banner's

@@ -6,6 +6,36 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.81] — 2026-12-18 — P248: the break-glass record web surface (the web UI trio's LAST row — the trio COMPLETE) — the BreakGlassCard, web 1330 → 1336
+
+The trio's LAST row — **the web UI surfaces trio is COMPLETE**
+(P246 the settlement ledger · P247 the UEN claim position · P248
+the break-glass record). **The BreakGlassCard**
+(`apps/web/src/app/(dashboard)/settings/components/break-glass-card.tsx`
+— the settings page's org-identity section, beside the UenClaimCard):
+the posture badge (NONE / ACTIVE / EXPIRED / REVIEWED / REVOKED),
+the record's own words (the explicit emergency reason) + the window
+countdown (days_remaining), the record action (the typed reason
+textarea + the confirm, gated on can_file_gst — the POST's own
+floor) with the typed 400 refusals inline (the service's own codes:
+break_glass_not_required / break_glass_second_filer_available /
+break_glass_reason_required / break_glass_already_active), and the
+operator-shell copy (the review/revocation ride the shell — the
+P210 read doctrine). **The File flow's sole-filer flavour**: the
+reports page's typed `reviewer_filer_same` refusal (the four-eyes
+sole-filer flavour — the backend's remedy copy names the
+break-glass) renders the settings-card link beside the P154 copy —
+the remedy findable at the moment it is needed. **The seams**: the
+`useBreakGlassPosition`/`useRecordBreakGlass` hooks + the
+`filingBreakGlass` endpoint. 6 TDD rows RED-first (the 5-row card
+module + the sole-filer segregation row with the generic flavour's
+pin); the settings-page family's auto-mock extended in-step (the
+two hooks' honest defaults); web 1330 → 1336; backend holds 4377;
+e2e holds 86 (the 48th mobile-nav proof at the close). The register
+after the wave: the InvoiceNow purchases/C5 wave (H03) and the
+logout scoping stay REGISTERED; the dev/demo-posture family stays
+IGNORED per the owner's standing instruction.
+
 ## [3.99.80] — 2026-12-18 — P247: the UEN claim position web surface (the web UI trio's second row — LSG16-M06's productization) — the UenClaimCard, web 1325 → 1330
 
 The trio's second row. **The UenClaimCard**

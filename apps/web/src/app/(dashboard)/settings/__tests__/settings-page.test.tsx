@@ -50,6 +50,16 @@ vi.mock("@/hooks/use-organisation", async (importOriginal) => {
     data: undefined,
     isLoading: false,
   }));
+  // P248: the break-glass family's two hooks — the same honest
+  // defaults (the posture read empty; the record mutation idle)
+  mocked.useBreakGlassPosition = vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+  }));
+  mocked.useRecordBreakGlass = vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }));
   return mocked;
 });
 

@@ -142,6 +142,54 @@ export function useUenClaimPosition(orgId: string) {
   });
 }
 
+/** GET /{org_id}/filing-break-glass/ — P248: the sole-filer
+ * break-glass record's member surface (the P241 family's honest
+ * state read; the review/revocation ride the operator shell). */
+export function useBreakGlassPosition(orgId: string) {
+  return useQuery({
+    queryKey: [orgId, "organisation", "filing-break-glass"],
+    queryFn: () =>
+      api.get<{
+        filing_break_glass: {
+          record_id: string | null;
+          record_status: string;
+          reason: string | null;
+          created_by: string | null;
+          expires_at: string | null;
+          days_remaining: number | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          review_note: string | null;
+          revoked_at: string | null;
+          window_days: number | null;
+        };
+      }>(endpoints.organisations.filingBreakGlass(orgId)),
+    staleTime: 30_000,
+  });
+}
+
+/** POST /{org_id}/filing-break-glass/ — P248: record the explicit
+ * emergency (the filer's own deliberate act — the filing step-up
+ * window rides the backend; the typed 400 refusals surface through
+ * the ApiError family to the card's inline band). */
+export function useRecordBreakGlass(orgId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: { reason: string }) => {
+      return api.post(
+        endpoints.organisations.filingBreakGlass(orgId),
+        payload
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [orgId, "organisation", "filing-break-glass"],
+      });
+    },
+  });
+}
+
 export function useOrganisation(orgId: string | null | undefined) {
   return useQuery({
     queryKey: [orgId, "organisation"],

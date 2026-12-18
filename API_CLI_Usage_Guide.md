@@ -1,3 +1,5 @@
+> **Version**: 3.99.53 (the P248 sprint — the break-glass record web surface: the settings card + the File refusal's sole-filer flavour link; no API shape changed this wave — the GET/POST /{org_id}/filing-break-glass/ contract stands.)
+
 > **Version**: 3.99.52 (the P247 sprint — the UEN claim position web surface: the settings page now shows the claim lifecycle; no API shape changed this wave — the GET /{org_id}/uen-claim/ read stands.)
 
 > **Version**: 3.99.51 (the P246 sprint — the settlement-ledger web surface: the reports page's Settlement action now surfaces the position read (with the P245 cash arm) + the link-cash flow in the web UI; no API shape changed this wave — the 3.99.50 endpoints stand.)

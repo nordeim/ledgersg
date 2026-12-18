@@ -149,9 +149,51 @@ describe("P154 — the segregation refusal in the filing dialog (audit 1's M-07)
     expect(refusal).toBeInTheDocument();
     expect(refusal.textContent).toMatch(/segregation of duties/i);
     expect(refusal.textContent).toMatch(/another member/i);
+    // P248 in-step: the generic flavour never renders the
+    // sole-filer break-glass line (the flavour pin)
+    expect(
+      screen.queryByTestId("segregation-sole-filer")
+    ).not.toBeInTheDocument();
     // the dialog stays open (no success close on a refused filing)
     expect(screen.getByRole("button", { name: /mark as filed/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  });
+
+  it("P248 — the sole-filer four-eyes flavour links the break-glass settings card", async () => {
+    mockReturns("REVIEWED");
+    renderPage();
+    await openF5Tab();
+    const user = await openFilingDialog();
+
+    await user.type(
+      await screen.findByLabelText(/mytax acknowledgement/i),
+      "P248-BG-1"
+    );
+
+    fileMutateMock.mockImplementation(
+      (_payload: unknown, opts: { onError: (e: Error) => void }) => {
+        // the backend's own sole-filer flavour — the remedy copy
+        // names the break-glass record (four-eyes ENFORCED, census 1)
+        opts.onError(
+          new ApiError(
+            400,
+            "The reviewer and the filer must be different people (four-eyes filing is ENFORCED for this organisation — the sole filer must record the explicit sole-filer break-glass…)",
+            undefined,
+            "reviewer_filer_same"
+          )
+        );
+      }
+    );
+
+    await user.click(await screen.findByRole("button", { name: /mark as filed/i }));
+
+    const soleFiler = await screen.findByTestId("segregation-sole-filer");
+    expect(soleFiler.textContent).toMatch(/sole-filer four-eyes/i);
+    // the settings link — the BreakGlassCard's own path
+    const link = screen.getByRole("link", { name: "Settings" });
+    expect(link).toHaveAttribute("href", "/settings");
+    // the generic segregation copy still stands (both lines)
+    expect(screen.getByTestId("segregation-refusal")).toBeInTheDocument();
   });
 
   it("re-arms: a fresh submit attempt clears the previous refusal", async () => {
