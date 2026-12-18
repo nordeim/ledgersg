@@ -364,7 +364,8 @@ class TestTheGuideRoutesResolve:
             "the P241 break-glass ADR documented in the head"
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        assert "v1.2.82" in head, (
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        assert "v1.2.83" in head, (
             "the P242 index rider documented in the head (the repin's "
             "live token; the P241-era message re-aimed)"
         )

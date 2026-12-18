@@ -92,7 +92,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        self.assertIn("v1.2.82", sentence, msg=sentence)
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        self.assertIn("v1.2.83", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -126,7 +127,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        self.assertIn("v1.2.82", head)
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        self.assertIn("v1.2.83", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -155,8 +157,10 @@ class TestTruthCorpusSurfaces(TestCase):
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        self.assertIn("v1.2.82", db_row, msg=db_row[:200])
-        self.assertIn("44 domain tables", db_row, msg=db_row[:200])
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        self.assertIn("v1.2.83", db_row, msg=db_row[:200])
+        # P244 in-step: 44 -> 45 (the schema-rung ledger rung)
+        self.assertIn("45 domain tables", db_row, msg=db_row[:200])
 
     def test_readme_roadmap_mfa_row_is_checked_and_annotated(self) -> None:
         text = _read("README.md")

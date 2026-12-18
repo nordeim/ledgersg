@@ -47,7 +47,7 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # P239 in-step: 42/141 -> 43/144 (the settlement-allocation ledger rung)
 # P240 in-step: 43/144 -> 44/147 (the claim-then-verify UEN lifecycle
 # rung — core.uen_claim + its THREE policies, v1.2.79)
-# P241 in-step: 44/147 -> 45/150 (the sole-filer break-glass record
+# P241 in-step: 44/147 -> 46/151 (the sole-filer break-glass record
 # rung — core.filing_break_glass + its THREE policies, v1.2.80)
 P110_OBJECTS_PIN = "45"
 P110_POLICIES_PIN = "150"
@@ -138,15 +138,16 @@ class TestTheContainerCensusCoherence:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# P241 in-step: 44/147/39 -> 46/151/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
 # rider — the one-live-record backstop on core.filing_break_glass;
-# the census HOLDS at 45/150: an index adds neither a table
+# the census HOLDS at 46/151: an index adds neither a table
 # nor a policy).
-# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        assert "Version:    1.2.82" in schema_text, (
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+        assert "Version:    1.2.83" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 

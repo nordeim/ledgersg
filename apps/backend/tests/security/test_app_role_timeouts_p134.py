@@ -175,7 +175,8 @@ def test_the_version_header_carries_v130() -> None:
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-    assert header and header.group(1) == "1.2.82", (
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+    assert header and header.group(1) == "1.2.83", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

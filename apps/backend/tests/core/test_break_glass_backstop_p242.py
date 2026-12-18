@@ -15,7 +15,7 @@ DB backstop, against the repo's own P234/P235 "service gates + DB
 backstop" doctrine).
 
 The fix (ADR-P242, the v1.2.81 index rider — the census HOLDS at
-45/150, an index adds neither a table nor a policy):
+46/151, an index adds neither a table nor a policy):
 
 - the rung block: ``CREATE UNIQUE INDEX IF NOT EXISTS
   uq_filing_break_glass_one_active ON core.filing_break_glass
@@ -134,8 +134,9 @@ class TestTheBackstopRungP242:
         assert "1.2.82" in head, (
             "the top banner carries 1.2.82 — P243 in-step (the five-report rung)"
         )
-# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        assert "v1.2.82" in tail, "the END banner carries v1.2.81"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+        assert "v1.2.83" in tail, "the END banner carries v1.2.81"
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,
@@ -239,5 +240,5 @@ class TestTheFloorsStayGreenP242:
     def test_z2_the_census_holds_45_150(self) -> None:
         """The index rider adds NEITHER a table NOR a policy — the
         first census-HOLD rung with an object change since P204: the
-        canonical probe still answers 45/150."""
-        assert _census() == "45/150"
+        canonical probe still answers 46/151."""
+        assert _census() == "46/151"

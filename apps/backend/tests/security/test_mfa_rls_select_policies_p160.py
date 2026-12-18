@@ -145,7 +145,8 @@ class TestTheSelectPolicySourceP160(TestCase):
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        self.assertIn("Version:    1.2.82", s, "the header rung")
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        self.assertIn("Version:    1.2.83", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

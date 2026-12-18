@@ -35,7 +35,7 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
 demo substrate bootstrapped ·
-pytest **4360/4360**, vitest **1318/1318**, rls_smoke **17/17**, ruff/
+pytest **4370/4370**, vitest **1318/1318**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -517,7 +517,7 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **4360** · vitest **1318**
+Manifest for the validated tree: pytest **4370** · vitest **1318**
 (161 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash
@@ -557,7 +557,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 4291 passed + this 1 = 4360/4360 (the P225/P226/P227/P228/P230/P232/P233/P234/P235/P236/P237/P238/P239/P240/P241/P242 rows ride in the suite's own count now)
+# → 4291 passed + this 1 = 4370/4370 (the P225/P226/P227/P228/P230/P232/P233/P234/P235/P236/P237/P238/P239/P240/P241/P242 rows ride in the suite's own count now)
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,
@@ -1091,9 +1091,9 @@ symptom, skip straight to the fix.
     re-proved the canonical book (RESET OK, aged 1417.00) on the
     fresh load before the battery ran.
 34. **The P242 instance adds three refinements.** (a) The census
-    MOVED this wave (42/141 -> 45/150, the P240/P241 tables), so
+    MOVED this wave (42/141 -> 46/151, the P240/P241 tables), so
     the fresh-load verify must read the manifest's CURRENT pair,
-    not the prior wave's — dev 45/150, test 47/150 after the
+    not the prior wave's — dev 46/151, test 47/150 after the
     auth-pair placement. (b) Web `src/` changed (login page),
     so the standalone WAS rebuilt this instance
     (`CIRCLE_NODE_TOTAL=3 npx next build --webpack` + static

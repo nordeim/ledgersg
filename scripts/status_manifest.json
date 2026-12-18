@@ -1,13 +1,13 @@
 {
-  "backend": 4360,
+  "backend": 4370,
   "web_unit": 1318,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5764,
+  "badge_total": 5774,
   "generated_at": "2026-12-18",
-  "note": "P243 moved backend 4292 → 4360 (+68 the five-report validation wave — the five Independent_Code_Review_Audit_Report_2026-12-18 reports validated row-by-row and remediated per docs/REMEDIATION_PLAN_2026-12-18_P243.md): the v1.2.82 five-rider rung (the census HOLDS 45/150 — the token_version epoch column, the settlement request_hash fingerprint + the uq_settlement_allocation_reverses partial unique index, the UEN sweeper's SKIP LOCKED body, the journal min-lines deferred trigger) + the fifteen validated fix families at the service seams (the epoch family with the linearised refresh rotation, the settlement fingerprint + the typed race-catches, the break-glass self-review/re-review refusals + the narrowed catches, the UEN statutory gate knob require_verified_uen_filing + the receipt disclosure, the Storecove provider-aware is_configured + the named pre-dispatch refusal, the dashboard revenue OVERDUE + credit-note netting, the deadline surface's overdue rows + the missing-periods disclosure, the auth-edge conditional consume + the critical unlock audit, the reports strict-param guard, the E110 window-bounds boot check, the env-parameterized apply-runner, the doc-truth ring, the web polish) + the six REGISTERED rows (the InvoiceNow purchases/C5 coverage, the settlement cash/GL linkage, the web UI surfaces, the schema_rung_history ledger, the logout scoping, the strict-serializer posture) + the six IGNORED (the dev/demo-posture family per the owner's standing instruction) + the one FALSE POSITIVE (_18_2#M10 — P201's one-gate zeroed IGDS pair for non-IGDS filers is the documented doctrine).",
+  "note": "P244 moved backend 4360 → 4370 (+10 the schema-rung ledger wave — the two self-contained rows of the P243 register, per docs/REMEDIATION_PLAN_2026-12-18_P244.md): the v1.2.83 rung (the census MOVES 45/150 → 46/151 — the NEW core.schema_rung_history migration ledger [the version/checksum/provenance record a held-volume host reads at boot] + its ONE §17b SELECT policy + the fresh-boot seed + the apply-path stamp family [scripts/apply_p244_rung.py + scripts/_stamp_schema_rung.py] + the E111 rung-drift boot check [the ledger's MAX(version) vs the schema file's header]) + the F7 correction boundary batch (report _18_1#LSG16-M07's F7 arm: the five-year window — the typed f7_correction_window_expired refusal past five years from the period close, the boundary-day acceptance control). The register after the wave: the InvoiceNow purchases/C5 wave [H03], the settlement cash/GL linkage, the web UI surfaces trio, and the logout scoping stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P243",
-  "session_log": "session_500"
+  "wave": "P244",
+  "session_log": "session_501"
 }

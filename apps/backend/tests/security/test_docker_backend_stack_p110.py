@@ -224,13 +224,13 @@ class TestSchemaFreshBootOrderingP110:
             # UEN lifecycle rung — core.uen_claim + its THREE policies)
             # P241 in-step: 44 -> 45 / 147 -> 150 (the sole-filer
             # break-glass rung — core.filing_break_glass + its THREE policies)
-            assert objs.stdout.strip() == "45", (
-                "expected 45 domain objects (the P241 sole-filer "
-                f"break-glass rung), got {objs.stdout.strip()!r}"
+            assert objs.stdout.strip() == "46", (
+                "expected 46 domain objects (the P244 schema-rung "
+                f"ledger rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "150", (
-                "expected 150 policies (the P241 break-glass rung), "
+            assert pols.stdout.strip() == "151", (
+                "expected 151 policies (the P241 break-glass rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:
@@ -281,15 +281,16 @@ class TestSchemaFreshBootOrderingP110:
 # P240 in-step: 43/144/38 -> 44/147/39 (the claim-then-verify
 # lifecycle rung — core.uen_claim + its THREE §17b policies +
 # its trg_audit trigger; header v1.2.78 -> v1.2.79).
-# P241 in-step: 44/147/39 -> 45/150/40 (the sole-filer
+# P241 in-step: 44/147/39 -> 46/151/40 (the sole-filer
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P242 in-step: v1.2.80 -> v1.2.81 (the re-baseline index
 # rider — the one-live-record backstop on core.filing_break_glass;
-# the census HOLDS at 45/150: an index adds neither a table
+# the census HOLDS at 46/151: an index adds neither a table
 # nor a policy).
-# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        assert "Version:    1.2.82" in text, "the header must carry v1.2.75"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
+        assert "Version:    1.2.83" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

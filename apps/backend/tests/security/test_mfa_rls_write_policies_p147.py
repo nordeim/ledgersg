@@ -150,5 +150,6 @@ class TestMfaWritePolicySourceP147:
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        assert "Version:    1.2.82" in s, "the header rung"
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        assert "Version:    1.2.83" in s, "the header rung"
         assert "v1.2.67 (2026-12-15)" in s, "the changelog row"

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.82                                                      ║
+-- ║   Version:    1.2.83                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -9904,6 +9904,64 @@ END $$;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- P244. The schema-rung ledger rung (v1.2.83 — the five 2026-12-18
+-- external audit reports' LSG16-M08 arm 2 / LSG18-M09 arm 2 rows,
+-- validated and remediated per docs/REMEDIATION_PLAN_2026-12-18_P244.md).
+-- The durable migration ledger a held-volume host reads at boot: which
+-- rungs THIS volume carries, the checksum of the file that applied them,
+-- and the provenance label. The env-parameterized apply-runner landed
+-- at P243; THIS rung lands the ledger it lacked. The census MOVES
+-- 45/150 → 46/151 (the register's fourth object move).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS core.schema_rung_history (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    version     VARCHAR(20)  NOT NULL,
+    applied_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    checksum    VARCHAR(64)  NOT NULL,
+    applied_by  VARCHAR(100) NOT NULL DEFAULT 'fresh-boot',
+    -- one row per rung (the UNIQUE), the identity PK keeps the
+    -- arrival order queryable (id ASC = the apply order — the
+    -- held-volume upgrade proof's own evidence trail).
+    CONSTRAINT uq_schema_rung_version UNIQUE (version)
+);
+
+COMMENT ON TABLE core.schema_rung_history IS
+    'P244 (v1.2.83): the durable migration ledger — one row per applied rung, the version/checksum/provenance record a held-volume host reads at boot (the E111 drift gate compares the ledger''s MAX(version) against the schema file''s header). The runtime role is SELECT-only (the ledger is written exclusively by the superuser apply path — the append-only evidence doctrine); the fresh-boot seed carries the FRESH-BOOT checksum sentinel, the apply script''s stamp overwrites the row with the live file hash.';
+
+ALTER TABLE core.schema_rung_history ENABLE ROW LEVEL SECURITY;
+
+-- the runtime role witnesses the ledger but never forges it: the
+-- §17b convention for a GLOBAL (non-org) metadata table — SELECT
+-- granted, the write kinds explicitly REVOKED (the apply path is
+-- exclusively the superuser's).
+GRANT SELECT ON core.schema_rung_history TO ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON core.schema_rung_history
+    FROM ledgersg_app;
+
+DROP POLICY IF EXISTS schema_rung_history_select
+    ON core.schema_rung_history;
+CREATE POLICY schema_rung_history_select ON core.schema_rung_history
+    FOR SELECT
+    TO ledgersg_app
+    USING (true);
+
+-- the fresh-boot seed: the file's OWN header rung lands with the
+-- sentinel checksum (the apply script family stamps the live hash —
+-- a static SQL file cannot hash itself; the E111 gate accepts BOTH
+-- forms: the sentinel proves the rung landed, the hash proves the
+-- apply path ran).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.83', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+DO $$
+BEGIN
+    RAISE NOTICE '§P244: the schema_rung_history ledger landed (v1.2.83 — the census MOVES 45/150 → 46/151)';
+END $$;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- P236. The journal-invariant backstop rung (v1.2.77 — the four
 -- 2026-12-17 independent audit reports reconciled + the session-477
 -- fresh-eyes pass, validated at source + live DB; THREE pieces, all
@@ -12155,5 +12213,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.82 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.83 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4360/0F/0S — the P242 count; the corpus re-aims with
+backend pytest (4370/0F/0S — the P244 count; the corpus re-aims with
 every wave), web vitest (1318/1318), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -82,7 +82,7 @@ first — they are the mistakes that repeat.
    reload `database_schema.sql` into `test_ledgersg_dev` — **ONLY into the disposable test DB: the file's §1 fresh-load path DROPs all seven schemas CASCADE (lines 78-84), so running it against `ledgersg_dev` wipes the demo substrate + all dev data; a live DB is upgraded via the §13 rungs alone, and a wiped dev substrate is restored with `scripts/bootstrap_demo_substrate_session40.sh`** (documented in
    pytest.ini's own comment).
 7. **The schema count is 43 product tables + 1 domain view (the §3
-   information_schema query prints 45) / 150 policies** in the seven domain
+   information_schema query prints 45) / 151 policies** in the seven domain
    schemas (`core,coa,gst,journal,invoicing,banking,audit`). Verify after
    every load; a lower count means the load hit the wrong database or a
    later DROP landed between your load and the suite run.
@@ -288,12 +288,12 @@ psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # the verification (DEPLOYMENT §4's own numbers):
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 45 (44 product tables + the 1 domain view — P91; P101 adds the two
+# 46 (45 product tables + the 1 domain view — P91's derivation + the P244 ledger rung)
 # account-security token tables; P102 adds core.consent_record;
 # P104 adds core.pdpa_breach_log; P136 adds core.totp_device +
 # core.totp_recovery_code — the MFA/TOTP rung v1.2.31; the P137 step-up rung v1.2.32 adds two columns only; the P186 rung v1.2.51 adds gst.reminder_delivery; the P189 rung v1.2.52 adds gst.retained_asset; the P197 rung v1.2.56 adds core.email_outbox; the P239 rung v1.2.78 adds gst.settlement_allocation — the FIRST new table since P197; the P240 rung v1.2.79 adds core.uen_claim)
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
-# 150 (the P89 §17b policy set + the P101 auth-namespace policies + the
+# 151 (the P89 §17b policy set + the P101 auth-namespace policies + the P244 ledger's ONE §17b SELECT policy — the in-step census 46/151
 # P102 consent-record org-scoped set + the P104 breach-log set + the
 # P131/P132 trigger-era re-derives + the P136 totp pair's three-per-table
 # policy set + the P139 webauthn pair's three-per-table policy set —
@@ -1954,7 +1954,7 @@ the tool-call boundary — daemonize long runs through
 
 The sandbox was RECYCLED (all processes gone, the workspace tree
 itself intact) and the full stack rebuilt from scratch on 2026-12-18
-— the P242 tree's full matrix validated green FIRST (pytest 4360 ·
+— the P242 tree's full matrix validated green FIRST (pytest 4370 ·
 vitest 1316 · tsc/eslint/ruff ×3/mypy both ratchets 0 · rls_smoke
 17/17 as ledgersg_app on :8001 · the env sweep · the Docker
 self-test · mobile-nav 17/17 · e2e:full 86/86 — the 43rd consecutive
@@ -1975,7 +1975,7 @@ walk re-proved, in the order they bit:
 2. **The P242 module's census probe shape is the canonical one** —
    `information_schema.tables` + `NOT LIKE 'auth_%'/'django_%'/
    'token_blacklist_%'` + `pg_policies`; the v1.2.82 riders HOLD
-   45/150 on both live DBs (the fresh-boot proof: drop/create a
+   46/151 on both live DBs (the fresh-boot proof: drop/create a
    scratch DB + `psql -v ON_ERROR_STOP=1 -f database_schema.sql` —
    the p110 gate caught the FIRST placement of the §P243 block riding
    above the §P239 table it alters; dependency order is not
@@ -1994,6 +1994,32 @@ walk re-proved, in the order they bit:
    seam-hardening rows to the locked-read reality (the g1/g1b
    re-aim) and the OrganisationPeppolSettings null=True conformance
    fix (the DDL's nullable column) retired the last drift.
+
+## 8a-vicies-quarta. The P244 ledger-rung notes (session 501's own walk)
+
+The sandbox survived intact (no recycle — the P242/P243 walks'
+processes still up). The P243 tree was validated FIRST (the recert
+run), then the P244 wave executed. The lessons this walk adds:
+
+1. **The v1.2.83 ledger rung applies via
+   `PGPASSWORD=... python3 scripts/apply_p244_rung.py`** — the
+   env-parameterized apply family's second member; the stamp helper
+   (`scripts/_stamp_schema_rung.py`) upserts the live file SHA-256 +
+   the apply-path provenance on BOTH databases.
+2. **The fresh-boot census row counts the SCRATCH load, never the
+   live dev DB** — the live dev DB carries Django-managed rows in
+   the same schemas (60 tables vs the fresh 46); the p110
+   canonical census query + a scratch database is the honest proof
+   (the a2/a7 scratch-load pattern).
+3. **The §17b GLOBAL-table shape**: GRANT SELECT + the explicit
+   REVOKE of the write kinds + ENABLE ROW LEVEL SECURITY + the ONE
+   policy — the default-privileges inheritance would otherwise hand
+   the app role the writes.
+4. **The E111 boot check registers on the same
+   `_p243_checks` registry** — insertion between another check's
+   decorator and body breaks it (the checks registry parses
+   module-level functions whole); place new checks AFTER the
+   previous function's complete body.
 
 ## 9. Troubleshooting (the failure shapes and their one-line fixes)
 

@@ -10,7 +10,7 @@
 #      /repo-scripts in api, because the suites' repo-relative tests
 #      (parents[4] root resolution, docs/, scripts/, .github/ walks)
 #      need the monorepo layout the per-app build contexts cannot give.
-#   2. Verifies the fail-closed census (45 objects / 150 policies, both
+#   2. Verifies the fail-closed census (46 objects / 151 policies, both
 #      databases) and seeds the demo substrate through the API. P223:
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
@@ -21,7 +21,7 @@
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
-#   4. Runs the web suite (1316) from the image tree (/app — its
+#   4. Runs the web suite (1318) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -37,7 +37,7 @@
 #      api/web containers are restored.
 #
 # EXPECTED (P242 matrix — the session_498 form at the manifest counts):
-#   backend pytest 4360 passed · vitest 1316 passed · e2e 86 passed
+#   backend pytest 4370 passed · vitest 1316 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -174,7 +174,7 @@ sudo docker ps --filter name=z_sandbox \
   --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 # ── 3. census verification (both databases, fail-closed pair) ───────
-log "census (expect 45 objects / 150 policies in BOTH databases)"
+log "census (expect 46 objects / 151 policies in BOTH databases)"
 for db in ledgersg_dev test_ledgersg_dev; do
   # the initdb chain's own count (04-demo-substrate.sh): pg_class over
   # the seven schemas EXCLUDING framework tables — a naive
@@ -312,7 +312,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 4360 passed)"
+  log "backend suite — pytest from /repo/apps/backend (expect 4370 passed)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -335,7 +335,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — /docs symlink into the mounted repo"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1316 passed)"
+  log "web suite — vitest from /app (expect 1318 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}

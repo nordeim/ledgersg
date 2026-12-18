@@ -765,3 +765,66 @@ def check_lifecycle_window_bounds(  # noqa: ARG001 — the checks contract
                 )
             )
     return errors
+
+@_p243_checks.register("compatibility")
+def check_schema_rung_ledger(
+    app_configs: object = None, **kwargs: object
+) -> list[Any]:
+    """P244 (v1.2.83): E111 — the rung-drift gate. The durable
+    migration ledger's MAX(version) must match the schema file's
+    header version; a trailed ledger (the held-volume posture: the
+    file moved, the volume did not) answers a WARNING naming the
+    apply script. Fail-open at the check layer: a missing table (the
+    pre-v1.2.83 volume, the scratch-DB first boot) answers a HINT,
+    never a crash."""
+    import re as _re
+    from pathlib import Path as _Path
+
+    schema = _Path(__file__).resolve().parents[2] / "database_schema.sql"
+    if not schema.exists():
+        return []
+    header = _re.search(
+        r"Version:\s+(\d+\.\d+\.\d+)", schema.read_text(encoding="utf-8")
+    )
+    if header is None:
+        return []
+    file_version = header.group(1)
+    try:
+        from django.db import connection as _connection
+
+        with _connection.cursor() as _cur:
+            _cur.execute(
+                "SELECT max(version) FROM core.schema_rung_history"
+            )
+            row = _cur.fetchone()
+    except Exception:
+        return [
+            _p243_checks.Info(
+                "The core.schema_rung_history ledger is not present on "
+                "this database (the pre-v1.2.83 volume posture) — the "
+                "rung-drift gate is inert until the ledger rung is "
+                "applied.",
+                id="ledgersg.E111",
+                hint="Apply the v1.2.83 rung "
+                "(python3 scripts/apply_p244_rung.py) or reload from "
+                "the schema file.",
+            )
+        ]
+    ledger_version = (row or [None])[0]
+    if ledger_version == file_version:
+        return []
+    return [
+        _p243_checks.Warning(
+            f"The schema rung ledger trails the schema file: the "
+            f"database's newest recorded rung is {ledger_version!r} "
+            f"while the tree's schema file is v{file_version} (the "
+            f"held-volume posture — the volume has not received the "
+            f"newer rung).",
+            id="ledgersg.E111",
+            hint="Run python3 scripts/apply_p244_rung.py (the "
+            "env-parameterized apply path) or reload from the schema "
+            "file.",
+        )
+    ]
+
+

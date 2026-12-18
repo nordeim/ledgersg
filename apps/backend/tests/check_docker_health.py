@@ -246,6 +246,17 @@ P243_SWEEPER_SQL = (
     "AND p.prosrc LIKE '%FOR UPDATE SKIP LOCKED%' "
     "AND p.prosrc LIKE '%AND status = ''PENDING''%'"
 )
+# P244 (the v1.2.83 rung probes — the census MOVES 45/150 -> 46/151):
+# the migration ledger's presence + its seeded row (the fresh-boot
+# sentinel OR the apply-path stamp — both are the honest posture).
+P244_LEDGER_SQL = (
+    "SELECT count(*) FROM information_schema.tables "
+    "WHERE table_schema='core' AND table_name='schema_rung_history'"
+)
+P244_LEDGER_ROW_SQL = (
+    "SELECT count(*) FROM core.schema_rung_history "
+    "WHERE version='1.2.83'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -903,7 +914,7 @@ def _p235_rung_probes(client: Any) -> CheckResult:
 
 def _p243_rung_probes(client: Any) -> CheckResult:
     """P243 (the five-report rider rung, v1.2.82 — the census HOLDS
-    45/150): the four visible riders are asserted on BOTH databases —
+    46/151): the four visible riders are asserted on BOTH databases —
     the token_version epoch column, the settlement request_hash
     column + the reversal partial unique index, the journal min-lines
     deferred constraint trigger, and the UEN sweeper's SKIP LOCKED
@@ -922,6 +933,8 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the reversal partial unique index", P243_REVERSAL_INDEX_SQL, "1"),
         ("the journal min-lines trigger", P243_MIN_LINES_SQL, "1"),
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
+        ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
+        ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

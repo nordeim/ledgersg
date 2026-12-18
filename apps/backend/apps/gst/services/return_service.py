@@ -675,6 +675,12 @@ def _violation_text(exc: Exception) -> str:
     return constraint or str(cause)[:120]
 
 
+# P244: the IRAS correction window — a filed return stays correctable
+# (the amendment flow + the F7 disclosure) for five years from its
+# period close.
+F7_CORRECTION_WINDOW_YEARS = 5
+
+
 class GSTReturnService:
     """Service class for GST return operations."""
 
@@ -2710,6 +2716,26 @@ class GSTReturnService:
 
             if not reason or not reason.strip():
                 raise ValidationError("An amendment reason is required")
+
+            # P244 (report _18_1#LSG16-M07's F7 arm): the five-year
+            # correction window — a FILED return more than five years
+            # past its period close refuses the amendment flow with
+            # the typed f7_correction_window_expired (the boundary day
+            # itself accepts; the window closes the NEXT day — the
+            # inclusive-boundary doctrine the filing seams share).
+            if gst_return.period_end is not None:
+                window_close = gst_return.period_end + timedelta(
+                    days=F7_CORRECTION_WINDOW_YEARS * 365
+                )
+                if timezone.localdate() > window_close:
+                    raise ValidationError(
+                        "This return is past the five-year correction "
+                        "window (its period closed "
+                        f"{gst_return.period_end.isoformat()}); IRAS "
+                        "does not accept F7 corrections beyond five "
+                        "years from the period close.",
+                        code="f7_correction_window_expired",
+                    )
 
             # P179 (AUD-09): the step-up seam — AFTER the row lock (no
             # TOCTOU against the status read above), BEFORE the

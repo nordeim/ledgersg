@@ -251,7 +251,8 @@ def test_the_version_header_is_v11213(schema_sql):
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-    assert header and header.group(1) == "1.2.82", (
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+    assert header and header.group(1) == "1.2.83", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -270,5 +271,6 @@ def test_the_version_header_is_v11213(schema_sql):
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-    assert "v1.2.82" in changelog_head, "the changelog's newest row must be v1.2.80"
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+    assert "v1.2.83" in changelog_head, "the changelog's newest row must be v1.2.80"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

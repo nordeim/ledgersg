@@ -6,6 +6,41 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.77] — 2026-12-18 — P244: the schema-rung ledger wave (the P243 register's two self-contained rows — the migration-ledger rung + the F7 correction boundary batch, executed TDD-first), closed by the P244 families (10 rows across the ledger module — THE RUNG: v1.2.82 → v1.2.83, the census MOVES 45/150 → 46/151)
+
+The two self-contained rows of the P243 register
+(`docs/REMEDIATION_PLAN_2026-12-18_P244.md` — the remaining four
+REGISTERED rows are full product waves). **THE v1.2.83 RUNG**: the
+NEW `core.schema_rung_history` migration ledger (reports
+_18_1#LSG16-M08 arm 2 / _18_5#LSG18-M09 arm 2 — the durable
+version/checksum/provenance record a held-volume host reads at
+boot): the five-column table (the UNIQUE version, the identity-PK
+arrival order, applied_at, checksum, applied_by) + its ONE §17b
+SELECT policy (the runtime role witnesses, never forges — the writes
+are exclusively the superuser apply path's) + the fresh-boot seed
+(the FRESH-BOOT checksum sentinel) + the apply-path stamp family
+(`scripts/apply_p244_rung.py` + the shared
+`scripts/_stamp_schema_rung.py` — the live file SHA-256 +
+provenance) + the **E111 rung-drift boot check** (the ledger's
+MAX(version) vs the schema file's header; a trailed ledger answers
+the WARNING naming the apply script — fail-open with a HINT when the
+table is absent, the pre-rung volume posture). **THE F7 CORRECTION
+BOUNDARY BATCH** (report _18_1#LSG16-M07's F7 arm): the five-year
+window the amendment flow never gated — a FILED return past five
+years from its period close answers the typed
+`f7_correction_window_expired` (the boundary day accepts, the +1 day
+refuses; the F7_CORRECTION_WINDOW_YEARS=5 constant). The corpus
+re-pin: 43 live version pins v1.2.82 → v1.2.83 (the
+`scripts/p244_repin_corpus.py` walk) + the census in-steps
+(p110/p228/p242 — 46/151) + the counts (backend 4370 · web 1318 ·
+badge 5774, the `scripts/bump_status_corpus_p244.py` walk) + the
+Docker health contract's two new probes (the ledger table + the
+seeded row). The register after the wave: the InvoiceNow
+purchases/C5 wave (H03), the settlement cash/GL linkage, the web UI
+surfaces trio, and the logout scoping stay REGISTERED; the
+dev/demo-posture family stays IGNORED per the owner's standing
+instruction.
+
 ## [3.99.76] — 2026-12-18 — P243: the five-report validation wave (the 2026-12-18 external audit round validated row-by-row against the codebase; the fifteen validated code-level rows landed TDD-first; the dev/demo-posture family IGNORED per the owner's standing instruction), closed by the P243 families (67 rows across 13 modules — THE FIVE-RIDER RUNG: v1.2.81 → v1.2.82, the census HOLDS 45/150)
 
 The five `Independent_Code_Review_Audit_Report_2026-12-18_{1..5}.md`

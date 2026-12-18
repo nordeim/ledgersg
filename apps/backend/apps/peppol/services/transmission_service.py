@@ -450,9 +450,14 @@ class TransmissionService:
                     f"{', '.join(allowlist) or '(none set)'}). The egress is "
                     "refused — only the documented AP hosts are contactable."
                 )
+            # P243's null=True conformance widened the column type
+            # (the DDL's nullable shape); the is_configured gate above
+            # guarantees the Storecove non-None — narrow for mypy.
+            legal_id = settings.access_point_legal_entity_id
+            assert legal_id is not None
             return StorecoveAdapter(
                 api_key=unseal(settings.access_point_api_key),
-                legal_entity_id=settings.access_point_legal_entity_id,
+                legal_entity_id=legal_id,
                 base_url=base_url,
                 client_id=settings.access_point_client_id,
             )

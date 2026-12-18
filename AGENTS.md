@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.99.76
+> **Version**: 3.99.77
 > **Last Updated**: 2026-12-17
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P242: pytest 4360 · vitest 1318 (161 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3432/3432 (tests) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 5764 · schema v1.2.82 · census 45/150.
+> the live truth). At P242: pytest 4370 · vitest 1318 (161 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3432/3432 (tests) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 5774 · schema v1.2.83 · census 46/151.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -573,9 +573,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1316 (161 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 4360 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 4370 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **5,764** | — | Mixed | ✅ Verified |
+| **Total Passing** | **5,774** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -928,7 +928,7 @@ trigger bodies [validate_balance's base-vs-transaction arm + the
 per-currency transaction arm, the enforce_period_date_window period
 backstop, the force_posting_txid INSERT force] on BOTH databases,
 mirrored at first boot through docker-initdb/02-test-db.sh — a stale
-volume surfaces UNHEALTHY naming scripts/apply_p236_rung.py; P243 added the five v1.2.82 rider probes to the health contract [the token_version epoch column, the settlement request_hash column + the uq_settlement_allocation_reverses partial unique index, the journal min-lines deferred trigger, the UEN sweeper's SKIP LOCKED body — all five asserted on BOTH databases; the census HOLDS 45/150; a stale v1.2.82 volume surfaces UNHEALTHY naming scripts/apply_p243_rung.py]; P230
+volume surfaces UNHEALTHY naming scripts/apply_p236_rung.py; P243 added the five v1.2.82 rider probes to the health contract [the token_version epoch column, the settlement request_hash column + the uq_settlement_allocation_reverses partial unique index, the journal min-lines deferred trigger, the UEN sweeper's SKIP LOCKED body — all five asserted on BOTH databases; the census HOLDS 46/151; a stale v1.2.82 volume surfaces UNHEALTHY naming scripts/apply_p243_rung.py]; P230
 repaired the compose scripts mounts to ../../scripts [the host-side
 rung scripts reach the api container again]; P223 added the
 audit-writer truth pair to the

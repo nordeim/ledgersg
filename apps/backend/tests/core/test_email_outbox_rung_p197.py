@@ -289,6 +289,7 @@ class TestTheSchemaHeaderRung:
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
-        assert "Version:    1.2.82" in text, (
+# P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 45/150 -> 46/151).
+        assert "Version:    1.2.83" in text, (
             "the schema header must read 1.2.57"
         )
