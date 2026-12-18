@@ -375,6 +375,21 @@ class TestTheLineageSealProbesP226:
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],
                 )
+                # P243 companion: the v1.2.82 min-lines trigger — the
+                # committed fixture carries its balanced pair (the arm
+                # under test is the LATER append's seal refusal)
+                conn.execute(
+                    """INSERT INTO journal.line
+                       (entry_id, org_id, line_number, account_id,
+                        description, debit, credit, currency,
+                        base_debit, base_credit)
+                       VALUES (%s, %s, 1, %s, 'n5 DR', 7, 0,
+                               'SGD', 7, 0),
+                              (%s, %s, 2, %s, 'n5 CR', 0, 7,
+                               'SGD', 0, 7)""",
+                    [str(entry_id), sub["org"], sub["acct_dr"],
+                     str(entry_id), sub["org"], sub["acct_cr"]],
+                )
             # the LATER append — refused by IDENTITY, clock irrelevant
             with pytest.raises(psycopg.errors.DatabaseError), psycopg.connect(_DSN) as conn:
                 conn.execute(
@@ -512,6 +527,21 @@ class TestTheControlsP226:
                                'MANUAL', %s, 0) RETURNING id""",
                     [sub["org"], sub["fy_2024"], sub["period_2024"],
                      sub["user"], marker],
+                )
+                # P243 companion: the balanced pair rides the same
+                # transaction (the arm under test is the LATER append's
+                # sentinel refusal, never the line count)
+                conn.execute(
+                    """INSERT INTO journal.line
+                       (entry_id, org_id, line_number, account_id,
+                        description, debit, credit, currency,
+                        base_debit, base_credit)
+                       VALUES (%s, %s, 1, %s, 'leg DR', 7, 0,
+                               'SGD', 7, 0),
+                              (%s, %s, 2, %s, 'leg CR', 0, 7,
+                               'SGD', 0, 7)""",
+                    [str(entry_id), sub["org"], sub["acct_dr"],
+                     str(entry_id), sub["org"], sub["acct_cr"]],
                 )
             with pytest.raises(psycopg.errors.DatabaseError), psycopg.connect(_DSN) as conn:
                 conn.execute(

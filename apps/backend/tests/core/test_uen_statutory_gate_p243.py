@@ -31,7 +31,7 @@ SKIP LOCKED`` + the status guard in the same rung.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -45,9 +45,9 @@ from apps.core.models import (
     AppUser,
     GSTReturn,
     Organisation,
+    Role,
     UENClaim,
     UserOrganisation,
-    Role,
 )
 from apps.core.services import uen_claim_service
 from apps.gst.services import GSTReturnService
@@ -127,8 +127,12 @@ def _uen_org(name_suffix: str) -> tuple[Organisation, AppUser]:
         full_name="P243 UEN Actor", is_active=True,
         email_verified_at=dj_tz.now(),
     )
+    # a NON-privileged role (the step-up seam's privileged-actor
+    # check would demand a second factor for the seven control flags;
+    # the statutory-gate rows are service-level, never the enrolment
+    # doctrine's own surface)
     role = Role.objects.create(
-        org=org, name="P243 Filer", description="p243", can_file_gst=True,
+        org=org, name="P243 Filer", description="p243",
     )
     UserOrganisation.objects.create(
         user=user, org=org, role=role, is_default=True,
@@ -232,7 +236,9 @@ class TestTheSweeperConcurrencyP243:
         registered follow-up (the same limit the audits honestly
         recorded)."""
         schema = SCHEMA_FILE.read_text(encoding="utf-8")
-        body = schema.split(
+        # the §P243 RE-definition (the LAST occurrence — the §P240
+        # rung's original body rides earlier in the file)
+        body = schema.rsplit(
             "CREATE OR REPLACE FUNCTION core.release_expired_uen_claims", 1
         )[1]
         body = body.split("$$;", 1)[0]

@@ -83,7 +83,8 @@ def _peppol_settings(org):
         access_point_client_id="test-client",
         auto_transmit=False,
         is_active=True,
-    )
+        access_point_legal_entity_id="1234567890",  # P243: the legalEntityId
+)
 
 
 @pytest.mark.django_db

@@ -85,6 +85,28 @@ def _committed_entry(marker: str) -> dict[str, str]:
                        'P227 re-stamp probe', 'MANUAL', %s, now())""",
             [entry_id, org_id, fy_id, period_id, entry_number, user_id],
         )
+        # P243 companion: the v1.2.82 min-lines deferred trigger
+        # refuses a header-only commit — the seal probe's fixture
+        # gains the balanced pair its own service contract always
+        # mandated (the arm under test is the posting_txid column,
+        # never the line count).
+        acct_dr, acct_cr = uuid.uuid4(), uuid.uuid4()
+        for acct, code in ((acct_dr, "1200"), (acct_cr, "4000")):
+            conn.execute(
+                """INSERT INTO coa.account
+                   (id, org_id, code, name, account_type, is_active)
+                   VALUES (%s, %s, %s, %s, 'ASSET', true)""",
+                [acct, org_id, code, f"P227 {code}"],
+            )
+        conn.execute(
+            """INSERT INTO journal.line
+               (entry_id, org_id, line_number, account_id, description,
+                debit, credit, currency, base_debit, base_credit)
+               VALUES (%s, %s, 1, %s, 'p227 DR', 50, 0, 'SGD', 50, 0),
+                      (%s, %s, 2, %s, 'p227 CR', 0, 50, 'SGD', 0, 50)""",
+            [str(entry_id), str(org_id), str(acct_dr),
+             str(entry_id), str(org_id), str(acct_cr)],
+        )
     return {
         "org_id": str(org_id),
         "entry_id": str(entry_id),

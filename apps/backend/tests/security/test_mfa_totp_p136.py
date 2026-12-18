@@ -229,7 +229,8 @@ class TestSchemaRung:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert "Version:    1.2.81" in text, "the header version is stale"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "Version:    1.2.82" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -918,6 +919,14 @@ class TestTheViews:
         enroll = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         code = _totp_for(enroll.data["secret"]).now()
         auth_client.post(MFA_CONFIRM, {"code": code, "password": _OLD_PW}, format="json")
+        # P243: the confirm (the arm) bumps the security epoch — the
+        # pre-arm client's tv is stale; the fresh login re-mints the
+        # lineage the deactivate gate demands
+        from apps.core.services.auth_service import generate_tokens
+        fresh = generate_tokens(test_user)
+        auth_client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {fresh['access']}"
+        )
         wrong = auth_client.post(
             MFA_DEACTIVATE, {"password": "definitely-wrong"}, format="json"
         )

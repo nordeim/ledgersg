@@ -35,16 +35,13 @@ error propagates honestly).
 
 from __future__ import annotations
 
-import uuid
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 import pytest
 from django.db import transaction
 from django.db.utils import IntegrityError
-from rest_framework import status
 
 from apps.core.models import (
     AppUser,

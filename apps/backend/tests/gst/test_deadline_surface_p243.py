@@ -23,12 +23,11 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Any
 from uuid import UUID
 
 import pytest
 
-from apps.core.models import GSTReturn, Organisation
+from apps.core.models import AppUser, GSTReturn, Organisation
 from apps.gst.services import GSTReturnService
 
 pytestmark = pytest.mark.django_db
@@ -163,3 +162,38 @@ class TestTheDeadlineSurfaceP243:
             "the row must carry the additive overdue flag"
         )
         assert data[0]["overdue"] is True
+
+
+class TestTheDeadlinesViewP243:
+    def test_g6_the_view_carries_missing_periods(
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:  # noqa: TC002 — the conftest fixture's own type
+        """The view row: the response envelope carries the additive
+        ``missing_periods`` disclosure beside the rows (the audit's
+        arm (b) at the API surface)."""
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+
+        test_organisation.gst_reg_date = date(2026, 1, 1)
+        test_organisation.gst_filing_frequency = "MONTHLY"
+        test_organisation.save(
+            update_fields=["gst_reg_date", "gst_filing_frequency"]
+        )
+        client = APIClient()
+        refresh = RefreshToken.for_user(test_user)
+        client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}"
+        )
+        response = client.get(
+            f"/api/v1/{test_organisation.id}/gst/returns/deadlines/"
+        )
+        assert response.status_code == 200, response.data
+        body = response.data
+        assert "missing_periods" in body, (
+            "the envelope carries the missing-periods disclosure"
+        )
+        assert any(
+            m["period_start"] == date(2026, 2, 1)
+            for m in body["missing_periods"]
+        )

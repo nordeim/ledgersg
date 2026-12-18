@@ -45,6 +45,13 @@ ALLOWED_FUNCTION_MULTI_DEFS = {
     "journal.validate_balance",
     "journal.enforce_period_date_window",
     "journal.force_posting_txid",
+    # P243 (v1.2.82): the UEN sweeper's upgrade-path re-creation — the
+    # §P240 canonical body + the §P243 rung's SUPERSEDING body (the
+    # newer definition adds FOR UPDATE SKIP LOCKED + the AND
+    # status='PENDING' guard; the bodies are deliberately NOT identical
+    # — the P227 doctrine's supersession arm, the invariant row below
+    # pins the ordering)
+    "core.release_expired_uen_claims",
 }
 
 # the enumerated legitimate trigger-name multi-definitions — the
@@ -162,6 +169,26 @@ class TestLadderCensusP228:
             "the older definition must be removed (the P227 doctrine) "
             "or the bodies re-synced in the same commit"
         )
+
+    def test_the_sweeper_family_last_definition_supersedes(
+        self,
+    ) -> None:
+        """The P243 family's invariant: the §P240 block defines the
+        sweeper, the §P243 block SUPERSEDES it — the LAST file-order
+        definition must carry the SKIP LOCKED + status-guard body (the
+        upgrade-path re-creation; the supersession is deliberate, the
+        two bodies are NOT identical by design — the first is the
+        pre-P243 shape a live v1.2.79 host carries, the last is the
+        concurrency-corrected one)."""
+        text = SCHEMA.read_text(encoding="utf-8")
+        counts = _function_definition_counts()
+        assert counts.get("core.release_expired_uen_claims", 0) == 2
+        last = _function_block(text, "core.release_expired_uen_claims", 1)
+        assert "FOR UPDATE SKIP LOCKED" in last, (
+            "the LAST sweeper definition must be the P243 "
+            "concurrency-corrected body"
+        )
+        assert "AND status = 'PENDING'" in last
 
     def test_the_immutable_trigger_rung_bodies_stay_identical(self) -> None:
         """The P232 family's invariant (the overlap family's own

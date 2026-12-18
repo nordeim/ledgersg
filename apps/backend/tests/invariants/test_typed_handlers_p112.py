@@ -272,7 +272,13 @@ class TestTreeGateP112:
         pinned by the P211 module's availability control row) —
         examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 57, (
-            "the annotated broad-except set grew beyond the post-P211 freeze "
+        # P243 in-step: 57 -> 58 — the return detail's uen_claim_status
+        # disclosure catch (the additive P243 field): the statutory
+        # read must never break on a disclosure — the same
+        # never-break-the-read class as the dashboard's P79 pair
+        # (examined, deliberate, the disclosure returns "NONE" on any
+        # failure of the position read).
+        assert len(annotated) <= 58, (
+            "the annotated broad-except set grew beyond the post-P243 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

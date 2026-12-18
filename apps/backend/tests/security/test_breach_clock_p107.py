@@ -218,7 +218,8 @@ class TestTheClockColumns:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert header and header.group(1) == "1.2.81", (
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert header and header.group(1) == "1.2.82", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
@@ -229,7 +230,8 @@ class TestTheClockColumns:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert "v1.2.81" in changelog_head, "the changelog's newest row must be v1.2.79"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "v1.2.82" in changelog_head, "the changelog's newest row must be v1.2.79"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load

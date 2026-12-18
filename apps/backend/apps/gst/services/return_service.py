@@ -104,6 +104,13 @@ F5_DECLARATION_BOX_KEYS = (
 )
 
 
+def _next_month(year: int, month: int) -> tuple[int, int]:
+    """P243: the missing-period walk's month step (January wraps)."""
+    if month == 12:
+        return year + 1, 1
+    return year, month + 1
+
+
 def _allocation_request_hash(
     *,
     allocation_type: str,
@@ -4677,7 +4684,7 @@ class GSTReturnService:
         cursor = date(start.year, start.month, 1)
         while cursor <= today:
             if step == 1 or (cursor.month - 1) % step == 0:
-                year, month = (cursor.year + 1, 1) if cursor.month == 12 else (cursor.year, cursor.month + 1)
+                year, month = _next_month(cursor.year, cursor.month)
                 period_end = date(year, month, 1) - timedelta(days=1)
                 if not GSTReturn.objects.filter(
                     org_id=org_id, period_start=cursor
@@ -4687,6 +4694,5 @@ class GSTReturnService:
                         "period_end": period_end,
                         "filing_frequency": frequency,
                     })
-            year, month = (cursor.year + 1, 1) if cursor.month == 12 else (cursor.year, cursor.month + 1)
-            cursor = date(year, month, 1)
+            cursor = date(*_next_month(cursor.year, cursor.month), 1)
         return missing

@@ -1,13 +1,13 @@
 {
-  "backend": 4292,
-  "web_unit": 1316,
+  "backend": 4360,
+  "web_unit": 1318,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5694,
-  "generated_at": "2026-12-17",
-  "note": "P242 moved backend 4280 \u2192 4292 (+12 the re-baseline audit wave \u2014 the register-closure epoch's fresh-eyes pass over the never-externally-audited P236\u2013P241 era, executed per the session-497 record's own recommendation; the audit record: docs/Codebase_Rebaseline_Audit_Report_2026-12-17_P242.md): RB1 \u2014 the v1.2.81 index rider (the one-live-record invariant's own DB backstop: the partial unique index uq_filing_break_glass_one_active ON core.filing_break_glass (org_id) WHERE status = 'ACTIVE' \u2014 the audit's live probe landed TWO ACTIVE rows for one org on the unfixed tree; the genuine create-race converts to the typed break_glass_already_active, never a 500; the census HOLDS 45/150, an index adds neither a table nor a policy) + RB2 \u2014 the Y18 breach-flag residual closed (the seventh security-lifecycle event: _alert_user stamps the P229 access_revoked_before cutoff in the flag's atomic write \u2014 a corpus-hit user's other devices answer the typed 401 access_revoked at their next request; the discovery login survives by construction: login_user screens BEFORE the mint; the P141 refusal + the retire-password flow unchanged). The regression assessment: CLEAN (the four rungs' removed lines are reformat-class only). The register after this wave: RB1/RB2 CLOSED \u2014 Y17 + the UX/scope notes + the branch-protection owner action stay REGISTERED; the dev/demo-posture family stays IGNORED per the owner's standing instruction.",
+  "badge_total": 5764,
+  "generated_at": "2026-12-18",
+  "note": "P243 moved backend 4292 → 4360 (+68 the five-report validation wave — the five Independent_Code_Review_Audit_Report_2026-12-18 reports validated row-by-row and remediated per docs/REMEDIATION_PLAN_2026-12-18_P243.md): the v1.2.82 five-rider rung (the census HOLDS 45/150 — the token_version epoch column, the settlement request_hash fingerprint + the uq_settlement_allocation_reverses partial unique index, the UEN sweeper's SKIP LOCKED body, the journal min-lines deferred trigger) + the fifteen validated fix families at the service seams (the epoch family with the linearised refresh rotation, the settlement fingerprint + the typed race-catches, the break-glass self-review/re-review refusals + the narrowed catches, the UEN statutory gate knob require_verified_uen_filing + the receipt disclosure, the Storecove provider-aware is_configured + the named pre-dispatch refusal, the dashboard revenue OVERDUE + credit-note netting, the deadline surface's overdue rows + the missing-periods disclosure, the auth-edge conditional consume + the critical unlock audit, the reports strict-param guard, the E110 window-bounds boot check, the env-parameterized apply-runner, the doc-truth ring, the web polish) + the six REGISTERED rows (the InvoiceNow purchases/C5 coverage, the settlement cash/GL linkage, the web UI surfaces, the schema_rung_history ledger, the logout scoping, the strict-serializer posture) + the six IGNORED (the dev/demo-posture family per the owner's standing instruction) + the one FALSE POSITIVE (_18_2#M10 — P201's one-gate zeroed IGDS pair for non-IGDS filers is the documented doctrine).",
   "mypy_tests": 3432,
-  "wave": "P242",
-  "session_log": "session_498"
+  "wave": "P243",
+  "session_log": "session_500"
 }

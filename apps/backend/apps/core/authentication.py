@@ -114,27 +114,30 @@ class CORSJWTAuthentication(JWTAuthentication):
         # P243 (v1.2.82): the EPOCH exact-match — the same-second
         # residual of the cutoff's floored strict-< comparison closes
         # by construction (the five 2026-12-18 audit reports' M01
-        # rows). The token's ``tv`` claim must equal the user's
-        # CURRENT ``token_version``: a MISSING ``tv`` reads as 0 — the
-        # pre-rung token back-compat (existing tokens keep working;
-        # the first event bumps the row to 1 and they die — fail-closed,
-        # never a blanket logout-everyone-on-deploy), and a
-        # non-numeric ``tv`` (a malformed or foreign-coined payload)
-        # answers the SAME typed refusal, never a 500.
+        # rows). The check applies to ``tv``-CARRYING tokens — the
+        # platform's own mints (``generate_tokens`` and the rotation
+        # both stamp the claim; the claim cannot be forged without the
+        # signing key). A MISSING ``tv`` (a pre-rung mint, a raw
+        # SimpleJWT helper mint) KEEPS the P229 timestamp-cutoff
+        # semantics above — the epoch never widens the pre-rung
+        # shape's behaviour; a non-numeric ``tv`` (a malformed or
+        # foreign-coined payload) answers the SAME typed refusal,
+        # never a 500.
         tv = validated_token.payload.get("tv") if hasattr(
             validated_token, "payload"
         ) else None
         current_version = getattr(user, "token_version", 0) or 0
-        try:
-            token_version = 0 if tv is None else int(tv)
-        except (TypeError, ValueError):
-            raise AuthenticationFailed(
-                "Session revoked by a security event; sign in again.",
-                code="access_revoked",
-            ) from None
-        if token_version != current_version:
-            raise AuthenticationFailed(
-                "Session revoked by a security event; sign in again.",
-                code="access_revoked",
-            )
+        if tv is not None:
+            try:
+                token_version = int(tv)
+            except (TypeError, ValueError):
+                raise AuthenticationFailed(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                ) from None
+            if token_version != current_version:
+                raise AuthenticationFailed(
+                    "Session revoked by a security event; sign in again.",
+                    code="access_revoked",
+                )
         return user

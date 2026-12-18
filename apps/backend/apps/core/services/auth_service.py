@@ -748,6 +748,16 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                 raise ValidationError(
                     "Invalid or expired refresh token."
                 ) from e
+    else:
+        # P243: the user_row-None path (a token whose user no longer
+        # exists — the pre-fix shape minted a successor for a deleted
+        # user's outstanding refresh row) refuses fail-closed: the
+        # linearised mint block above runs only for a live user row.
+        raise ValidationError(
+            "Invalid or expired refresh token."
+        )
+
+
 
 
 def verify_password_with_lockout(

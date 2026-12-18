@@ -25,7 +25,9 @@ ADR-P240):
   convention — the mistaken row's evidence is retained, its
   reservation drops);
 - the lazy sweeper (``core.release_expired_uen_claims()``, SECURITY
-  DEFINER) materialises the expiry at the duplicate gate and the
+  DEFINER) computes the effective expiry READ-ONLY (the P144/P241
+  doctrine: the materialising sweep runs at the write seams; the
+  read path never writes — the P243 doc-truth fix)
   position read — a LEGACY org (uen set, NO claim row) has nothing
   to sweep; the pre-rung holding stands (the P239 legacy-stamp
   doctrine).

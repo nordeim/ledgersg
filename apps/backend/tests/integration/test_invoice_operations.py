@@ -281,7 +281,8 @@ class TestInvoiceOperationsBusinessLogic:
             access_point_api_key="test-key",
             access_point_client_id="test-client",
             is_active=True,
-        )
+            access_point_legal_entity_id="1234567890",  # P243: the legalEntityId
+)
 
         with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
             mock_delay.return_value = Mock(id="task-123")

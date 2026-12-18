@@ -57,3 +57,21 @@ describe("LoginPage accessibility semantics", () => {
     expect(headings).toEqual([1]);
   });
 });
+
+
+// P243 (report _18_4's L05 row): the password-manager/autocomplete
+// tokens — the WCAG 1.3.5 input-purpose shape (the browser can now
+// offer the right credential fill).
+describe("LoginPage autocomplete semantics (P243)", () => {
+  it("carries the username token on the email input", () => {
+    render(<LoginPage />);
+    const email = screen.getByLabelText(/email/i);
+    expect(email).toHaveAttribute("autocomplete", "username");
+  });
+
+  it("carries the current-password token on the password input", () => {
+    render(<LoginPage />);
+    const password = screen.getByLabelText(/password/i);
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+  });
+});

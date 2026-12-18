@@ -69,11 +69,26 @@ def test_organisation_peppol_settings_has_is_configured_property():
 @pytest.mark.django_db
 def test_organisation_peppol_settings_is_configured_when_active():
     """Test is_configured returns True when properly configured."""
+    # P243 in-step: the Storecove legalEntityId joins the completeness
+    # contract (the provider-aware is_configured — the five 2026-12-18
+    # audit reports' M07/M09/M11 rows).
     settings = OrganisationPeppolSettings(
+        org_id=uuid4(),
+        access_point_provider="Storecove",
+        access_point_api_url="https://api.storecove.com",
+        access_point_api_key="test-key",
+        access_point_legal_entity_id="1234567890",
+        is_active=True,
+    )
+    assert settings.is_configured is True
+    # the partial-configuration control: the SAME org without the
+    # legalEntityId reads unconfigured (the pre-dispatch seam refuses
+    # BEFORE any XML generation or AP call).
+    partial = OrganisationPeppolSettings(
         org_id=uuid4(),
         access_point_provider="Storecove",
         access_point_api_url="https://api.storecove.com",
         access_point_api_key="test-key",
         is_active=True,
     )
-    assert settings.is_configured is True
+    assert partial.is_configured is False

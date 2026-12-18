@@ -136,7 +136,8 @@ class TestTheSchemaRungP174:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert "Version:    1.2.81" in sql, "the header bump"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "Version:    1.2.82" in sql, "the header bump"
         assert "v1.2.67 (2026-12-15)" in sql, "the changelog's newest row"
 
 

@@ -36,7 +36,8 @@ def _configure_peppol(org, auto_transmit=False):
         access_point_client_id="test-client",
         auto_transmit=auto_transmit,
         is_active=True,
-    )
+        access_point_legal_entity_id="1234567890",  # P243: the legalEntityId
+)
 
 
 class TestSendInvoiceNow:

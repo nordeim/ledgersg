@@ -472,7 +472,8 @@ class TestTheSourcePins:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert "Version:    1.2.81" in sql, "the schema header rung"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "Version:    1.2.82" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",

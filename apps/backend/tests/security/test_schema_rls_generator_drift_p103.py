@@ -250,7 +250,8 @@ def test_the_version_header_is_v11213(schema_sql):
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-    assert header and header.group(1) == "1.2.81", (
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+    assert header and header.group(1) == "1.2.82", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -268,5 +269,6 @@ def test_the_version_header_is_v11213(schema_sql):
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-    assert "v1.2.81" in changelog_head, "the changelog's newest row must be v1.2.80"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+    assert "v1.2.82" in changelog_head, "the changelog's newest row must be v1.2.80"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

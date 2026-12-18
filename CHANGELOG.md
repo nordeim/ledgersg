@@ -6,6 +6,51 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.76] — 2026-12-18 — P243: the five-report validation wave (the 2026-12-18 external audit round validated row-by-row against the codebase; the fifteen validated code-level rows landed TDD-first; the dev/demo-posture family IGNORED per the owner's standing instruction), closed by the P243 families (67 rows across 13 modules — THE FIVE-RIDER RUNG: v1.2.81 → v1.2.82, the census HOLDS 45/150)
+
+The five `Independent_Code_Review_Audit_Report_2026-12-18_{1..5}.md`
+reports (the external round the session-498 record itself recommended)
+— every row validated against the tree and dispositioned (the plan:
+`docs/REMEDIATION_PLAN_2026-12-18_P243.md`, the ADR-per-row record):
+**15 FIX families landed** (the token_version epoch [the same-second
+cutoff residual + the linearised refresh rotation — the five reports'
+M01/M02 consensus, the P231 seam re-aimed to the locked reality], the
+settlement request_hash fingerprint + the reversal partial unique
+index + the narrowed race-catches, the break-glass self-review +
+re-review refusals + the constraint-narrowed create catch, the UEN
+statutory gate knob `require_verified_uen_filing` + the receipt
+disclosure, the Storecove provider-aware `is_configured` + the named
+pre-dispatch refusal, the dashboard revenue OVERDUE + credit-note
+netting [the live-verified 1,500-vs-1,300 books gap], the deadline
+surface's overdue rows + the missing-periods disclosure, the auth-edge
+conditional consume + the critical unlock audit, the journal min-lines
+deferred trigger [the header-only T9/T10 execution proofs], the
+reports strict-param guard, the E110 window-bounds boot check, the
+env-parameterized apply-runner, the doc-truth ring [the README
+InvoiceNow claim re-scope — the H03 narrowing], the web polish
+[autocomplete tokens + the banking dialog description]). **6
+REGISTERED** (H03 the InvoiceNow purchases/C5 coverage wave; the
+settlement cash/GL linkage; the web UI surfaces for the settlement/
+UEN/break-glass trio; the `schema_rung_history` migration ledger; the
+logout access-token scoping; the strict-serializer posture). **6
+IGNORED** (the dev/demo-posture family per the owner's standing
+instruction — the published dev signing-key fallback, the dev serving,
+the shared demo Owner, the dev envelope keys, the throttle budget,
+the demo-data residue). **1 FALSE POSITIVE** (`_18_2#M10` — the zeroed
+Box 18/20 on a FILED return is P201's one-gate deliberately zeroing
+the IGDS pair for non-IGDS filers; reports _18_3/_18_5's by-design
+analysis confirmed at source). The last wave validated FIRST on the
+recycled sandbox: the full P242 matrix green (pytest 4292 · vitest
+1316 · tsc/eslint/ruff ×3/mypy both ratchets 0 · rls_smoke 17/17 ·
+the env sweep · the Docker self-test · mobile-nav 17/17 · e2e:full
+86/86 — the 43rd consecutive mobile-nav live proof). The corpus
+re-pin: 43 live version pins v1.2.81 → v1.2.82 (the
+`scripts/p243_repin_corpus.py` walk); the Docker health contract gains
+the five v1.2.82 rider probes; the fresh-host DEPLOYMENT walk
+re-stamped with the session-500 rebuild validation; the API guide's
+3.99.48 entry (the eight consumer-visible changes); the poster's
+figures refreshed; the dev-sandbox SKILL's session-500 walk appended.
+
 ## [3.99.75] — 2026-12-17 — P242: the re-baseline audit wave (the register-closure epoch's fresh-eyes pass over the never-externally-audited P236–P241 era; the audit's TWO execution-proven Medium rows landed in-wave, TDD-first), closed by the P242 families (12 rows across 2 new modules — THE INDEX RIDER: v1.2.80 → v1.2.81, the census HOLDS 45/150)
 
 The four reports' schema-rung register closed at P241; the

@@ -194,6 +194,11 @@ class OrganisationPeppolSettings(models.Model):
         db_column="access_point_legal_entity_id",
         max_length=100,
         blank=True,
+        # P243: null=True mirrors the DDL's nullable column (the
+        # conformance gap the e1/e2 rows surfaced — a partial
+        # Storecove configuration stores NULL; blank-only would have
+        # required the empty-string sentinel)
+        null=True,
         help_text=(
             "AP provider legal entity ID (the Storecove legalEntityId — "
             "P81: the real DocumentSubmission contract's mandatory field)"

@@ -288,7 +288,8 @@ class TestSchemaFreshBootOrderingP110:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert "Version:    1.2.81" in text, "the header must carry v1.2.75"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "Version:    1.2.82" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

@@ -26,7 +26,6 @@ the apply family and the docker runner standardize on the
 from __future__ import annotations
 
 import os
-import stat
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]

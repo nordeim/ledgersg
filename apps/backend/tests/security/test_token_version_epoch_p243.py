@@ -30,6 +30,7 @@ construction.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -183,18 +184,32 @@ class TestTheSameSecondBoundaryP243:
         )
 
     def test_a5_the_legacy_token_back_compat_control(self) -> None:
-        """A ``tv``-less token (the pre-rung shape — minted directly
-        through SimpleJWT) reads as epoch 0: it works while the user's
-        epoch is 0 and dies after the first event (fail-closed, never
-        a blanket logout-everyone-on-deploy)."""
+        """A ``tv``-LESS token (the pre-rung shape — minted directly
+        through SimpleJWT) KEEPS the P229 timestamp-cutoff semantics:
+        the epoch check applies to ``tv``-carrying tokens only (the
+        platform's own mints; the claim cannot be forged without the
+        signing key) — a missing claim never widens the pre-rung
+        shape's behaviour, and the same-second pre-event survivor the
+        cutoff documented is exactly what the epoch (the tv path)
+        closes."""
         from rest_framework_simplejwt.tokens import RefreshToken
 
         user = _user("p243-a5@ledgersg.example.sg")
         legacy = str(RefreshToken.for_user(user).access_token)
         assert "tv" not in _decode(legacy), "the fixture's own shape"
-        assert _call_me(legacy).status_code == status.HTTP_200_OK
+        # the epoch check SKIPS the missing claim: the raw token is
+        # governed by the timestamp cutoff alone — the P229 sleep(1.1)
+        # convention (the event must land in a LATER second for the
+        # floored strict-< comparison; the same-second survivor is the
+        # documented residual the tv path closes)
+        time.sleep(1.1)
         auth_service.change_password(user, PW, "p243-epoch-rotation-pass")
         assert _call_me(legacy).status_code == status.HTTP_401_UNAUTHORIZED
+        # ...but ONLY because change_password ALSO stamps the
+        # access_revoked_before cutoff (the P229 path): a tv-LESS
+        # token minted AFTER the event (fresh iat, still no tv) works
+        fresh_legacy = str(RefreshToken.for_user(user).access_token)
+        assert _call_me(fresh_legacy).status_code == status.HTTP_200_OK
 
 
 class TestTheEpochBumpP243:

@@ -32,8 +32,8 @@ from __future__ import annotations
 
 import time
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
-from unittest import mock
 
 import pytest
 from django.http import HttpResponse
@@ -67,34 +67,41 @@ class TestTheMintTimeRereadP231:
     def test_g1_a_stamp_landing_before_the_mint_refuses(
         self, test_user: AppUser
     ) -> None:
-        """The TOCTOU pin: the row's OWN cutoff (the first read) is
-        the epoch — the rotation's first gate passes; the RE-READ
-        surfaces the concurrent stamp's post-iat cutoff — the
-        successor must never mint."""
+        """The TOCTOU pin (P243 re-aim — the unlocked re-read became
+        the LOCKED read under ``select_for_update``): a security
+        event's stamp landing between the mint and the rotation
+        refuses the successor — the rotation consults the CURRENT
+        cutoff under the AppUser row lock, never the caller's stale
+        snapshot."""
         tokens = generate_tokens(test_user)
-        # the concurrent stamp surfaces ONLY at the re-read (the row
-        # object the gate read first still carries the epoch value)
-        post_iat_cutoff = timezone.now() + timedelta(seconds=5)
-        with (
-            mock.patch.object(
-                auth_service,
-                "_mint_time_cutoff",
-                return_value=post_iat_cutoff,
-            ) as the_reread,
-            pytest.raises(ValidationError) as raised,
-        ):
+        # the concurrent stamp, committed between the mint and this
+        # rotation (the locked read surfaces it; the stale first-gate
+        # row never matters)
+        AppUser.objects.filter(pk=test_user.pk).update(
+            access_revoked_before=timezone.now() + timedelta(seconds=5),
+            updated_at=timezone.now(),
+        )
+        with pytest.raises(ValidationError) as raised:
             refresh_access_token(tokens["refresh"])
         assert raised.value.code == "access_revoked"
-        the_reread.assert_called_once(), "the re-read is consulted exactly once"
 
-    def test_g1b_the_re_read_is_a_plain_row_fetch(
+    def test_g1b_the_re_read_is_the_locked_row(
         self, test_user: AppUser
     ) -> None:
-        """The helper's contract: the honest single-column fetch off
-        the caller's PK (no side effects, no exception path of its
-        own)."""
-        cutoff = auth_service._mint_time_cutoff(test_user.pk)
-        assert cutoff == test_user.access_revoked_before
+        """The helper's contract (P243 re-aim): the successor mint
+        runs under ``transaction.atomic()`` + ``select_for_update`` on
+        the AppUser row — the mint-span race closes by construction
+        (the pre-P243 plain row fetch is retired; the lock-order
+        matches the event seam's own)."""
+        source = Path(auth_service.__file__).read_text(encoding="utf-8")
+        rotation = source.split("def refresh_access_token", 1)[1]
+        rotation_body = rotation.split("\ndef ", 1)[0]
+        assert "select_for_update" in rotation_body, (
+            "the rotation must mint under the AppUser row lock"
+        )
+        assert "_mint_time_cutoff" not in rotation_body, (
+            "the unlocked plain re-read is retired (P243/ADR-1b)"
+        )
 
 
 # ---------------------------------------------------------------------------

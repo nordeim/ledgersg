@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from django.db import connection
@@ -261,6 +262,30 @@ class TestPastFloorHardDelete:
             narration="P114 past-floor journal",
             posted_by=actor,
             posted_at=timezone.now(),
+        )
+        # P243 companion: the v1.2.82 min-lines deferred trigger — the
+        # committed fixture carries its balanced pair (the arm under
+        # test is the SET_NULL survival, never the line count)
+        from apps.core.models import Account, JournalLine
+        acct_dr = Account.objects.create(
+            org=org, code="1200", name="AR", account_type="ASSET",
+            is_active=True,
+        )
+        acct_cr = Account.objects.create(
+            org=org, code="4000", name="Revenue", account_type="REVENUE",
+            is_active=True,
+        )
+        JournalLine.objects.create(
+            entry=entry, org=org, line_number=1, account=acct_dr,
+            description="p114 DR", debit=Decimal("10.00"),
+            credit=Decimal("0"), base_debit=Decimal("10.00"),
+            base_credit=Decimal("0"),
+        )
+        JournalLine.objects.create(
+            entry=entry, org=org, line_number=2, account=acct_cr,
+            description="p114 CR", debit=Decimal("0"),
+            credit=Decimal("10.00"), base_debit=Decimal("0"),
+            base_credit=Decimal("10.00"),
         )
         doc.journal_entry = entry
         doc.save()

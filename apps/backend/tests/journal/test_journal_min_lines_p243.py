@@ -181,10 +181,11 @@ class TestTheJournalBackstopBehaviourP243:
         with ZERO lines refuses at commit."""
         sub = _Substrate()
         try:
-            with pytest.raises(DatabaseError):
-                with db_transaction.atomic():
-                    with connection.cursor() as cur:
-                        _insert_entry(cur, sub, 9_001)
+            with (
+                pytest.raises(DatabaseError), db_transaction.atomic(),
+                connection.cursor() as cur,
+            ):
+                _insert_entry(cur, sub, 9_001)
         finally:
             sub.teardown()
 
@@ -194,16 +195,17 @@ class TestTheJournalBackstopBehaviourP243:
         amounts refuses (a vacuous entry is not a journal entry)."""
         sub = _Substrate()
         try:
-            with pytest.raises(DatabaseError):
-                with db_transaction.atomic():
-                    with connection.cursor() as cur:
-                        entry_id = _insert_entry(cur, sub, 9_002)
-                        _insert_line(
-                            cur, sub, entry_id, 1, sub.ar, "0", "0"
-                        )
-                        _insert_line(
-                            cur, sub, entry_id, 2, sub.revenue, "0", "0"
-                        )
+            with (
+                pytest.raises(DatabaseError), db_transaction.atomic(),
+                connection.cursor() as cur,
+            ):
+                entry_id = _insert_entry(cur, sub, 9_002)
+                _insert_line(
+                    cur, sub, entry_id, 1, sub.ar, "0", "0"
+                )
+                _insert_line(
+                    cur, sub, entry_id, 2, sub.revenue, "0", "0"
+                )
         finally:
             sub.teardown()
 
@@ -214,15 +216,14 @@ class TestTheJournalBackstopBehaviourP243:
         sub = _Substrate()
         try:
             entry_id = ""
-            with db_transaction.atomic():
-                with connection.cursor() as cur:
-                    entry_id = _insert_entry(cur, sub, 9_003)
-                    _insert_line(
-                        cur, sub, entry_id, 1, sub.ar, "100.00", "0"
-                    )
-                    _insert_line(
-                        cur, sub, entry_id, 2, sub.revenue, "0", "100.00"
-                    )
+            with db_transaction.atomic(), connection.cursor() as cur:
+                entry_id = _insert_entry(cur, sub, 9_003)
+                _insert_line(
+                    cur, sub, entry_id, 1, sub.ar, "100.00", "0"
+                )
+                _insert_line(
+                    cur, sub, entry_id, 2, sub.revenue, "0", "100.00"
+                )
             with connection.cursor() as cur:
                 cur.execute(
                     "SELECT count(*) FROM journal.line WHERE entry_id = %s",
@@ -240,21 +241,21 @@ class TestTheJournalBackstopBehaviourP243:
         sub = _Substrate()
         try:
             entry_id = ""
-            with db_transaction.atomic():
-                with connection.cursor() as cur:
-                    entry_id = _insert_entry(cur, sub, 9_004)
-                    _insert_line(
-                        cur, sub, entry_id, 1, sub.ar, "100.00", "0"
-                    )
-                    _insert_line(
-                        cur, sub, entry_id, 2, sub.revenue, "0", "100.00"
-                    )
-            with pytest.raises(DatabaseError):
-                with db_transaction.atomic():
-                    with connection.cursor() as cur:
-                        cur.execute(
-                            "DELETE FROM journal.entry WHERE id = %s",
-                            [entry_id],
-                        )
+            with db_transaction.atomic(), connection.cursor() as cur:
+                entry_id = _insert_entry(cur, sub, 9_004)
+                _insert_line(
+                    cur, sub, entry_id, 1, sub.ar, "100.00", "0"
+                )
+                _insert_line(
+                    cur, sub, entry_id, 2, sub.revenue, "0", "100.00"
+                )
+            with (
+                pytest.raises(DatabaseError), db_transaction.atomic(),
+                connection.cursor() as cur,
+            ):
+                cur.execute(
+                    "DELETE FROM journal.entry WHERE id = %s",
+                    [entry_id],
+                )
         finally:
             sub.teardown()

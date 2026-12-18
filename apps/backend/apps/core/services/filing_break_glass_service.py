@@ -359,6 +359,13 @@ def review_break_glass(
         ) from exc
     _expire_stale(record.org_id)  # the write-context materialisation
     record.refresh_from_db()
+    if record.status == "REVOKED":
+        raise ValidationError(
+            "Only an ACTIVE or EXPIRED record can be reviewed — this "
+            "record is REVOKED (the revocation itself is the review "
+            "outcome; terminal states never move).",
+            code="break_glass_not_reviewable",
+        )
     # P243 (ADR-3): the re-review immutability — the review evidence
     # never rewrites (the append-only doctrine the record itself
     # carries; the operator shell's repeated --review must not
@@ -382,13 +389,6 @@ def review_break_glass(
             "emergency's creator (select another operator with "
             "--as-user).",
             code="reviewer_same_as_creator",
-        )
-    if record.status == "REVOKED":
-        raise ValidationError(
-            "Only an ACTIVE or EXPIRED record can be reviewed — this "
-            "record is REVOKED (the revocation itself is the review "
-            "outcome; terminal states never move).",
-            code="break_glass_not_reviewable",
         )
     record.reviewed_by = operator
     record.reviewed_at = dj_tz.now()

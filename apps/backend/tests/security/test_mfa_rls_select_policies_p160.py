@@ -144,7 +144,8 @@ class TestTheSelectPolicySourceP160(TestCase):
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        self.assertIn("Version:    1.2.81", s, "the header rung")
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        self.assertIn("Version:    1.2.82", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

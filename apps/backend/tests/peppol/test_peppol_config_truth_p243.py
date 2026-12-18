@@ -22,13 +22,10 @@ generation or AP call.
 
 from __future__ import annotations
 
-from typing import Any
-from uuid import uuid4
-
 import pytest
 from django.utils import timezone as dj_tz
 
-from apps.core.models import AppUser, Organisation
+from apps.core.models import Organisation
 from apps.peppol.models import OrganisationPeppolSettings
 
 pytestmark = pytest.mark.django_db
@@ -82,19 +79,14 @@ class TestTheStorecoveConfigurationTruthP243:
         refuses BEFORE any XML generation or AP call, and the failure
         names the missing field (the operator's remedy is the field
         name, not a provider 4xx after the work)."""
+        from apps.core.models import InvoiceDocument
+        from apps.peppol.models import PeppolTransmissionLog
         from apps.peppol.services.transmission_service import (
             TransmissionService,
         )
-        from apps.core.models import InvoiceDocument
-        from apps.peppol.models import PeppolTransmissionLog
 
         org = _org("e3xxxxx")
         _storecove_settings(org, legal_entity_id=None)
-        user = AppUser.objects.create(
-            id=uuid4(), email=f"p243-e3-{uuid4().hex[:6]}@example.com",
-            full_name="P243 E3", is_active=True,
-            email_verified_at=dj_tz.now(),
-        )
         from apps.core.models import Contact
         contact = Contact.objects.create(
             org=org, name="P243 E3 Customer", contact_type="CUSTOMER",
@@ -114,7 +106,7 @@ class TestTheStorecoveConfigurationTruthP243:
         )
         log = PeppolTransmissionLog.objects.create(
             org=org,
-            document=invoice,
+            document_id=invoice.id,
             status="PENDING",
         )
         service = TransmissionService()

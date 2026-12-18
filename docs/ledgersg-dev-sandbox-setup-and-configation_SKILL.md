@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4292/0F/0S — the P242 count; the corpus re-aims with
-every wave), web vitest (1316/1316), the Playwright e2e
+backend pytest (4360/0F/0S — the P242 count; the corpus re-aims with
+every wave), web vitest (1318/1318), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -1949,6 +1949,51 @@ view, never blanket-exempt the middleware); and the e2e/background
 lesson re-confirmed: a bare `nohup npm run test:e2e:full &` DIES at
 the tool-call boundary — daemonize long runs through
 `scripts/daemonize.py` (the §9 row's own doctrine, re-walked).
+
+## 8a-vicies-tertia. The P243 five-report-wave notes (session 500's own walk)
+
+The sandbox was RECYCLED (all processes gone, the workspace tree
+itself intact) and the full stack rebuilt from scratch on 2026-12-18
+— the P242 tree's full matrix validated green FIRST (pytest 4360 ·
+vitest 1316 · tsc/eslint/ruff ×3/mypy both ratchets 0 · rls_smoke
+17/17 as ledgersg_app on :8001 · the env sweep · the Docker
+self-test · mobile-nav 17/17 · e2e:full 86/86 — the 43rd consecutive
+mobile-nav live proof), then the P243 wave executed. The lessons this
+walk re-proved, in the order they bit:
+
+1. **The §7 startup block is exact** — `docs/setup_pg_z.sh` (PG_BASE
+   default is the sandbox layout; export it on any other host), the
+   role-ledgersg + BOTH-databases + SUPERUSER schema load, the
+   `ledgersg_app` LOGIN ALTER (the schema's §15 provisions the role
+   NOLOGIN without the `-v app_password=` load variable — the §0
+   convention `ALTER ROLE ... PASSWORD 'CHANGE_ME_IN_PRODUCTION'`),
+   `setup_leg_redis.sh`, `setup_leg_venv.sh`, `setup_leg_web.sh`,
+   the `sed` DB_HOST form for `.env`, `manage.py migrate --noinput`,
+   the daemonize.py backend + `bootstrap_demo_substrate_session40.sh`
+   (401-before / 200-after the login probe brackets it), daemonize.py
+   web → the 307 on `/`.
+2. **The P242 module's census probe shape is the canonical one** —
+   `information_schema.tables` + `NOT LIKE 'auth_%'/'django_%'/
+   'token_blacklist_%'` + `pg_policies`; the v1.2.82 riders HOLD
+   45/150 on both live DBs (the fresh-boot proof: drop/create a
+   scratch DB + `psql -v ON_ERROR_STOP=1 -f database_schema.sql` —
+   the p110 gate caught the FIRST placement of the §P243 block riding
+   above the §P239 table it alters; dependency order is not
+   optional).
+3. **The apply-script family is env-parameterized since P243** —
+   `scripts/apply_p243_rung.py` reads PG_BIN/PGHOST/PGUSER/
+   PGDATABASE/PGTESTDATABASE/PGPASSWORD from the environment (never
+   a password literal); `--resolve-only` prints the resolved shape.
+4. **The re-apply lesson**: when a rung block contains a `CREATE OR
+   REPLACE FUNCTION` that ALSO exists earlier in the file (the §P240
+   original vs the §P243 re-definition), extraction by
+   first-occurrence re-applies the OLD body — split on the LAST
+   occurrence (or anchor on the §-header).
+5. **The ruff/mypy gate pair on touched code**: the two-tree mypy
+   ratchets stay 0/0 + 3432/3432 — the epoch work moved the P231
+   seam-hardening rows to the locked-read reality (the g1/g1b
+   re-aim) and the OrganisationPeppolSettings null=True conformance
+   fix (the DDL's nullable column) retired the last drift.
 
 ## 9. Troubleshooting (the failure shapes and their one-line fixes)
 

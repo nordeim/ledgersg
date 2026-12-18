@@ -1,11 +1,11 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.99.75
+> **Version**: 3.99.76
 > **Last Updated**: 2026-12-17
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.
-> At P242: pytest 4292 · vitest 1316 (161 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3432/3432 (tests) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 5694 · schema v1.2.81 · census 45/150.
+> At P242: pytest 4360 · vitest 1318 (161 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3432/3432 (tests) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 5764 · schema v1.2.82 · census 45/150.
 > **P144 note**: the read-only-transaction doctrine for safe-method
 > requests (audit 1's F-05 deeper half — the PDF route's named closure;
 > CODE-ONLY, the schema rung v1.2.35 HOLDS, the census UNCHANGED at
@@ -582,9 +582,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1316 (161 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 4292 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 4360 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **5,694** | — | Mixed | ✅ Verified |
+| **Total Passing** | **5,764** | — | Mixed | ✅ Verified |
 
 ---
 

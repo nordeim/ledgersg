@@ -466,6 +466,23 @@ def _validate_classification(org: Organisation, value: Any) -> dict[str, Any]:
     return {"classification": str(value["classification"])}
 
 
+def _validate_bool_flag(org: Organisation, value: Any) -> dict[str, Any]:
+    """P243: the boolean-toggle knob's validator — the body IS
+    ``{"enabled": true|false}`` (the four-eyes dict shape, reused by
+    the UEN statutory gate). A non-dict payload or a non-bool
+    ``enabled`` is the registry's own typed ``invalid_policy_value``."""
+    if not isinstance(value, dict) or not isinstance(
+        value.get("enabled"), bool
+    ):
+        raise ValidationError(
+            "The policy must be the dict "
+            '{"enabled": true} or {"enabled": false} — the boolean '
+            "toggle shape (P243).",
+            code="invalid_policy_value",
+        )
+    return {"enabled": bool(value["enabled"])}
+
+
 def _validate_four_eyes(org: Organisation, value: Any) -> dict[str, Any]:
     """P208 (R9-M2): the four-eyes filing knob's validator — the
     body IS ``{"enabled": true|false}`` (the registry's dict shape;

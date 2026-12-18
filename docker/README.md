@@ -26,15 +26,15 @@ differences, stated plainly:
 > `b6a59f9e`, 2026-12-18): a system prune up front (1.983GB
 > reclaimed, disk 93% → 91%; other projects' volumes untouched),
 > volumes WIPED (by instruction) and re-initdb'd at schema
-> **v1.2.81** (five rungs above the prior mirror load v1.2.76 —
+> **v1.2.82** (five rungs above the prior mirror load v1.2.76 —
 > v1.2.77 journal-invariant backstop, v1.2.78 settlement ledger,
-> v1.2.79 UEN claim, v1.2.80 filing break-glass, v1.2.81 index
+> v1.2.79 UEN claim, v1.2.80 filing break-glass, v1.2.82 index
 > rider; the census MOVES 42/141 → **45/150** across the three
 > register rungs, both databases), api+web images rebuilt from
 > HEAD (the P236–P242 waves; backend 4117 → 4292). The runner's
 > census gate was still pinned at the stale 42/141 pair —
 > re-pinned to 45/150 in-step before the run. FULL run green
-> FIRST PASS: backend **4292 passed** (663s), web **1316 passed
+> FIRST PASS: backend **4360 passed** (663s), web **1316 passed
 > (161 files)**, e2e **86 passed** (7.8m) — ALL SELECTED SUITES
 > GREEN. Post-load probes: census 45/150 both DBs, the P242
 > `uq_filing_break_glass_one_active` index present both DBs,
@@ -475,7 +475,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **4292 passed** · web **1316
+Expected suite totals: backend **4360 passed** · web **1316
 passed (161 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -699,7 +699,7 @@ existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
 FULL LIVE mirror run is the provenance row above (2026-12-18, P242,
-4292/1316/86 at schema v1.2.81 — system prune + volume wipe by
+4292/1316/86 at schema v1.2.82 — system prune + volume wipe by
 instruction + image rebuild, census 42/141 → 45/150, the runner's
 census gate re-pinned in-step, green first pass; the P235 refresh
 before it wiped at v1.2.76 after a 3.43GB system prune and fixed

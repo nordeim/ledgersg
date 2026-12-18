@@ -131,8 +131,11 @@ class TestTheBackstopRungP242:
         tail = sql[-2000:]
         # the top banner's own form carries the bare number (the end
         # banner carries the v-prefixed form — both checked)
-        assert "1.2.81" in head, "the top banner carries 1.2.81"
-        assert "v1.2.81" in tail, "the END banner carries v1.2.81"
+        assert "1.2.82" in head, (
+            "the top banner carries 1.2.82 — P243 in-step (the five-report rung)"
+        )
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "v1.2.82" in tail, "the END banner carries v1.2.81"
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,

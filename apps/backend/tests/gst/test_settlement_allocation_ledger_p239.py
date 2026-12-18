@@ -128,6 +128,8 @@ class TestTheRungP239:
             "amount": "numeric",
             "payment_date": "date",
             "payment_reference": "character varying",
+            # P243 in-step: the idempotency payload fingerprint column
+            "request_hash": "character varying",
             "status": "character varying",
             "reverses_allocation_id": "uuid",
             "recorded_by": "uuid",

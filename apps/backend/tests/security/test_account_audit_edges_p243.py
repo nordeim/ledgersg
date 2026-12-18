@@ -26,14 +26,12 @@ import hashlib
 import secrets
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 from uuid import uuid4
 
 import pytest
 from django.utils import timezone as dj_tz
 
-from apps.core.models import AppUser, EmailVerificationToken, Role, UserOrganisation
-from apps.core.models import Organisation
+from apps.core.models import AppUser, EmailVerificationToken, Organisation, Role, UserOrganisation
 from apps.core.services import auth_service
 from common.exceptions import ValidationError
 

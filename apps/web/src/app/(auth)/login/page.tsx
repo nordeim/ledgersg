@@ -328,6 +328,7 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   name="email"
+                  autoComplete="username"
                   required
                   className={cn(
                     "pl-10 rounded-sm border-border bg-surface",
@@ -352,6 +353,7 @@ export default function LoginPage() {
                   id="password"
                   type="password"
                   name="password"
+                  autoComplete="current-password"
                   required
                   minLength={8}
                   className={cn(

@@ -242,6 +242,9 @@ export function BankAccountDialog({ open, onOpenChange, orgId, account }: Props)
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="border-border bg-carbon rounded-sm max-w-lg">
         <DialogHeader>
+          <DialogDescription id="bank-account-dialog-description" className="sr-only">
+            Create or edit a bank account record
+          </DialogDescription>
           <DialogTitle className="font-display text-xl text-text-primary">
             {isEdit ? "Edit Bank Account" : "Add Bank Account"}
           </DialogTitle>

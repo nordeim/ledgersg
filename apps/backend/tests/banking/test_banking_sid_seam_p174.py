@@ -321,8 +321,12 @@ class TestTheViewThreadingP174:
         the token does not carry is a typed 403 (the refusal body IS
         the disclosure — the web prompt's own contract)."""
         fx = payment_world
-        client, _sid = _client_with_sid(fx["user"])
+        # P243: the device enrolment (the arm) bumps the security
+        # epoch — the client must mint AFTER it (the pre-arm lineage's
+        # tv is stale; the foreign-lineage arm is the step-up binding,
+        # never the epoch)
         secret = _enabled_device(fx["user"])
+        client, _sid = _client_with_sid(fx["user"])
         mfa_service.step_up(
             fx["user"], _fresh_step_code(secret), sid="p174-foreign-lineage"
         )

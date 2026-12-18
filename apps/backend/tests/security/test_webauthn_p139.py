@@ -203,7 +203,8 @@ class TestSchemaRung:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-        assert "Version:    1.2.81" in text, "the header version is stale"
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "Version:    1.2.82" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -645,6 +646,14 @@ class TestTheStepUpFactor:
         from apps.core.services import mfa_service
 
         secret = _enroll_totp(test_user)
+        # P243: the enrolment (the arm) bumps the security epoch — the
+        # pre-enrolment client's tv is stale; the fresh login re-mints
+        # the lineage the step-up stamps
+        from apps.core.services.auth_service import generate_tokens
+        fresh = generate_tokens(test_user)
+        auth_client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {fresh['access']}"
+        )
         code = _next_totp_code(secret)
         auth_client.post(
             "/api/v1/auth/mfa/step-up/",

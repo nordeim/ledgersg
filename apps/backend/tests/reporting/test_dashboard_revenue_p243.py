@@ -29,14 +29,11 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Any
 from uuid import uuid4
 
 import pytest
-from django.utils import timezone as dj_tz
 
 from apps.core.models import (
-    AppUser,
     FiscalYear,
     InvoiceDocument,
     Organisation,

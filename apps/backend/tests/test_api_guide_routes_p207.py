@@ -363,7 +363,8 @@ class TestTheGuideRoutesResolve:
         assert "ADR-P241" in head, (
             "the P241 break-glass ADR documented in the head"
         )
-        assert "v1.2.81" in head, (
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+        assert "v1.2.82" in head, (
             "the P242 index rider documented in the head (the repin's "
             "live token; the P241-era message re-aimed)"
         )

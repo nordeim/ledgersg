@@ -288,6 +288,7 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
             "filed_late",
             "days_late",
             "net_gst",
+            "overdue",
         ]
 
     def get_days_until_due(self, obj: GSTReturn) -> int:
@@ -435,6 +436,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "paid_at",
             "created_at",
             "updated_at",
+
+            "uen_claim_status",
         ]
         # P232 (Z8): the lineage triple is READ-ONLY by construction —
         # the ADR-P231 claim ("the service seam is the sole writer"),

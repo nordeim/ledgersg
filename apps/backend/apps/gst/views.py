@@ -972,11 +972,24 @@ class GSTReturnDeadlinesView(APIView):
 
         deadlines = GSTReturnService.get_upcoming_deadlines(org_id=UUID(str(org_id)), days=days)
 
+        # P243 (ADR-8 arm b, report _18_4's M04 row): the additive
+        # missing-periods disclosure — the expected periods derived
+        # from the org's gst_filing_frequency + gst_reg_date with NO
+        # return row (the audit's live shape: a monthly org with one
+        # FILED period read "no upcoming deadlines" while nine unfiled
+        # periods accrued penalties).
+        missing_periods = GSTReturnService.get_missing_filing_periods(
+            org_id=UUID(str(org_id))
+        )
         return Response(
             # P11/M-1: the repo's list envelope ({results, count}) — the
             # hook reads results, so the old "data" key left the deadlines
             # banner permanently blank.
-            {"results": GSTReturnListSerializer(deadlines, many=True).data, "count": len(deadlines)}
+            {
+                "results": GSTReturnListSerializer(deadlines, many=True).data,
+                "count": len(deadlines),
+                "missing_periods": missing_periods,
+            }
         )
 
 

@@ -210,6 +210,42 @@ P236_TXID_FORCE_SQL = (
     "WHERE n.nspname='journal' AND p.proname='force_posting_txid' "
     "AND p.prosrc LIKE '%txid_current()%'"
 )
+# P243 (the v1.2.82 five-report rider probes — the census HOLDS 45/150):
+# the token_version epoch column, the settlement request_hash column +
+# the reversal partial unique index, the journal min-lines deferred
+# trigger, and the UEN sweeper's SKIP LOCKED body. A stale volume
+# carrying the v1.2.81 shape silently admits the same-second token
+# residual, the stale-row idempotency replay, the double-reversal
+# commit, the header-only journal entry, and the double-processed
+# expired claim (the five 2026-12-18 audit reports' validated rows).
+P243_TOKEN_VERSION_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema='core' AND table_name='app_user' "
+    "AND column_name='token_version' AND data_type='integer'"
+)
+P243_REQUEST_HASH_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema='gst' AND table_name='settlement_allocation' "
+    "AND column_name='request_hash' AND data_type='character varying'"
+)
+P243_REVERSAL_INDEX_SQL = (
+    "SELECT count(*) FROM pg_indexes "
+    "WHERE schemaname='gst' AND tablename='settlement_allocation' "
+    "AND indexname='uq_settlement_allocation_reverses' "
+    "AND indexdef LIKE '%WHERE%'"
+)
+P243_MIN_LINES_SQL = (
+    "SELECT count(*) FROM pg_trigger "
+    "WHERE tgrelid='journal.entry'::regclass "
+    "AND tgname='trg_journal_entry_min_lines' "
+    "AND tginitdeferred"
+)
+P243_SWEEPER_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+    "WHERE n.nspname='core' AND p.proname='release_expired_uen_claims' "
+    "AND p.prosrc LIKE '%FOR UPDATE SKIP LOCKED%' "
+    "AND p.prosrc LIKE '%AND status = ''PENDING''%'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -865,6 +901,53 @@ def _p235_rung_probes(client: Any) -> CheckResult:
     )
 
 
+def _p243_rung_probes(client: Any) -> CheckResult:
+    """P243 (the five-report rider rung, v1.2.82 — the census HOLDS
+    45/150): the four visible riders are asserted on BOTH databases —
+    the token_version epoch column, the settlement request_hash
+    column + the reversal partial unique index, the journal min-lines
+    deferred constraint trigger, and the UEN sweeper's SKIP LOCKED
+    body. A stale volume carrying the v1.2.81 shape silently admits
+    the five reports' validated rows (the same-second token residual,
+    the stale-row idempotency replay, the double-reversal commit, the
+    header-only journal entry, the double-processed expired claim)."""
+    name = "the v1.2.82 rung (the five-report riders)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probes = (
+        ("the token_version epoch column", P243_TOKEN_VERSION_SQL, "1"),
+        ("the settlement request_hash column", P243_REQUEST_HASH_SQL, "1"),
+        ("the reversal partial unique index", P243_REVERSAL_INDEX_SQL, "1"),
+        ("the journal min-lines trigger", P243_MIN_LINES_SQL, "1"),
+        ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
+    )
+    for db_name in BOTH_DATABASES:
+        for label, sql, expected in probes:
+            try:
+                code, out = container.exec_run(
+                    ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", sql]
+                )
+            except Exception as exc:
+                return CheckResult(
+                    name, False, f"{db_name} {label}: {exc.__class__.__name__}"
+                )
+            if isinstance(out, (bytes, bytearray)):
+                text = (out or b"").decode(errors="replace")
+            else:
+                text = str(out or "")
+            value = text.strip()
+            if code != 0 or value != expected:
+                return CheckResult(
+                    name,
+                    False,
+                    f"{db_name} {label}: expected {expected!r}, got {value!r} "
+                    "(a stale volume — reinit or re-run the schema)",
+                )
+    return CheckResult(name, True, "all five riders present on both databases")
+
+
 def _p236_rung_probes(client: Any) -> CheckResult:
     """P236 (the journal-invariant backstop rung, v1.2.77): the three
     trigger bodies are asserted on BOTH databases — validate_balance's
@@ -992,6 +1075,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_p233_rung_probes(client))
     report.results.append(_p235_rung_probes(client))
     report.results.append(_p236_rung_probes(client))
+    report.results.append(_p243_rung_probes(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report

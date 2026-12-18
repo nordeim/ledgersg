@@ -174,7 +174,8 @@ def test_the_version_header_carries_v130() -> None:
 # rider — the one-live-record backstop on core.filing_break_glass;
 # the census HOLDS at 45/150: an index adds neither a table
 # nor a policy).
-    assert header and header.group(1) == "1.2.81", (
+# P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 45/150).
+    assert header and header.group(1) == "1.2.82", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

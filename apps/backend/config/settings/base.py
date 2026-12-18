@@ -731,13 +731,15 @@ if SENTRY_DSN:
 # check fails loudly naming the setting (a config typo must never
 # silently weaken the time limits the governance rungs introduced).
 # Registered at the base profile: every settings profile inherits it.
+from typing import Any  # noqa: E402
+
 from django.core import checks as _p243_checks  # noqa: E402
 
 
 @_p243_checks.register("compatibility")
 def check_lifecycle_window_bounds(  # noqa: ARG001 — the checks contract
     app_configs: object, **kwargs: object
-) -> list[object]:
+) -> list[Any]:
     from django.conf import settings as _settings
 
     errors: list[Any] = []
