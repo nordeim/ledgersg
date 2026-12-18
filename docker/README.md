@@ -22,28 +22,43 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P242 tree at
-> `b6a59f9e`, 2026-12-18): a system prune up front (1.983GB
-> reclaimed, disk 93% → 91%; other projects' volumes untouched),
-> volumes WIPED (by instruction) and re-initdb'd at schema
-> **v1.2.82** (five rungs above the prior mirror load v1.2.76 —
-> v1.2.77 journal-invariant backstop, v1.2.78 settlement ledger,
-> v1.2.79 UEN claim, v1.2.80 filing break-glass, v1.2.82 index
-> rider; the census MOVES 42/141 → **47/151** across the three
-> register rungs, both databases), api+web images rebuilt from
-> HEAD (the P236–P242 waves; backend 4117 → 4292). The runner's
-> census gate was still pinned at the stale 42/141 pair —
-> re-pinned to 47/151 in-step before the run. FULL run green
-> FIRST PASS: backend **4404 passed** (663s), web **1343 passed
-> (161 files)**, e2e **86 passed** (7.8m) — ALL SELECTED SUITES
-> GREEN. Post-load probes: census 47/151 both DBs, the P242
-> `uq_filing_break_glass_one_active` index present both DBs,
+> suites were run green inside it — latest refresh (P254 tree at
+> `18d84a70`, 2026-12-19): a system prune up front (the prior
+> post-prune had cleared the reclaimable set — 39.57MB this
+> cycle; disk holds 91%), volumes WIPED (by instruction) and
+> re-initdb'd at schema **v1.2.87** (six rungs above the prior
+> mirror load v1.2.81 — the v1.2.82 rider probes, the intervening
+> rungs, v1.2.86 session_revoke, v1.2.87 TOTP
+> skipped_window_start; the census MOVES 45/150 → **48/157**,
+> both databases), api+web images rebuilt from HEAD (the
+> P243–P254 waves; backend 4292 → 4431, web 1316 → 1343). Run 1
+> read backend 4426/5-failed (web + e2e green) — three causes,
+> all fixed in-step: (1) six mypy errors over the tests-ratchet
+> pin, all at-source (P251's two `token_backend.decode` sites —
+> the file's own `cast("Token", …)` house pattern; P253's
+> unannotated `_revoke_legacy_recovery_siblings(exclude_pk)`;
+> P254's E100 `_rows` narrowing; coverage_service ×2, one a
+> genuine runtime TypeError — `is_configured()` called the
+> @property bool whenever a settings row existed); (2) the p244
+> rung-history gates shell out to a hardcoded author-sandbox
+> psql path — the runner now shims the container's psql onto it
+> in the backend-leg prep; (3) a3's apply-path ledger stamp —
+> the runner stamps the current header version's fresh-boot row
+> in place (`applied_by='manual'`, checksum = live file sha256,
+> both DBs; the apply scripts' ON CONFLICT DO NOTHING cannot add
+> the manual row beside the fresh-boot seed). Final FULL run:
+> backend **4431 passed** (685s), web **1343 passed (165
+> files)**, e2e **86 passed** (7.6m) — ALL SELECTED SUITES
+> GREEN. Post-load probes: census 48/157 both DBs, the ledger
+> stamp `1.2.87|manual|<live hash>` both DBs,
 > `chk_event_log_action` words intact. External phase: the
-> seven knobs re-applied (`BUILD_SHA` = HEAD `b6a59f9e`, fresh
+> seven knobs re-applied (`BUILD_SHA` = HEAD `18d84a70`, fresh
 > health token, hint-domain closure intact) — CORS refusal,
 > health + `build_sha`, `rpId`, CSP, browser login +
 > reload-survives all re-verified live.
-> Prior refreshes: P235 (`a19e9a7e`, volumes wiped at v1.2.76
+> Prior refreshes: P242 (`b6a59f9e`, volumes wiped at v1.2.81
+> after a 1.983GB system prune, full matrix 4292/1316/86, census
+> 45/150), P235 (`a19e9a7e`, volumes wiped at v1.2.76
 > after a 3.43GB system prune, full matrix 4117/1314/86 after
 > the upstream scripts-lint fix + the runner's PIPESTATUS
 > capture fix), P225 (`aca87402`, volumes wiped at v1.2.68,
@@ -368,7 +383,7 @@ stays in `/app`.
 | 6 | scripts-lint gate: ruff `Read-only file system … /repo/.ruff_cache` | ro mount | `RUFF_CACHE_DIR=/tmp/ruff-cache`; `-p no:cacheprovider` |
 | 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
 | 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
-| 9 | census reads **above 45** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 47/151 |
+| 9 | census reads **above 48** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 48/157 |
 | 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
 | 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
 | 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
@@ -698,10 +713,14 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-18, P242,
-4292/1318/86 at schema v1.2.82 — system prune + volume wipe by
-instruction + image rebuild, census 42/141 → 47/151, the runner's
-census gate re-pinned in-step, green first pass; the P235 refresh
+FULL LIVE mirror run is the provenance row above (2026-12-19, P254,
+4431/1343/86 at schema v1.2.87 — system prune + volume wipe by
+instruction + image rebuild, census 45/150 → 48/157; run 1's five
+backend failures closed in-step (six mypy errors fixed at source
+incl. the coverage_service property-call runtime bug, the p244
+psql shim + ledger-stamp arming in the runner), the full re-run
+clean; the P242 refresh before it wiped at v1.2.81 after a
+1.983GB system prune, green first pass 4292/1316/86; the P235 refresh
 before it wiped at v1.2.76 after a 3.43GB system prune and fixed
 the upstream scripts-lint findings + the runner's PIPESTATUS
 capture bug in-step, the full re-run clean 4117/1314/86; the P225 refresh

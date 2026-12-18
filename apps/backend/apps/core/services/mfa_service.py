@@ -591,7 +591,7 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     return consumed == 1
 
 
-def _revoke_legacy_recovery_siblings(user: AppUser, exclude_pk) -> None:
+def _revoke_legacy_recovery_siblings(user: AppUser, exclude_pk: uuid.UUID) -> None:
     """P253 (audit report _4's LSG18-L06b): the force-re-mint's
     revocation — every OTHER outstanding LEGACY-SHAPED recovery row of
     this user flips ``revoked_at`` (the pre-P145 10-char digests

@@ -81,7 +81,7 @@ def _counterparty_name(contact: Any) -> str:
     for attr in ("legal_name", "company_name", "name"):
         value = getattr(contact, attr, None)
         if value:
-            return value
+            return str(value)
     return "Unknown counterparty"
 
 
@@ -326,7 +326,7 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
     # activation — the SG Peppol Directory onboarding is the
     # org's own setup
     settings_row = OrganisationPeppolSettings.objects.filter(org=org).first()
-    ap_configured = bool(settings_row and settings_row.is_configured())
+    ap_configured = bool(settings_row and settings_row.is_configured)
 
     return {
         "return": {

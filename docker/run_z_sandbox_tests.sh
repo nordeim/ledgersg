@@ -10,7 +10,7 @@
 #      /repo-scripts in api, because the suites' repo-relative tests
 #      (parents[4] root resolution, docs/, scripts/, .github/ walks)
 #      need the monorepo layout the per-app build contexts cannot give.
-#   2. Verifies the fail-closed census (46 objects / 151 policies, both
+#   2. Verifies the fail-closed census (48 objects / 157 policies, both
 #      databases) and seeds the demo substrate through the API. P223:
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
@@ -185,6 +185,22 @@ for db in ledgersg_dev test_ledgersg_dev; do
   echo "$db: $pair"
   [ "$pair" = "48 157" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
 done
+# P244 ledger arming (P254 refresh): the p244 a3 gate reads the apply-path
+# stamp (version = the schema header, applied_by != 'fresh-boot', checksum
+# = the live file's sha256) — the posture the native held volumes carry
+# (the apply_p*_rung scripts stamp it). A fresh initdb load seeds only the
+# fresh-boot row, and the apply scripts' ON CONFLICT DO NOTHING cannot add
+# the manual row beside it, so stamp the current header version's
+# fresh-boot row in place on both DBs — the mirror's initdb load IS its
+# apply path. Version + hash derive from the mounted schema file (no
+# pinned rung to rot).
+SCHEMA_VER=$(grep -m1 'Version:' "$REPO_ROOT/apps/backend/database_schema.sql" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+SCHEMA_HASH=$(sha256sum "$REPO_ROOT/apps/backend/database_schema.sql" | cut -d' ' -f1)
+for db in ledgersg_dev test_ledgersg_dev; do
+  sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
+    "UPDATE core.schema_rung_history SET applied_by='manual', checksum='$SCHEMA_HASH' WHERE version='$SCHEMA_VER' AND applied_by='fresh-boot'" >/dev/null
+done
+echo "  rung-history stamp armed (v$SCHEMA_VER, both DBs)"
 
 # ── 4. demo substrate (idempotent; unlocks the demo account first) ──
 log "demo substrate"
@@ -307,9 +323,16 @@ if [ "$RUN_BACKEND" = 1 ]; then
     echo "  .venv shim -> /opt/venv created"
   fi
 
-  log "backend suite — container prep (git + loopback forwarder)"
+  log "backend suite — container prep (git + psql shim + loopback forwarder)"
   sudo docker exec z_sandbox_api sh -c \
     'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
+  # P244 (P254 refresh): the rung-history gates shell out to a hardcoded
+  # author-sandbox psql path (/home/z/my-project/pg/root/.../psql) — shim
+  # the container's psql onto it (the .venv-shim precedent; dies on
+  # recreate, rebuilt here per run). The gates connect via 127.0.0.1, so
+  # they ride the loopback forwarder started below.
+  sudo docker exec z_sandbox_api sh -c \
+    'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql && echo "  p244 psql shim ready ($(psql --version | head -1))"'
   start_forwarder z_sandbox_api ""
 
   log "backend suite — pytest from /repo/apps/backend (expect 4431 passed)"

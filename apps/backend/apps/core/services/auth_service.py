@@ -982,7 +982,9 @@ def logout_user(refresh_token: str) -> None:
     # payload and the write is skipped — the presented artifact itself
     # is already refused at the rotation.
     try:
-        payload: dict[str, Any] = token_backend.decode(refresh_token, verify=False)
+        payload: dict[str, Any] = token_backend.decode(
+            cast("Token", refresh_token), verify=False
+        )
     except TokenError:
         payload = {}
 
@@ -1511,7 +1513,7 @@ def list_sessions(
             # the sid claim is read for the honesty marker, never for
             # an auth decision (an undecodable row cannot name a
             # lineage; the stock shape stands — never a console crash).
-            payload = token_backend.decode(row.token, verify=False)
+            payload = token_backend.decode(cast("Token", row.token), verify=False)
             sid = payload.get("sid")
         except TokenError:
             sid = None

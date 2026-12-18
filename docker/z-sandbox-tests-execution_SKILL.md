@@ -37,8 +37,8 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-18, P250 at
-   `b6a59f9e`, fresh volumes at schema v1.2.85): **4388 / 1343 / 86**;
+   the corpus gate. Latest mirror-verified run (2026-12-19, P254 at
+   `18d84a70`, fresh volumes at schema v1.2.87): **4431 / 1343 / 86**;
    the **P254** upstream brief (see the refresh summary) moves the target
    to **4431 / 1343 / 86** at **v1.2.87** (the recovery-pepper wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
@@ -346,7 +346,7 @@ dodge topology outside §9's pattern) → re-run that leg only
 Report back in exactly this shape:
 
 ```
-census:      ledgersg_dev 47/151 · test_ledgersg_dev 47/151
+census:      ledgersg_dev 48/157 · test_ledgersg_dev 48/157
 backend:     <manifest> passed in <time>  (or FAIL <n> — first failing file + signature)
 web:         <manifest> passed (<files> files)
 e2e:         <manifest> passed  (or SKIP forced-reset = arming incomplete)
@@ -551,6 +551,38 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P254 mirror refresh EXECUTED (2026-12-19): system prune first
+(the prior post-prune had already reclaimed the reclaimable set —
+39.57MB this cycle; disk holds 91%), volumes WIPED by instruction
+— fresh initdb at schema v1.2.87 (six rungs above the prior
+mirror load v1.2.81: the v1.2.82 rider probes, the intervening
+rungs, v1.2.86 session_revoke (census 47/154 → 48/157), v1.2.87
+TOTP skipped_window_start) — images rebuilt from HEAD `18d84a70`
+(P243–P254 waves; backend 4292 → 4431, web 1316 → 1343). Run 1
+read backend 4426/5-failed (web + e2e green), three causes, all
+fixed in-step: (1) SIX mypy errors over the tests-ratchet pin
+(3432): P251's two token_backend.decode sites (fixed with the
+file's own cast("Token", …) house pattern), P253's unannotated
+_revoke_legacy_recovery_siblings(exclude_pk), P254's E100 _rows
+narrowing, and coverage_service ×2 — one a genuine RUNTIME bug
+(is_configured() called the @property bool → TypeError whenever a
+settings row exists; the call parens removed). All
+behavior-identical except the coverage runtime fix. (2) The p244
+rung-history gates shell out to a hardcoded author-sandbox psql
+path — the runner now shims the container's psql onto it in the
+backend-leg prep (.venv-shim precedent). (3) a3's apply-path
+ledger stamp: a fresh initdb seeds only the fresh-boot row and
+the apply scripts' ON CONFLICT DO NOTHING can't add the manual
+row beside it — the runner now stamps the current header
+version's fresh-boot row in place (applied_by='manual', checksum
+= live file sha256, both DBs; version+hash derived from the
+mounted schema file, generic across future rungs). Final FULL
+run ALL GREEN: backend 4431 (685s) / web 1343 (165 files) / e2e
+86 (7.6m). Post-load: census 48/157 both DBs, stamp
+1.2.87|manual|<live hash>, vocab intact. External phase: seven
+knobs (BUILD_SHA=18d84a70, fresh token), all probes green,
+browser login + reload-survives verified. Harness note: launched
+detached (setsid) from the start this cycle — no timeout kill.
 P242 mirror refresh EXECUTED (2026-12-18): system prune first
 (1.983GB reclaimed — stopped containers, dangling images, unused
 networks, build cache; other projects' volumes untouched; disk

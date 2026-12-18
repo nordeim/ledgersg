@@ -782,7 +782,8 @@ def check_mfa_recovery_pepper(
             # boot must not fail on a DB that is not there yet)
             return []
     else:
-        outstanding = len(list(_rows))
+        assert isinstance(_rows, list)
+        outstanding = len(_rows)
 
     # (2) the posture refusal — recovery rows with no pepper
     if outstanding and not _pepper:
