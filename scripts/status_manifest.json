@@ -1,13 +1,13 @@
 {
-  "backend": 4477,
+  "backend": 4481,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5906,
+  "badge_total": 5910,
   "generated_at": "2026-12-19",
-  "note": "P258 moved backend 4471 \u2192 4477 (+6 the two TDD modules of the REGISTERED families' wave): tests/gst/test_settlement_composite_fk_p258.py 3 rows \u2014 the DB-level settlement backstop (the composite FKs (org_id, linked_*) on the three evidence columns \u2014 an org-A payment can no longer back org-B's allocation at the direct-SQL boundary; the census HOLDS 48/157); tests/security/test_migration_runner_assurance_p258.py 3 rows \u2014 the migration-runner assurance family (the P249 rung now applies the audit.append_event replacement so an upgraded DB's function carries the coverage whitelist member; the ordered-history stamp gate REFUSES an earlier-version stamp \u2014 live-proven 1.2.86 refused/1.2.87 idempotent/1.2.88 allowed; the routine-parity postcondition compares the normalized definition before the stamp). The schema version HOLDS v1.2.87 (the composite-FK swap moves no objects/policies); the rung ledger re-stamped by p258_composite_fk_backstop. The VPS doc-truth wave closed the runbook \u00a711's five stale rows (the census 48/157 + 165 files + the framework-migrate wording + the status header's era marker + the A.15 wipe pointer). Web holds 1343; e2e holds 86; the badge moves 5900 \u2192 5906. REGISTERED for P259+: the apply-family scripts' individual marker hardening (the p243 insertion fix); the NEXT mirror refresh (standing). IGNORED: the dev/demo-posture family.",
+  "note": "P259 moved backend 4477 \u2192 4481 (+4 the p243 insertion-fix module tests/security/test_p243_extraction_fence_p259.py): the p243 extraction's END fence is the block's OWN trailing separator (never the distant P236 header that P244/P245/P258 drifted in front of \u2014 the audit's C1 interrupted-run source); the shared scripts/_extraction_guard.py guard_foreign_rungs refuses any span carrying a foreign -- PNNN header BEFORE any database is touched; the era-pinned 45/150 census re-aimed to the live 48/157 pair (the second half of the interrupted-run shape \u2014 the live re-run proved both halves green on both DBs). The schema version HOLDS v1.2.87 (a comment-only doc-truth edit); the rung ledger re-stamped p259_extraction_fence. Web holds 1343; e2e holds 86; the badge moves 5906 \u2192 5910. REGISTERED for P260+: the apply-family scripts' adoption of _extraction_guard as they are next touched (p244/p249/p251 verified clean at this tree); the NEXT mirror refresh (standing). IGNORED: the dev/demo-posture family.",
   "mypy_tests": 3432,
-  "wave": "P258",
-  "session_log": "session_522"
+  "wave": "P259",
+  "session_log": "session_524"
 }

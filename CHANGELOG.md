@@ -6,6 +6,47 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.92] — 2026-12-19 — P259: the p243 insertion fix — the extraction fence + the guard + the live census pair — backend 4477 → 4481
+
+The P258 plan's REGISTERED follow-on (re-validated at source this
+session; the plan: `docs/REMEDIATION_PLAN_2026-12-19_P259.md`): the
+apply-family marker hardening — report 7's C1 deeper ask.
+
+**Wave A — the p243 insertion fix (the C1 interrupted-run source):**
+`apply_p243_rung.py` extracted `-- P243 → -- P236` — a 20,472-char
+span into which FOUR foreign blocks had been inserted after the
+script was written (the P244 ledger rung at 497828, the P245 linkage
+rung at 500872, the §P258 composite-FK block at 501794, and the
+trailing evidence region). A re-run shipped all four to database A,
+then failed the era-pinned 45/150 census AFTER the commit. The fix:
+the extraction's END fence is the block's OWN trailing separator
+(the first `-- ─────────────` after the start marker); the shared
+`scripts/_extraction_guard.py` (`guard_foreign_rungs`) refuses any
+span carrying a foreign `-- PNNN` header BEFORE any database is
+touched; and the era-pinned 45/150 census is re-aimed to the live
+48/157 pair (the second half of the interrupted-run shape — the era
+pin refused every LEGITIMATE re-run on the live tree). **The live
+re-run proved both halves green on both databases** — and the guard
+demonstrably works: it caught a line-initial `-- P259` header my
+own Wave B doc edit introduced mid-flight (reworded; the comment
+shape now avoids the header pattern). 4 test rows
+(`tests/security/test_p243_extraction_fence_p259.py`).
+
+**Wave B — the doc-truth row:** the P243 block's stale adjacency
+comment ("immediately before the §P236 header") corrected to name the
+actual adjacency (three rungs intervene); the rung ledger re-stamped
+`p259_extraction_fence`.
+
+**The gates after:** backend **4481/4481** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · the tests mypy ratchet at its pin · the product
+ratchet 0/0 · ruff clean (the bare gate) · badge **5910** · schema
+HOLDS v1.2.87 · census HOLDS 48/157. IGNORED: the dev/demo-posture
+family per the owner's standing instruction. REGISTERED for P260+:
+the apply-family scripts' adoption of `_extraction_guard` as they
+are next touched (p244/p249/p251 verified clean at this tree); the
+NEXT mirror refresh (standing).
+
+
 ## [3.99.91] — 2026-12-19 — P258: the REGISTERED families' wave — the migration-runner assurance + the settlement composite backstops + the VPS doc-truth — backend 4471 → 4477
 
 The P257 plan's REGISTERED follow-ons (re-validated at source this

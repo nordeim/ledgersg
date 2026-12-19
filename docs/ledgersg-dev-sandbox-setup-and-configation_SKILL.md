@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4477/0F/0S — the P258 count; the corpus re-aims with
+backend pytest (4481/0F/0S — the P259 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,29 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P259 rebuild lessons (2026-12-19, session 524)
+
+(1) The insertion class is REAL and the guard catches live drift:
+when writing rung-comment prose in database_schema.sql, NEVER open a
+comment line with `-- PNNN` or `-- §PNNN` (the rung-header shape) —
+the P259 extraction guard treats any line-initial foreign header as
+a block opening and refuses the apply. My own Wave B doc edit
+tripped it mid-flight (the guard worked exactly as designed; the
+comment was reworded to 'Doc-truth (the wave-259 pass): ...').
+(2) The apply scripts' psql conventions differ: apply_p243 resolves
+PG_BIN as the BINARY path; _stamp_schema_rung joins PG_BIN/psql as
+the DIRECTORY — run each script with its own convention (the stamp
+takes the bin DIR, the p243 family takes the full binary path).
+(3) The era-pinned census assertions in the older apply scripts
+refuse legitimate re-runs on the live tree — when re-running a
+historic rung, re-aim its census pin to the live pair first (the
+P259 wave's 45/150 → 48/157 re-aim is the pattern), and re-stamp
+after ANY database_schema.sql edit (the p244 a3 ledger-hash gate
+enforces it).
+(4) Python heredoc appends that escape \n literally corrupt test
+files — after any scripted append, parse-check the module
+(ast.parse) before running pytest.
 
 ## P258 rebuild lessons (2026-12-19, session 522)
 

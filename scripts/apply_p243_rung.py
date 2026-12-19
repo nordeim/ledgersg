@@ -84,16 +84,24 @@ def _extract(sql: str) -> str:
     """The §P243 block's executable statements.
 
     The block rides AFTER the §P239 settlement table and the §P240
-    uen_claim machinery it touches, immediately before the §P236
-    header (the DDL region is dependency-ordered — the p110 fresh-boot
-    gate caught the first draft riding above its own table, the P242
-    lesson re-learned).
+    uen_claim machinery it touches (the DDL region is
+    dependency-ordered — the p110 fresh-boot gate caught the first
+    draft riding above its own table, the P242 lesson re-learned).
+
+    P259 (report 7's C1 insertion class): the END fence is the
+    block's OWN trailing separator — the first `-- ─────────────`
+    after the start marker — never the distant P236 header. Four
+    rungs (P244, P245, the P258 composite-FK block, plus the
+    trailing evidence region) have been inserted between the P243
+    start and the P236 header since this script was written; the
+    old fence shipped ALL of them on a re-run and then failed the
+    census AFTER the commit (the audit's interrupted-run shape).
+    The extraction guard below re-verifies the fence before any
+    database is touched.
     """
     start = sql.index("-- P243. The five-report validation rung")
-    end = sql.index("-- P236. The journal-invariant backstop rung")
+    end = sql.index("-- ─────────────", start)
     rung = sql[start:end]
-    # drop the trailing separator comment lines (keep pure SQL)
-    rung = rung[: rung.rindex("-- ─────────────")]
     return rung
 
 
@@ -112,6 +120,15 @@ _CENSUS_SQL = (
 
 def apply(db: str) -> None:
     sql = SCHEMA_FILE.read_text(encoding="utf-8")
+    # P259: the extraction guard — refuse BEFORE any database is
+    # touched if a later rung's block has drifted inside this
+    # script's extraction span (report 7's C1 insertion class)
+    from _extraction_guard import guard_foreign_rungs
+
+    refusal = guard_foreign_rungs(_extract(sql), "P243")
+    if refusal:
+        print(f"[apply_p243_rung] {refusal}")
+        sys.exit(1)
     env = dict(os.environ)
     if "PGPASSWORD" not in env:
         print(
@@ -135,8 +152,16 @@ def apply(db: str) -> None:
         capture_output=True, text=True, env=env, check=True,
     )
     census = probe.stdout.strip()
-    if census != "45/150":
-        print(f"[apply_p243_rung] CENSUS DRIFT on {db}: {census} (expected 45/150)")
+    # P259: the era pin (45/150 — the P243-era census) refused every
+    # legitimate re-run on the live 48/157 tree: the honest probe is the
+    # CURRENT census family shape (the p213/p244 gates' own pair), with
+    # the P243-era pair recorded as the history the rung moved FROM.
+    if census != "48/157":
+        print(
+            f"[apply_p243_rung] CENSUS DRIFT on {db}: {census} "
+            "(expected 48/157 — the P243 era's 45/150 is the "
+            "historical FROM-pair, not the live assertion)"
+        )
         sys.exit(1)
     # the backstop probes: the three visible objects + the trigger
     idx = subprocess.run(

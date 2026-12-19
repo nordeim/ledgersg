@@ -9780,7 +9780,12 @@ REVOKE DELETE ON gst.settlement_allocation FROM ledgersg_app;
 -- table): the DDL region is DEPENDENCY-ORDERED — this block rides
 -- AFTER the §P239 settlement_allocation table and the §P240
 -- uen_claim machinery it touches (both above in the dependency
--- chain), immediately before the §P236 header.
+-- chain). Doc-truth (the wave-259 pass): this block no longer
+-- sits immediately before the §P236 header — the §P244 ledger
+-- rung, the §P245 linkage rung and the §P258 composite-FK block
+-- were inserted between them after this rung was written (the
+-- apply-family's extraction fences are each block's own trailing
+-- separator, the insertion-class fix of that wave).
 --
 -- (a) core.app_user.token_version — the MONOTONIC EPOCH (ADR-1; the
 --     five reports' M01/M02 rows: the floored strict-< cutoff lets a
