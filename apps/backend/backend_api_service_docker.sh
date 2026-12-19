@@ -9,10 +9,12 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.20.0 (P259 — the p243 insertion fix: the extraction
-#            fence + the shared _extraction_guard + the live census
-#            pair; the check contract UNCHANGED). 2.19.0 was P258 —
-#            the composite-FK rung: the settlement
+# Version : 2.21.0 (P260 — the family-wide guard adoption: the guard
+#            wired into every marker-pair extractor + three spans
+#            re-fenced; the check contract UNCHANGED). 2.20.0 was
+#            P259 — the p243 insertion fix: the extraction fence +
+#            the shared _extraction_guard + the live census pair;
+#            the settlement
 #            evidence columns become org-scoped composites (the pair
 #            HOLDS 48/157) + the migration-runner assurance family
 #            (the append_event replacement + the ordered-history

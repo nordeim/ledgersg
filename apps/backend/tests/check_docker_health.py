@@ -75,9 +75,11 @@ DOMAIN_OBJECTS_SQL = (
 # core.uen_claim — the register's second census move)
 # P241 in-step: 44 -> 45 (the sole-filer break-glass record rung's
 # core.filing_break_glass — the register's third census move)
-# P259 (the p243 insertion fix): script-side only — the extraction
-# fence + the guard + the live census pair (NO schema move; the
-# pair still reads 48/157). 2.19.0's P258 note stands.
+# P260 (the family-wide guard adoption): script-side only — the
+# guard wired into every marker-pair extractor + three spans
+# re-fenced (NO schema move; the pair still reads 48/157).
+# P259 (the p243 insertion fix): the extraction fence + the guard
+# + the live census pair (NO schema move; the pair 48/157).
 # P258 (the REGISTERED families' wave): the composite-FK rung — the
 # settlement evidence columns become org-scoped composites (the
 # census HOLDS 48/157: a constraint-shape change, no objects/policies

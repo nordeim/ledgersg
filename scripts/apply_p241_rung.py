@@ -28,12 +28,19 @@ DBS = ("ledgersg_dev", "test_ledgersg_dev")
 
 
 def _extract(sql: str) -> str:
-    """The §P241 block's executable statements + the §19 writer."""
+    """The §P241 block's executable statements + the §19 writer.
+
+    P260 (the P259 insertion-class follow-on): the END fence is the
+    block's OWN trailing separator — the first `-- ─────────────`
+    after the start marker — never the distant P240 header. The P242
+    re-baseline rider's block was inserted between this rung and the
+    P240 header after the script was written; the old fence shipped
+    its DDL on every re-run. The extraction guard re-verifies before
+    any database is touched.
+    """
     start = sql.index("-- P241. The sole-filer break-glass record rung")
-    end = sql.index("-- P240. The claim-then-verify UEN lifecycle rung")
+    end = sql.index("-- ─────────────", start)
     rung = sql[start:end]
-    # drop the trailing separator comment lines (keep pure SQL)
-    rung = rung[: rung.rindex("-- ─────────────")]
     fn_start = sql.index(
         "CREATE OR REPLACE FUNCTION audit.append_event("
     )
@@ -44,6 +51,14 @@ def _extract(sql: str) -> str:
 
 def apply(db: str) -> None:
     sql = SCHEMA_FILE.read_text(encoding="utf-8")
+    # P260: the extraction guard — refuse BEFORE any database is touched
+    # if a later rung's block has drifted inside this script's span
+    from _extraction_guard import guard_foreign_rungs
+
+    refusal = guard_foreign_rungs(_extract(sql), "P241")
+    if refusal:
+        print(f"[apply_p241_rung] {refusal}")
+        sys.exit(1)
     env = dict(os.environ, PGPASSWORD="ledgersg_secret_to_change")
     result = subprocess.run(
         [PSQL, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", "ledgersg",
@@ -68,8 +83,10 @@ def apply(db: str) -> None:
         capture_output=True, text=True, env=env, check=True,
     )
     census = probe.stdout.strip()
-    if census != "45/150":
-        print(f"[apply_p241_rung] CENSUS DRIFT on {db}: {census} (expected 45/150)")
+    # P260: the live family pair (the P241 era's 45/150 is the
+    # historical FROM-pair, not the live assertion)
+    if census != "48/157":
+        print(f"[apply_p241_rung] CENSUS DRIFT on {db}: {census} (expected 48/157)")
         sys.exit(1)
     print(f"[apply_p241_rung] {db}: v1.2.80 rung applied, census MOVES to {census}")
 

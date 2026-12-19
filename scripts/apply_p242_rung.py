@@ -46,6 +46,14 @@ def _extract(sql: str) -> str:
 
 def apply(db: str) -> None:
     sql = SCHEMA_FILE.read_text(encoding="utf-8")
+    # P260: the extraction guard — refuse BEFORE any database is touched
+    # if a later rung's block has drifted inside this script's span
+    from _extraction_guard import guard_foreign_rungs
+
+    refusal = guard_foreign_rungs(_extract(sql), "P242")
+    if refusal:
+        print(f"[apply_p242_rung] {refusal}")
+        sys.exit(1)
     env = dict(os.environ, PGPASSWORD="ledgersg_secret_to_change")
     result = subprocess.run(
         [PSQL, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", "ledgersg",

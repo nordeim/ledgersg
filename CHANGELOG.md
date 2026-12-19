@@ -6,6 +6,55 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.93] — 2026-12-19 — P260: the family-wide extraction-guard adoption — three real insertions fixed — backend 4481 → 4484
+
+The P259 plan's REGISTERED follow-on (the plan:
+`docs/REMEDIATION_PLAN_2026-12-19_P260.md`; the upstream pull was
+again docs-only — the owner's push of the session-524 log).
+
+**Wave A — the family adoption that found three real bugs:** every
+marker-pair extractor (p240, p241, p242, p243, p244, p245, p249,
+p251) now consults `_extraction_guard.guard_foreign_rungs` at its
+psql boundary BEFORE any database is touched. The adoption's RED row
+(r2: the guard admits every live extraction) exposed THREE real
+insertion-class contaminations the P259 survey's short-lookahead
+classifier had mis-called prose:
+
+1. **p241's span carried p242's whole block** (the re-baseline index
+   rider) — re-fenced to the block's own trailing separator (the P259
+   p243 pattern), and its era-pinned 45/150 census re-aimed to the
+   live 48/157 pair.
+2. **p245's span carried the §P258 composite-FK block** (my own P258
+   wave's mid-block placement) — relocated to a standalone position
+   after p245's closing notice+END; the at-most-one CHECK (P245's own
+   register) returned to p245's span before its seed.
+3. **p249's append_event companion carried 16,172 chars of foreign
+   DDL** (the §20 breach-log/organisation riders — 29 statements)
+   because its fence was "the next top-level CREATE" instead of the
+   function's own closing `$$;` — re-fenced.
+
+**The guard refinement:** the header regex is now LINE-ANCHORED — a
+real rung block opens with a column-0 `-- PNNN.` header; prose
+mentions of other rungs ride on INDENTED continuation lines (the
+P221/P223 whitelisting prose inside function bodies) and are legal.
+The un-anchored P259 shape false-refused every span whose function
+bodies carry such mentions.
+
+**Live proofs:** the re-fenced p241, the relocated p245, and the
+re-fenced p249 all re-apply green on both databases; the p243
+regression holds; the rung ledger re-stamped
+`p260_insertion_class`. 3 test rows
+(`tests/security/test_extraction_guard_family_p260.py`).
+
+**The gates after:** backend **4484/4484** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · the tests mypy ratchet at its pin · the product
+ratchet 0/0 · ruff clean (the bare + lint-scripts gates) · badge
+**5913** · schema HOLDS v1.2.87 (a block relocation only) · census
+HOLDS 48/157. IGNORED: the dev/demo-posture family per the owner's
+standing instruction. REGISTERED for P261+: the NEXT mirror refresh
+(standing — Docker unavailable).
+
+
 ## [3.99.92] — 2026-12-19 — P259: the p243 insertion fix — the extraction fence + the guard + the live census pair — backend 4477 → 4481
 
 The P258 plan's REGISTERED follow-on (re-validated at source this

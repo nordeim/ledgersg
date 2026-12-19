@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 
-_FOREIGN_HEADER = re.compile(r"-- (?:§)?(P\d{3})[. ]")
+_FOREIGN_HEADER = re.compile(r"^-- (?:§)?(P\d{3})[. ]", re.M)  # P260: line-anchored (prose mentions ride indented; blocks open at column 0)
 
 
 def guard_foreign_rungs(sql: str, own: str) -> str | None:

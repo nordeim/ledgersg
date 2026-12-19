@@ -71,8 +71,11 @@ def _append_event_block() -> str:
     rung; ``CREATE OR REPLACE`` keeps it idempotent."""
     text = SCHEMA.read_text(encoding="utf-8")
     start = text.index("CREATE OR REPLACE FUNCTION audit.append_event(")
-    # the function's end: the next top-level CREATE statement after it
-    nxt = text.index("\nCREATE ", start + 10)
+    # P260 (the insertion-class follow-on): the function's end is its OWN
+    # closing `$$;` — never "the next top-level CREATE". The old fence
+    # carried 16,172 chars of foreign DDL (the §20 breach-log/organisation
+    # riders — 29 statements) inside the block a re-run shipped.
+    nxt = text.index("$$;", start) + len("$$;")
     return text[start:nxt]
 
 
@@ -105,6 +108,16 @@ def main() -> None:
 
     env = dict(os.environ)
     env["PGPASSWORD"] = conf["password"]
+
+    # P260: the extraction guard — refuse BEFORE any database is touched
+    # (both blocks: the rung span + the append_event companion)
+    from _extraction_guard import guard_foreign_rungs
+
+    for block in _rung_blocks():
+        refusal = guard_foreign_rungs(block, "P249")
+        if refusal:
+            print(f"[apply_p249_rung] {refusal}")
+            raise SystemExit(1)
 
     for db in conf["databases"]:
         print(f"[apply_p249] applying the v1.2.85 rung to {db} ...")

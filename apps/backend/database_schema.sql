@@ -1435,7 +1435,6 @@ ALTER TABLE invoicing.document
     );
 
 
-
 -- ──────────────────────────────────────────────
 -- 7d. Document Line (Invoice Line Items)
 -- ──────────────────────────────────────────────
@@ -4212,7 +4211,6 @@ SELECT 'Viewer', 'Read-only access to reports and documents',
 WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND name = 'Viewer');
 
 
-
 -- ──────────────────────────────────────────────
 -- 14b. Account Types (Fixed — System-Wide)
 -- ──────────────────────────────────────────────
@@ -5243,8 +5241,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ledgersg_app;
 
 
-
-
 -- ============================================================================
 -- §15c  DJANGO FRAMEWORK TABLES (v1.2.1 — P17 fresh-host remediation;
 --       v1.2.2 — P18 completion: the ENABLE_ADMIN opt-in surface)
@@ -5440,7 +5436,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
     public.django_celery_beat_periodictask,
     public.django_celery_beat_periodictasks
     TO ledgersg_app;
-
 
 
 -- ============================================================================
@@ -7826,8 +7821,6 @@ COMMENT ON COLUMN core.app_user.mfa_enrolment_deadline
     IS 'P150/H-01: the privileged-class MFA enrolment deadline (the 14-day grandfather stamp — written at the bootstrap grant and by the v1.2.39 seed; consulted ONLY by the factor-less privileged path of the step-up gate)';
 
 
-
-
 -- v1.2.40 — the P151 structured filing declaration rung (COLUMN-ONLY:
 -- the domain census UNCHANGED at 39 objects / 129 policies / 34
 -- covered tables). Audit 2's H-02 (the short-term fix) + M-02: the
@@ -8343,7 +8336,6 @@ CREATE TRIGGER trg_audit_reminder_delivery
 GRANT SELECT, INSERT, UPDATE, DELETE ON gst.reminder_delivery TO ledgersg_app;
 
 
-
 -- ─────────────────────────────────────────────────────────────────────────────
 -- P189. The retained-asset schedule rung (v1.2.52, ADDITIVE-ONLY —
 -- audit 2's M-08: "F8 retained-asset GST is a disclosure, not a
@@ -8542,7 +8534,6 @@ CREATE TRIGGER trg_gst_return_period_overlap
     FOR EACH ROW EXECUTE FUNCTION gst.enforce_gst_period_overlap();
 
 
-
 -- P194. The TOTP device-lock ladder rung (v1.2.54, ADD-COLUMN-ONLY —
 -- report 1's M-3: "TOTP brute-force: the lockout self-clears and there
 -- is no cumulative cap"). The standing 5-strike lock reset its own
@@ -8564,7 +8555,6 @@ ALTER TABLE core.totp_device
 
 COMMENT ON COLUMN core.totp_device.lock_count
     IS 'P194 (report 1''s M-3): the cumulative lock count — the escalating ladder''s key (15 min → 1 h → 24 h cap; the successful-code/recovery reset clears it).';
-
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -8694,7 +8684,6 @@ CREATE TRIGGER trg_audit_email_outbox
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.email_outbox TO ledgersg_app;
 
 
-
 -- ─────────────────────────────────────────────────────────────────────────────
 -- P198. The passkey-arm probe-ladder rung (v1.2.57, ADD COLUMN ONLY —
 -- the M-2 twin, P194's own forward row: "the webauthn_required
@@ -8737,7 +8726,6 @@ COMMENT ON COLUMN core.webauthn_credential.locked_until
     IS 'P198 (the M-2 twin): the ladder window boundary — the escalating lock (15 min → 1 h → 24 h cap) keyed on lock_count; the finish gates the presented locked credential.';
 COMMENT ON COLUMN core.webauthn_credential.lock_count
     IS 'P198 (the M-2 twin): the cumulative lock count — the escalating ladder''s key (a successful assertion resets the user''s whole live set, lock_count included).';
-
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -8842,7 +8830,6 @@ COMMENT ON COLUMN core.app_user.mfa_step_up_scope
     IS 'P202 (v1.2.59): the step-up scope the ceremony was opened for — filing/role_grants demand a window stamped for themselves; NULL = the shared window (ordinary scopes only)';
 
 
-
 -- P203. The RC/OVR regime rung (v1.2.60, ADD COLUMN ONLY ×2 — the
 -- ADR-P202 execution contract's schema step,
 -- docs/ADR-P202-RC-OVR-regime.md §2). The organisation gains the
@@ -8899,7 +8886,6 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 COMMENT ON COLUMN invoicing.document.supply_class
     IS 'P203 (v1.2.60): the supply class — the imported words mark the purchase-side RC assessable (counterparty not SG-GST-registered), the remote/LVG words the sales-side OVR B2C slice; STANDARD = the ordinary supply';
-
 
 
 -- P204. The regime-evidence rung (v1.2.61, ADD COLUMN ONLY ×5 — the
@@ -9992,67 +9978,6 @@ ALTER TABLE gst.settlement_allocation
     ADD COLUMN IF NOT EXISTS linked_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS linked_by VARCHAR(100);
 
--- P258 (report 5's LSG21-H04 / report 2's composite-key ask): the
--- DB-level settlement backstop — the evidence FKs become ORG-SCOPED
--- composites (the audits' "tenant-composite evidence keys": the
--- service layer validates org match, but the direct-SQL boundary
--- did not — an org-A payment could back org-B's allocation). The
--- single-column FKs the ADD COLUMNs minted are dropped and the
--- composite pair (org_id, linked_*) replaces them; the parents
--- carry the UNIQUE (org_id, id) the composite reference needs (a
--- no-op on parents whose id is already the PK — the composite
--- exists for the FK's org-scope, not a uniqueness change).
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_payment_org_id'
-                   AND conrelid = 'banking.payment'::regclass) THEN
-        ALTER TABLE banking.payment ADD CONSTRAINT uq_payment_org_id
-            UNIQUE (org_id, id);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_bank_txn_org_id'
-                   AND conrelid = 'banking.bank_transaction'::regclass) THEN
-        ALTER TABLE banking.bank_transaction ADD CONSTRAINT uq_bank_txn_org_id
-            UNIQUE (org_id, id);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_journal_entry_org_id'
-                   AND conrelid = 'journal.entry'::regclass) THEN
-        ALTER TABLE journal.entry ADD CONSTRAINT uq_journal_entry_org_id
-            UNIQUE (org_id, id);
-    END IF;
-END $$;
-ALTER TABLE gst.settlement_allocation
-    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_payment_id_fkey;
-ALTER TABLE gst.settlement_allocation
-    ADD CONSTRAINT settlement_allocation_linked_payment_composite_fkey
-    FOREIGN KEY (org_id, linked_payment_id)
-    REFERENCES banking.payment(org_id, id);
-ALTER TABLE gst.settlement_allocation
-    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_bank_transaction_id_fkey;
-ALTER TABLE gst.settlement_allocation
-    ADD CONSTRAINT settlement_allocation_linked_bank_txn_composite_fkey
-    FOREIGN KEY (org_id, linked_bank_transaction_id)
-    REFERENCES banking.bank_transaction(org_id, id);
-ALTER TABLE gst.settlement_allocation
-    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_journal_entry_id_fkey;
-ALTER TABLE gst.settlement_allocation
-    ADD CONSTRAINT settlement_allocation_linked_journal_composite_fkey
-    FOREIGN KEY (org_id, linked_journal_entry_id)
-    REFERENCES journal.entry(org_id, id);
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'chk_settlement_cash_one_evidence'
-    ) THEN
-        ALTER TABLE gst.settlement_allocation
-            ADD CONSTRAINT chk_settlement_cash_one_evidence
-            CHECK (num_nonnulls(linked_payment_id,
-                                linked_bank_transaction_id,
-                                linked_journal_entry_id) <= 1);
-    END IF;
-END $$;
-
 -- the duplicate-cash-reuse backstops (the P242 one-active
 -- precedent): one cash object backs at most ONE live allocation —
 -- the REVERSED rows keep their historical links (the append-only
@@ -10142,6 +10067,20 @@ COMMENT ON COLUMN gst.settlement_allocation.linked_payment_id IS
 
 -- the v1.2.84 fresh-boot seed (the ledger family's convention: each
 -- rung's block seeds its own row)
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'chk_settlement_cash_one_evidence'
+    ) THEN
+        ALTER TABLE gst.settlement_allocation
+            ADD CONSTRAINT chk_settlement_cash_one_evidence
+            CHECK (num_nonnulls(linked_payment_id,
+                                linked_bank_transaction_id,
+                                linked_journal_entry_id) <= 1);
+    END IF;
+END $$;
+
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.84', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
@@ -10150,6 +10089,54 @@ DO $$
 BEGIN
     RAISE NOTICE '§P245: the settlement cash/GL linkage landed (v1.2.84 — the census HOLDS 46/151)';
 END $$;
+
+
+-- P258 (report 5's LSG21-H04 / report 2's composite-key ask): the
+-- DB-level settlement backstop — the evidence FKs become ORG-SCOPED
+-- composites (the audits' "tenant-composite evidence keys": the
+-- service layer validates org match, but the direct-SQL boundary
+-- did not — an org-A payment could back org-B's allocation). The
+-- single-column FKs the ADD COLUMNs minted are dropped and the
+-- composite pair (org_id, linked_*) replaces them; the parents
+-- carry the UNIQUE (org_id, id) the composite reference needs (a
+-- no-op on parents whose id is already the PK — the composite
+-- exists for the FK's org-scope, not a uniqueness change).
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_payment_org_id'
+                   AND conrelid = 'banking.payment'::regclass) THEN
+        ALTER TABLE banking.payment ADD CONSTRAINT uq_payment_org_id
+            UNIQUE (org_id, id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_bank_txn_org_id'
+                   AND conrelid = 'banking.bank_transaction'::regclass) THEN
+        ALTER TABLE banking.bank_transaction ADD CONSTRAINT uq_bank_txn_org_id
+            UNIQUE (org_id, id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_journal_entry_org_id'
+                   AND conrelid = 'journal.entry'::regclass) THEN
+        ALTER TABLE journal.entry ADD CONSTRAINT uq_journal_entry_org_id
+            UNIQUE (org_id, id);
+    END IF;
+END $$;
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_payment_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_linked_payment_composite_fkey
+    FOREIGN KEY (org_id, linked_payment_id)
+    REFERENCES banking.payment(org_id, id);
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_bank_transaction_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_linked_bank_txn_composite_fkey
+    FOREIGN KEY (org_id, linked_bank_transaction_id)
+    REFERENCES banking.bank_transaction(org_id, id);
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_journal_entry_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_linked_journal_composite_fkey
+    FOREIGN KEY (org_id, linked_journal_entry_id)
+    REFERENCES journal.entry(org_id, id);
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -12463,7 +12450,6 @@ ALTER TABLE audit.event_log
 -- -------------------------
 -- Initial schema with core, coa, gst, journal, invoicing, banking, audit schemas
 -- Full RLS implementation, double-entry integrity, GST F5 support (boxes 1-8, 13-14)
-
 
 
 -- ═══════════════════════════════════════════════════════════════════════════

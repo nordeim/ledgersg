@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4481/0F/0S — the P259 count; the corpus re-aims with
+backend pytest (4484/0F/0S — the P260 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,31 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P260 rebuild lessons (2026-12-19, session 526)
+
+(1) The extraction guard's header regex must be LINE-ANCHORED (column 0):
+prose mentions of other rungs ride on INDENTED continuation lines inside
+function-body comments (the P221/P223 whitelisting prose) and are legal
+schema-comment style; the un-anchored shape false-refused every span whose
+bodies carry such mentions.
+(2) A short-lookahead "next non-comment line" classifier mis-calls real
+rung blocks as prose when their comment banners run long (the P242 block's
+8-line banner before its first DDL) — verify insertions with a WIDE
+lookahead (4KB), and trust the column-0 anchor over the DDL classifier.
+(3) When a later rung's block is inserted INTO the middle of an earlier
+rung's span, the remediation is RELOCATION to a standalone position (after
+the host's closing notice), with any objects that belong to the HOST's
+register (the at-most-one CHECK inside the moved unit) returned to the
+host's own span before its seed — the extraction's end fence is the host's
+closing notice/END, so everything the host's apply must ship must sit
+before it.
+(4) A function-body companion block's fence is the function's own $$; —
+never "the next top-level CREATE" (16KB of foreign DDL rode along on
+p249's append_event companion).
+(5) The era-pinned census assertions die one script at a time: after
+re-running a historic rung, re-aim its census pin to the live pair (the
+p241 45/150 → 48/157 re-aim joins p243's from P259).
 
 ## P259 rebuild lessons (2026-12-19, session 524)
 

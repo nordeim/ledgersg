@@ -75,6 +75,13 @@ def main() -> None:
     env["PGPASSWORD"] = str(conf["password"])
 
     sql = _rung_sql()
+    # P260: the extraction guard — refuse BEFORE any database is touched
+    from _extraction_guard import guard_foreign_rungs
+
+    refusal = guard_foreign_rungs(sql, "P251")
+    if refusal:
+        print(f"[apply_p251_rung] {refusal}")
+        sys.exit(1)
     for db in conf["databases"]:
         print(f"[apply_p251] applying the v1.2.86 rung to {db} ...")
         proc = subprocess.run(
