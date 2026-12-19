@@ -334,11 +334,32 @@ class InvoiceNowCoverageView(APIView):
     @wrap_response
     def get(self, request: Request, org_id: UUID) -> Response:
         """Read the period's coverage position (the honest state —
-        the computed statuses, the totals, the activation honesty)."""
-        from apps.peppol.services.coverage_service import coverage_position
+        the computed statuses, the totals, the activation honesty).
+
+        P256 (the audits' H03 wiring row): ``build_coverage_ledger``
+        had no production caller, so a freshly-computed period could
+        read as an empty "all clear". The build now rides the WRITE
+        seams (the F5 compute — ``generate_f5`` — and the manual
+        POST declarations). This GET — a P144 read-only span — never
+        writes; instead it reconciles the source documents against
+        the ledger rows and reports the gap HONESTLY
+        (``missing_source_rows``): a period whose approved documents
+        lack ledger rows is never presented as a clean all-clear."""
+        from apps.peppol.services.coverage_service import (
+            count_unmaterialised_source_documents,
+            coverage_position,
+        )
 
         gst_return = self._get_return(request, org_id)
-        position = coverage_position(org=self._get_org(org_id), gst_return=gst_return)
+        org = self._get_org(org_id)
+        position = coverage_position(org=org, gst_return=gst_return)
+        position["missing_source_rows"] = count_unmaterialised_source_documents(
+            org, gst_return
+        )
+        if position["missing_source_rows"]:
+            position.setdefault("activation", {})[
+                "ledger_stale"
+            ] = True
         return Response(position)
 
     @wrap_response
@@ -363,8 +384,17 @@ class InvoiceNowCoverageView(APIView):
                 user=request.user if isinstance(request.user, AppUser) else None,
             )
         except CoverageError as exc:
+            # P256 (the audits' envelope row): the house
+            # {error:{code,message}} shape — the pre-fix
+            # {detail, code} envelope was the platform's only
+            # non-standard error shape.
             return Response(
-                {"detail": str(exc), "code": exc.code},
+                {
+                    "error": {
+                        "code": exc.code,
+                        "message": str(exc),
+                    }
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(

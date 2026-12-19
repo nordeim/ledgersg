@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4434/0F/0S — the P255 count; the corpus re-aims with
+backend pytest (4457/0F/0S — the P256 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,27 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P256 rebuild lessons (2026-12-19, session 518)
+
+This recycle was the FULL wipe: the PG **data directory did NOT
+survive** (the first recycle observed to lose it) — the whole stack
+rebuilt from the scripts, and the full-initdb path walked clean:
+(1) `docs/setup_pg_z.sh` re-extracts the debs, initdb's a fresh
+data dir, and stamps the app_db; the ledgersg role + BOTH databases
++ the schema load are §3's own commands (a fresh load carries
+v1.2.87 directly — the rung family rides the schema file). (2) The
+`ledgersg_app` login + `CHANGE_ME_IN_PRODUCTION` password must be
+re-armed after the fresh load (the schema provisions the role
+NOLOGIN with the placeholder; the RLS-family tests and the p256
+app-role rows need it). (3) The full-wipe path's own rung stamp: a
+fresh initdb lands only the `fresh-boot` sentinel rows — stamp via
+`scripts/_stamp_schema_rung.py --applied-by <label>` so the a3
+live-hash gate holds. (4) The vitest reporter lesson: this vitest
+version has NO `basic` reporter — `npx vitest run` with no
+`--reporter` flag is the working invocation. (5) Redis did NOT
+survive the recycle either this time — `setup_leg_redis.sh`
+rebuilds it from source in ~2 min.
 
 ## P255 rebuild lessons (2026-12-19, session 512)
 

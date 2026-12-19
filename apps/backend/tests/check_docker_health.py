@@ -259,6 +259,26 @@ P244_LEDGER_ROW_SQL = (
     "SELECT count(*) FROM core.schema_rung_history "
     "WHERE version='1.2.83'"
 )
+# P256 (the 2026-12-19 audits' H02/M04 runtime arms — the probes the
+# contained stack must witness for the wave's source fixes to hold on a
+# fresh volume): the session_revoke RLS fence read's GUC seam lives in
+# the API service code (not the schema), but the rung tables it reads
+# and the TOTP device's P253 column pair ride the schema — a stale
+# volume predating v1.2.86/v1.2.87 silently misses them.
+P256_SESSION_REVOKE_SQL = (
+    "SELECT count(*) FROM information_schema.tables "
+    "WHERE table_schema='core' AND table_name='session_revoke'"
+)
+P256_REVOKE_POLICY_SQL = (
+    "SELECT count(*) FROM pg_policies "
+    "WHERE schemaname='core' AND tablename='session_revoke' "
+    "AND policyname='rls_select_session_revoke'"
+)
+P256_TOTP_WINDOW_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema='core' AND table_name='totp_device' "
+    "AND column_name='last_used_counter' AND data_type='integer'"
+)
 # P230: the EXHAUSTIVE census — all TEN revoked privileges (the
 # pre-P230 probe sampled one per table; a partial drift read healthy):
 # app_user DELETE + the three DML kinds on each of the three
@@ -937,6 +957,9 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
         ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
         ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
+        ("the session_revoke table (v1.2.86)", P256_SESSION_REVOKE_SQL, "1"),
+        ("the revoke-row RLS policy", P256_REVOKE_POLICY_SQL, "1"),
+        ("the TOTP last_used_counter column (v1.2.87)", P256_TOTP_WINDOW_SQL, "1"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

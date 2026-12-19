@@ -97,9 +97,7 @@ def _pre_cutoff(iat_claim: Any, cutoff: datetime) -> bool:
     return minted_at < cutoff.replace(microsecond=0)
 
 
-def register_user(
-    email: str, password: str, full_name: str, phone: str = ""
-) -> AppUser | None:
+def register_user(email: str, password: str, full_name: str, phone: str = "") -> AppUser | None:
     """
     Register a new user — the calm, enumeration-blind seam (P196,
     audit 1's L-1).
@@ -255,9 +253,7 @@ def login_user(
     # register's own "forced password reset on the next login"
     # semantics).
     if user.password_reset_required_at is not None:
-        raise ValidationError(
-            PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required"
-        )
+        raise ValidationError(PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required")
 
     # P136/H-02: the second-factor gate — AFTER the password verdict
     # (P194, report 1's M-2 — the honest posture: ``mfa_required``
@@ -392,15 +388,9 @@ def _refuse_unverified_calmly(user: AppUser) -> None:
     """
     from apps.core.models import EmailVerificationToken
 
-    latest = (
-        EmailVerificationToken.objects.filter(user=user)
-        .order_by("-created_at")
-        .first()
-    )
-    mint_is_fresh = (
-        latest is not None
-        and latest.created_at
-        > timezone.now() - timedelta(minutes=REMINT_GUARD_MINUTES)
+    latest = EmailVerificationToken.objects.filter(user=user).order_by("-created_at").first()
+    mint_is_fresh = latest is not None and latest.created_at > timezone.now() - timedelta(
+        minutes=REMINT_GUARD_MINUTES
     )
     if not mint_is_fresh:
         _deliver_verification_email_calmly(user)
@@ -435,9 +425,9 @@ def generate_tokens(user: AppUser) -> dict[str, Any]:
     # survives (the P137 availability doctrine), while every
     # pre-event token — same-second or otherwise — dies at the
     # resource layer's exact-match.
-    refresh["tv"] = AppUser.objects.filter(pk=user.pk).values_list(
-        "token_version", flat=True
-    ).first() or 0
+    refresh["tv"] = (
+        AppUser.objects.filter(pk=user.pk).values_list("token_version", flat=True).first() or 0
+    )
 
     # Add default_org_id claim to token
     user_org = UserOrganisation.objects.filter(user=user, is_default=True).first()
@@ -529,18 +519,41 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
     # never surface.
     sid = refresh.get("sid")
     if sid:
+        # P256 (the 2026-12-19 audits' H02 family): the SessionRevoke
+        # read must run with the RLS user context set — the refresh
+        # route is UNAUTHENTICATED (the tenant middleware sets no
+        # app.current_user_id for /api/v1/auth/*), and under the
+        # serving role ledgersg_app the FORCE RLS policy
+        # user_id = core.current_user_id() hides EVERY revocation row
+        # (0 visible without the GUC, 1 with it — the live probe), so
+        # a logged-out lineage's sibling refresh token resurrected the
+        # session (the audits' E02d). The house set_config(..., true)
+        # seam (the P160/P179 pattern set_login_user_context uses)
+        # sets the GUC transaction-locally from the VERIFIED token's
+        # own user_id — the fence's read is admitted before it runs.
+        from django.db import connection
+
         from apps.core.models import SessionRevoke
 
-        if SessionRevoke.objects.filter(
-            user_id=refresh["user_id"], sid=str(sid)
-        ).exists():
+        if transaction.get_connection().in_atomic_block:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('app.current_user_id', %s, true)",
+                    [str(refresh["user_id"])],
+                )
+        else:
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('app.current_user_id', %s, true)",
+                    [str(refresh["user_id"])],
+                )
+
+        if SessionRevoke.objects.filter(user_id=refresh["user_id"], sid=str(sid)).exists():
             logger.warning(
                 "refresh refused (revoked lineage sid) user=%s",
                 refresh["user_id"],
             )
-            raise ValidationError(
-                "Refresh token has been revoked.", code="refresh_revoked"
-            )
+            raise ValidationError("Refresh token has been revoked.", code="refresh_revoked")
 
     # Reject already-blacklisted tokens (logout / password change / reuse)
     try:
@@ -593,12 +606,10 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                 # an already-blacklisted token re-presented — the
                 # idempotent refusal shape (the logout seam's own domain)
                 logger.warning(
-                    "forced-reset refresh refusal: token already "
-                    "blacklisted — rotation refused"
+                    "forced-reset refresh refusal: token already blacklisted — rotation refused"
                 )
             logger.warning(
-                "refresh refused (forced-reset flagged user=%s) — "
-                "token revoked",
+                "refresh refused (forced-reset flagged user=%s) — token revoked",
                 user_row.pk,
             )
             raise ValidationError(
@@ -688,16 +699,10 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         # stale tv dies at its first request — no interleaving can
         # slip an event between the read and the mint.
         with transaction.atomic():
-            locked_row = (
-                AppUser.objects.select_for_update()
-                .filter(pk=refresh["user_id"])
-                .first()
-            )
+            locked_row = AppUser.objects.select_for_update().filter(pk=refresh["user_id"]).first()
             mint_cutoff = getattr(locked_row, "access_revoked_before", None)
             mint_tv = getattr(locked_row, "token_version", 0) or 0
-            if mint_cutoff is not None and _pre_cutoff(
-                refresh.get("iat"), mint_cutoff
-            ):
+            if mint_cutoff is not None and _pre_cutoff(refresh.get("iat"), mint_cutoff):
                 try:
                     refresh.blacklist()
                 except (AttributeError, TokenError):
@@ -730,9 +735,7 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                 except AttributeError:
                     # token_blacklist app not available — fail closed rather
                     # than silently skipping revocation
-                    raise ValidationError(
-                        "Token revocation is not available."
-                    ) from None
+                    raise ValidationError("Token revocation is not available.") from None
 
                 new_refresh = RefreshToken()
                 new_refresh["user_id"] = refresh["user_id"]
@@ -758,9 +761,7 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                 # a credential change.
                 new_refresh.outstand()
 
-                access_lifetime = django_settings.SIMPLE_JWT[
-                    "ACCESS_TOKEN_LIFETIME"
-                ]
+                access_lifetime = django_settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
                 return {
                     "access": str(new_refresh.access_token),
                     "refresh": str(new_refresh),
@@ -773,24 +774,16 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                 # outstand / claim copy) raise the typed base — fixed message,
                 # the root cause chained for the server log only.
                 logger.warning("refresh rejected (rotation token error): %s", e)
-                raise ValidationError(
-                    "Invalid or expired refresh token."
-                ) from e
+                raise ValidationError("Invalid or expired refresh token.") from e
     else:
         # P243: the user_row-None path (a token whose user no longer
         # exists — the pre-fix shape minted a successor for a deleted
         # user's outstanding refresh row) refuses fail-closed: the
         # linearised mint block above runs only for a live user row.
-        raise ValidationError(
-            "Invalid or expired refresh token."
-        )
+        raise ValidationError("Invalid or expired refresh token.")
 
 
-
-
-def verify_password_with_lockout(
-    user: AppUser, password: str, message: str | None = None
-) -> None:
+def verify_password_with_lockout(user: AppUser, password: str, message: str | None = None) -> None:
     """P145 (audit 1's M-03): the shared lockout-aware password
     verifier — the ``login_user`` accounting at every
     password-verified seam (``change_password``, the MFA
@@ -845,14 +838,10 @@ def verify_password_with_lockout(
                 f"Account locked. Try again in {LOCKOUT_MINUTES} minutes.",
                 code="account_locked",
             )
-        raise ValidationError(
-            message or "Invalid email or password.", code="invalid_credentials"
-        )
+        raise ValidationError(message or "Invalid email or password.", code="invalid_credentials")
 
     # a success resets the failure window
-    AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
-        failed_login_attempts=0
-    )
+    AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(failed_login_attempts=0)
 
 
 def change_password(user: AppUser, old_password: str, new_password: str) -> None:
@@ -982,9 +971,7 @@ def logout_user(refresh_token: str) -> None:
     # payload and the write is skipped — the presented artifact itself
     # is already refused at the rotation.
     try:
-        payload: dict[str, Any] = token_backend.decode(
-            cast("Token", refresh_token), verify=False
-        )
+        payload: dict[str, Any] = token_backend.decode(cast("Token", refresh_token), verify=False)
     except TokenError:
         payload = {}
 
@@ -1087,9 +1074,7 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
-def _emit_account_audit(
-    user: AppUser, action: str, *, critical: bool = False
-) -> None:
+def _emit_account_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
     """Emit the auth-shape audit row for an account-security event.
 
     The P11 LOGIN/LOGOUT emission contract (schema v1.2.10 extends the
@@ -1109,8 +1094,18 @@ def _emit_account_audit(
             entity_table="app_user",
             entity_id=user.id,
             new_data={"email": user.email},
+            # P256 (the audits' M03 family): the critical flag rides
+            # the emit call — the pre-fix shape accepted the parameter
+            # and never forwarded it (the inert-parameter finding).
+            critical=critical,
         )
-    except Exception:  # noqa: BLE001 — audit emission must never fail the account action (the availability doctrine); the warning carries the failure for forensics
+    except Exception:  # noqa: BLE001 — the emission's own failure domain is the writer's (any failure is either raised — critical — or logged for forensics; the L-04 availability doctrine for the non-critical family)
+        if critical:
+            # P256: a CRITICAL account-security audit emission failure
+            # re-raises — the unlock must not succeed silently without
+            # its ACCOUNT_UNLOCKED audit row (the _emit_mfa_audit
+            # precedent; the audits' fail-open finding).
+            raise
         logger.warning(
             "account audit emission failed for %s user=%s",
             action,
@@ -1316,9 +1311,9 @@ def confirm_password_reset(token: str, new_password: str) -> AppUser:
         # same token can both pass the plain used_at read) closes:
         # the UPDATE lands only when used_at is still NULL, and the
         # rowcount is the single-use proof.
-        consumed = PasswordResetToken.objects.filter(
-            pk=row.pk, used_at__isnull=True
-        ).update(used_at=timezone.now(), updated_at=timezone.now())
+        consumed = PasswordResetToken.objects.filter(pk=row.pk, used_at__isnull=True).update(
+            used_at=timezone.now(), updated_at=timezone.now()
+        )
         if consumed != 1:
             raise ValidationError(
                 "This reset link has already been used",
@@ -1398,9 +1393,9 @@ def confirm_email_verification(token: str) -> AppUser:
         # used_at read) closes: the UPDATE lands only when used_at is
         # still NULL, and the rowcount is the single-use proof (the
         # P145 pattern confirm_password_reset itself carries).
-        consumed = EmailVerificationToken.objects.filter(
-            pk=row.pk, used_at__isnull=True
-        ).update(used_at=timezone.now(), updated_at=timezone.now())
+        consumed = EmailVerificationToken.objects.filter(pk=row.pk, used_at__isnull=True).update(
+            used_at=timezone.now(), updated_at=timezone.now()
+        )
         if consumed != 1:
             raise ValidationError(
                 "This verification link has already been used",
@@ -1469,9 +1464,7 @@ def unlock_member_account(
 # ═══════════════════════════════════════════════════════════════════════════
 
 
-def list_sessions(
-    user: AppUser, current_jti: str | None = None
-) -> list[dict[str, Any]]:
+def list_sessions(user: AppUser, current_jti: str | None = None) -> list[dict[str, Any]]:
     """The user's OWN active sessions (the outstanding refresh tokens).
 
     Only the not-yet-blacklisted rows list (an active session is one
@@ -1503,9 +1496,7 @@ def list_sessions(
     # predecessors/retained successors are dead at the resource layer
     # and the rotation; the console says so instead of implying a live
     # session).
-    revoked_sids = set(
-        SessionRevoke.objects.filter(user=user).values_list("sid", flat=True)
-    )
+    revoked_sids = set(SessionRevoke.objects.filter(user=user).values_list("sid", flat=True))
     for row in outstanding:
         try:
             # decode(verify=False): the stored token rows may be expired
@@ -1530,9 +1521,7 @@ def list_sessions(
     return sessions
 
 
-def revoke_session(
-    user: AppUser, jti: str, current_jti: str | None = None
-) -> dict[str, Any]:
+def revoke_session(user: AppUser, jti: str, current_jti: str | None = None) -> dict[str, Any]:
     """Blacklist exactly ONE of the user's outstanding refresh tokens.
 
     The revoke is user-scoped by construction (``filter(user=user,

@@ -67,9 +67,15 @@ _COVERED_STATUSES = {"APPROVED", "SENT", "PARTIALLY_PAID", "PAID", "OVERDUE"}
 _TRANSMITTED_STATUSES = {"DELIVERED"}
 
 
-def _earlier_of(doc_due: date, filing_due: date) -> date:
-    """The audit's own deadline rule: the earlier of the relevant
-    GST filing date and the document's due date."""
+def _earlier_of(doc_due: date | None, filing_due: date) -> date:
+    """The deadline rule: the earlier of the document's own due date
+    and the filing due date. P256 (the audits' c5 row): a NULL
+    document due date falls back to the document's issue date — the
+    pre-fix shape raised ``TypeError: '<' not supported between
+    'NoneType' and 'datetime.date'`` on every NULL-due document (the
+    SQL column allows it)."""
+    if doc_due is None:
+        return filing_due
     return min(doc_due, filing_due)
 
 
@@ -128,6 +134,28 @@ def build_coverage_ledger(
         transmission = transmissions.get(doc.id)
         channel = "PEPPOL" if transmission else "NON_PEPPOL"
 
+        # P256 (the audits' preservation finding): a manual row that
+        # already carries evidence keeps it — the build's
+        # update_or_create defaults would otherwise overwrite a
+        # non-null evidence_ref with None on every rebuild (the
+        # c6 row). The transmission evidence only lands on rows the
+        # build itself owns (the None-valued ones).
+        existing = InvoiceNowCoverageDocument.objects.filter(
+            org=org,
+            gst_return=gst_return,
+            direction=direction,
+            document_type=ledger_type,
+            document_ref=doc.document_number,
+        ).first()
+        preserved_evidence = existing.evidence_ref if existing and existing.evidence_ref else None
+        evidence_ref: str | None
+        if preserved_evidence is not None:
+            evidence_ref = preserved_evidence
+        elif transmission is not None:
+            evidence_ref = transmission.iras_submission_id
+        else:
+            evidence_ref = None
+
         row, _created = InvoiceNowCoverageDocument.objects.update_or_create(
             org=org,
             gst_return=gst_return,
@@ -146,10 +174,9 @@ def build_coverage_ledger(
                 # the evidence rides the transmission (the IRAS
                 # submission id + the transmitted timestamp); the
                 # manual evidence (a non-Peppol declaration) is
-                # never overwritten by the build
-                "evidence_ref": (
-                    transmission.iras_submission_id if transmission else None
-                ),
+                # never overwritten by the build (the preserved_evidence
+                # branch above)
+                "evidence_ref": evidence_ref,
                 "source_document": doc,
             },
         )
@@ -157,9 +184,37 @@ def build_coverage_ledger(
 
     logger.info(
         "P249 coverage ledger built: org=%s return=%s rows=%d",
-        org.id, gst_return.id, len(rows),
+        org.id,
+        gst_return.id,
+        len(rows),
     )
     return rows
+
+
+def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTReturn) -> int:
+    """P256 (the audits' H03 wiring row, the read-side half): the
+    count of the period's covered source documents that have NO
+    ledger row. The GET — a P144 read-only span — cannot write, so
+    the read reports the staleness honestly instead: a period whose
+    approved documents lack ledger rows is never presented as a
+    clean all-clear (the ``missing_source_rows`` figure + the
+    ``ledger_stale`` activation flag). The rows themselves are
+    materialised by the WRITE seams (the F5 compute —
+    ``generate_f5`` — and this module's build when invoked
+    operationally)."""
+    documents = InvoiceDocument.objects.filter(
+        org=org,
+        issue_date__gte=gst_return.period_start,
+        issue_date__lte=gst_return.period_end,
+        document_type__in=_TYPE_MAP.keys(),
+        status__in=_COVERED_STATUSES,
+    ).values_list("document_number", flat=True)
+    existing_refs = set(
+        InvoiceNowCoverageDocument.objects.filter(org=org, gst_return=gst_return).values_list(
+            "document_ref", flat=True
+        )
+    )
+    return sum(1 for ref in documents if ref not in existing_refs)
 
 
 def declare_document(
@@ -193,7 +248,11 @@ def declare_document(
             code="coverage_invalid_document_type",
         )
 
-    if gst_return.status == "FILED":
+    if gst_return.status in {"FILED", "AMENDED", "EXPIRED"}:
+        # P256 (the audits' M02 row): the immutable family, not only
+        # FILED — an AMENDED period's evidence and an EXPIRED
+        # tombstone's rows are equally never rewritten by a manual
+        # declaration.
         raise CoverageError(
             "The period's return is already filed — the coverage ledger "
             "for a filed period is the filed evidence, never rewritten.",
@@ -215,28 +274,95 @@ def declare_document(
             code="coverage_duplicate_document",
         )
 
+    # P256 (the audits' M02/GST-05 rows): the typed parsing family —
+    # the raw ``date.fromisoformat`` / ``Decimal(str(...))`` /
+    # ``datetime.fromisoformat`` calls raised untyped ValueError /
+    # InvalidOperation and answered HTTP 500 on malformed input. Each
+    # conversion is now a CoverageError with its own code, so the view
+    # renders the house 400 envelope.
     raw_date = str(payload.get("document_date", "")).strip()
-    document_date = date.fromisoformat(raw_date)
+    try:
+        document_date = date.fromisoformat(raw_date)
+    except (TypeError, ValueError):
+        raise CoverageError(
+            "The document_date must be an ISO date (YYYY-MM-DD).",
+            code="coverage_invalid_document_date",
+        ) from None
+    # P256 (the audits' period-membership ask): the declared document
+    # must belong to the return's own window — a date outside the
+    # period attributes the document to a return whose supplies it
+    # never carried.
+    if not (gst_return.period_start <= document_date <= gst_return.period_end):
+        raise CoverageError(
+            "The document_date is outside the return's period "
+            f"({gst_return.period_start.isoformat()} to "
+            f"{gst_return.period_end.isoformat()}) — a coverage "
+            "declaration must belong to the period it covers.",
+            code="coverage_document_outside_period",
+        )
     deadline = _earlier_of(document_date, gst_return.filing_due_date)
 
     submitted_raw = payload.get("submitted_at")
     submitted_at: datetime | None = None
     if submitted_raw:
-        submitted_at = datetime.fromisoformat(str(submitted_raw))
+        try:
+            submitted_at = datetime.fromisoformat(str(submitted_raw))
+        except (TypeError, ValueError):
+            raise CoverageError(
+                "The submitted_at must be an ISO datetime.",
+                code="coverage_invalid_submitted_at",
+            ) from None
+
+    def _amount(field: str) -> Decimal:
+        raw = payload.get(field, "0")
+        try:
+            value = Decimal(str(raw))
+        except (ArithmeticError, TypeError, ValueError):
+            raise CoverageError(
+                f"The {field} must be a decimal number.",
+                code="coverage_invalid_amount",
+            ) from None
+        if not value.is_finite():
+            raise CoverageError(
+                f"The {field} must be a finite decimal number.",
+                code="coverage_invalid_amount",
+            )
+        return value
+
+    net_amount = _amount("net_amount")
+    gst_amount = _amount("gst_amount")
+
+    channel = str(payload.get("channel", "NON_PEPPOL")).strip().upper()
+    if channel not in {"PEPPOL", "NON_PEPPOL", "OTHER"}:
+        raise CoverageError(
+            "The channel must be PEPPOL, NON_PEPPOL or OTHER.",
+            code="coverage_invalid_channel",
+        )
+    supply_type = str(payload.get("supply_type", "STANDARD_RATED")).strip().upper()
+    if supply_type not in {
+        "STANDARD_RATED",
+        "ZERO_RATED",
+        "EXEMPT",
+        "OUT_OF_SCOPE",
+    }:
+        raise CoverageError(
+            "The supply_type must be STANDARD_RATED, ZERO_RATED, EXEMPT or OUT_OF_SCOPE.",
+            code="coverage_invalid_supply_type",
+        )
 
     row = InvoiceNowCoverageDocument.objects.create(
         org=org,
         gst_return=gst_return,
         direction=direction,
-        channel=str(payload.get("channel", "NON_PEPPOL")).strip().upper(),
+        channel=channel,
         document_type=document_type,
         document_ref=document_ref,
         document_date=document_date,
         counterparty_name=str(payload.get("counterparty_name", "Unknown counterparty")),
         counterparty_uen=payload.get("counterparty_uen") or None,
-        supply_type=str(payload.get("supply_type", "STANDARD_RATED")).strip().upper(),
-        net_amount=Decimal(str(payload.get("net_amount", "0"))),
-        gst_amount=Decimal(str(payload.get("gst_amount", "0"))),
+        supply_type=supply_type,
+        net_amount=net_amount,
+        gst_amount=gst_amount,
         deadline=deadline,
         submitted_at=submitted_at,
         evidence_ref=payload.get("evidence_ref") or None,
@@ -245,7 +371,10 @@ def declare_document(
     )
     logger.info(
         "P249 coverage declaration: org=%s return=%s ref=%s direction=%s",
-        org.id, gst_return.id, document_ref, direction,
+        org.id,
+        gst_return.id,
+        document_ref,
+        direction,
     )
     return row
 
@@ -283,9 +412,9 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         "never_submitted": 0,
     }
 
-    for row in InvoiceNowCoverageDocument.objects.filter(
-        org=org, gst_return=gst_return
-    ).order_by("deadline", "document_ref"):
+    for row in InvoiceNowCoverageDocument.objects.filter(org=org, gst_return=gst_return).order_by(
+        "deadline", "document_ref"
+    ):
         status = _row_status(row, today)
         if status == "SUBMITTED":
             totals["submitted"] += 1
@@ -312,9 +441,7 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
                 "net_amount": str(row.net_amount),
                 "gst_amount": str(row.gst_amount),
                 "deadline": row.deadline.isoformat() if row.deadline else None,
-                "submitted_at": (
-                    row.submitted_at.isoformat() if row.submitted_at else None
-                ),
+                "submitted_at": (row.submitted_at.isoformat() if row.submitted_at else None),
                 "evidence_ref": row.evidence_ref,
                 "exclusion_reason": row.exclusion_reason,
                 "submission_status": status,

@@ -301,7 +301,9 @@ class TestTheLinkServiceP245:
         pos0 = GSTReturnService.get_settlement_position(
             test_organisation.id, ret.id
         )
-        assert pos0["cash_state"] == "DECLARED_SETTLED"
+        # P256: the no-evidence posture is UNPAID (the honest read —
+        # the pre-fix DECLARED_SETTLED mislabelled an unpaid return)
+        assert pos0["cash_state"] == "UNPAID"
         # link the first allocation to a payment that OVER-covers it
         # (the unmatched-cash residue: the bank side pays 6.00 for a
         # 5.00 allocation)

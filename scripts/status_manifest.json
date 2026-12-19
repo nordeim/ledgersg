@@ -1,13 +1,13 @@
 {
-  "backend": 4434,
+  "backend": 4457,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5863,
+  "badge_total": 5886,
   "generated_at": "2026-12-19",
-  "note": "P255 moved backend 4431 \u2192 4434 (+3 the coverage property-call regression pin tests/peppol/test_coverage_property_regression_p255.py \u2014 the z-mirror's genuine find now pinned both ways: the RED claim proven live by scratch-reverting the owner's one-line fix, a1/the-configured-org fails with the exact TypeError, restored \u2192 3/3 GREEN) and closed the P249 typing tail the mirror's cold-cache product ratchet exposed: the three untyped defs in apps/peppol/views.py (get_permissions restored to the file's own Sequence[_SupportsHasPermission] house shape; _get_org \u2192 Organisation; _get_return \u2192 GSTReturn) \u2014 the product ratchet 3 > 0 \u2192 0/0 again, zero behavior change (the peppol family 91/91). The owner's independent z-sandbox commit 7a1223e2 (the P254 mirror refresh: volumes wiped, fresh initdb v1.2.87, census 45/150 \u2192 48/157, the FULL canonical run 4431/1343/86 ALL GREEN after their in-step fixes) was VALIDATED this wave: the coverage_service is_configured @property runtime fix (live-verified \u2014 the parens shape raises TypeError: 'bool' object is not callable; all remaining call sites use property access), the auth_service cast('Token', \u2026) pair, the mfa_service exclude_pk: uuid.UUID annotation, the production E100 _rows narrowing \u2014 all examined at the tree, executed, and confirmed; the runner's P244 psql shim + ledger-stamp arming + census gate 48/157 examined and consistent. The register row moves: the P254 z-mirror refresh VALIDATED (the cycle's row CLOSED); the NEXT refresh (P255+ tree) stays REGISTERED as standing posture. No schema rung (the census HOLDS 48/157, the schema HOLDS v1.2.87); web holds 1343; e2e holds 86; the badge moves 5860 \u2192 5863. The authoring sandbox was recycled between sessions \u2014 rebuilt from scratch via the repo's own scripts (docs/setup_pg_z.sh: the PG data dir survived, only its empty runtime subdirs recreated \u2014 pg_notify/pg_stat_tmp/pg_tblspc/pg_logical \u2014 plus the stale postmaster.pid cleared; setup_leg_redis/venv/web; the .env restored from .env.example). IGNORED: the dev/demo-posture family per the owner's standing instruction.",
+  "note": "P256 moved backend 4434 \u2192 4457 (+23 the five audit-cohort TDD modules: tests/gst/test_link_cash_http_p256.py 5 rows \u2014 the link-cash HTTP 500 closed (the UUID re-wrap removed + return scoping at the service seam); tests/security/test_refresh_rls_fence_p256.py 3 rows \u2014 the refresh-path RLS fence un-blind (the transaction-local app.current_user_id GUC before the SessionRevoke lookup, the app-role DB-level proof); tests/peppol/test_coverage_wiring_p256.py 7 rows \u2014 the coverage ledger wired into generate_f5 + the strict typed POST parsing + the honest staleness read; tests/reporting/test_dashboard_sibling_parity_p256.py 3 rows \u2014 the mtd/threshold siblings net credit notes + include OVERDUE; tests/gst/test_settlement_cash_truth_p256.py 5 rows \u2014 the evidence-amount cash truth + the critical audit re-raise). The product mypy ratchet 0/0 (the views.py URL-converter annotations \u2014 the converters deliver UUID objects); the tests ratchet held at 3432; the p112 freeze bumped 60 \u2192 61 (the _emit_account_audit critical re-raise). The schema HOLDS v1.2.87; the census HOLDS 48/157; web holds 1343; e2e holds 86; the badge moves 5863 \u2192 5886. IGNORED: the dev/demo-posture family per the owner's standing instruction.",
   "mypy_tests": 3432,
-  "wave": "P255",
-  "session_log": "session_512"
+  "wave": "P256",
+  "session_log": "session_518"
 }

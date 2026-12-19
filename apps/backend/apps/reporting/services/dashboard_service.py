@@ -56,9 +56,7 @@ class DashboardService:
         cache.delete(cache_key)
         logger.info(f"Invalidated dashboard cache for org:{org_id}")
 
-    def get_dashboard_data(
-        self, org_id: str, today: date | None = None
-    ) -> dict[str, Any]:
+    def get_dashboard_data(self, org_id: str, today: date | None = None) -> dict[str, Any]:
         """
         Get dashboard data with 5-minute Redis caching.
 
@@ -93,9 +91,7 @@ class DashboardService:
 
         return data
 
-    def _compute_dashboard_data(
-        self, org_id: str, today: date | None = None
-    ) -> dict[str, Any]:
+    def _compute_dashboard_data(self, org_id: str, today: date | None = None) -> dict[str, Any]:
         """
         Compute dashboard data from database (original logic).
 
@@ -121,12 +117,10 @@ class DashboardService:
 
         try:
             org_row = Organisation.objects.get(id=org_uuid)
-            period_start, period_end, filing_due_date = (
-                GSTReturnService.current_prescribed_period(
-                    org_row.gst_filing_frequency,
-                    org_row.gst_prescribed_offset_months,
-                    today,
-                )
+            period_start, period_end, filing_due_date = GSTReturnService.current_prescribed_period(
+                org_row.gst_filing_frequency,
+                org_row.gst_prescribed_offset_months,
+                today,
             )
         except Organisation.DoesNotExist:
             return self._get_empty_dashboard()
@@ -227,19 +221,35 @@ class DashboardService:
             return "SGD 0.00"
 
     def query_revenue_mtd(self, org_id: str, today: date) -> Decimal:
-        """Query month-to-date revenue from approved sales invoices."""
+        """Query month-to-date revenue from approved sales invoices.
+
+        P256 (the audits' M01 family — LSG19-M01/LSG20-M01/
+        LSG21-M02/LSG22-M01): the ytd sibling's own P243 parity —
+        the OVERDUE status joins the counted set (an invoice flipped
+        OVERDUE never drops out of the revenue figure) and the
+        same-window approved SALES_CREDIT_NOTE nets (the books'
+        mirror: the live 500-vs-300 shape)."""
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
         month_start = today.replace(day=1)
 
-        result = InvoiceDocument.objects.filter(
+        counted = InvoiceDocument.objects.filter(
             org_id=org_uuid,
             document_type__in=["SALES_INVOICE", "SALES_DEBIT_NOTE"],
-            status__in=["APPROVED", "PARTIALLY_PAID", "PAID"],
+            status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=month_start,
             issue_date__lte=today,
         ).aggregate(total=Sum("total_excl"))
-
-        return money(result.get("total") or Decimal("0.0000"))
+        credited = InvoiceDocument.objects.filter(
+            org_id=org_uuid,
+            document_type="SALES_CREDIT_NOTE",
+            status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
+            issue_date__gte=month_start,
+            issue_date__lte=today,
+        ).aggregate(total=Sum("total_excl"))
+        net = (counted.get("total") or Decimal("0.0000")) - (
+            credited.get("total") or Decimal("0.0000")
+        )
+        return money(max(net, Decimal("0.0000")))
 
     def query_revenue_ytd(self, org_id: str, fiscal_year_id: str) -> Decimal:
         """Query year-to-date revenue from approved sales invoices."""
@@ -418,20 +428,36 @@ class DashboardService:
         return money(opening_total + received_total - made_total)
 
     def query_gst_threshold_status(self, org_id: str) -> dict[str, Any]:
-        """Check GST registration threshold status (12-month rolling revenue)."""
+        """Check GST registration threshold status (12-month rolling revenue).
+
+        P256 (the audits' M01 family): the ytd sibling's own P243
+        parity — the OVERDUE status joins the counted set and the
+        same-window approved SALES_CREDIT_NOTE nets (the books'
+        mirror: the live 1500-vs-1300 shape; the S$1M threshold
+        monitor must never overstate turnover)."""
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
         today = timezone.localdate()
         twelve_months_ago = today - timedelta(days=365)
 
-        result = InvoiceDocument.objects.filter(
+        counted = InvoiceDocument.objects.filter(
             org_id=org_uuid,
             document_type__in=["SALES_INVOICE", "SALES_DEBIT_NOTE"],
-            status__in=["APPROVED", "PARTIALLY_PAID", "PAID"],
+            status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=twelve_months_ago,
             issue_date__lte=today,
         ).aggregate(total=Sum("total_excl"))
+        credited = InvoiceDocument.objects.filter(
+            org_id=org_uuid,
+            document_type="SALES_CREDIT_NOTE",
+            status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
+            issue_date__gte=twelve_months_ago,
+            issue_date__lte=today,
+        ).aggregate(total=Sum("total_excl"))
+        net = (counted.get("total") or Decimal("0.0000")) - (
+            credited.get("total") or Decimal("0.0000")
+        )
 
-        amount = money(result.get("total") or Decimal("0.0000"))
+        amount = money(max(net, Decimal("0.0000")))
         utilization = int((amount / self.GST_THRESHOLD_LIMIT) * 100)
 
         if utilization >= 90:

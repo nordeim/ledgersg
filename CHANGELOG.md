@@ -6,6 +6,76 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.89] — 2026-12-19 — P256: the 2026-12-19 audit cohort's validated High/Medium waves — link-cash 500 · refresh RLS fence · coverage wiring · dashboard parity · critical audit · settlement truth — backend 4434 → 4457
+
+The nine 2026-12-19/18 audit reports (deduplicated by root cause,
+every row re-validated at the tree first — the plan:
+`docs/REMEDIATION_PLAN_2026-12-19_P256.md`) remediated in five TDD
+waves, 23 new test rows, all RED-first:
+
+**Wave A — the link-cash HTTP 500 (LSG19-H01/LSG21-H01/LSG22-H01,
+live-proven on the authoring stack BEFORE the fix):** the URL
+converters hand the view `uuid.UUID` objects and the view re-wrapped
+them (`AttributeError` → 500 on EVERY well-formed call). The re-wrap
+removed; `return_id` rides the service call (the allocation lookup
+scoped to the return named in the URL — the ownership the audits
+asked for); the HTTP-level tests the audits demanded
+(`tests/gst/test_link_cash_http_p256.py` 5 rows: happy path, wrong
+return, cross-org, malformed UUID, replay-idempotent).
+
+**Wave B — the refresh-path RLS fence (LSG19-H02 et al.; proven at
+the DB as `ledgersg_app`: 0 revoke rows visible without the GUC, 1
+with it):** `refresh_access_token` now sets the transaction-local
+`app.current_user_id` from the VERIFIED token before the
+SessionRevoke lookup (the P160/P179 house seam) — the fence's read
+is admitted under the serving role; `tests/security/
+test_refresh_rls_fence_p256.py` 3 rows (the GUC-order capture, the
+app-role visibility contrast, the source scan).
+
+**Wave C — the coverage ledger's operational gaps (LSG19-H03/M02 et
+al.):** `build_coverage_ledger` wired into `generate_f5` (the F5
+compute materialises the period's rows — the audits' live `rows=0`
+over a period full of approved documents); the GET reports
+staleness HONESTLY (`missing_source_rows` + `ledger_stale` — the
+P144 read-only doctrine honored: the GET never writes); the POST
+gains strict typed parsing (malformed dates/decimals/enums answer
+typed 400s, never 500s — the audits' live probe); the house
+`{error:{code,message}}` envelope; the NULL-due-date guard; the
+manual-evidence preservation on rebuild; the period-membership
+refusal; `tests/peppol/test_coverage_wiring_p256.py` 7 rows.
+
+**Wave D — the dashboard's sibling parity (LSG19-M01 et al.; the
+audits' live 1300-vs-1500 shape):** `query_revenue_mtd` and
+`query_gst_threshold_status` now include OVERDUE and net
+SALES_CREDIT_NOTE (the ytd's own P243 parity); the S$1M threshold
+monitor no longer overstates turnover;
+`tests/reporting/test_dashboard_sibling_parity_p256.py` 3 rows
+(including the three-surface agreement).
+
+**Wave E — the critical audit + the settlement cash truth
+(LSG19-M03/M04 et al.):** `_emit_account_audit` forwards the
+`critical` flag to `AuditEventLog.emit` and RE-RAISES on a critical
+emission failure (the `_emit_mfa_audit` precedent — the audits'
+fail-open finding); `get_settlement_position` reconciles from the
+EVIDENCE amounts (`reconciled_cash`/`cash_shortfall` surfaced — a
+S$1 payment on a S$5 allocation no longer reads
+CASH_RECONCILED), and a filed return with NO cash evidence reads
+UNPAID (never DECLARED_SETTLED);
+`tests/gst/test_settlement_cash_truth_p256.py` 5 rows.
+
+**The gates after:** backend **4457/4457** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · bare ruff + scripts-tree clean · the tests mypy
+ratchet **3432** · the product mypy ratchet **0/0** (the views.py
+URL-converter annotations) · the p112 freeze **60 → 61** (the
+critical re-raise's broad-except) · badge **5886** · schema HOLDS
+v1.2.87 · census HOLDS 48/157. IGNORED: the dev/demo-posture family
+per the owner's standing instruction. REGISTERED for P257+: the
+coverage deadline's actual-filing-date arm, the migration-runner
+assurance family (report 7's C1/H1), the F7 calendar-anniversary
+decision, the MFA step-up parity, the DB-level settlement
+backstops.
+
+
 ## [3.99.88] — 2026-12-19 — P255: the z-mirror refresh validated + the P249 typing tail closed + the coverage property-call regression pin — backend 4431 → 4434
 
 The owner executed the P254 z-mirror refresh on the real Docker host

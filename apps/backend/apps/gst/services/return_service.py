@@ -164,9 +164,7 @@ def _derive_igds_boxes(gst_return: GSTReturn, org_id: UUID) -> bool:
     reject with an IntegrityError) with a typed ValidationError instead.
     """
     igds_approved = (
-        Organisation.objects.filter(id=org_id)
-        .values_list("igds_approved", flat=True)
-        .first()
+        Organisation.objects.filter(id=org_id).values_list("igds_approved", flat=True).first()
         or False
     )
     if igds_approved:
@@ -204,8 +202,7 @@ def _refuse_overlapping_filed_p193(org_id: UUID, gst_return: GSTReturn) -> None:
     overlapping = (
         GSTReturn.objects.filter(
             (
-                Q(return_type="F5")
-                & Q(status__in=("FILED", "AMENDED"))
+                Q(return_type="F5") & Q(status__in=("FILED", "AMENDED"))
                 | (Q(return_type="F8") & Q(status__in=("FILED", "AMENDED")))
             ),
             org_id=org_id,
@@ -461,11 +458,7 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
     # item claimed complete).
     box1_filed = gst_return.box1_std_rated_supplies or Decimal("0")
     box6_filed = gst_return.box6_output_tax or Decimal("0")
-    routed = bool(
-        gst_return.status in ("FILED", "AMENDED")
-        and box1_filed > 0
-        and box6_filed > 0
-    )
+    routed = bool(gst_return.status in ("FILED", "AMENDED") and box1_filed > 0 and box6_filed > 0)
     # the reconciliation observation (the read surface, never a gate):
     # the filed figures beside the 9% standard-rate computation on the
     # threshold class; a divergent Box 6 is the mixed-rate/override
@@ -480,8 +473,7 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
         )
         if box6_filed == expected_std_rate:
             routed_detail += (
-                f"matches the 9% standard-rate computation on Box 1 "
-                f"(S${expected_std_rate})"
+                f"matches the 9% standard-rate computation on Box 1 (S${expected_std_rate})"
             )
         else:
             routed_detail += (
@@ -634,9 +626,7 @@ def _integrity_error_is_retained_asset_duplicate(exc: Exception) -> bool:
     ``_integrity_error_is_uen_unique`` precedent, applied verbatim)."""
     cause = getattr(exc, "__cause__", None) or exc
     sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", "") or ""
-    constraint = (
-        getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
-    )
+    constraint = getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
     # the pair: the DDL's own name (uq_retained_asset_description) AND the
     # ORM-migration's live name (retained_asset_return_id_description_key)
     # — the test DB (built by migrations) and the canonical schema
@@ -657,9 +647,7 @@ def _integrity_error_is_f8_period_race(exc: Exception) -> bool:
     to the create-f8 seam)."""
     cause = getattr(exc, "__cause__", None) or exc
     sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", "") or ""
-    constraint = (
-        getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
-    )
+    constraint = getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
     return sqlstate == "23505" and constraint in (
         "",
         "uq_gst_return_f5_f8_period",
@@ -670,9 +658,7 @@ def _violation_text(exc: Exception) -> str:
     """The diagnostic-safe violation text for the honest refusal (the
     constraint's own name — never the row values, never a secret)."""
     cause = getattr(exc, "__cause__", None) or exc
-    constraint = (
-        getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
-    )
+    constraint = getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
     return constraint or str(cause)[:120]
 
 
@@ -726,9 +712,7 @@ class GSTReturnService:
         frequency = (filing_frequency or "").strip().upper()
         if frequency == "MONTHLY":
             period_start = today.replace(day=1)
-            period_end = today.replace(
-                day=monthrange(today.year, today.month)[1]
-            )
+            period_end = today.replace(day=monthrange(today.year, today.month)[1])
         else:
             # QUARTERLY (the legacy default for any unknown value — the
             # create-path's own degradation shape). NOTE the direction:
@@ -740,9 +724,7 @@ class GSTReturnService:
             offset = prescribed_offset_months
             back = (m - offset) % 3 if offset is not None else m % 3
             period_start_m = m - back
-            period_start = date(
-                period_start_m // 12, (period_start_m % 12) + 1, 1
-            )
+            period_start = date(period_start_m // 12, (period_start_m % 12) + 1, 1)
             period_end_m = period_start_m + 2
             period_end = date(
                 period_end_m // 12,
@@ -752,9 +734,7 @@ class GSTReturnService:
         # the due date: the last day of the month following period end
         due_m = (period_end.year * 12 + (period_end.month - 1)) + 1
         due_year, due_month = due_m // 12, (due_m % 12) + 1
-        filing_due_date = date(
-            due_year, due_month, monthrange(due_year, due_month)[1]
-        )
+        filing_due_date = date(due_year, due_month, monthrange(due_year, due_month)[1])
         return period_start, period_end, filing_due_date
 
     @staticmethod
@@ -798,9 +778,7 @@ class GSTReturnService:
         )
         due_m = (period_end.year * 12 + (period_end.month - 1)) + 1
         due_year, due_month = due_m // 12, (due_m % 12) + 1
-        filing_due_date = date(
-            due_year, due_month, monthrange(due_year, due_month)[1]
-        )
+        filing_due_date = date(due_year, due_month, monthrange(due_year, due_month)[1])
         return period_start, period_end, filing_due_date
 
     @staticmethod
@@ -1068,10 +1046,7 @@ class GSTReturnService:
                 GSTReturn.objects.filter(
                     (
                         Q(return_type="F5")
-                        | (
-                            Q(return_type="F8")
-                            & Q(status__in=("FILED", "AMENDED"))
-                        )
+                        | (Q(return_type="F8") & Q(status__in=("FILED", "AMENDED")))
                     ),
                     org_id=org_id,
                     period_start__lte=period_end,
@@ -1144,11 +1119,7 @@ class GSTReturnService:
                 # honest ``period_create_refused`` with the constraint's
                 # text in details.
                 cause = exc.__cause__ or exc
-                sqlstate = (
-                    getattr(cause, "sqlstate", None)
-                    or getattr(exc, "pgcode", None)
-                    or ""
-                )
+                sqlstate = getattr(cause, "sqlstate", None) or getattr(exc, "pgcode", None) or ""
                 message = str(cause) or str(exc)
                 if sqlstate == "23505":
                     continue
@@ -1164,14 +1135,12 @@ class GSTReturnService:
                     # partial overlap, an F8 segment) is the typed
                     # ``overlapping_period`` the audits' R8-M3 demands —
                     # never the silent 201/0-periods skip.
-                    exact_sibling = (
-                        GSTReturn.objects.filter(
-                            org_id=org_id,
-                            return_type="F5",
-                            period_start=period_start,
-                            period_end=period_end,
-                        ).first()
-                    )
+                    exact_sibling = GSTReturn.objects.filter(
+                        org_id=org_id,
+                        return_type="F5",
+                        period_start=period_start,
+                        period_end=period_end,
+                    ).first()
                     if exact_sibling is not None:
                         continue
                     raise ValidationError(
@@ -1357,9 +1326,8 @@ class GSTReturnService:
             # (Boxes 15/16 — manual-only today, computed 0 at this
             # seam) ride the same exclusion for future-proofing.
             rc_value = gst_return.box14_reverse_charge_supplies or Decimal("0")
-            marketplace_value = (
-                (gst_return.box15_electronic_marketplace or Decimal("0"))
-                + (gst_return.box16_lvg_marketplace or Decimal("0"))
+            marketplace_value = (gst_return.box15_electronic_marketplace or Decimal("0")) + (
+                gst_return.box16_lvg_marketplace or Decimal("0")
             )
             taxable = (
                 gst_return.box1_std_rated_supplies
@@ -1392,10 +1360,7 @@ class GSTReturnService:
             exempt_non_reg33 = exempt - exempt_reg33
             incidental = gst_return.exempt_incidental_supplies or Decimal("0")
             reg35_basis = taxable + exempt
-            reg35_satisfied = (
-                reg35_basis > 0
-                and exempt_non_reg33 <= Decimal("0.05") * reg35_basis
-            )
+            reg35_satisfied = reg35_basis > 0 and exempt_non_reg33 <= Decimal("0.05") * reg35_basis
             if reg35_satisfied:
                 numerator_basis = taxable + exempt_reg33
                 exempt_basis = exempt - incidental - exempt_reg33
@@ -1507,9 +1472,7 @@ class GSTReturnService:
                     _qualifying = sum(
                         (
                             a.open_market_value
-                            for a in RetainedAsset.objects.filter(
-                                return_obj_id=gst_return.id
-                            )
+                            for a in RetainedAsset.objects.filter(return_obj_id=gst_return.id)
                             if a.input_tax_claimed or a.acquired_as_going_concern
                         ),
                         Decimal("0"),
@@ -1531,8 +1494,7 @@ class GSTReturnService:
                             + (gst_return.box3_exempt_supplies or Decimal("0"))
                         )
                         gst_return.box8_net_gst = (
-                            gst_return.box6_output_tax
-                            - gst_return.box7_input_tax_claimable
+                            gst_return.box6_output_tax - gst_return.box7_input_tax_claimable
                         )
                         _derive_igds_boxes(gst_return, org_id)
 
@@ -1550,6 +1512,31 @@ class GSTReturnService:
             gst_return.reviewed_at = None
             gst_return.reviewed_by_id = None
             gst_return.save()
+
+            # P256 (the 2026-12-19 audits' H03 wiring row): the F5
+            # compute materialises the period's InvoiceNow coverage
+            # ledger — ``build_coverage_ledger`` had NO production
+            # caller (the audits' live ``rows=0`` over a period full of
+            # approved documents). The build is idempotent
+            # (update_or_create), preserves the manual declarations'
+            # evidence, and runs inside this compute transaction so
+            # the coverage rows and the computed boxes are one atomic
+            # unit. A build failure refuses the compute (the coverage
+            # ledger is a statutory surface — never silently stale).
+            try:
+                from apps.peppol.services.coverage_service import (
+                    build_coverage_ledger,
+                )
+
+                build_coverage_ledger(Organisation.objects.get(id=org_id), gst_return)
+            except Exception as coverage_exc:  # noqa: BLE001 — logged, re-raised: the compute must not silently pass with a stale statutory ledger
+                logging.getLogger(__name__).error(
+                    "coverage ledger build failed at compute: org=%s return=%s: %s",
+                    org_id,
+                    gst_return.id,
+                    coverage_exc,
+                )
+                raise
 
         return gst_return
 
@@ -1636,8 +1623,7 @@ class GSTReturnService:
         gst_return.exempt_incidental_supplies = value
         timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
         note = (
-            f"[{timestamp}] reg 29(3) incidental-exempt declaration: "
-            f"S${value} — {reason.strip()}"
+            f"[{timestamp}] reg 29(3) incidental-exempt declaration: S${value} — {reason.strip()}"
         )
         gst_return.notes = f"{gst_return.notes}\n{note}" if gst_return.notes else note
         gst_return.save(update_fields=["exempt_incidental_supplies", "notes"])
@@ -1717,14 +1703,13 @@ class GSTReturnService:
         from apps.core.services.org_policy_service import (
             require_verified_uen_enabled,
         )
+
         if require_verified_uen_enabled(org_id):
             from apps.core.services import uen_claim_service
 
             org_row = Organisation.objects.filter(id=org_id).first()
             if org_row is not None:
-                position = uen_claim_service.get_uen_claim_position(
-                    org_row
-                )
+                position = uen_claim_service.get_uen_claim_position(org_row)
                 if position["claim_status"] in ("PENDING", "EXPIRED"):
                     raise ValidationError(
                         "The organisation's UEN reservation is "
@@ -1864,9 +1849,7 @@ class GSTReturnService:
                     _qualifying = sum(
                         (
                             a.open_market_value
-                            for a in RetainedAsset.objects.filter(
-                                return_obj_id=gst_return.id
-                            )
+                            for a in RetainedAsset.objects.filter(return_obj_id=gst_return.id)
                             if a.input_tax_claimed or a.acquired_as_going_concern
                         ),
                         Decimal("0"),
@@ -1875,6 +1858,7 @@ class GSTReturnService:
                         _expected_tax = (_qualifying * Decimal("0.09")).quantize(
                             Decimal("0.01"), rounding=ROUND_HALF_UP
                         )
+
                         # the EFFECTIVE as-filed figures: a tendered
                         # reviewed override (applied at the FILED
                         # mutation BELOW — Decimal(str(v)), the same
@@ -1883,9 +1867,7 @@ class GSTReturnService:
                         # back to the row figure and the mutation's
                         # own typed parse error refuses it moments
                         # later (the gate never crashes first).
-                        def _effective(
-                            box_name: str, row_value: Decimal | None
-                        ) -> Decimal:
+                        def _effective(box_name: str, row_value: Decimal | None) -> Decimal:
                             tendered = (boxes or {}).get(box_name)
                             if tendered is None:
                                 return row_value or Decimal("0")
@@ -1898,9 +1880,7 @@ class GSTReturnService:
                             "box1_std_rated_supplies",
                             gst_return.box1_std_rated_supplies,
                         )
-                        _box6 = _effective(
-                            "box6_output_tax", gst_return.box6_output_tax
-                        )
+                        _box6 = _effective("box6_output_tax", gst_return.box6_output_tax)
                         if _box1 < _qualifying or _box6 < _expected_tax:
                             raise ValidationError(
                                 "The F8 final return cannot file with "
@@ -2046,10 +2026,7 @@ class GSTReturnService:
             # rides inside the status block above, before the generic
             # compute-first raise, so the expiry truth precedes the
             # compute remedy on every unfiled status).
-            if (
-                gst_return.return_type == "F7"
-                and timezone.localdate() > gst_return.filing_due_date
-            ):
+            if gst_return.return_type == "F7" and timezone.localdate() > gst_return.filing_due_date:
                 raise ValidationError(
                     f"The F7 request expired on {gst_return.filing_due_date} — "
                     "IRAS deletes an F7 request not submitted within 14 days "
@@ -2110,8 +2087,7 @@ class GSTReturnService:
             _four_eyes = four_eyes_filing_enabled(org_id)
             _can_file_census = _org_can_file_count(org_id)
             _reviewer_is_filer = (
-                gst_return.reviewed_by_id is not None
-                and gst_return.reviewed_by_id == filed_by_id
+                gst_return.reviewed_by_id is not None and gst_return.reviewed_by_id == filed_by_id
             )
             _break_glass_used: object | None = None
             if _reviewer_is_filer and (_four_eyes or _can_file_census >= 2):
@@ -2120,11 +2096,7 @@ class GSTReturnService:
                         filing_break_glass_service,
                     )
 
-                    _break_glass_used = (
-                        filing_break_glass_service.active_break_glass(
-                            org_id
-                        )
-                    )
+                    _break_glass_used = filing_break_glass_service.active_break_glass(org_id)
                 if _break_glass_used is None:
                     raise ValidationError(
                         "The reviewer and the filer must be different "
@@ -2282,10 +2254,7 @@ class GSTReturnService:
             # (the human acknowledgment) or re-stamping the documents
             # and recomputing (the count shrinks to 0 and the plain
             # path reopens).
-            if (
-                (gst_return.legacy_fallback_rows or 0) > 0
-                and gst_return.status != "REVIEWED"
-            ):
+            if (gst_return.legacy_fallback_rows or 0) > 0 and gst_return.status != "REVIEWED":
                 raise ValidationError(
                     f"Cannot file return with status "
                     f"'{gst_return.status}' — its computed figures ride "
@@ -2327,9 +2296,7 @@ class GSTReturnService:
                         # plain value (never the Python repr — the
                         # ``Decimal('-5')`` noise the audit caught in
                         # the operator-facing message).
-                        raise ValidationError(
-                            f"Invalid value for '{box_name}': {value!s}"
-                        ) from exc
+                        raise ValidationError(f"Invalid value for '{box_name}': {value!s}") from exc
                     # P16/BE-M2: NaN/Infinity parse cleanly out of Decimal()
                     # and PostgreSQL numeric accepts both — without this
                     # gate a non-finite value could be FILED into the
@@ -2407,8 +2374,7 @@ class GSTReturnService:
             # schema change).
             if not igds_approved and (
                 (gst_return.box19_deferred_import_gst or Decimal("0")) != Decimal("0")
-                or (gst_return.box21_imports_under_scheme or Decimal("0"))
-                != Decimal("0")
+                or (gst_return.box21_imports_under_scheme or Decimal("0")) != Decimal("0")
             ):
                 raise ValidationError(
                     "Boxes 18-21 are the IGDS-only section of the F5 "
@@ -2438,9 +2404,7 @@ class GSTReturnService:
             # P163: the model's box fields are Optional Decimals; the
             # arithmetic's claim explicit per branch.
             negative_boxes = [
-                field
-                for field in NON_NEGATIVE_BOX_FIELDS
-                if _box_is_negative(gst_return, field)
+                field for field in NON_NEGATIVE_BOX_FIELDS if _box_is_negative(gst_return, field)
             ]
             if negative_boxes:
                 raise ValidationError(
@@ -2543,12 +2507,8 @@ class GSTReturnService:
                         trail_source: Decimal | None = getattr(source_row, box_name, None)
                         trail_filed: Decimal | None = getattr(gst_return, box_name, None)
                         trail_delta: Decimal | None = None
-                        if isinstance(trail_filed, Decimal) and isinstance(
-                            trail_source, Decimal
-                        ):
-                            trail_delta = Decimal(str(trail_filed)) - Decimal(
-                                str(trail_source)
-                            )
+                        if isinstance(trail_filed, Decimal) and isinstance(trail_source, Decimal):
+                            trail_delta = Decimal(str(trail_filed)) - Decimal(str(trail_source))
                         confirmed.append(
                             {
                                 "box": box_name,
@@ -2620,9 +2580,7 @@ class GSTReturnService:
                     previous_status = superseded.status
                     superseded.status = "AMENDED"
                     amend_stamp = timezone.now().strftime("%Y-%m-%d %H:%M")
-                    superseded.notes = (
-                        f"{superseded.notes}\n" if superseded.notes else ""
-                    ) + (
+                    superseded.notes = (f"{superseded.notes}\n" if superseded.notes else "") + (
                         f"[{amend_stamp}] Amendment: superseded by the F7 "
                         f"revision {gst_return.revision_no} ({gst_return.id}) "
                         "— its revised figures replace this filing."
@@ -2631,10 +2589,7 @@ class GSTReturnService:
                         source_declaration = dict(superseded.filing_declaration)
                         source_declaration.setdefault("amendments", []).append(
                             {
-                                "reason": (
-                                    "superseded by the F7 amendment "
-                                    f"{gst_return.id}"
-                                ),
+                                "reason": (f"superseded by the F7 amendment {gst_return.id}"),
                                 "filer": str(filed_by_id),
                                 "at": timezone.now().isoformat(),
                                 "previous_status": previous_status,
@@ -2746,9 +2701,7 @@ class GSTReturnService:
             from apps.core.services import mfa_service
 
             if filer_id is not None:
-                mfa_service.require_step_up(
-                    filer_id, scope="gst_amend", sid=actor_sid
-                )
+                mfa_service.require_step_up(filer_id, scope="gst_amend", sid=actor_sid)
 
             gst_return.status = "AMENDED"
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
@@ -2808,9 +2761,7 @@ class GSTReturnService:
                 )
 
             if not reason or not reason.strip():
-                raise ValidationError(
-                    "An amendment reason is required — the F7's evidence trail"
-                )
+                raise ValidationError("An amendment reason is required — the F7's evidence trail")
 
             # P231 (d1 — LSG9-M03): the stale-source refusal. The
             # lineage tracks myTax's LATEST filed record for the
@@ -2875,23 +2826,19 @@ class GSTReturnService:
                 ):
                     retire_stamp = timezone.now().strftime("%Y-%m-%d %H:%M")
                     existing.status = "EXPIRED"
-                    existing.notes = (
-                        f"{existing.notes}\n" if existing.notes else ""
-                    ) + (
+                    existing.notes = (f"{existing.notes}\n" if existing.notes else "") + (
                         f"[{retire_stamp}] Request expired unfiled (the "
                         "14-day window closed) — retired; a fresh request "
                         "mints the next revision."
                     )
-                    existing.save(
-                        update_fields=["status", "notes", "updated_at"]
-                    )
+                    existing.save(update_fields=["status", "notes", "updated_at"])
                 else:
                     return existing
 
             # the statutory issue window: the F7 is due 14 days from the
             # request (the IRAS F7 page: "submit your GST F7 within 14
             # days"). timezone-aware → SGT-honest (the P107 doctrine).
-            due_date = (timezone.localdate() + timedelta(days=14))
+            due_date = timezone.localdate() + timedelta(days=14)
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
             # P231 (a2): the revision identity — the period's F7
             # sequence, 1-based, stamped under the source row lock
@@ -2955,9 +2902,7 @@ class GSTReturnService:
         """
         with transaction.atomic():
             f7 = (
-                GSTReturn.objects.select_for_update()
-                .filter(org_id=org_id, id=f7_return_id)
-                .first()
+                GSTReturn.objects.select_for_update().filter(org_id=org_id, id=f7_return_id).first()
             )
             if f7 is None or f7.return_type != "F7":
                 raise ValidationError(
@@ -2984,8 +2929,7 @@ class GSTReturnService:
                 new_deadline = date.fromisoformat(str(new_deadline))
             except (TypeError, ValueError) as exc:
                 raise ValidationError(
-                    f"The new deadline must be an ISO date — {new_deadline!r} "
-                    "is not.",
+                    f"The new deadline must be an ISO date — {new_deadline!r} is not.",
                     code="invalid_deadline",
                 ) from exc
             # P232 (Z6): a PAST deadline is a brick, not an extension —
@@ -3006,17 +2950,13 @@ class GSTReturnService:
             previous_deadline = f7.filing_due_date
             f7.filing_due_date = new_deadline
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
-            f7.notes = (
-                f"{f7.notes}\n" if f7.notes else ""
-            ) + (
+            f7.notes = (f"{f7.notes}\n" if f7.notes else "") + (
                 f"[{timestamp}] Deadline extended {previous_deadline} → "
                 f"{new_deadline} by the IRAS officer's direction: "
                 f"{reason.strip()}"
             )
             f7.save()
             return f7
-
-
 
     @staticmethod
     def propose_f7_figures(*, org_id: UUID, f7_return_id: UUID) -> dict[str, Any]:
@@ -3146,8 +3086,10 @@ class GSTReturnService:
         if gst_return is None:
             raise ResourceNotFound(f"GST return {return_id} not found.")
         span = (gst_return.period_end - gst_return.period_start).days + 1
-        if gst_return.return_type != "F5" or gst_return.period_start.day != 1 or not (
-            89 <= span <= 92
+        if (
+            gst_return.return_type != "F5"
+            or gst_return.period_start.day != 1
+            or not (89 <= span <= 92)
         ):
             raise ValidationError(
                 "The longer-period adjustment proposal is for a QUARTERLY F5 "
@@ -3193,10 +3135,7 @@ class GSTReturnService:
             q_taxable = (
                 (q.box1_std_rated_supplies or zero)
                 - (q.box14_reverse_charge_supplies or zero)
-                - (
-                    (q.box15_electronic_marketplace or zero)
-                    + (q.box16_lvg_marketplace or zero)
-                )
+                - ((q.box15_electronic_marketplace or zero) + (q.box16_lvg_marketplace or zero))
                 + (q.box2_zero_rated_supplies or zero)
             )
             q_exempt = q.box3_exempt_supplies or zero
@@ -3212,9 +3151,7 @@ class GSTReturnService:
             a_claimed += q_claimed
             q_rows.append(
                 {
-                    "period": (
-                        f"{q.period_start.isoformat()}..{q.period_end.isoformat()}"
-                    ),
+                    "period": (f"{q.period_start.isoformat()}..{q.period_end.isoformat()}"),
                     "status": q.status,
                     "taxable_n1": str(q_taxable.quantize(two_dp, rounding=ROUND_HALF_UP)),
                     "exempt": str(q_exempt.quantize(two_dp, rounding=ROUND_HALF_UP)),
@@ -3229,9 +3166,7 @@ class GSTReturnService:
         # the annual Regulation 35 Test (para 6.3) + the 7.1(d) branch
         annual_non_reg33 = a_exempt - a_reg33
         annual_basis = a_taxable + a_exempt
-        reg35_satisfied = (
-            annual_basis > 0 and annual_non_reg33 <= Decimal("0.05") * annual_basis
-        )
+        reg35_satisfied = annual_basis > 0 and annual_non_reg33 <= Decimal("0.05") * annual_basis
         if reg35_satisfied:
             annual_numerator = a_taxable + a_reg33
             annual_exempt_basis = a_exempt - a_incidental - a_reg33
@@ -3253,16 +3188,18 @@ class GSTReturnService:
             direction, amount = "none", zero
         if direction == "over":
             remedy = (
-                f"An over-claim of S${amount.quantize(two_dp,
-                    rounding=ROUND_HALF_UP)} — deduct it from "
+                f"An over-claim of S${
+                    amount.quantize(two_dp, rounding=ROUND_HALF_UP)
+                } — deduct it from "
                 "Box 7 of THIS return (the first F5 after the longer "
                 "period) via the box-override path with a reason (the "
                 "P108 REVIEWED gate), quoting this proposal."
             )
         elif direction == "under":
             remedy = (
-                f"An under-claim of S${amount.quantize(two_dp,
-                    rounding=ROUND_HALF_UP)} — add it to "
+                f"An under-claim of S${
+                    amount.quantize(two_dp, rounding=ROUND_HALF_UP)
+                } — add it to "
                 "Box 7 of THIS return (the first F5 after the longer "
                 "period) via the box-override path with a reason (the "
                 "P108 REVIEWED gate), quoting this proposal."
@@ -3320,8 +3257,9 @@ class GSTReturnService:
                 "reg35_satisfied": reg35_satisfied,
                 "numerator": str(annual_numerator.quantize(two_dp, rounding=ROUND_HALF_UP)),
                 "denominator": str(
-                    (annual_numerator + annual_exempt_basis).quantize(two_dp,
-                        rounding=ROUND_HALF_UP)
+                    (annual_numerator + annual_exempt_basis).quantize(
+                        two_dp, rounding=ROUND_HALF_UP
+                    )
                 ),
                 "rate": annual_rate,
                 "residual_total": str(a_residual.quantize(two_dp, rounding=ROUND_HALF_UP)),
@@ -3407,9 +3345,7 @@ class GSTReturnService:
             if actor_id is not None:
                 from apps.core.services import mfa_service
 
-                mfa_service.require_step_up(
-                    actor_id, scope="gst_registration", sid=actor_sid
-                )
+                mfa_service.require_step_up(actor_id, scope="gst_registration", sid=actor_sid)
 
             if org.gst_dereg_date is None:
                 raise ValidationError(
@@ -3569,8 +3505,7 @@ class GSTReturnService:
                         return winner
                     raise
                 raise ValidationError(
-                    "The F8 final return was refused by the database: "
-                    f"{_violation_text(exc)}",
+                    f"The F8 final return was refused by the database: {_violation_text(exc)}",
                     code="f8_create_refused",
                 ) from exc
 
@@ -3598,9 +3533,7 @@ class GSTReturnService:
         concurrent request can no longer land between the read and
         the void."""
         gst_return = (
-            GSTReturn.objects.select_for_update()
-            .filter(org_id=org_id, id=return_id)
-            .first()
+            GSTReturn.objects.select_for_update().filter(org_id=org_id, id=return_id).first()
         )
         if gst_return is None:
             raise ResourceNotFound(f"GST return {return_id} not found.")
@@ -3645,9 +3578,7 @@ class GSTReturnService:
         gst_return.status = "COMPUTED"
         gst_return.reviewed_at = None
         gst_return.reviewed_by_id = None
-        gst_return.save(
-            update_fields=["status", "reviewed_at", "reviewed_by_id", "updated_at"]
-        )
+        gst_return.save(update_fields=["status", "reviewed_at", "reviewed_by_id", "updated_at"])
 
     @staticmethod
     def add_retained_asset(
@@ -3737,9 +3668,7 @@ class GSTReturnService:
             if gst_return.retained_asset_declaration is not None:
                 timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
                 gst_return.retained_asset_declaration = None
-                gst_return.notes = (
-                    f"{gst_return.notes}\n" if gst_return.notes else ""
-                ) + (
+                gst_return.notes = (f"{gst_return.notes}\n" if gst_return.notes else "") + (
                     f"[{timestamp}] Schedule changed — the prior "
                     "final-return declaration is void; re-declare before "
                     "filing (POST returns/{id}/declare-final/)."
@@ -3773,8 +3702,7 @@ class GSTReturnService:
             ).delete()
             if not deleted:
                 raise ResourceNotFound(
-                    f"Retained asset {asset_id} not found on this F8's "
-                    "schedule."
+                    f"Retained asset {asset_id} not found on this F8's schedule."
                 )
             # P232 (LSG9-M04 — the staleness closure, the remove arm):
             # the schedule shrank under any standing declaration —
@@ -3783,9 +3711,7 @@ class GSTReturnService:
             if gst_return.retained_asset_declaration is not None:
                 timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
                 gst_return.retained_asset_declaration = None
-                gst_return.notes = (
-                    f"{gst_return.notes}\n" if gst_return.notes else ""
-                ) + (
+                gst_return.notes = (f"{gst_return.notes}\n" if gst_return.notes else "") + (
                     f"[{timestamp}] Schedule changed — the prior "
                     "final-return declaration is void; re-declare before "
                     "filing (POST returns/{id}/declare-final/)."
@@ -3922,9 +3848,7 @@ class GSTReturnService:
                 f"going-concern exception={bool(going_concern_exception)}"
             )
             gst_return.notes = f"{gst_return.notes}\n{note}" if gst_return.notes else note
-            gst_return.save(
-                update_fields=["retained_asset_declaration", "notes", "updated_at"]
-            )
+            gst_return.save(update_fields=["retained_asset_declaration", "notes", "updated_at"])
             # P195/M-10: replacing the filing declarations after review
             # invalidates that review — the reset (under this same
             # transaction) clears the stale attestation
@@ -3961,9 +3885,7 @@ class GSTReturnService:
         from apps.core.services import mfa_service
 
         with transaction.atomic():
-            gst_return = GSTReturn.objects.select_for_update().get(
-                org_id=org_id, id=return_id
-            )
+            gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
             # the step-up seam (AFTER the row lock — no TOCTOU; the
             # MFA-enabled actor needs the fresh window before the
@@ -3973,9 +3895,7 @@ class GSTReturnService:
             # whose token the stamp binds to; the sid-less form this
             # seam previously used refused EVERY MFA-enabled caller
             # (fail-closed, but the happy path was unreachable).
-            mfa_service.require_step_up(
-                actor_id, scope="gst_payment", sid=actor_sid
-            )
+            mfa_service.require_step_up(actor_id, scope="gst_payment", sid=actor_sid)
 
             # P241/M07-deeper (ADR-P241 — the register's own question,
             # answered: YES, the gst_payment family shares the strict
@@ -4146,9 +4066,7 @@ class GSTReturnService:
             # back the write instant, and the existing test's
             # ``paid_at is not None`` assertion could never see the
             # discard.
-            paid_at = dj_tz.make_aware(
-                datetime.combine(payment_date, time.min)
-            )
+            paid_at = dj_tz.make_aware(datetime.combine(payment_date, time.min))
             updated = GSTReturn.objects.filter(
                 org_id=org_id, id=return_id, paid_at__isnull=True
             ).update(
@@ -4161,8 +4079,7 @@ class GSTReturnService:
                 # the interleaved writer won the race — the one-shot
                 # refusal (never a 500)
                 raise ValidationError(
-                    "The return's payment is already recorded — one "
-                    "payment per return."
+                    "The return's payment is already recorded — one payment per return."
                 )
 
             # P239/M05-deeper (ADR-P239): the ledger row lands in the
@@ -4212,9 +4129,7 @@ class GSTReturnService:
         pay-seam ledger row does not exist — the honest reconciliation
         for rows the ledger never saw; never a double count).
         """
-        base = GSTSettlementAllocation.objects.filter(
-            gst_return_id=gst_return.id, status="POSTED"
-        )
+        base = GSTSettlementAllocation.objects.filter(gst_return_id=gst_return.id, status="POSTED")
         if exclude_id is not None:
             base = base.exclude(id=exclude_id)
         payments = Decimal("0")
@@ -4238,9 +4153,7 @@ class GSTReturnService:
                 stamp_amount = gst_return.payment_amount or Decimal("0")
                 payments += stamp_amount
                 legacy = {
-                    "paid_at": timezone.localtime(gst_return.paid_at)
-                    .date()
-                    .isoformat(),
+                    "paid_at": timezone.localtime(gst_return.paid_at).date().isoformat(),
                     "payment_amount": stamp_amount,
                     "payment_reference": gst_return.payment_reference or "",
                 }
@@ -4277,15 +4190,11 @@ class GSTReturnService:
         from apps.core.services import mfa_service
 
         with transaction.atomic():
-            gst_return = GSTReturn.objects.select_for_update().get(
-                org_id=org_id, id=return_id
-            )
+            gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
             # the step-up seam (AFTER the row lock — the pay seam's own
             # template; the P149/P173 lineage-bound window).
-            mfa_service.require_step_up(
-                actor_id, scope="gst_payment", sid=actor_sid
-            )
+            mfa_service.require_step_up(actor_id, scope="gst_payment", sid=actor_sid)
 
             # the idempotency-first read: a retried record (the same
             # key) answers the SAME row BEFORE any gate can refuse it
@@ -4310,10 +4219,7 @@ class GSTReturnService:
                     payment_reference=payment_reference,
                     reverses_allocation_id=reverses_allocation_id,
                 )
-                if (
-                    existing.request_hash is not None
-                    and existing.request_hash != fingerprint
-                ):
+                if existing.request_hash is not None and existing.request_hash != fingerprint:
                     raise ValidationError(
                         "This idempotency key was already used with a "
                         "DIFFERENT payload — a retry must repeat the "
@@ -4503,9 +4409,7 @@ class GSTReturnService:
                     amount=amount,
                     payment_date=payment_date,
                     payment_reference=payment_reference,
-                    reverses_allocation_id=(
-                        target.id if target is not None else None
-                    ),
+                    reverses_allocation_id=(target.id if target is not None else None),
                     request_hash=_allocation_request_hash(
                         allocation_type=allocation_type,
                         amount=amount,
@@ -4525,11 +4429,7 @@ class GSTReturnService:
                 # error propagates honestly, never the false
                 # already-reversed translation).
                 message = " ".join(
-                    str(part)
-                    for part in (
-                        getattr(exc, "pgerror", None), exc
-                    )
-                    if part
+                    str(part) for part in (getattr(exc, "pgerror", None), exc) if part
                 )
                 if "uq_settlement_allocation_reverses" in message:
                     raise ValidationError(
@@ -4569,11 +4469,18 @@ class GSTReturnService:
         bank_transaction_id: UUID | None = None,
         journal_entry_id: UUID | None = None,
         linked_by: str | None = None,
+        return_id: UUID | None = None,
     ) -> Any:
         """P245 (the audit reports' LSG16-M03/M03/LSG18-M03 cash
         half): link ONE cash object — an org-scoped banking.payment,
         an imported bank_transaction, or an explicit journal.entry —
         to a POSTED allocation: the DB proof that money moved.
+
+        P256 (the 2026-12-19 audits' H01/M2 remedy): ``return_id`` —
+        when the HTTP route names a return, the allocation lookup is
+        scoped to it (the URL's ownership claim enforced at the
+        service seam, beside the org one). Optional so the P245
+        direct-call tests keep their shape.
 
         The typed refusal family (the audit's own order): the
         one-only discipline, the reversed-row discipline, the
@@ -4605,7 +4512,9 @@ class GSTReturnService:
 
         with transaction.atomic():
             allocation = GSTSettlementAllocation.objects.select_for_update().get(
-                org_id=org_id, id=allocation_id
+                org_id=org_id,
+                id=allocation_id,
+                **({"gst_return_id": return_id} if return_id is not None else {}),
             )
             if allocation.status == "REVERSED":
                 raise ValidationError(
@@ -4654,9 +4563,7 @@ class GSTReturnService:
 
             # the currency guard (the audit's own family)
             if kind == "payment_id":
-                evidence_currency = str(
-                    getattr(evidence, "currency", "") or ""
-                ).upper()
+                evidence_currency = str(getattr(evidence, "currency", "") or "").upper()
                 org_currency = str(
                     Organisation.objects.filter(id=org_id)
                     .values_list("base_currency", flat=True)
@@ -4676,9 +4583,7 @@ class GSTReturnService:
             # backstop below converts the genuine race)
             field = _field_for[kind]
             if (
-                GSTSettlementAllocation.objects.filter(
-                    **{field: evidence_id}
-                )
+                GSTSettlementAllocation.objects.filter(**{field: evidence_id})
                 .exclude(status="REVERSED")
                 .exists()
             ):
@@ -4750,9 +4655,7 @@ class GSTReturnService:
             if payments < liability:
                 outstanding = liability - payments
                 if payments == 0:
-                    state = (
-                        "NO_PAYMENT_REQUIRED" if sub_sgbfive else "OUTSTANDING"
-                    )
+                    state = "NO_PAYMENT_REQUIRED" if sub_sgbfive else "OUTSTANDING"
                 else:
                     state = "PARTIAL"
             elif payments == liability:
@@ -4772,9 +4675,8 @@ class GSTReturnService:
             else:
                 state = "REFUND_RECEIVED"
 
-        rows = (
-            GSTSettlementAllocation.objects.filter(gst_return_id=return_id)
-            .order_by("recorded_at", "id")
+        rows = GSTSettlementAllocation.objects.filter(gst_return_id=return_id).order_by(
+            "recorded_at", "id"
         )
         allocations = [
             {
@@ -4785,13 +4687,9 @@ class GSTReturnService:
                 "payment_reference": alloc.payment_reference,
                 "status": alloc.status,
                 "reverses_allocation_id": (
-                    str(alloc.reverses_allocation_id)
-                    if alloc.reverses_allocation_id
-                    else None
+                    str(alloc.reverses_allocation_id) if alloc.reverses_allocation_id else None
                 ),
-                "recorded_by": (
-                    str(alloc.recorded_by_id) if alloc.recorded_by_id else None
-                ),
+                "recorded_by": (str(alloc.recorded_by_id) if alloc.recorded_by_id else None),
                 "recorded_at": alloc.recorded_at,
             }
             for alloc in rows
@@ -4805,11 +4703,7 @@ class GSTReturnService:
         # queue's own figure); the unmatched-cash figure is the
         # bank-side residue (the linked cash objects' own sums that
         # exceed their allocations' amounts).
-        live = [
-            a
-            for a in rows
-            if a.status != "REVERSED"
-        ]
+        live = [a for a in rows if a.status != "REVERSED"]
         linked_rows = [
             a
             for a in live
@@ -4817,9 +4711,7 @@ class GSTReturnService:
             or a.linked_bank_transaction_id is not None
             or a.linked_journal_entry_id is not None
         ]
-        linked_sum = sum(
-            (a.amount for a in linked_rows), Decimal("0.00")
-        )
+        linked_sum = sum((a.amount for a in linked_rows), Decimal("0.00"))
         unlinked_amount = sum(
             (a.amount for a in live if a not in linked_rows),
             Decimal("0.00"),
@@ -4828,24 +4720,44 @@ class GSTReturnService:
         for a in linked_rows:
             evidence_amount: Decimal | None = None
             if a.linked_payment_id is not None:
-                evidence_amount = getattr(
-                    a.linked_payment, "amount", None
-                )
+                evidence_amount = getattr(a.linked_payment, "amount", None)
             elif a.linked_bank_transaction_id is not None:
-                evidence_amount = getattr(
-                    a.linked_bank_transaction, "amount", None
-                )
-            if (
-                evidence_amount is not None
-                and evidence_amount > a.amount
-            ):
+                evidence_amount = getattr(a.linked_bank_transaction, "amount", None)
+            if evidence_amount is not None and evidence_amount > a.amount:
                 unmatched_cash += evidence_amount - a.amount
 
+        # P256 (the audits' M04/FIN-01/H5 family): the reconciled
+        # figure is the EVIDENCE-amount truth — each linked row
+        # reconciles min(allocation, evidence) toward the liability
+        # (a S$1 payment on a S$5 allocation reconciles S$1, never
+        # the declared S$5). The journal arm (no evidence amount)
+        # counts its full allocation — the explicit-journal doctrine
+        # (the operator's own assertion of the cash leg).
+        reconciled = Decimal("0.00")
+        for a in linked_rows:
+            ev: Decimal | None = None
+            if a.linked_payment_id is not None:
+                ev = getattr(a.linked_payment, "amount", None)
+            elif a.linked_bank_transaction_id is not None:
+                ev = getattr(a.linked_bank_transaction, "amount", None)
+            if ev is not None and ev < a.amount:
+                reconciled += ev
+            else:
+                reconciled += a.amount
+        shortfall = liability - reconciled if liability > 0 else -liability - reconciled
+        if max(shortfall, Decimal("0.00")) > 0:
+            shortfall = max(shortfall, Decimal("0.00"))
+        else:
+            shortfall = Decimal("0.00")
+
         if not linked_rows:
-            cash_state = "DECLARED_SETTLED"
-        elif (
-            (liability > 0 and linked_sum >= liability)
-            or (liability <= 0 and linked_sum >= -liability)
+            # P256: the honest unpaid posture — a filed return with
+            # NO cash evidence at all is UNPAID (the pre-fix shape
+            # unconditionally read DECLARED_SETTLED even for an
+            # OUTSTANDING return — the audits' mislabel finding).
+            cash_state = "UNPAID"
+        elif (liability > 0 and reconciled >= liability) or (
+            liability <= 0 and reconciled >= -liability
         ):
             cash_state = "CASH_RECONCILED"
         else:
@@ -4870,6 +4782,11 @@ class GSTReturnService:
             "linked_sum": linked_sum,
             "unlinked_amount": unlinked_amount,
             "unmatched_cash": unmatched_cash,
+            # P256: the honest shortfall figure (the evidence-amount
+            # truth's own gap — a S$1 payment on a S$5 liability
+            # reports the S$4 gap explicitly)
+            "cash_shortfall": shortfall,
+            "reconciled_cash": reconciled,
         }
 
     @staticmethod
@@ -4923,13 +4840,13 @@ class GSTReturnService:
             if step == 1 or (cursor.month - 1) % step == 0:
                 year, month = _next_month(cursor.year, cursor.month)
                 period_end = date(year, month, 1) - timedelta(days=1)
-                if not GSTReturn.objects.filter(
-                    org_id=org_id, period_start=cursor
-                ).exists():
-                    missing.append({
-                        "period_start": cursor,
-                        "period_end": period_end,
-                        "filing_frequency": frequency,
-                    })
+                if not GSTReturn.objects.filter(org_id=org_id, period_start=cursor).exists():
+                    missing.append(
+                        {
+                            "period_start": cursor,
+                            "period_end": period_end,
+                            "filing_frequency": frequency,
+                        }
+                    )
             cursor = date(*_next_month(cursor.year, cursor.month), 1)
         return missing

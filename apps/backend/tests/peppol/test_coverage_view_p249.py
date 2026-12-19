@@ -107,7 +107,11 @@ def test_post_duplicate_refuses_with_the_typed_code(
         _url(test_organisation.id, coverage_return.id), data=payload, format="json"
     )
     assert second.status_code == 400
-    assert second.json()["code"] == "coverage_duplicate_document"
+    # P256: the house {error:{code,message}} envelope (the audits'
+    # non-standard-envelope finding closed)
+    assert (
+        second.json()["error"]["code"] == "coverage_duplicate_document"
+    )
 
 
 def test_the_non_member_is_refused(api_client: Any, test_organisation: Any, test_user: Any) -> None:

@@ -9,7 +9,15 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.16.0 (P236 — the journal-invariant backstop rung joins
+# Version : 2.17.0 (P256 — the check contract gains the v1.2.86/v1.2.87
+#            rung witnesses: the session_revoke table + its
+#            rls_select_session_revoke policy (the refresh-path RLS
+#            fence's read target — the 2026-12-19 audits' H02) and the
+#            totp_device.last_used_counter column (the P253
+#            future-window pin) — asserted on BOTH databases so a
+#            stale volume predating v1.2.86 surfaces UNHEALTHY;
+#            Docker unavailable in the authoring sandbox this session,
+#            the z-mirror refresh stays REGISTERED). 2.16.0 was P236 — the journal-invariant backstop rung joins
 #            the health contract: check_docker_health.py gains the
 #            v1.2.77 probes [validate_balance's base-vs-transaction
 #            arm + the per-currency transaction arm, the

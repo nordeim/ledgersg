@@ -184,9 +184,7 @@ class TaxCodeDetailView(APIView):
         serializer.is_valid(raise_exception=True)
 
         tax_code = TaxCodeService.update_tax_code(
-            UUID(str(org_id)),
-            UUID(str(tax_code_id)),
-            **serializer.validated_data
+            UUID(str(org_id)), UUID(str(tax_code_id)), **serializer.validated_data
         )
 
         return Response(TaxCodeDetailSerializer(tax_code).data)
@@ -198,9 +196,7 @@ class TaxCodeDetailView(APIView):
 
         from uuid import UUID
 
-        tax_code = TaxCodeService.deactivate_tax_code(
-            UUID(str(org_id)), UUID(str(tax_code_id))
-        )
+        tax_code = TaxCodeService.deactivate_tax_code(UUID(str(org_id)), UUID(str(tax_code_id)))
 
         return Response(
             {"message": "Tax code deactivated", "tax_code": TaxCodeDetailSerializer(tax_code).data}
@@ -296,8 +292,9 @@ class GSTCalculateView(APIView):
             {
                 "net_amount": str(result["net_amount"].quantize(two_dp, rounding=ROUND_HALF_UP)),
                 "gst_amount": str(result["gst_amount"].quantize(two_dp, rounding=ROUND_HALF_UP)),
-                "total_amount": str(result["total_amount"].quantize(two_dp,
-                    rounding=ROUND_HALF_UP)),
+                "total_amount": str(
+                    result["total_amount"].quantize(two_dp, rounding=ROUND_HALF_UP)
+                ),
                 "rate": str(rate) if rate else "0.00",
                 "is_bcrs_exempt": result["is_bcrs_exempt"],
             }
@@ -400,9 +397,7 @@ class GSTReturnListCreateView(APIView):
         from common.query_params import parse_int_param
 
         # P7/F-11: garbage query params are a 400, not an unhandled 500.
-        year_parsed: int | None = (
-            parse_int_param(year, "year") if year else None
-        )
+        year_parsed: int | None = parse_int_param(year, "year") if year else None
 
         returns = GSTReturnService.list_returns(
             org_id=UUID(str(org_id)), status=status_filter, year=year_parsed
@@ -423,9 +418,7 @@ class GSTReturnListCreateView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(
-            request, limit, offset, list(serializer.data), returns.count()
-        )
+        return page_envelope(request, limit, offset, list(serializer.data), returns.count())
 
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:
@@ -543,9 +536,7 @@ class GSTReturnAllocationsView(APIView):
                     "id": str(allocation.id),
                     "allocation_type": allocation.allocation_type,
                     "amount": str(
-                        allocation.amount.quantize(
-                            Decimal("0.01"), rounding=ROUND_HALF_UP
-                        )
+                        allocation.amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
                     ),
                     "payment_date": allocation.payment_date.isoformat(),
                     "payment_reference": allocation.payment_reference,
@@ -578,20 +569,27 @@ class GSTAllocationLinkCashView(APIView):
     def post(
         self,
         request: Request,
-        org_id: str,
-        return_id: str,
-        allocation_id: str,
+        org_id: UUID,
+        return_id: UUID,
+        allocation_id: UUID,
     ) -> Response:
-        """Link cash evidence to one allocation (P245)."""
-        import uuid as uuid_mod
+        """Link cash evidence to one allocation (P245).
 
+        P256 (the 2026-12-19 audits' H01 family): the URL converters
+        hand this view already-typed ``uuid.UUID`` objects — the old
+        ``uuid_mod.UUID(org_id)`` re-wrap raised ``AttributeError`` on
+        EVERY well-formed call (HTTP 500, the live-proven bug). The
+        values pass through as-is now, and ``return_id`` rides the
+        service call so the allocation lookup is scoped to the return
+        named in the URL (the ownership the audits asked for).
+        """
         from apps.gst.services import GSTReturnService
 
-        def _as_uuid(raw: object, field: str) -> uuid_mod.UUID | None:
+        def _as_uuid(raw: object, field: str) -> UUID | None:
             if raw is None:
                 return None
             try:
-                return uuid_mod.UUID(str(raw))
+                return UUID(str(raw))
             except (TypeError, ValueError):
                 raise ValidationError(
                     f"'{field}' must be a UUID — got {raw!r}",
@@ -599,16 +597,13 @@ class GSTAllocationLinkCashView(APIView):
                 ) from None
 
         payment_id = _as_uuid(request.data.get("payment_id"), "payment_id")
-        bank_txn_id = _as_uuid(
-            request.data.get("bank_transaction_id"), "bank_transaction_id"
-        )
-        journal_id = _as_uuid(
-            request.data.get("journal_entry_id"), "journal_entry_id"
-        )
+        bank_txn_id = _as_uuid(request.data.get("bank_transaction_id"), "bank_transaction_id")
+        journal_id = _as_uuid(request.data.get("journal_entry_id"), "journal_entry_id")
         try:
             allocation = GSTReturnService.link_cash_evidence(
-                org_id=uuid_mod.UUID(org_id),
-                allocation_id=uuid_mod.UUID(allocation_id),
+                org_id=org_id,
+                return_id=return_id,
+                allocation_id=allocation_id,
                 payment_id=payment_id,
                 bank_transaction_id=bank_txn_id,
                 journal_entry_id=journal_id,
@@ -634,9 +629,7 @@ class GSTAllocationLinkCashView(APIView):
                 "id": str(allocation.id),
                 "status": allocation.status,
                 "linked_payment_id": (
-                    str(allocation.linked_payment_id)
-                    if allocation.linked_payment_id
-                    else None
+                    str(allocation.linked_payment_id) if allocation.linked_payment_id else None
                 ),
                 "linked_bank_transaction_id": (
                     str(allocation.linked_bank_transaction_id)
@@ -648,11 +641,7 @@ class GSTAllocationLinkCashView(APIView):
                     if allocation.linked_journal_entry_id
                     else None
                 ),
-                "linked_at": (
-                    allocation.linked_at.isoformat()
-                    if allocation.linked_at
-                    else None
-                ),
+                "linked_at": (allocation.linked_at.isoformat() if allocation.linked_at else None),
             },
             status=status.HTTP_200_OK,
         )
@@ -880,9 +869,11 @@ class GSTReturnF7ProposalView(APIView):
     def get(self, request: Request, org_id: str, return_id: str) -> Response:
         from uuid import UUID
 
-        return Response(GSTReturnService.propose_f7_figures(
-            org_id=UUID(str(org_id)), f7_return_id=UUID(str(return_id))
-        ))
+        return Response(
+            GSTReturnService.propose_f7_figures(
+                org_id=UUID(str(org_id)), f7_return_id=UUID(str(return_id))
+            )
+        )
 
 
 class GSTReturnExtendF7DeadlineView(APIView):
@@ -936,9 +927,9 @@ class GSTReturnLPAProposalView(APIView):
     def get(self, request: Request, org_id: str, return_id: str) -> Response:
         from uuid import UUID
 
-        return Response(GSTReturnService.propose_lpa(
-            org_id=UUID(str(org_id)), return_id=UUID(str(return_id))
-        ))
+        return Response(
+            GSTReturnService.propose_lpa(org_id=UUID(str(org_id)), return_id=UUID(str(return_id)))
+        )
 
 
 class GSTReturnIncidentalExemptView(APIView):
@@ -1075,9 +1066,7 @@ class GSTReturnDeadlinesView(APIView):
         # return row (the audit's live shape: a monthly org with one
         # FILED period read "no upcoming deadlines" while nine unfiled
         # periods accrued penalties).
-        missing_periods = GSTReturnService.get_missing_filing_periods(
-            org_id=UUID(str(org_id))
-        )
+        missing_periods = GSTReturnService.get_missing_filing_periods(org_id=UUID(str(org_id)))
         return Response(
             # P11/M-1: the repo's list envelope ({results, count}) — the
             # hook reads results, so the old "data" key left the deadlines
@@ -1118,15 +1107,11 @@ class GSTReturnRetainedAssetsView(APIView):
             description=serializer.validated_data["description"],
             open_market_value=serializer.validated_data["open_market_value"],
             input_tax_claimed=serializer.validated_data["input_tax_claimed"],
-            going_concern_transfer=serializer.validated_data.get(
-                "going_concern_transfer", False
-            ),
+            going_concern_transfer=serializer.validated_data.get("going_concern_transfer", False),
             acquired_as_going_concern=serializer.validated_data.get(
                 "acquired_as_going_concern", False
             ),
-            source_document_ref=serializer.validated_data.get(
-                "source_document_ref", ""
-            ),
+            source_document_ref=serializer.validated_data.get("source_document_ref", ""),
         )
         return Response(
             {
@@ -1193,13 +1178,9 @@ class GSTReturnDeclareFinalView(APIView):
         gst_return = GSTReturnService.declare_final_return(
             org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
-            retained_assets_total_omv=serializer.validated_data[
-                "retained_assets_total_omv"
-            ],
+            retained_assets_total_omv=serializer.validated_data["retained_assets_total_omv"],
             retained_assets_none=serializer.validated_data["retained_assets_none"],
-            going_concern_exception=serializer.validated_data[
-                "going_concern_exception"
-            ],
+            going_concern_exception=serializer.validated_data["going_concern_exception"],
             actor_id=request.user.id if request.user and request.user.is_authenticated else None,
         )
         return Response(
@@ -1241,11 +1222,7 @@ class GSTReturnCreateF8View(APIView):
 
         gst_return = GSTReturnService.create_f8_final(
             UUID(str(org_id)),
-            actor_id=(
-                request.user.id
-                if request.user and request.user.is_authenticated
-                else None
-            ),
+            actor_id=(request.user.id if request.user and request.user.is_authenticated else None),
             actor_sid=mfa_service.actor_sid(request),
         )
         return Response(
@@ -1299,9 +1276,7 @@ class GSTTurnoverStatusView(APIView):
         status_body = compute_registration_liability(org_uuid)
 
         latest = (
-            ThresholdSnapshot.objects.filter(org_id=org_uuid)
-            .order_by("-snapshot_date")
-            .first()
+            ThresholdSnapshot.objects.filter(org_id=org_uuid).order_by("-snapshot_date").first()
         )
         # the envelope spread (never a mutation of the service's typed
         # dict — the view-layer key joins a NEW dict, the value union
@@ -1326,9 +1301,7 @@ class GSTTurnoverStatusView(APIView):
                         # regime evidence keys — the class figures the
                         # v1.2.61 rung added to the evidence row
                         "registration_regime": latest.registration_regime,
-                        "rc_imported_services_value": str(
-                            latest.rc_imported_services_value
-                        ),
+                        "rc_imported_services_value": str(latest.rc_imported_services_value),
                         "ovr_b2c_remote_value": str(latest.ovr_b2c_remote_value),
                         "ovr_global_turnover_declared": (
                             str(latest.ovr_global_turnover_declared)
@@ -1386,9 +1359,7 @@ class GSTTurnoverSnapshotsView(APIView):
                     # P204 (v1.2.61, the 3.99.11 additive contract): the
                     # regime evidence keys on the recorded row's own body
                     "registration_regime": snapshot.registration_regime,
-                    "rc_imported_services_value": str(
-                        snapshot.rc_imported_services_value
-                    ),
+                    "rc_imported_services_value": str(snapshot.rc_imported_services_value),
                     "ovr_b2c_remote_value": str(snapshot.ovr_b2c_remote_value),
                     "ovr_global_turnover_declared": (
                         str(snapshot.ovr_global_turnover_declared)
