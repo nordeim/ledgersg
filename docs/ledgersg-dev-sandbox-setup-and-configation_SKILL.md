@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4457/0F/0S — the P256 count; the corpus re-aims with
+backend pytest (4471/0F/0S — the P257 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,26 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P257 rebuild lessons (2026-12-19, session 520)
+
+This recycle kept the PG data dir and the backend, took redis + the
+web dev server with it (the §1 survey catches exactly this state:
+restart redis via `setup_leg_redis.sh`, `npm run dev` for the web; the
+backend never needed a restart). Three lessons: (1) the upstream pull
+may bring ONLY a session log (`docs/session_519.md` — the owner's own
+push log of session 518): no new audits, no code — the wave is then
+the PREVIOUS plan's REGISTERED rows (re-validate each at source
+before writing the plan; the P257 register came from the P256 plan's
+own REGISTERED lines). (2) The `_matched_counter` parity lesson: an
+audit's "differ on X" finding may ALREADY be structurally false at
+the tree — validate before coding (the MFA-01 tolerance row was
+already shared across all three verify arms; the honest remedy was
+the documented policy note, not code). (3) The mypy ratchets run
+COLD at wave-complete (the P255 lesson, again): the P257 wave's own
+new code introduced +3/+1 findings the family runs never see — the
+honest narrowings (the `.lines.all()` union-attr, the stub `cast`,
+the unused-ignore drop) close them without re-pinning.
 
 ## P256 rebuild lessons (2026-12-19, session 518)
 

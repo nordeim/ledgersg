@@ -67,6 +67,25 @@ _COVERED_STATUSES = {"APPROVED", "SENT", "PARTIALLY_PAID", "PAID", "OVERDUE"}
 _TRANSMITTED_STATUSES = {"DELIVERED"}
 
 
+def _coverage_deadline(gst_return: GSTReturn, doc_due: date | None) -> date:
+    """P257 (the audits' H03 statutory tail): the submission deadline
+    is the earlier of the return's ACTUAL filing date and its FILING
+    DUE date (the IRAS rule the primary guidance states — report 2's
+    live probe: a Q4-2026 return with filing due 2027-01-31 stored a
+    2026-11-15 declaration's deadline as 2026-11-15, the doc date).
+    Pre-filing (no filed_at) the honest estimate stands: the earlier
+    of the document's own due date and the filing due date; at/after
+    filing the statutory pair wins — the ledger re-materialises on
+    the F5 compute seam (the P256 wiring) so the filed rows carry the
+    corrected deadlines."""
+    filed = (
+        gst_return.filed_at.date() if gst_return.filed_at is not None else None
+    )
+    if filed is not None:
+        return min(filed, gst_return.filing_due_date)
+    return _earlier_of(doc_due, gst_return.filing_due_date)
+
+
 def _earlier_of(doc_due: date | None, filing_due: date) -> date:
     """The deadline rule: the earlier of the document's own due date
     and the filing due date. P256 (the audits' c5 row): a NULL
@@ -91,13 +110,58 @@ def _counterparty_name(contact: Any) -> str:
     return "Unknown counterparty"
 
 
-def _supply_type(net_gst: Decimal) -> str:
-    """The simple honest mapping: a taxed document is
-    STANDARD_RATED; a zero-tax document is ZERO_RATED (the source's
-    own supply_class vocabulary carries the RC/OVR nuance — the
-    ledger's supply_type is the IRAS box-level view)."""
+def _supply_type(doc: Any) -> str:
+    """P257 (report 1's supply-type row): the DOCUMENT-level
+    classification — the pre-P257 amount-only shape collapsed every
+    zero-tax document to ZERO_RATED regardless of its own tax
+    treatment (an exempt supply read zero-rated). The mapping, in
+    precedence order (never an invented label):
+
+    - a taxed document (gst_total > 0) → STANDARD_RATED;
+    - the lines' tax codes: a document ALL of whose lines carry
+      non-GST-charged tax codes (the ES family — rate 0, no GST
+      charged) → EXEMPT; a GST-charging line anywhere →
+      STANDARD_RATED;
+    - the supply_class OVR family (IMPORTED_SERVICE / IMPORTED_LVG /
+      REMOTE_SERVICE / LVG) → ZERO_RATED (the IRAS
+      out-of-scope-but-reported family);
+    - the honest fallback (zero tax, no line evidence, the STANDARD
+      class) → ZERO_RATED — never an invented classification (the
+      audits' own recommendation order).
+    """
+    net_gst = doc.gst_total or Decimal("0")
     if net_gst and net_gst > 0:
         return "STANDARD_RATED"
+
+    # the lines' tax-code evidence (a document-level read: the lines
+    # carry the TaxCode FK with is_gst_charged + rate)
+    lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    if lines:
+        gst_charged_any = False
+        exempt_all = True
+        for line in lines:
+            tax_code = getattr(line, "tax_code", None)
+            if tax_code is None:
+                exempt_all = False  # a line with no code: no evidence
+                continue
+            if getattr(tax_code, "is_gst_charged", True):
+                rate = getattr(tax_code, "rate", None) or Decimal("0")
+                if rate and rate > 0:
+                    gst_charged_any = True
+                    exempt_all = False
+                    break
+            # a non-GST-charged code (rate 0): the exempt family
+        if gst_charged_any:
+            return "STANDARD_RATED"
+        if exempt_all:
+            return "EXEMPT"
+
+    # the supply_class OVR quartet
+    supply_class = getattr(doc, "supply_class", "STANDARD") or "STANDARD"
+    if supply_class in {"IMPORTED_SERVICE", "IMPORTED_LVG", "REMOTE_SERVICE", "LVG"}:
+        return "ZERO_RATED"
+
+    # the honest fallback (zero tax, no line evidence)
     return "ZERO_RATED"
 
 
@@ -166,10 +230,10 @@ def build_coverage_ledger(
                 "document_date": doc.issue_date,
                 "counterparty_name": _counterparty_name(doc.contact),
                 "counterparty_uen": getattr(doc.contact, "uen", None),
-                "supply_type": _supply_type(doc.gst_total or Decimal("0")),
+                "supply_type": _supply_type(doc),
                 "net_amount": doc.total_excl or Decimal("0"),
                 "gst_amount": doc.gst_total or Decimal("0"),
-                "deadline": _earlier_of(doc.due_date, gst_return.filing_due_date),
+                "deadline": _coverage_deadline(gst_return, doc.due_date),
                 "channel": channel,
                 # the evidence rides the transmission (the IRAS
                 # submission id + the transmitted timestamp); the
@@ -300,7 +364,7 @@ def declare_document(
             "declaration must belong to the period it covers.",
             code="coverage_document_outside_period",
         )
-    deadline = _earlier_of(document_date, gst_return.filing_due_date)
+    deadline = _coverage_deadline(gst_return, document_date)
 
     submitted_raw = payload.get("submitted_at")
     submitted_at: datetime | None = None

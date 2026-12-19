@@ -295,9 +295,16 @@ class TestTheF7CorrectionBoundaryP244:
         period close refuses the amendment with the typed
         ``f7_correction_window_expired`` — the statutory correction
         window is closed."""
+        # P257 (report 7's H2): the window now closes on the CALENDAR
+        # anniversary — the old fixture (5*365+1 ELAPSED days) sits ON
+        # the anniversary (2021-12-19 → 2026-12-19, today) and still
+        # amends under the corrected rule: exactly the audits' finding
+        # (the elapsed-days shape closed the window two days early).
+        # The refuse arm: a period_end whose FIFTH anniversary is
+        # strictly in the past (6 years old).
         ret = self._filed_return(
             test_organisation,
-            timezone.localdate() - timedelta(days=365 * 5 + 1),
+            timezone.localdate() - timedelta(days=365 * 6),
         )
         with pytest.raises(ValidationError) as raised:
             GSTReturnService.amend_return(

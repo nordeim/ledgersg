@@ -668,6 +668,51 @@ def _violation_text(exc: Exception) -> str:
 F7_CORRECTION_WINDOW_YEARS = 5
 
 
+def _race_fallback_answer(
+    raced: GSTSettlementAllocation, fingerprint: str
+) -> GSTSettlementAllocation:
+    """P257 (report 2's LSG19-M07): the idempotency race fallback's
+    FINGERPRINT check — the pre-P257 catch returned the raced row
+    unconditionally, so a raced duplicate with a DIFFERENT payload
+    answered the winner's row as if it were the replay (the normal
+    replay path has carried the typed refusal since P243). The
+    fallback now computes the same comparison: a mismatch answers
+    the typed ``idempotency_payload_mismatch``; a match answers the
+    row (the duplicate-retry contract)."""
+    if (
+        raced.request_hash is not None
+        and raced.request_hash != fingerprint
+    ):
+        raise ValidationError(
+            "This idempotency key was already used with a "
+            "DIFFERENT payload — a retry must repeat the "
+            f"original request verbatim (recorded: "
+            f"{raced.amount}, "
+            f"{raced.payment_date}, "
+            f"'{raced.payment_reference}').",
+            code="idempotency_payload_mismatch",
+        )
+    return raced
+
+
+def _f7_correction_window_close(period_end: date) -> date:
+    """P257 (report 7's H2): the five-year correction window closes on
+    the period close's CALENDAR anniversary — the IRAS e-tax guide's
+    own worked example: a period ending 31 Dec 2023 carries the last
+    correction date 31 Dec 2028. The pre-P257 shape added 1825 ELAPSED
+    days (yielding 29 Dec 2028 — two days early; the audits' finding).
+    A 29-Feb period close normalises to 28 Feb in the anniversary year
+    (the leap-day rule; 2024-02-29 → 2029-02-28). Shared by
+    amend_return AND request_f7 (the one-calendar-policy the audits
+    asked for — the request path carried NO window gate pre-P257)."""
+    try:
+        return period_end.replace(year=period_end.year + F7_CORRECTION_WINDOW_YEARS)
+    except ValueError:  # the 29-Feb close in a non-leap anniversary year
+        return period_end.replace(
+            year=period_end.year + F7_CORRECTION_WINDOW_YEARS, month=2, day=28
+        )
+
+
 class GSTReturnService:
     """Service class for GST return operations."""
 
@@ -2680,9 +2725,11 @@ class GSTReturnService:
             # itself accepts; the window closes the NEXT day — the
             # inclusive-boundary doctrine the filing seams share).
             if gst_return.period_end is not None:
-                window_close = gst_return.period_end + timedelta(
-                    days=F7_CORRECTION_WINDOW_YEARS * 365
-                )
+                # P257 (report 7's H2): the CALENDAR anniversary (the
+                # IRAS worked example 31-Dec-2023 → 31-Dec-2028), not
+                # the pre-P257 1825 elapsed days (29 Dec 2028 — the
+                # two-days-early refusal the audit named).
+                window_close = _f7_correction_window_close(gst_return.period_end)
                 if timezone.localdate() > window_close:
                     raise ValidationError(
                         "This return is past the five-year correction "
@@ -2759,6 +2806,24 @@ class GSTReturnService:
                     f"Cannot request an F7 for status '{source.status}' — only a "
                     "FILED (or AMENDED) period can carry errors to disclose."
                 )
+
+            # P257 (report 7's H2, the second arm): the request path
+            # gains the SAME calendar-anniversary window the
+            # amendment path carries (the pre-P257 shape gated ONLY
+            # amend_return — the audits' inconsistent-entry-point
+            # finding: a request is not the correction horizon, but
+            # the statutory window bounds it identically).
+            if source.period_end is not None:
+                window_close = _f7_correction_window_close(source.period_end)
+                if timezone.localdate() > window_close:
+                    raise ValidationError(
+                        "This return is past the five-year correction "
+                        "window (its period closed "
+                        f"{source.period_end.isoformat()}); IRAS "
+                        "does not accept F7 requests beyond five "
+                        "years from the period close.",
+                        code="f7_correction_window_expired",
+                    )
 
             if not reason or not reason.strip():
                 raise ValidationError("An amendment reason is required — the F7's evidence trail")
@@ -4442,7 +4507,21 @@ class GSTReturnService:
                     gst_return_id=return_id, idempotency_key=idempotency_key
                 ).first()
                 if raced is not None:
-                    return raced
+                    # P257 (report 2's LSG19-M07): the race fallback
+                    # carries the SAME fingerprint comparison the
+                    # normal replay path has (a raced duplicate with a
+                    # DIFFERENT payload answers the typed mismatch
+                    # refusal — never the winner's row as a replay).
+                    return _race_fallback_answer(
+                        raced=raced,
+                        fingerprint=_allocation_request_hash(
+                            allocation_type=allocation_type,
+                            amount=amount,
+                            payment_date=payment_date,
+                            payment_reference=payment_reference,
+                            reverses_allocation_id=reverses_allocation_id,
+                        ),
+                    )
                 raise
 
             # the controlled-correction flip: the sole legal UPDATE the

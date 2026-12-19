@@ -9,7 +9,14 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.17.0 (P256 — the check contract gains the v1.2.86/v1.2.87
+# Version : 2.18.0 (P257 — the REGISTERED families' wave: NO schema
+#            rung; the check contract UNCHANGED (the pair holds
+#            48/157); the wave's fixes are service-copy — the coverage
+#            deadline's statutory pair, the F7 calendar anniversary,
+#            the race fallback's fingerprint, the supply-type
+#            quartet). Docker unavailable in the authoring sandbox
+#            again this session; the z-mirror refresh stays
+#            REGISTERED). 2.17.0 was P256 — the v1.2.86/v1.2.87
 #            rung witnesses: the session_revoke table + its
 #            rls_select_session_revoke policy (the refresh-path RLS
 #            fence's read target — the 2026-12-19 audits' H02) and the

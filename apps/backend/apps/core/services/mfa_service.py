@@ -1,5 +1,17 @@
 """P136 (audit 2's H-02, the first leg) — the MFA/TOTP service.
 
+P257 (report 4's MFA-01 / report 7's M5 — the documented policy row):
+ONE clock-tolerance policy governs every TOTP verify arm — the
+enrollment confirmation, the login second factor, and the per-operation
+step-up all call the shared ``_matched_counter`` (the ±1-step skew
+window). There is deliberately no stricter step-up tolerance: a code
+accepted at login is accepted at step-up under the same clock (the
+availability parity the audits asked to be either unified or
+deliberately documented — this is the unified form). The
+device/server clock drift beyond ±30 s still answers the typed
+``invalid_totp`` (wait ~30 s for the next window, then retry — the
+recovery-code path stays available as the escape hatch).
+
 The opt-in TOTP lifecycle: the enrollment (a pending device row whose
 Fernet-sealed secret is shown ONCE with the provisioning URI), the
 activation (the confirm that marks the row confirmed + mints the 8

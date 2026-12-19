@@ -6,6 +6,69 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.90] — 2026-12-19 — P257: the REGISTERED families' wave — the coverage deadline's statutory pair · the F7 calendar anniversary · the race-fallback fingerprint · the supply-type quartet — backend 4457 → 4471
+
+The P256 plan's REGISTERED follow-ons, each re-validated at source
+(the plan: `docs/REMEDIATION_PLAN_2026-12-19_P257.md`), in three TDD
+waves, 14 new test rows, all RED-first:
+
+**Wave A — the coverage deadline's actual-filing-date arm (report 7
+H3 / report 2's H03 tail):** the submission deadline is now the IRAS
+rule — the earlier of the return's **actual filing date** and its
+**filing due date** (the pre-P257 shape took the doc's own dates:
+report 2's live evidence, a Q4-2026 return due 2027-01-31 stored a
+2026-11-15 declaration's deadline as 2026-11-15). Pre-filing, the
+honest doc-date estimate stands; at/after filing the statutory pair
+wins — the rows re-materialise on the F5 compute seam (the P256
+wiring). `tests/peppol/test_coverage_deadline_p257.py` 5 rows (the
+early-filed/on-time/late-filed/pre-filing/post-filing-rebuild
+oracles the audits named).
+
+**Wave B — the F7 calendar anniversary + the race fallback's
+fingerprint (report 7 H2 + report 2's LSG19-M07):** one shared
+`_f7_correction_window_close(period_end)` — the CALENDAR
+anniversary (the IRAS e-tax guide's worked example: 31 Dec 2023 →
+**31 Dec 2028**; the pre-P257 1825 elapsed days closed 29 Dec 2028,
+two days early — the audit's exact finding), gating BOTH
+`amend_return` AND `request_f7` (the request path carried no window
+gate at all — the audits' inconsistent-entry-point row); the 29-Feb
+period close normalises to 28 Feb. The idempotency race fallback now
+carries the SAME `request_hash` fingerprint comparison the normal
+replay path has (a raced duplicate with a different payload answers
+the typed `idempotency_payload_mismatch`, never the winner's row as
+a silent replay). `tests/gst/test_f7_calendar_and_race_p257.py` 5
+rows. The P244 boundary family's fixture moved to the calendar
+doctrine in-step (the elapsed-days fixture sits ON the anniversary —
+the audit's own point).
+
+**Wave C — the coverage ledger's supply-type quartet (report 1's
+supply-type row):** `_supply_type` is a document-level read now — a
+document whose lines all carry exempt (non-GST-charged) tax codes
+reads `EXEMPT` (the pre-P257 amount-only shape collapsed every
+zero-tax document to `ZERO_RATED`); the OVR `supply_class` family
+reads `ZERO_RATED`; a taxed document reads `STANDARD_RATED`; the
+zero-tax no-evidence fallback stays honest.
+`tests/peppol/test_supply_type_p257.py` 4 rows.
+
+**Wave D — the documented policy row (no code):** the MFA
+clock-tolerance policy is pinned as documentation (report 4's
+MFA-01 / report 7's M5): ONE ±1-step window governs every TOTP arm
+— enrollment confirm, login, step-up all call the shared
+`_matched_counter`; the parity was already structural, and the
+mfa_service docstring + the API guide now SAY so (the audits' own
+recommendation: "document whether the difference is intentional").
+
+**The gates after:** backend **4471/4471** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · the tests mypy ratchet at its pin · the product
+ratchet 0/0 · badge **5900** · schema HOLDS v1.2.87 · census HOLDS
+48/157. IGNORED: the dev/demo-posture family per the owner's
+standing instruction. REGISTERED for P258+: the migration-runner
+assurance family (report 7's C1/H1 — its own dual-DB acceptance
+gate: the apply scripts' append_event drift + the normalized
+definition assertion); the DB-level settlement backstops; the NEXT
+mirror refresh (standing).
+
+
 ## [3.99.89] — 2026-12-19 — P256: the 2026-12-19 audit cohort's validated High/Medium waves — link-cash 500 · refresh RLS fence · coverage wiring · dashboard parity · critical audit · settlement truth — backend 4434 → 4457
 
 The nine 2026-12-19/18 audit reports (deduplicated by root cause,

@@ -75,6 +75,11 @@ DOMAIN_OBJECTS_SQL = (
 # core.uen_claim — the register's second census move)
 # P241 in-step: 44 -> 45 (the sole-filer break-glass record rung's
 # core.filing_break_glass — the register's third census move)
+# P257 (the REGISTERED families' wave): NO schema rung — the wave's
+# fixes are service-copy (the coverage deadline's statutory pair, the
+# F7 calendar anniversary, the race fallback's fingerprint, the
+# supply-type quartet); the pair HOLDS at 48/157. The check contract
+# is unchanged; a mirror refresh is a plain rebuild.
 # P251 in-step: 46/151 -> 48/157 (the logout-scoping rung —
 # core.session_revoke + its THREE §17b policies).
 EXPECTED_DOMAIN_OBJECTS = 48
