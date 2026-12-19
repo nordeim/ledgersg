@@ -9,7 +9,13 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.18.0 (P257 — the REGISTERED families' wave: NO schema
+# Version : 2.19.0 (P258 — the composite-FK rung: the settlement
+#            evidence columns become org-scoped composites (the pair
+#            HOLDS 48/157) + the migration-runner assurance family
+#            (the append_event replacement + the ordered-history
+#            stamp gate); the check contract UNCHANGED. The mirror
+#            refresh must apply the composite-FK rung before the
+#            re-stamp). 2.18.0 was P257 — NO schema rung;
 #            rung; the check contract UNCHANGED (the pair holds
 #            48/157); the wave's fixes are service-copy — the coverage
 #            deadline's statutory pair, the F7 calendar anniversary,

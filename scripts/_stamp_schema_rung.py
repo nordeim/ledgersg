@@ -45,6 +45,54 @@ def _psql_args() -> list[str]:
     ]
 
 
+def _version_tuple(v: str) -> tuple[int, ...]:
+    """The numeric comparison form (report 7's C1 acceptance: "check
+    the ordered version set numerically ... not lexical
+    max(version)") — '1.2.10' > '1.2.9' as (1,2,10) > (1,2,9)."""
+    return tuple(int(part) for part in v.split("."))
+
+
+def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> bool:
+    """P258 (report 7's C1): the fail-closed ordered-history gate —
+    the stamp's version must be GREATER than every version already in
+    the ledger for that DB (an earlier-version stamp is the
+    interrupted-run shape the audit's controlled experiment produced:
+    a failed or half-applied run must never be stamped current); the
+    CURRENT version re-stamp is the documented idempotent re-run
+    (returns True with a warning). Returns True when the stamp may
+    proceed."""
+    gate_sql = (
+        "SELECT version FROM core.schema_rung_history "
+        "ORDER BY applied_at"
+    )
+    proc = subprocess.run(
+        args + ["-d", db, "-tA", "-c", gate_sql],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    if proc.returncode != 0:
+        # a DB with no ledger yet (the fresh-boot path) — the stamp
+        # proceeds (the seed's own shape)
+        return True
+    existing = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+    if not existing:
+        return True
+    latest = max(existing, key=_version_tuple)
+    if _version_tuple(version) < _version_tuple(latest):
+        print(
+            f"[_stamp_schema_rung] REFUSED on {db}: version {version} is "
+            f"EARLIER than the ledger's latest {latest} — the ordered-"
+            "history gate (an interrupted run must never be stamped "
+            "current; the audit's C1 acceptance)"
+        )
+        return False
+    if _version_tuple(version) == _version_tuple(latest):
+        print(
+            f"[_stamp_schema_rung] {db}: re-stamp of the current version "
+            f"{version} (the documented idempotent re-run)"
+        )
+    return True
+
+
 def main() -> None:
     applied_by = "manual"
     if "--applied-by" in sys.argv:
@@ -71,7 +119,11 @@ def main() -> None:
         "SET checksum = EXCLUDED.checksum, applied_by = EXCLUDED.applied_by, "
         "applied_at = now();"
     )
+    failures = 0
     for db in dbs:
+        if not _ordered_history_gate(db, version, args, env):
+            failures += 1
+            continue
         proc = subprocess.run(
             args + ["-d", db], input=sql, text=True,
             capture_output=True, env=env,
@@ -80,6 +132,8 @@ def main() -> None:
             print(f"[_stamp_schema_rung] FAILED on {db}: {proc.stderr[:500]}")
             raise SystemExit(1)
         print(f"[_stamp_schema_rung] {db}: stamped v{version} by {applied_by}")
+    if failures:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

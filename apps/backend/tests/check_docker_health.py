@@ -75,6 +75,12 @@ DOMAIN_OBJECTS_SQL = (
 # core.uen_claim — the register's second census move)
 # P241 in-step: 44 -> 45 (the sole-filer break-glass record rung's
 # core.filing_break_glass — the register's third census move)
+# P258 (the REGISTERED families' wave): the composite-FK rung — the
+# settlement evidence columns become org-scoped composites (the
+# census HOLDS 48/157: a constraint-shape change, no objects/policies
+# move) + the migration-runner assurance family (the append_event
+# replacement rides the P249 rung; the stamp ledger refuses an
+# earlier-version stamp). The pair still reads 48/157.
 # P257 (the REGISTERED families' wave): NO schema rung — the wave's
 # fixes are service-copy (the coverage deadline's statutory pair, the
 # F7 calendar anniversary, the race fallback's fingerprint, the

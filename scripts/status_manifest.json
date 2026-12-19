@@ -1,13 +1,13 @@
 {
-  "backend": 4471,
+  "backend": 4477,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5900,
+  "badge_total": 5906,
   "generated_at": "2026-12-19",
-  "note": "P257 moved backend 4457 \u2192 4471 (+14 the three TDD modules of the REGISTERED families' wave): tests/peppol/test_coverage_deadline_p257.py 5 rows \u2014 the coverage deadline's statutory pair (the earlier of the return's ACTUAL filing date and its filing due date \u2014 the IRAS rule; pre-filing keeps the doc-date estimate); tests/gst/test_f7_calendar_and_race_p257.py 5 rows \u2014 the F7 window's CALENDAR anniversary (31 Dec 2023 \u2192 31 Dec 2028, the IRAS worked example; the leap-day normalisation) shared by amend_return AND request_f7 (the request path gained the gate), + the idempotency race fallback's fingerprint check (the typed idempotency_payload_mismatch); tests/peppol/test_supply_type_p257.py 4 rows \u2014 the coverage ledger's document-level supply-type quartet (an exempt-tax-code document reads EXEMPT, the OVR family reads ZERO_RATED, the honest fallback stands). The MFA clock-tolerance policy is the documented row (one \u00b11-step window for every arm \u2014 the parity was already structural). The schema HOLDS v1.2.87; the census HOLDS 48/157; web holds 1343; e2e holds 86; the badge moves 5886 \u2192 5900. REGISTERED for P258+: the migration-runner assurance family (report 7 C1/H1 \u2014 its own dual-DB acceptance gate); the DB-level settlement backstops. IGNORED: the dev/demo-posture family per the owner's standing instruction.",
+  "note": "P258 moved backend 4471 \u2192 4477 (+6 the two TDD modules of the REGISTERED families' wave): tests/gst/test_settlement_composite_fk_p258.py 3 rows \u2014 the DB-level settlement backstop (the composite FKs (org_id, linked_*) on the three evidence columns \u2014 an org-A payment can no longer back org-B's allocation at the direct-SQL boundary; the census HOLDS 48/157); tests/security/test_migration_runner_assurance_p258.py 3 rows \u2014 the migration-runner assurance family (the P249 rung now applies the audit.append_event replacement so an upgraded DB's function carries the coverage whitelist member; the ordered-history stamp gate REFUSES an earlier-version stamp \u2014 live-proven 1.2.86 refused/1.2.87 idempotent/1.2.88 allowed; the routine-parity postcondition compares the normalized definition before the stamp). The schema version HOLDS v1.2.87 (the composite-FK swap moves no objects/policies); the rung ledger re-stamped by p258_composite_fk_backstop. The VPS doc-truth wave closed the runbook \u00a711's five stale rows (the census 48/157 + 165 files + the framework-migrate wording + the status header's era marker + the A.15 wipe pointer). Web holds 1343; e2e holds 86; the badge moves 5900 \u2192 5906. REGISTERED for P259+: the apply-family scripts' individual marker hardening (the p243 insertion fix); the NEXT mirror refresh (standing). IGNORED: the dev/demo-posture family.",
   "mypy_tests": 3432,
-  "wave": "P257",
-  "session_log": "session_520"
+  "wave": "P258",
+  "session_log": "session_522"
 }

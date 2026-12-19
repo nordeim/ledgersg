@@ -29,13 +29,13 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 
 **End state this skill produces:** rootless PG 17 cluster `~/pgdata`
 (socket `~/pgrun`, DBs `ledgersg_dev` + `test_ledgersg_dev`, schema
-42 objects / 141 policies on the dev DB; the test DB the same plus
+48 objects / 157 policies on the dev DB; the test DB the same plus
 2 framework tables) · Redis 7.2.5 on authenticated TCP
 :16379 · backend venv (Django 6.0.11) · Node **v24.24.0** in `~/node24`
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
 demo substrate bootstrapped ·
-pytest **4471/4471**, vitest **1343/1343**, rls_smoke **17/17**, ruff/
+pytest **4477/4477**, vitest **1343/1343**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -279,7 +279,9 @@ socket). TCP `127.0.0.1:5432` will refuse connections (Quirk 1) —
 lines are `trust`, host lines `scram-sha-256`.
 
 Roles, databases, schema (schema file is the source of truth — never
-`makemigrations`, never `manage.py migrate`):
+`makemigrations`; `manage.py migrate` applies ONLY to the Django
+framework tables `auth_*`/`django_*` at wipe step 7, never to the
+domain tables the SQL-first `database_schema.sql` owns):
 
 ```bash
 PSQL="psql -h $HOME/pgrun -p 5432 -U $USER -d postgres"
@@ -517,8 +519,8 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **4471** · vitest **1343**
-(161 files) · e2e **86** · rls_smoke **17/17**.
+Manifest for the validated tree: pytest **4477** · vitest **1343**
+(165 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash
 export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
@@ -557,7 +559,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 4470 passed + this 1 = 4471/4471 (the P225/P226/P227/P228/P230/P232/P233/P234/P235/P236/P237/P238/P239/P240/P241/P242 rows ride in the suite's own count now)
+# → 4476 passed + this 1 = 4477/4477 (the P225/P226/P227/P228/P230/P232/P233/P234/P235/P236/P237/P238/P239/P240/P241/P242 rows ride in the suite's own count now)
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,
@@ -1015,7 +1017,8 @@ symptom, skip straight to the fix.
 28. **Test-DB census 44 ≠ dev-DB 42 is not drift.**
     `core.auth_group` + `core.auth_group_permissions` (framework
     tables) exist only in `test_ledgersg_dev`. The domain census
-    (42/141) is a dev-DB reading; record the test DB's +2 as
+    (42/141, the P207-era reading — live is 48/157) is a dev-DB
+    reading; record the test DB's +2 as
     expected, or every future census comparison looks broken.
 29. **Interrupted suite runs leave committed rows behind.** When
     the cage killed PG mid-run (2026-12-14), a test's transaction
@@ -1066,7 +1069,8 @@ symptom, skip straight to the fix.
     The P222 -> P235 delta spans nine schema rungs (v1.2.68 to
     v1.2.76) with rung scripts for only six of them; the operator
     ordered a wipe, so both databases were dropped, recreated,
-    and loaded fresh from `database_schema.sql` (42/141 both),
+    and loaded fresh from `database_schema.sql` (42/141 both —
+    the P207-era reading; live is 48/157),
     then `manage.py migrate` laid the framework tables — which
     landed in `core` under the backend's core-first search_path,
     overshooting the census to 56 on the test DB. The prior
@@ -1091,7 +1095,8 @@ symptom, skip straight to the fix.
     re-proved the canonical book (RESET OK, aged 1417.00) on the
     fresh load before the battery ran.
 34. **The P242 instance adds three refinements.** (a) The census
-    MOVED this wave (42/141 -> 47/151, the P240/P241 tables), so
+    MOVED this wave (42/141 -> 47/151, the P240/P241 tables —
+    the era record; live is 48/157), so
     the fresh-load verify must read the manifest's CURRENT pair,
     not the prior wave's — dev 47/151, test 47/150 after the
     auth-pair placement. (b) Web `src/` changed (login page),
@@ -2363,7 +2368,9 @@ rebuilds + retests:
    line. Confirm `git status` shows exactly the 8 known
    host-adaptation files modified.
 3. **Probe rung markers per DB before applying anything.** The census
-   (42/141) does not move across the P207+ rungs, so an object count
+   (42/141 — the P207-era reading; the live census is 48/157 and
+   the count DOES move on table-adding rungs) does not move across
+   the P207+ rungs, so an object count
    tells you nothing. Probe: the function in `pg_proc`, the word in
    the `audit.event_log` CHECK (`pg_get_constraintdef`), the kind
    words in `core.email_outbox`'s CHECK, and
@@ -2449,4 +2456,20 @@ skill's §0 — rather than carrying them forward unexamined.
 
 
 
+
+
+### A.15 The wipe-and-redeploy procedure (P258 — the first-class pointer)
+
+The recurring wipe is **the canonical refresh path since P235** —
+not the in-place A.13 ladder. The full ordered sequence lives in
+`docs/hostinger_vps_deployment_runbook.md` §4 (the P258 doc-truth
+wave's own artifact: 15 copy-paste steps — the verified pg_dump
+rollback pair, the anchored stop, the DROP/CREATE + fresh
+ON_ERROR_STOP load, the framework placement fix, the
+`_stamp_schema_rung.py` stamp, the conditional web rebuild, the
+watchdog converge, the substrate bootstrap, the battery, the external
+sweep). The VPS-era runbooks and the status addenda 13-15 carry the
+executed instances. **A.13's in-place ladder is the superseded
+shape** — the rung-stamp gate (P258's ordered-history assurance)
+makes the wipe path's fresh-load the only schema-safe refresh.
 

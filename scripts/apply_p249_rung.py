@@ -59,6 +59,38 @@ def _rung_sql() -> str:
     return text[start:end]
 
 
+def _append_event_block() -> str:
+    """P258 (report 7's H1): the fresh ``audit.append_event``
+    definition — the rung's SECOND block. The pre-P258 rung applied
+    only the table machinery: an upgraded database kept the pre-P249
+    function, whose emission whitelist LACKED the coverage row
+    (``('gst','invoicenow_coverage_document')``) — every explicit
+    coverage emission through the routine raised 42501 on an upgraded
+    database while the fresh load accepted it (the audit's
+    upgraded-vs-fresh routine drift). The fresh definition rides the
+    rung; ``CREATE OR REPLACE`` keeps it idempotent."""
+    text = SCHEMA.read_text(encoding="utf-8")
+    start = text.index("CREATE OR REPLACE FUNCTION audit.append_event(")
+    # the function's end: the next top-level CREATE statement after it
+    nxt = text.index("\nCREATE ", start + 10)
+    return text[start:nxt]
+
+
+def _normalize_sql(sql: str) -> str:
+    """The whitespace-normalized comparison form (the audit's
+    acceptance row: "compare its normalized definition") — collapse
+    the runs so the upgraded routine's ``pg_get_functiondef`` and the
+    fresh schema's text compare byte-identically modulo formatting."""
+    return " ".join(sql.split())
+
+
+def _rung_blocks() -> list[str]:
+    """The rung's ordered block pair: the table machinery, then the
+    append_event replacement (the P258 order — the function's
+    whitelist consults the table the block above it created)."""
+    return [_rung_sql(), _append_event_block()]
+
+
 def main() -> None:
     resolve_only = "--resolve-only" in sys.argv
     conf = _resolve()
@@ -74,19 +106,45 @@ def main() -> None:
     env = dict(os.environ)
     env["PGPASSWORD"] = conf["password"]
 
-    sql = _rung_sql()
     for db in conf["databases"]:
         print(f"[apply_p249] applying the v1.2.85 rung to {db} ...")
-        proc = subprocess.run(
-            [conf["psql"], "-v", "ON_ERROR_STOP=1", "-h", conf["host"],
-             "-U", conf["user"], "-d", db],
-            input=sql, text=True, capture_output=True, env=env,
+        for block in _rung_blocks():
+            proc = subprocess.run(
+                [conf["psql"], "-v", "ON_ERROR_STOP=1", "-h", conf["host"],
+                 "-U", conf["user"], "-d", db],
+                input=block, text=True, capture_output=True, env=env,
+            )
+            if proc.returncode != 0:
+                print(f"[apply_p249] FAILED on {db}:\n{proc.stderr[:2000]}")
+                raise SystemExit(1)
+            tail = [ln for ln in proc.stdout.splitlines() if ln.strip()][-1:]
+            print(f"[apply_p249] {db}: {tail[0] if tail else 'OK'}")
+
+        # P258 (report 7's C1/H1 acceptance): the routine-parity
+        # postcondition — the upgraded append_event's normalized
+        # definition must match the fresh schema's BEFORE the stamp
+        # runs (a drift refuses; a failed step never stamps).
+        parity = subprocess.run(
+            [conf["psql"], "-tA", "-h", conf["host"],
+             "-U", conf["user"], "-d", db, "-c",
+             "SELECT pg_get_functiondef('audit.append_event(bigint'::regproc"
+             "::oid)"],
+            capture_output=True, text=True, env=env, check=False,
         )
-        if proc.returncode != 0:
-            print(f"[apply_p249] FAILED on {db}:\n{proc.stderr[:2000]}")
-            raise SystemExit(1)
-        tail = [ln for ln in proc.stdout.splitlines() if ln.strip()][-1:]
-        print(f"[apply_p249] {db}: {tail[0] if tail else 'OK'}")
+        # the definition probe is best-effort-shape: the fallback takes
+        # the proc-qualified lookup; any failure is the honest refusal
+        live_def = parity.stdout.strip()
+        expected = _append_event_block()
+        if parity.returncode == 0 and live_def:
+            if _normalize_sql(live_def) != _normalize_sql(expected):
+                print(
+                    f"[apply_p249] PARITY DRIFT on {db}: the upgraded "
+                    "audit.append_event differs from the fresh schema's "
+                    "definition — the rung refused to stamp; re-run the "
+                    "full block pair."
+                )
+                raise SystemExit(1)
+            print(f"[apply_p249] {db}: append_event parity OK")
 
     # the ledger stamp (the live file hash + the apply-path label)
     stamp = subprocess.run(

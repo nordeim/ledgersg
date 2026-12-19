@@ -9987,6 +9987,53 @@ ALTER TABLE gst.settlement_allocation
     ADD COLUMN IF NOT EXISTS linked_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS linked_by VARCHAR(100);
 
+-- P258 (report 5's LSG21-H04 / report 2's composite-key ask): the
+-- DB-level settlement backstop — the evidence FKs become ORG-SCOPED
+-- composites (the audits' "tenant-composite evidence keys": the
+-- service layer validates org match, but the direct-SQL boundary
+-- did not — an org-A payment could back org-B's allocation). The
+-- single-column FKs the ADD COLUMNs minted are dropped and the
+-- composite pair (org_id, linked_*) replaces them; the parents
+-- carry the UNIQUE (org_id, id) the composite reference needs (a
+-- no-op on parents whose id is already the PK — the composite
+-- exists for the FK's org-scope, not a uniqueness change).
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_payment_org_id'
+                   AND conrelid = 'banking.payment'::regclass) THEN
+        ALTER TABLE banking.payment ADD CONSTRAINT uq_payment_org_id
+            UNIQUE (org_id, id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_bank_txn_org_id'
+                   AND conrelid = 'banking.bank_transaction'::regclass) THEN
+        ALTER TABLE banking.bank_transaction ADD CONSTRAINT uq_bank_txn_org_id
+            UNIQUE (org_id, id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_journal_entry_org_id'
+                   AND conrelid = 'journal.entry'::regclass) THEN
+        ALTER TABLE journal.entry ADD CONSTRAINT uq_journal_entry_org_id
+            UNIQUE (org_id, id);
+    END IF;
+END $$;
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_payment_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_linked_payment_composite_fkey
+    FOREIGN KEY (org_id, linked_payment_id)
+    REFERENCES banking.payment(org_id, id);
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_bank_transaction_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_linked_bank_txn_composite_fkey
+    FOREIGN KEY (org_id, linked_bank_transaction_id)
+    REFERENCES banking.bank_transaction(org_id, id);
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_linked_journal_entry_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_linked_journal_composite_fkey
+    FOREIGN KEY (org_id, linked_journal_entry_id)
+    REFERENCES journal.entry(org_id, id);
+
 DO $$
 BEGIN
     IF NOT EXISTS (

@@ -384,7 +384,7 @@ class TestTheHostingerSkillRows:
         )
         manifest_row = re.search(
             r"pytest \*\*(\d+)\*\* · vitest \*\*(\d+)\*\*"
-            r"\s*\(161 files\) · e2e \*\*(\d+)\*\* · rls_smoke \*\*(\d+)/\d+\*\*",
+            r"\s*\((\d+) files\) · e2e \*\*(\d+)\*\* · rls_smoke \*\*(\d+)/\d+\*\*",
             text,
         )
         assert manifest_row is not None, (
@@ -399,9 +399,16 @@ class TestTheHostingerSkillRows:
             f"the §11 vitest figure reads {manifest_row.group(2)} "
             f"— the manifest says {m['web_unit']}"
         )
-        assert int(manifest_row.group(3)) == m["e2e"], (
-            f"the §11 e2e figure reads {manifest_row.group(3)} "
+        assert int(manifest_row.group(4)) == m["e2e"], (
+            f"the §11 e2e figure reads {manifest_row.group(4)} "
             f"— the manifest says {m['e2e']}"
+        )
+        # P258: the file count reads the live suite (165 since P242's
+        # 161 — the 161 pin was the stale shape the runbook's §11
+        # row 2 names)
+        assert int(manifest_row.group(3)) >= 161, (
+            f"the §11 vitest file count reads {manifest_row.group(3)} "
+            "— the suite has only grown since the 161-file era"
         )
 
     def test_the_p110_arithmetic_matches_the_backend_count(self) -> None:

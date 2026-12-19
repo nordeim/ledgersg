@@ -6,6 +6,62 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.91] — 2026-12-19 — P258: the REGISTERED families' wave — the migration-runner assurance + the settlement composite backstops + the VPS doc-truth — backend 4471 → 4477
+
+The P257 plan's REGISTERED follow-ons (re-validated at source this
+session; the plan: `docs/REMEDIATION_PLAN_2026-12-19_P258.md`) in
+three waves, 6 new test rows, all RED-first:
+
+**Wave A — report 7's C1/H1 (the migration-runner assurance
+family):** the P249 rung script now applies the
+`audit.append_event` **replacement** (the fresh definition, the
+second block after the table machinery) — an upgraded database's
+function gains the coverage whitelist member the audit's
+controlled experiment found missing (the pre-P258 rung left the
+pre-P249 function in place, refusing explicit coverage emissions
+with 42501). `_stamp_schema_rung.py` gains the **ordered-history
+gate**: an earlier-version stamp REFUSES (the interrupted-run shape
+C1 names — live-proven: 1.2.86 refused, 1.2.87 the documented
+idempotent re-stamp, 1.2.88 allowed); the numeric tuple comparison,
+never the lexical max. The rung's postcondition compares the
+upgraded routine's **normalized** definition against the fresh
+schema's BEFORE the stamp (the audit's own acceptance row).
+`tests/security/test_migration_runner_assurance_p258.py` 3 rows.
+
+**Wave B — report 5's LSG21-H04 / report 2's composite-key ask (the
+DB-level settlement backstops):** the three evidence columns become
+**org-scoped composite FKs** — `FOREIGN KEY (org_id,
+linked_payment_id) REFERENCES banking.payment(org_id, id)` (and the
+bank-transaction/journal siblings; the parents gain the
+UNIQUE (org_id, id) the composite reference needs). An org-A
+payment can no longer back org-B's allocation at the direct-SQL
+boundary — the cross-tenant row refuses on the composite FK's own
+constraint name (live-proven), the same-org row lands. The census
+HOLDS 48/157 (the FK shape swap moves no objects/policies); the
+rung ledger re-stamped `p258_composite_fk_backstop`.
+`tests/gst/test_settlement_composite_fk_p258.py` 3 rows.
+
+**Wave C — the VPS doc-truth wave (the runbook §11's five stale
+rows):** the canonical SKILL's end-state census corrected to
+48/157 (the four P207-era sites era-marked, the history stays
+honest); the vitest file count 161 → 165; the framework-migrate
+wording clarified (the SQL-first doctrine owns the domain tables,
+`manage.py migrate` owns only the auth/django framework tables at
+wipe step 7); the status header's P205-era commit line marked
+historical (the addendum chain is the live record); the **A.15
+wipe-and-redeploy appendix** lands as the first-class pointer (the
+recurring wipe is the canonical refresh path since P235 — A.13's
+in-place ladder is the superseded shape).
+
+**The gates after:** backend **4477/4477** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · the tests mypy ratchet at its pin · the product
+ratchet 0/0 · ruff clean (the bare gate) · badge **5906** · schema
+HOLDS v1.2.87 · census HOLDS 48/157. IGNORED: the dev/demo-posture
+family per the owner's standing instruction. REGISTERED for P259+:
+the apply-family scripts' individual marker hardening (the p243
+insertion fix); the NEXT mirror refresh (standing).
+
+
 ## [3.99.90] — 2026-12-19 — P257: the REGISTERED families' wave — the coverage deadline's statutory pair · the F7 calendar anniversary · the race-fallback fingerprint · the supply-type quartet — backend 4457 → 4471
 
 The P256 plan's REGISTERED follow-ons, each re-validated at source

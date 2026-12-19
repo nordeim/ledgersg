@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4471/0F/0S — the P257 count; the corpus re-aims with
+backend pytest (4477/0F/0S — the P258 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,27 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P258 rebuild lessons (2026-12-19, session 522)
+
+This recycle kept the backend + PG again (redis + web restarted per
+the §1 survey). Three lessons: (1) the upstream pull can bring the
+owner's push of YOUR OWN last session log PLUS new doc artifacts
+from a separate exploration (the runbook + summaries 6/7) — read
+them before planning; the runbook's §11 "canonical-source caveats"
+was itself a validated finding register (all 8 rows live-verified
+this session; 5 fixed, 3 recorded as the runbook's own posture).
+(2) The composite-FK landing discipline: `ADD CONSTRAINT IF NOT
+EXISTS` is NOT valid PostgreSQL (the psql run caught it before the
+fresh-load gate did) — the house `DO $$ ... IF NOT EXISTS ... END
+$$` pattern is the only idempotent shape; and after ANY
+database_schema.sql edit, the rung ledger's stamped hash goes stale —
+re-stamp (the same discipline the apply scripts own) or the p244
+a3 ledger-hash test fails with the OLD-vs-live hash drift. (3) The
+stamp gate's live verification is cheap and decisive: call
+`_ordered_history_gate` directly with a table-version, a newer
+version and the current one — the three arms (refuse / allow /
+idempotent) prove the gate before the cert run.
 
 ## P257 rebuild lessons (2026-12-19, session 520)
 
