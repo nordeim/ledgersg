@@ -22,41 +22,33 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P254 tree at
-> `18d84a70`, 2026-12-19): a system prune up front (the prior
-> post-prune had cleared the reclaimable set — 39.57MB this
-> cycle; disk holds 91%), volumes WIPED (by instruction) and
-> re-initdb'd at schema **v1.2.87** (six rungs above the prior
-> mirror load v1.2.81 — the v1.2.82 rider probes, the intervening
-> rungs, v1.2.86 session_revoke, v1.2.87 TOTP
-> skipped_window_start; the census MOVES 45/150 → **48/157**,
+> suites were run green inside it — latest refresh (P262 tree at
+> `82f5c378`, 2026-12-19): a system prune up front (39.57MB —
+> the prior post-prune had cleared the reclaimable set; disk
+> holds 91%), volumes WIPED (by instruction) and re-initdb'd at
+> schema **v1.2.87** (the version HOLDS from the prior mirror
+> load; the file's bytes moved in the P255–P262 waves — the
+> P258 composite-FK constraint swap + the P259/P260
+> extraction-fence block relocations — so the runner's ledger
+> stamp re-arms to the new live hash; census HOLDS **48/157**
 > both databases), api+web images rebuilt from HEAD (the
-> P243–P254 waves; backend 4292 → 4431, web 1316 → 1343). Run 1
-> read backend 4426/5-failed (web + e2e green) — three causes,
-> all fixed in-step: (1) six mypy errors over the tests-ratchet
-> pin, all at-source (P251's two `token_backend.decode` sites —
-> the file's own `cast("Token", …)` house pattern; P253's
-> unannotated `_revoke_legacy_recovery_siblings(exclude_pk)`;
-> P254's E100 `_rows` narrowing; coverage_service ×2, one a
-> genuine runtime TypeError — `is_configured()` called the
-> @property bool whenever a settings row existed); (2) the p244
-> rung-history gates shell out to a hardcoded author-sandbox
-> psql path — the runner now shims the container's psql onto it
-> in the backend-leg prep; (3) a3's apply-path ledger stamp —
-> the runner stamps the current header version's fresh-boot row
-> in place (`applied_by='manual'`, checksum = live file sha256,
-> both DBs; the apply scripts' ON CONFLICT DO NOTHING cannot add
-> the manual row beside the fresh-boot seed). Final FULL run:
-> backend **4431 passed** (685s), web **1343 passed (165
-> files)**, e2e **86 passed** (7.6m) — ALL SELECTED SUITES
-> GREEN. Post-load probes: census 48/157 both DBs, the ledger
-> stamp `1.2.87|manual|<live hash>` both DBs,
-> `chk_event_log_action` words intact. External phase: the
-> seven knobs re-applied (`BUILD_SHA` = HEAD `18d84a70`, fresh
-> health token, hint-domain closure intact) — CORS refusal,
-> health + `build_sha`, `rpId`, CSP, browser login +
-> reload-survives all re-verified live.
-> Prior refreshes: P242 (`b6a59f9e`, volumes wiped at v1.2.81
+> P255–P262 waves; backend 4431 → 4489 — incl. the P255
+> validation of the P254 refresh's in-step fixes and the P262
+> per-org sweep isolation). FULL run green FIRST PASS — no
+> in-step defects (the P254 runner arming — p244 psql shim +
+> ledger stamp — carried clean): backend **4489 passed**
+> (670s), web **1343 passed (165 files)**, e2e **86 passed**
+> (8.4m) — ALL SELECTED SUITES GREEN. Post-load probes: census
+> 48/157 both DBs, the ledger stamp `1.2.87|manual|<live hash>`
+> both DBs, `chk_event_log_action` words intact. External
+> phase: the seven knobs re-applied (`BUILD_SHA` = HEAD
+> `82f5c378`, fresh health token, hint-domain closure intact) —
+> CORS refusal, health + `build_sha`, `rpId`, CSP, browser
+> login + reload-survives all re-verified live.
+> Prior refreshes: P254 (`18d84a70`, volumes wiped at v1.2.87,
+> full matrix 4431/1343/86 after six at-source mypy fixes incl.
+> the coverage_service property-call runtime bug + the p244
+> psql-shim/ledger-stamp runner arming), P242 (`b6a59f9e`, volumes wiped at v1.2.81
 > after a 1.983GB system prune, full matrix 4292/1316/86, census
 > 45/150), P235 (`a19e9a7e`, volumes wiped at v1.2.76
 > after a 3.43GB system prune, full matrix 4117/1314/86 after
@@ -713,13 +705,13 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-19, P254,
-4431/1343/86 at schema v1.2.87 — system prune + volume wipe by
-instruction + image rebuild, census 45/150 → 48/157; run 1's five
-backend failures closed in-step (six mypy errors fixed at source
-incl. the coverage_service property-call runtime bug, the p244
-psql shim + ledger-stamp arming in the runner), the full re-run
-clean; the P242 refresh before it wiped at v1.2.81 after a
+FULL LIVE mirror run is the provenance row above (2026-12-19, P262,
+4489/1343/86 at schema v1.2.87 — system prune + volume wipe by
+instruction + image rebuild, census HOLDS 48/157, green first
+pass with no in-step defects; the P254 refresh before it wiped
+at v1.2.87 (census 45/150 → 48/157) and fixed six mypy errors +
+the coverage_service property-call runtime bug in-step, the
+full re-run clean 4431/1343/86; the P242 refresh before it wiped at v1.2.81 after a
 1.983GB system prune, green first pass 4292/1316/86; the P235 refresh
 before it wiped at v1.2.76 after a 3.43GB system prune and fixed
 the upstream scripts-lint findings + the runner's PIPESTATUS

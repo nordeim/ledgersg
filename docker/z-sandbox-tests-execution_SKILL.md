@@ -37,8 +37,8 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-19, P254 at
-   `18d84a70`, fresh volumes at schema v1.2.87): **4431 / 1343 / 86**;
+   the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
+   `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
    the **P262** upstream brief (see the refresh summary) moves the target
    to **4489 / 1343 / 86** at **v1.2.87** (the audit-cohort wave —
    the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
@@ -551,6 +551,24 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P262 mirror refresh EXECUTED (2026-12-19): system prune first
+(39.57MB — the prior post-prune had cleared the reclaimable set;
+disk holds 91%), volumes WIPED by instruction — fresh initdb at
+schema v1.2.87 (the version + census HOLD from the prior mirror
+load: 48/157 both DBs; the schema FILE's bytes moved in the
+P255–P262 waves — the P258 composite-FK constraint swap + the
+P259/P260 extraction-fence block relocations — so the runner's
+ledger stamp re-armed to the new live sha256) — images rebuilt
+from HEAD `82f5c378` (P255–P262 waves; backend 4431 → 4489; the
+P255 wave validated the P254 refresh's in-step source fixes at
+source). FULL canonical run green FIRST PASS — no in-step
+defects: backend 4489 (670s) / web 1343 (165 files) / e2e 86
+(8.4m). The P254 runner arming carried clean (p244 psql shim +
+ledger stamp both DBs). Post-load: census 48/157, stamp
+1.2.87|manual|<live hash>, vocab intact, demo login OK.
+External phase: seven knobs (BUILD_SHA=82f5c378, fresh token),
+all probes green, browser login + reload-survives verified.
+Launched detached (setsid).
 P254 mirror refresh EXECUTED (2026-12-19): system prune first
 (the prior post-prune had already reclaimed the reclaimable set —
 39.57MB this cycle; disk holds 91%), volumes WIPED by instruction
