@@ -22,6 +22,13 @@ classifiers = [
 dependencies = [
 # Core Framework
 "django==6.0.11",
+# P265/Wave A: the 6.1.x upgrade is BLOCKED UPSTREAM —
+# django-celery-beat 2.9.0 (the latest release, 2026-12-20 index)
+# pins Django<6.1,>=2.2; no compatible django-celery-beat exists, and
+# this pin set must stay solvable for the fresh-host/Fresh-container
+# `pip install -e ".[dev]"` (the ResolutionImpossible class). The
+# upgrade re-opens when django-celery-beat ships a 6.1-compatible
+# release — the P265 plan's register row carries the full analysis.
 "djangorestframework==3.18.3",
 "djangorestframework-simplejwt==5.5.1",
 "django-cors-headers==4.9.0",
@@ -76,7 +83,7 @@ dev = [
     "httpx==0.28.1",                          # Async test client
     "ruff==0.15.2",                            # Linter + formatter
     "mypy==1.19.1",
-    "django-stubs==5.2.9",
+    "django-stubs==6.0.9",
     "djangorestframework-stubs==3.16.8",
     "ipython==9.10.0",
     "django-debug-toolbar==6.2.0",
@@ -162,10 +169,15 @@ django_settings_module = "config.settings.development"
 [[tool.mypy.overrides]]
 # 1. The un-stubbed third-party imports (the standard stubs-missing
 #    practice: decouple, celery, debug_toolbar, weasyprint ship no
-#    py.typed marker — weasyprint joined at P163, verified live).
+#    py.typed marker — weasyprint joined at P163, verified live;
+#    django_celery_beat.models joined at P265 when the django-stubs
+#    5.2.9 -> 6.0.9 alignment made the plugin's app-registry
+#    resolution follow it — the beat scheduler's models module ships
+#    no py.typed, and the beat tables themselves are hand-written
+#    SQL-First schema objects, never ORM-migrated).
 module = ["decouple", "celery", "celery.signals", "celery.app.task", "debug_toolbar", "weasyprint", "lxml",
     "django_ratelimit.decorators", "django_ratelimit", "django_ratelimit.core",
-    "django_ratelimit.exceptions"]
+    "django_ratelimit.exceptions", "django_celery_beat.models"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

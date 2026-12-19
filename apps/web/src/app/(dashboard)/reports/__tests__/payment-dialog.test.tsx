@@ -7,7 +7,7 @@
  * settlement evidence on the FILED statutory record (one-shot; the
  * lifecycle status is never mutated by a payment).
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PaymentDialog } from "../payment-dialog";
 
@@ -77,7 +77,11 @@ describe("PaymentDialog (P150/Leg B — the filed return's payment evidence)", (
     await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false), {
       timeout: 2000,
     });
-    fireEvent.click(submit);
+    // P265 (the act-hygiene wave): the click fires the dialog's
+    // submit state synchronously — inside the act scope.
+    await act(async () => {
+      fireEvent.click(submit);
+    });
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith({
         payment_date: expect.any(String),
@@ -87,7 +91,7 @@ describe("PaymentDialog (P150/Leg B — the filed return's payment evidence)", (
     );
   });
 
-  it("refuses the non-positive amount at entry (the API's own gate, mirrored)", () => {
+  it("refuses the non-positive amount at entry (the API's own gate, mirrored)", async () => {
     render(
       <PaymentDialog
         open={true}
@@ -98,11 +102,15 @@ describe("PaymentDialog (P150/Leg B — the filed return's payment evidence)", (
         onSubmit={() => {}}
       />
     );
-    fireEvent.change(screen.getByLabelText(/amount/i), {
-      target: { value: "0" },
-    });
-    fireEvent.change(screen.getByLabelText(/reference/i), {
-      target: { value: "GIRO-2026-01" },
+    // P265 (the act-hygiene wave): the change events fire the entry
+    // gate's state synchronously — inside the act scope.
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/amount/i), {
+        target: { value: "0" },
+      });
+      fireEvent.change(screen.getByLabelText(/reference/i), {
+        target: { value: "GIRO-2026-01" },
+      });
     });
     const submit = screen.getByRole("button", { name: /record payment/i });
     expect((submit as HTMLButtonElement).disabled).toBe(true);

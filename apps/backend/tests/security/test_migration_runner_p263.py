@@ -149,6 +149,31 @@ class TestMigrationRunnerSourceP263:
             "onto a non-existent sandbox path on any other host"
         )
 
+    def test_f6_the_p245_stamp_is_fatal_and_rung_versioned_p265(self) -> None:
+        """P265 (R15 DB-02's residual, caught by the independent
+        re-validation pass): p245 was named in the P263 §0 CONFIRMED
+        column but never edited — its stamp failure printed a warning
+        then 'done', and the stamp named the file header, not the
+        rung (the exact fail-open class the family closed for
+        p249/p253/_stamp_schema_rung)."""
+        source = (REPO / "scripts" / "apply_p245_rung.py").read_text()
+        assert '"--rung-version", "1.2.84"' in source, (
+            "the p245 stamp must name the RUNG's own version (the F2 "
+            "doctrine — applying p245 on a volume whose schema file "
+            "already carries a newer header must never stamp that "
+            "header as the applied rung)"
+        )
+        assert "STAMP FAILED (fatal)" in source, (
+            "a failed stamp must be fatal — the pre-P265 shape "
+            "printed 'stamp warning' then 'done' (the operator could "
+            "not infer incompleteness from the success line — R15 "
+            "DB-02's own words)"
+        )
+        assert "stamp warning" not in source, (
+            "the warning-then-done shape is gone entirely (the "
+            "fail-open class, not just its message)"
+        )
+
 
 class TestApplyP258RungP263:
     """f5 — the NEW held-volume composite swap, executed for real."""

@@ -254,18 +254,25 @@ def _seed_gst_control_accounts(org_id: uuid.UUID) -> None:
     ]
 
     for code, name, acc_type, sub_type, parent, tax_default in definitions:
+        # P265 (django-stubs 6.0.9 alignment): the stubs narrowed
+        # get_or_create's defaults to str | int | Combinable — narrower
+        # than both runtime-correct values here (an AccountType FK
+        # instance for account_type; a nullable str for the nullable
+        # tax_code_default). The dict is Any-typed at the call seam;
+        # the values themselves are typed by the definitions list.
+        defaults: dict[str, Any] = {
+            "name": name,
+            "account_type": acc_type,
+            "account_sub_type": sub_type,
+            "parent": parent,
+            "is_system": True,
+            "tax_code_default": tax_default,
+            "is_active": True,
+        }
         Account.objects.get_or_create(
             org_id=org_id,
             code=code,
-            defaults={
-                "name": name,
-                "account_type": acc_type,
-                "account_sub_type": sub_type,
-                "parent": parent,
-                "is_system": True,
-                "tax_code_default": tax_default,
-                "is_active": True,
-            },
+            defaults=defaults,
         )
 
 

@@ -446,7 +446,10 @@ def record_snapshot(
             "forecast_amount": forecast_amount,
             "threshold_amount": Decimal(str(status["threshold"])),
             "threshold_pct": Decimal(str(status["retrospective_pct"])),
-            "alert_level": status["alert_level"],
+            # P265 (django-stubs 6.0.9 alignment): the status payload is
+            # dict[str, object] — the alert is the str class_body built
+            # (the same str() the regime arms above already apply)
+            "alert_level": str(status["alert_level"]),
             # P204 (v1.2.61): the class evidence columns
             "registration_regime": regime,
             "rc_imported_services_value": rc_value,

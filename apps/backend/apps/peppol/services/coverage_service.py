@@ -224,11 +224,30 @@ def build_coverage_ledger(
     non-Peppol evidence + the exclusions) are PRESERVED — the
     build touches only the source-linked rows.
     """
+    # P265 (N-08, the P264 register's tax-point row): the membership
+    # basis is the return's OWN computation gate —
+    # COALESCE(tax_point_date, document_date), the IRAS earlier-of
+    # rule (calculation_service.py:335's COALESCE; the same
+    # period_basis idiom the staleness gate uses at
+    # return_service.py:2240-2253). Pre-P265 this filter read
+    # issue_date alone, so a payment that moved a document's tax
+    # point INTO the period left it missing here while the F5 boxes
+    # carried it (and the inverse arm overcounted) — the ledger must
+    # mirror the return it reconciles against, never a second basis.
+    from django.db.models import Q
+
+    period_basis = Q(
+        tax_point_date__gte=gst_return.period_start,
+        tax_point_date__lte=gst_return.period_end,
+    ) | Q(
+        tax_point_date__isnull=True,
+        issue_date__gte=gst_return.period_start,
+        issue_date__lte=gst_return.period_end,
+    )
     documents = (
         InvoiceDocument.objects.filter(
+            period_basis,
             org=org,
-            issue_date__gte=gst_return.period_start,
-            issue_date__lte=gst_return.period_end,
             document_type__in=_TYPE_MAP.keys(),
             status__in=_COVERED_STATUSES,
         )

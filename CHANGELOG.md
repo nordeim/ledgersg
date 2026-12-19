@@ -6,6 +6,77 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.98] — 2026-12-20 — P265: the standing-register closure (the framework alignment, the tax-point basis, the linkage guard, and the runner honesty) — backend 4573 → 4582, badge 6011, schema v1.2.89
+
+The standing registers of P263/P264, every row re-validated at source
+against the post-P264 tree before admission
+(`docs/REMEDIATION_PLAN_2026-12-20_P265.md` — the plan's own §0
+ledger); the five audit reports 11-15 re-validated end-to-end by an
+independent pass (all FIXED findings confirmed in code; the pass's two
+residuals — the p245 fail-open stamp and the docker/README + README
+IGDS doc rows — are this wave's Waves D + F).
+
+**Wave A — the framework alignment:** the Django 6.0.11 → 6.1.4 bump
+was attempted and is **BLOCKED UPSTREAM** (django-celery-beat 2.9.0 —
+the latest release — pins `Django<6.1`; the pin set must stay
+solvable for fresh installs; the block documented in pyproject +
+pytest.ini, with the 6.1 warning-family move pre-documented for the
+wave that re-opens it: Django 6.1 removed `RemovedInDjango61Warning`
+— verified against the wheel's own source). The stubs align to the
+runtime instead: **django-stubs 5.2.9 → 6.0.9** (the 6.0 line), seven
+stubs-induced typing errors fixed at the source (the get_or_create
+defaults narrowing, the alert_level str, the id__in list, the
+TypedDict rows, the django_celery_beat.models override), the tests
+ratchet SHRINKS 3432 → **3430**.
+
+**Wave B — the coverage period-basis alignment (N-08, the register's
+tax-point row):** `build_coverage_ledger` filters the period's
+documents on the return's OWN `COALESCE(tax_point_date,
+document_date)` basis (the F5 boxes' own gate —
+calculation_service.py:335; the staleness gate's own period_basis
+idiom) — a document whose payment moved its tax point INTO the period
+now appears in the ledger (was missing: understated coverage) and a
+document issued in-period whose tax point sits outside no longer does
+(was overcounting). 4 TDD rows.
+
+**Wave C — the v1.2.89 rung (the allocation linkage re-pointing
+guard, R14 M04's residual):** the P245 carve-out narrows to
+ATTACH-ONCE — each `linked_*` column may fill from NULL exactly once
+(the fresh cash-evidence attachment) or hold still; a re-point (value
+→ a different value) and an unlink (value → NULL) refuse at the DB
+(the twin of the service seam's `cash_evidence_already_linked`
+refusal; the correction row is the sole remedy). TRIGGER-BODY-ONLY —
+the census HOLDS 48/157; NEW `scripts/apply_p265_rung.py` (the
+apply_p264 pattern, proven live + idempotent on both databases). 4
+TDD rows.
+
+**Wave D — the migration-runner p245 closure (R15 DB-02's residual,
+caught by the independent re-validation pass):**
+`apply_p245_rung.py`'s stamp failure becomes FATAL (never
+warning-then-done) and the stamp names the RUNG's own version
+(`--rung-version 1.2.84` — the F2 doctrine). 1 TDD row.
+
+**Wave E — the vitest act() hygiene (the register's standing row):**
+`IS_REACT_ACT_ENVIRONMENT = true` lands in the setup file (the React
+19 + RTL 16 + vitest 4 contract) and the genuine not-wrapped /
+suspended classes are eliminated across 7 test files (the awaited
+userEvent submit, the act-wrapped provider calls, the act-wrapped
+fireEvent/focus sites). The p198 asyncWrapper residual (RTL's
+waitFor flag-clearing × the react-query resolution) is REGISTERED —
+never papered over.
+
+**Wave F — the doc-truth residuals (R11 DOC-01's missed pair):** the
+docker/README stale v1.2.58/42/141 rows re-pinned to the live
+v1.2.89/48/157 pair; the README Boxes 18-21 IGDS wording aligned to
+the guide's gated behavior.
+
+The corpus re-pin: the manifest (backend 4582 · badge 6011 · the
+tests ratchet 3430) · CHANGELOG 3.99.98 · the PAD + README
+standing-gate rows · CLAUDE 2.172.0 · the schema-version in-step
+family at v1.2.89 · the docker runner's expect-lines + the z-summary
+row · the poster labels · the API guide's P265 Addendum · the
+sandbox SKILL's rebuild lessons.
+
 ## [3.99.97] — 2026-12-19 — P264: the PR1 + PR-2/PR3 validated merge (the production hardening, the declaration semantics, the reconciliation exactness, the bank import identity) — backend 4534 → 4573, badge 6002, schema v1.2.88
 
 The three independent PR documents

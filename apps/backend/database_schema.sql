@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.88                                                      ║
+-- ║   Version:    1.2.89                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -9986,7 +9986,10 @@ ALTER TABLE gst.settlement_allocation
 -- carve-out — the linked_* family (the cash evidence attachment)
 -- may UPDATE on an UNCHANGED row; the declared figures stay frozen
 -- (the audit's own distinction: the linkage is evidence, never a
--- mutation of the amounts/dates/references).
+-- mutation of the amounts/dates/references). [P265 note: the
+-- carve-out narrows to ATTACH-ONCE in the v1.2.89 rung at the tail
+-- of this file — the LAST-occurrence discipline; this historical
+-- section stays verbatim.]
 CREATE OR REPLACE FUNCTION gst.enforce_allocation_append_only()
 RETURNS trigger AS $$
 DECLARE
@@ -10578,6 +10581,19 @@ END $$;
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.89 (2026-12-20) — the P265 standing-register rung (the
+-- standing-register closure, per
+-- docs/REMEDIATION_PLAN_2026-12-20_P265.md): the
+-- enforce_allocation_append_only linkage carve-out narrows to
+-- ATTACH-ONCE — each linked_* column may fill from NULL exactly
+-- once (the fresh P245 cash-evidence attachment) or hold still; a
+-- re-point (value → a DIFFERENT value) and an unlink (value → NULL)
+-- refuse at the DB (R14 M04's residual — the twin of the service
+-- seam's cash_evidence_already_linked typed refusal; the
+-- correction row [REVERSED + replacement] is the sole remedy, the
+-- P239 doctrine). TRIGGER-BODY-ONLY: the census HOLDS 48/157 (a
+-- CREATE OR REPLACE FUNCTION moves no table, no policy).
 
 -- v1.2.88 (2026-12-19) — the P264 PR-merge rung (the PR1 + PR-2/PR3
 -- validated merge, per docs/REMEDIATION_PLAN_2026-12-19_P264.md):
@@ -12800,7 +12816,99 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.88', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+
+-- RUNG v1.2.89 (2026-12-20, P265 — the standing-register closure,
+-- Wave C: the allocation linkage re-pointing guard; R14 M04's
+-- residual, the P263 §3 item 5 register row; the P264 wave closed
+-- only the coverage sibling of the immutability family).
+-- TRIGGER-BODY-ONLY — the census HOLDS 48/157 (a CREATE OR REPLACE
+-- FUNCTION moves no table, no policy, no audit-covered object; the
+-- P201 v1.2.58 precedent). The historical P245 section above stays
+-- verbatim (the rung-ladder doctrine — evidence, never edited); the
+-- LAST-occurrence discipline makes THIS block the body a fresh load
+-- applies.
+
+-- §P265a: the attach-once linkage guard — each linked_* column may
+-- fill from NULL exactly once (the fresh cash-evidence attachment)
+-- or hold still; a re-point (value → a DIFFERENT value) and an
+-- unlink (value → NULL) refuse at the DB. The fresh-attachment
+-- carve-out (the P245 status-unchanged linked_* attachment) keeps
+-- its purpose; the evidence re-write closes.
+CREATE OR REPLACE FUNCTION gst.enforce_allocation_append_only()
+RETURNS trigger AS $$
+DECLARE
+    v_target_status  TEXT;
+    v_target_return   UUID;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'gst.settlement_allocation % is append-only — settlement evidence is immutable (P239): DELETE never applies; a mistaken allocation is REVERSED by a correction row (reverses_allocation_id), never erased.',
+            OLD.id;
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF OLD.status = NEW.status
+           AND to_jsonb(OLD) - 'linked_payment_id'
+                        - 'linked_bank_transaction_id'
+                        - 'linked_journal_entry_id' - 'linked_at'
+                        - 'linked_by' - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'linked_payment_id'
+                            - 'linked_bank_transaction_id'
+                            - 'linked_journal_entry_id' - 'linked_at'
+                            - 'linked_by' - 'updated_at'
+           AND (NEW.linked_payment_id IS NOT DISTINCT FROM OLD.linked_payment_id
+                OR (OLD.linked_payment_id IS NULL AND NEW.linked_payment_id IS NOT NULL))
+           AND (NEW.linked_bank_transaction_id IS NOT DISTINCT FROM OLD.linked_bank_transaction_id
+                OR (OLD.linked_bank_transaction_id IS NULL AND NEW.linked_bank_transaction_id IS NOT NULL))
+           AND (NEW.linked_journal_entry_id IS NOT DISTINCT FROM OLD.linked_journal_entry_id
+                OR (OLD.linked_journal_entry_id IS NULL AND NEW.linked_journal_entry_id IS NOT NULL))
+        THEN
+            RETURN NEW;
+        END IF;
+        IF NOT (OLD.status = 'POSTED' AND NEW.status = 'REVERSED') THEN
+            IF OLD.status = NEW.status
+               AND (NEW.linked_payment_id IS DISTINCT FROM OLD.linked_payment_id
+                    OR NEW.linked_bank_transaction_id IS DISTINCT FROM OLD.linked_bank_transaction_id
+                    OR NEW.linked_journal_entry_id IS DISTINCT FROM OLD.linked_journal_entry_id)
+            THEN
+                RAISE EXCEPTION
+                    'gst.settlement_allocation % UPDATE refused — the cash-evidence linkage is ATTACH-ONCE (P265): a linked_* column may fill from NULL exactly once and never re-point or unlink; the correction row (REVERSED + replacement) is the sole remedy.',
+                    OLD.id;
+            END IF;
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — the ONLY legal mutations are the POSTED to REVERSED correction flip (P239) and the fresh P245 cash-evidence linkage (the status-unchanged linked_* attachment); REVERSED is terminal and a POSTED row''s figures are immutable.',
+                OLD.id;
+        END IF;
+        IF to_jsonb(OLD) - 'status' - 'updated_at'
+           IS DISTINCT FROM to_jsonb(NEW) - 'status' - 'updated_at'
+        THEN
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — a column beside status/updated_at drifted (P239: the correction flip is the sole figure mutation; the P245 linkage rides its own carve-out); amounts, dates and references never rewrite.',
+                OLD.id;
+        END IF;
+        RETURN NEW;
+    ELSE  -- INSERT
+        IF NEW.reverses_allocation_id IS NOT NULL THEN
+            SELECT status, return_id
+              INTO v_target_status, v_target_return
+              FROM gst.settlement_allocation
+             WHERE id = NEW.reverses_allocation_id;
+            IF NOT FOUND OR v_target_status <> 'POSTED' OR v_target_return <> NEW.return_id THEN
+                RAISE EXCEPTION
+                    'gst.settlement_allocation INSERT refused — the reverses target % must be a POSTED row on the SAME return (P239: the wrong-return and double-reversal forgeries refuse at the source).',
+                    NEW.reverses_allocation_id;
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+-- the v1.2.89 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.89', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.88 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.89 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

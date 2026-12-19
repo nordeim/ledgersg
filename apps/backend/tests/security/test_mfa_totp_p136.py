@@ -241,9 +241,9 @@ class TestSchemaRung:
 # the census HOLDS 48/157; header/banner 1.2.87).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
-        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
-        # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
-        assert "Version:    1.2.88" in text, "the header version is stale"
+        # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
+        # linkage re-pointing guard; the census HOLDS 48/157).
+        assert "Version:    1.2.89" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

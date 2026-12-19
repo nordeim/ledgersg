@@ -36,7 +36,7 @@ differences, stated plainly:
 > validation of the P254 refresh's in-step fixes and the P262
 > per-org sweep isolation). FULL run green FIRST PASS — no
 > in-step defects (the P254 runner arming — p244 psql shim +
-> ledger stamp — carried clean): backend **4573 passed**
+> ledger stamp — carried clean): backend **4582 passed**
 > (670s), web **1343 passed (165 files)**, e2e **86 passed**
 > (8.4m) — ALL SELECTED SUITES GREEN. Post-load probes: census
 > 48/157 both DBs, the ledger stamp `1.2.87|manual|<live hash>`
@@ -122,7 +122,9 @@ against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.58 schema into `ledgersg_dev`) →
+first boot**: `01-schema.sql` (the full v1.2.89 schema — the file the
+compose mounts LIVE from `apps/backend/database_schema.sql`, so the
+banner moves with the repo) into `ledgersg_dev` →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count
@@ -139,12 +141,13 @@ index and two tables (`gst.reminder_delivery`,
 `gst.retained_asset`), and the P193–P198 rungs add a trigger,
 ladder columns and the email-outbox table, so the 2026-12-12
 refreshes wiped the v1.2.47 and then the v1.2.52 volumes outright;
-fresh volumes simply boot at v1.2.58, census **42 objects / 141
-policies** on both databases.) An existing v1.2.57 volume needs
-NO wipe for P201: the v1.2.58 rung is TRIGGER-BODY-ONLY (`CREATE OR
-REPLACE FUNCTION gst.enforce_gst_period_overlap` — the census
-HOLDS at 42/141), so the §13 idempotent rung block from
-docs/DEPLOYMENT.md applies on both databases in place; a volume more
+fresh volumes simply boot at the file's CURRENT banner (v1.2.89 at
+P265), census **48 objects / 157 policies** on both databases.) An
+existing v1.2.88 volume needs
+NO wipe for P265: the v1.2.89 rung is TRIGGER-BODY-ONLY (`CREATE OR
+REPLACE FUNCTION gst.enforce_allocation_append_only` — the census
+HOLDS at 48/157), so `scripts/apply_p265_rung.py` applies on both
+databases in place; a volume more
 than one rung behind must still be wiped.
 
 **Build time expectation:** the web build context is large (host
@@ -482,7 +485,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **4573 passed** · web **1343
+Expected suite totals: backend **4582 passed** · web **1343
 passed (165 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`

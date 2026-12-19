@@ -401,6 +401,59 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P265 Addendum — the standing-register closure (2026-12-20, session 536)
+
+Five consumer-visible changes (the plan: `docs/REMEDIATION_PLAN_2026-12-20_P265.md`;
+the standing registers of P263/P264 re-validated at source against the
+post-P264 tree before admission):
+
+**(1) The InvoiceNow coverage ledger's period membership moves to the
+return's own tax-point basis (N-08).** `build_coverage_ledger` — the
+engine behind `GET /api/v1/{org_id}/peppol/invoice-now-coverage/` —
+now gates the period's source documents on
+`COALESCE(tax_point_date, document_date)` (the IRAS earlier-of basis),
+the SAME basis the F5 boxes compute on. A document issued before the
+period whose payment moved its tax point into it now appears in the
+ledger (it was missing — the coverage read understated); a document
+issued in the period whose tax point sits in another period no longer
+does (it was overcounting). The response shape is unchanged; the
+membership set is the return's own.
+
+**(2) The settlement allocation's cash-evidence linkage is
+ATTACH-ONCE at the database.** The `link_cash_evidence` seam's
+contract is unchanged (the typed `cash_evidence_already_linked`
+refusal was already there); the DB trigger now enforces the same
+doctrine directly — a `linked_*` column may fill from NULL exactly
+once and never re-point or unlink (schema v1.2.89; the correction row
+— REVERSED + replacement — remains the sole remedy). Operators
+writing raw SQL against `gst.settlement_allocation` meet the typed
+trigger refusal naming the doctrine.
+
+**(3) The framework posture.** Django holds 6.0.11 — the 6.1.4 bump
+was attempted in this wave and is BLOCKED UPSTREAM
+(django-celery-beat 2.9.0, the latest release, pins `Django<6.1`; the
+pin set must stay solvable for fresh installs — the block is
+documented in `pyproject.toml` with the re-open conditions).
+django-stubs aligns to the runtime (5.2.9 → 6.0.9, the 6.0 line —
+was a version-line mismatch); the mypy tests ratchet shrinks 3432 →
+3430.
+
+**(4) The migration-runner honesty closes its last member.**
+`scripts/apply_p245_rung.py`'s stamp failure is now FATAL (never
+warning-then-done) and the stamp names the rung's own version
+(`--rung-version 1.2.84`) — the fail-open class the audits named is
+gone family-wide.
+
+**(5) The web test-suite hygiene.** The vitest setup sets
+`IS_REACT_ACT_ENVIRONMENT` (the React 19 + RTL 16 + vitest 4
+contract) and the genuine act()-warning classes are eliminated
+across the affected suites; the operator-facing behavior is
+unchanged.
+
+The schema moves v1.2.88 → **v1.2.89** (TRIGGER-BODY-ONLY — the
+census HOLDS 48/157); the badge moves 6002 → **6011** (backend 4573 →
+4582 · web 1343 · e2e 86).
+
 ## P264 Addendum — the PR1 + PR-2/PR3 validated merge (2026-12-19, session 534)
 
 Seven consumer-visible changes (the plan: `docs/REMEDIATION_PLAN_2026-12-19_P264.md`;

@@ -127,6 +127,12 @@ async function renderPage() {
   // the active tab's content — the default is trial-balance; the
   // userEvent click is the Radix-true interaction — fireEvent's bare
   // click never trips the trigger's pointer-event chain)
+  // P265 (the act-hygiene wave): the residual "not configured to
+  // support act" stderr in THIS file is the RTL asyncWrapper design
+  // interaction (waitFor deliberately clears IS_REACT_ACT_ENVIRONMENT
+  // while the react-query resolution lands against the open act
+  // queue) — REGISTERED in the P265 plan §3; the genuine not-wrapped
+  // and suspended classes are fixed wave-wide.
   const user = userEvent.setup();
   await act(async () => {
     await user.click(screen.getByRole("tab", { name: /GST F5/i }));

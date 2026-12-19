@@ -10,7 +10,7 @@
  * mocked auth provider throwing the typed mfa_required refusal
  * reveals the step; the copy renders INSIDE the step).
  */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,7 +60,9 @@ async function fillCredentials() {
 }
 
 async function submit() {
-  fireEvent.submit(screen.getByRole("button", { name: /sign in/i }).closest("form")!);
+  // P265 (the act-hygiene wave): the awaited userEvent click (the
+  // fireEvent.submit shape fired the async handler outside act).
+  await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
 }
 
 describe("P161/L-02 — the TOTP validity-window copy", () => {

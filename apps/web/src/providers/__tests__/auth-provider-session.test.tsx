@@ -10,7 +10,7 @@
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as apiClient from "@/lib/api-client";
 import { AuthProvider, useAuth } from "../auth-provider";
 
@@ -193,7 +193,12 @@ describe("switchOrg persists the choice (P10/M-3)", () => {
       { timeout: 3000 }
     );
 
-    holder.switch?.(orgB);
+    // P265 (the act-hygiene wave): switchOrg mutates provider state
+    // synchronously (the fire-and-forget POST rides after) — inside
+    // the act scope, never bare.
+    await act(async () => {
+      holder.switch?.(orgB);
+    });
 
     await waitFor(
       () => {
@@ -246,7 +251,12 @@ describe("switchOrg persists the choice (P10/M-3)", () => {
       { timeout: 3000 }
     );
 
-    holder.switch?.(orgB);
+    // P265 (the act-hygiene wave): switchOrg mutates provider state
+    // synchronously (the fire-and-forget POST rides after) — inside
+    // the act scope, never bare.
+    await act(async () => {
+      holder.switch?.(orgB);
+    });
 
     await waitFor(
       () => {
@@ -301,7 +311,11 @@ describe("selectOrgById selects without list state (P16/FE-H2)", () => {
     );
 
     const button = await screen.findByTestId("select-btn");
-    fireEvent.click(button);
+    // P265 (the act-hygiene wave): the click fires the provider's
+    // state update synchronously — inside the act scope.
+    await act(async () => {
+      fireEvent.click(button);
+    });
 
     // The selection fires the persistence POST with the new org id —
     // the exact call the stale switchOrg guard skipped.

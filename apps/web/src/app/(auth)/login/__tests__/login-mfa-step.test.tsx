@@ -9,7 +9,7 @@
  * plain 401 stays the no-leak copy.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import LoginPage from "../page";
 import { ApiError } from "@/lib/api-client";
@@ -57,7 +57,12 @@ async function fillCredentials() {
 }
 
 async function submit() {
-  fireEvent.submit(screen.getByRole("button", { name: /sign in/i }).closest("form")!);
+  // P265 (the act-hygiene wave): fireEvent.submit is synchronous —
+  // the form's async handler fired outside any awaited act scope and
+  // every subsequent state update warned ("not wrapped in act").
+  // userEvent.click awaits the act scope around the whole submit
+  // (the userEvent 14 idiom) — same button, awaited semantics.
+  await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
 }
 
 describe("login MFA second step (P136/H-02)", () => {

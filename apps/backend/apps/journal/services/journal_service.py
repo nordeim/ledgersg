@@ -255,8 +255,15 @@ class JournalService:
         # (the §11c trigger verifies the pair) is exempt — the guard
         # keys on the MANUAL word ALONE.
         if effective_source_type == "MANUAL":
-            _account_ids = [
-                line.get("account_id") for line in lines if line.get("account_id")
+            # P265 (django-stubs 6.0.9 alignment): the list comprehension
+            # over the payload dicts infers list[Any | None] (the .get()
+            # default); the __in lookup wants the id type — the comprehension
+            # is re-typed at the annotation (account_id is UUID | None; the
+            # None rows are filtered out by the truthiness guard).
+            _account_ids: list[UUID] = [
+                line["account_id"]
+                for line in lines
+                if line.get("account_id")
             ]
             if _account_ids:
                 # P217 (the 2026-12-15 audits' A3-M02/LSG-M08): the

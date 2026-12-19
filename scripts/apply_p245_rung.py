@@ -95,14 +95,35 @@ def main() -> None:
         tail = [ln for ln in proc.stdout.splitlines() if ln.strip()][-1:]
         print(f"[apply_p245] {db}: {tail[0] if tail else 'OK'}")
 
-    # the ledger stamp (the live file hash + the apply-path label)
+    # the ledger stamp (the live file hash + the apply-path label).
+    # P265 (R15 DB-02's residual): the pre-P265 shape printed a
+    # failed stamp as a WARNING then reported done — the fail-open
+    # class the P263 wave closed for p249/p253/_stamp_schema_rung
+    # but never here (p245 was named in the P263 §0 CONFIRMED
+    # column; the independent re-validation pass caught the miss).
+    # The stamp is FATAL on failure and names THIS rung's own
+    # version (the F2 doctrine — the rung, never the file header):
+    # applying p245 on a volume whose schema file already carries a
+    # newer header must never stamp that header as the applied rung.
     stamp = subprocess.run(
-        [sys.executable, str(STAMP), "--applied-by", "apply_p245_rung"],
+        [sys.executable, str(STAMP), "--applied-by", "apply_p245_rung",
+         "--rung-version", "1.2.84"],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
     if stamp.returncode != 0:
-        print(f"[apply_p245] stamp warning: {stamp.stderr[:500]}")
+        if "ordered-history gate" in stamp.stdout:
+            print(
+                "[apply_p245] the ledger already carries a newer rung "
+                "— the 1.2.84 stamp is the documented already-ahead "
+                "posture (the objects were verified above; warning, "
+                "not fatal)"
+            )
+        else:
+            print(
+                f"[apply_p245] STAMP FAILED (fatal): {stamp.stderr[:500]}"
+            )
+            raise SystemExit(1)
     print("[apply_p245] done — both databases carry v1.2.84")
 
 

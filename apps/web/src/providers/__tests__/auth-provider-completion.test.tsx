@@ -9,7 +9,7 @@
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import * as apiClient from "@/lib/api-client";
 
 const push = vi.fn();
@@ -135,10 +135,12 @@ describe("login (the totp_code branching + the session setup)", () => {
       </AuthProvider>
     );
     await waitFor(() => expect(screen.getByTestId("probe")).toBeTruthy());
-    await (holder.login as (e: string, p: string) => Promise<void>)(
-      "ops@ledgersg.sg",
-      "pw"
-    );
+    await act(async () => {
+      await (holder.login as (e: string, p: string) => Promise<void>)(
+        "ops@ledgersg.sg",
+        "pw"
+      );
+    });
     expect(apiClient.api.post).toHaveBeenCalledWith(
       "/api/v1/auth/login/",
       { email: "ops@ledgersg.sg", password: "pw" }
@@ -156,11 +158,13 @@ describe("login (the totp_code branching + the session setup)", () => {
         <HolderProbe />
       </AuthProvider>
     );
-    await (holder.login as (
-      e: string,
-      p: string,
-      t: string
-    ) => Promise<void>)("ops@ledgersg.sg", "pw", "123456");
+    await act(async () => {
+      await (holder.login as (
+        e: string,
+        p: string,
+        t: string
+      ) => Promise<void>)("ops@ledgersg.sg", "pw", "123456");
+    });
     expect(apiClient.api.post).toHaveBeenCalledWith("/api/v1/auth/login/", {
       email: "ops@ledgersg.sg",
       password: "pw",
@@ -181,7 +185,9 @@ describe("logout (the teardown)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("authed")
     );
-    await (holder.logout as () => Promise<void>)();
+    await act(async () => {
+      await (holder.logout as () => Promise<void>)();
+    });
     expect(apiClient.api.post).toHaveBeenCalledWith("/api/v1/auth/logout/");
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("anon")
@@ -200,7 +206,9 @@ describe("logout (the teardown)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("authed")
     );
-    await (holder.logout as () => Promise<void>)();
+    await act(async () => {
+      await (holder.logout as () => Promise<void>)();
+    });
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("anon")
     );
@@ -258,8 +266,10 @@ describe("switchOrg's unknown-id branch (the no-op guard)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("Org A")
     );
-    (holder.switchOrg as (id: string) => void)("not-a-known-org");
-    await new Promise((r) => setTimeout(r, 50));
+    await act(async () => {
+      (holder.switchOrg as (id: string) => void)("not-a-known-org");
+      await new Promise((r) => setTimeout(r, 50));
+    });
     // the default org is still the current org; no persist POST fired
     expect(screen.getByTestId("probe")).toHaveTextContent("Org A");
     expect(postMock).not.toHaveBeenCalledWith(
@@ -290,7 +300,9 @@ describe("refreshOrganisations (the recovery path)", () => {
       if (url.includes("/organisations/")) return orgsPayload();
       return userPayload;
     });
-    await (holder.refreshOrganisations as () => Promise<void>)();
+    await act(async () => {
+      await (holder.refreshOrganisations as () => Promise<void>)();
+    });
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("Org A")
     );
@@ -314,11 +326,13 @@ describe("register (the self-serve loop's first half)", () => {
         <HolderProbe />
       </AuthProvider>
     );
-    await (holder.register as (
-      e: string,
-      p: string,
-      n: string
-    ) => Promise<void>)("new@ledgersg.sg", "pw", "New User");
+    await act(async () => {
+      await (holder.register as (
+        e: string,
+        p: string,
+        n: string
+      ) => Promise<void>)("new@ledgersg.sg", "pw", "New User");
+    });
     expect(apiClient.api.post).toHaveBeenCalledWith("/api/v1/auth/register/", {
       email: "new@ledgersg.sg",
       password: "pw",

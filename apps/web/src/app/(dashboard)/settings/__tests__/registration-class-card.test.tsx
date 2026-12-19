@@ -10,7 +10,7 @@
  * retry re-fires the same PATCH (the P194/M-08 contract).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RegistrationClassCard } from "../components/registration-class-card";
@@ -171,11 +171,16 @@ describe("P203 — the registration class card (the ADR-P202 execution contract)
     // the P194/M-08 doctrine the column joins
     const calls = __updateSettings().mutate.mock.calls;
     const onError = calls[0][1].onError as (e: Error) => void;
-    onError(
-      new ApiError(403, "Step-up required", undefined, "mfa_step_up_required", {
-        factor: "totp",
-      })
-    );
+    // P265 (the act-hygiene wave): the mocked mutation's onError
+    // fires React state directly (the StepUpPrompt render) — inside
+    // the act scope, never bare.
+    await act(async () => {
+      onError(
+        new ApiError(403, "Step-up required", undefined, "mfa_step_up_required", {
+          factor: "totp",
+        })
+      );
+    });
 
     const prompt = await screen.findByTestId("step-up-prompt");
     expect(prompt).toBeTruthy();

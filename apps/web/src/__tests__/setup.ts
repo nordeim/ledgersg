@@ -9,6 +9,15 @@ import "@testing-library/jest-dom";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
+// P265 (the P263/P264 register's standing act()-hygiene row): React
+// 19 + RTL 16 + vitest 4 require the ACT environment flag in the
+// setup file — without it every act() call prints "The current
+// testing environment is not configured to support act(...)" and
+// the genuinely-unwrapped updates hide inside the noise (17 test
+// files carried the family at P265's baseline). The flag is the
+// React-documented contract, set once here for every test file.
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 // Cleanup after each test
 afterEach(() => {
   cleanup();

@@ -239,9 +239,9 @@ class TestTheRungSourceGatesP152:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
-        # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
-        assert "Version:    1.2.88" in sql, "the header bump"
+        # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
+        # linkage re-pointing guard; the census HOLDS 48/157).
+        assert "Version:    1.2.89" in sql, "the header bump"
 
     def test_the_model_carries_the_field(self) -> None:
         model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")

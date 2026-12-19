@@ -4,6 +4,7 @@ Reporting views for LedgerSG.
 Dashboard metrics and alerts API.
 """
 
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -238,7 +239,11 @@ class FinancialReportView(APIView):
             .order_by("account__code")
         )
 
-        def _row(r: dict[str, Any], positive_credit: bool) -> dict[str, str]:
+        # P265 (django-stubs 6.0.9 alignment): .values().annotate()
+        # rows are TypedDicts under the new stubs — a Mapping[str, Any]
+        # parameter accepts both the TypedDict rows and plain dicts
+        # (the structural supertype), keeping _row duck-typed.
+        def _row(r: Mapping[str, Any], positive_credit: bool) -> dict[str, str]:
             amount = r["amount"] or Decimal("0.0000")
             return {
                 "account_code": r["account__code"],

@@ -39,15 +39,14 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P264** upstream brief (see the refresh summary) moves the target
-   to **4573 / 1343 / 86** at **v1.2.88** (the PR-merge wave —
-   the three independent PR documents validated at source and
-   merged: the production hardening (the JSON-only production
-   renderers + the runtime-DDL deletion + the E101 boot check),
-   the declaration semantics family, the exact-match reconcile, the
-   bank import identity rung + the coverage is_manual provenance —
-   the census HOLDS 48/157: the rung adds indexes/columns/CHECKs/
-   triggers, no tables, no policies; the plan:
+   the **P265** upstream brief (see the refresh summary) moves the target
+   to **4582 / 1343 / 86** at **v1.2.89** (the standing-register
+   closure — the coverage ledger's period basis moves to the return's
+   own COALESCE(tax_point_date, document_date) gate (N-08); the
+   v1.2.89 rung's allocation linkage ATTACH-ONCE guard (the re-point/
+   unlink refusals at the DB); the apply_p245_rung stamp closure; the
+   vitest act() hygiene — the census HOLDS 48/157: the rung is
+   trigger-body-only, no tables, no policies; the plan:
    docs/REMEDIATION_PLAN_2026-12-19_P264.md; the P263's 4534 at
    v1.2.87 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins

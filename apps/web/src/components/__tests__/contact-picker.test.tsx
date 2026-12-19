@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { ContactPicker } from "../contact-picker";
@@ -90,8 +90,10 @@ describe("ContactPicker (P9/B-3)", () => {
       <ContactPicker orgId="org-1" type="customer" value="" onChange={onChange} />
     );
 
-    // focus opens the dropdown
-    screen.getByRole("combobox", { name: /search customer/i }).focus();
+    // focus opens the dropdown (P265: inside the act scope)
+    await act(async () => {
+      screen.getByRole("combobox", { name: /search customer/i }).focus();
+    });
 
     expect(
       await screen.findByRole("option", { name: /ABC Pte Ltd/i })
@@ -100,7 +102,13 @@ describe("ContactPicker (P9/B-3)", () => {
     // P19/FE-M2: the options select on mousedown (the WAI-ARIA pattern —
     // it fires before the input's blur, so a pointer pick never races the
     // click-away close).
-    fireEvent.mouseDown(await screen.findByRole("option", { name: /ABC Pte Ltd/i }));
+    // P265 (the act-hygiene wave): the synchronous fireEvent calls
+    // (mousedown/click) fire React state updates outside any act
+    // scope — wrapped now (the WAI-ARIA mousedown select path keeps
+    // its pre-blur semantics, the act scope keeps the update honest).
+    await act(async () => {
+      fireEvent.mouseDown(await screen.findByRole("option", { name: /ABC Pte Ltd/i }));
+    });
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith(CUSTOMERS[0].id);
@@ -123,7 +131,9 @@ describe("ContactPicker (P9/B-3)", () => {
     // The prefilled value displays its contact (the deep-link contract).
     expect(screen.getByText(/ABC Pte Ltd/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText(/clear customer/i));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText(/clear customer/i));
+    });
 
     expect(
       screen.getByRole("combobox", { name: /search customer/i })
@@ -163,7 +173,11 @@ describe("ContactPicker WAI-ARIA combobox (P19/FE-M2)", () => {
     );
 
     const input = screen.getByRole("combobox", { name: /search customer/i });
-    input.focus();
+    // P265: focus() is a synchronous state-mutating event (onFocus
+    // opens the listbox) — inside the act scope, never bare.
+    await act(async () => {
+      input.focus();
+    });
     await user.keyboard("{ArrowDown}");
 
     // The active option is announced and flagged selected.
@@ -188,7 +202,11 @@ describe("ContactPicker WAI-ARIA combobox (P19/FE-M2)", () => {
     render(<ContactPicker orgId="org-1" type="customer" value="" onChange={vi.fn()} />);
 
     const input = screen.getByRole("combobox", { name: /search customer/i });
-    input.focus();
+    // P265: focus() is a synchronous state-mutating event (onFocus
+    // opens the listbox) — inside the act scope, never bare.
+    await act(async () => {
+      input.focus();
+    });
     await user.keyboard("{ArrowUp}");
 
     const lastOption = screen.getByRole("option", { name: /XYZ Trading/i });
@@ -200,7 +218,11 @@ describe("ContactPicker WAI-ARIA combobox (P19/FE-M2)", () => {
     render(<ContactPicker orgId="org-1" type="customer" value="" onChange={vi.fn()} />);
 
     const input = screen.getByRole("combobox", { name: /search customer/i });
-    input.focus();
+    // P265: focus() is a synchronous state-mutating event (onFocus
+    // opens the listbox) — inside the act scope, never bare.
+    await act(async () => {
+      input.focus();
+    });
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
 
@@ -266,7 +288,11 @@ describe("ContactPicker blur dismissal (P20/FE-M1)", () => {
     await user.click(input);
     const option = await screen.findByRole("option", { name: /ABC Pte Ltd/i });
     // mousedown is the picker's select path (P19: pre-blur selection).
-    fireEvent.mouseDown(option);
+    // P265 (the act-hygiene wave): mousedown fires React state
+    // updates synchronously — wrapped in the act scope.
+    await act(async () => {
+      fireEvent.mouseDown(option);
+    });
     expect(onChange).toHaveBeenCalledWith("c-11111111-1111-4111-8111-111111111111");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
