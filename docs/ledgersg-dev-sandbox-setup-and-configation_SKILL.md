@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4484/0F/0S — the P260 count; the corpus re-aims with
+backend pytest (4487/0F/0S — the P261 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,26 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P261 rebuild lessons (2026-12-19, session 528)
+
+(1) A "documented claim" in a remediation plan (the immune-family
+class map) is only closed when it becomes a machine-checked oracle —
+one session after the claim, the same survey methodology that
+mis-called three real insertions as prose (P260's lesson) had to be
+re-aimed at the *immunity* claims before the register could close.
+(2) The honest immune-class oracle is three rows, not one: the live
+admission of every signature-slice (the actual extractions, against
+the current schema), the inline no-extraction invariant (a
+source-scan that names the sanctioned exception — the p253
+checksum-bytes), and the sabotage row (a synthetic slice carrying a
+column-0 foreign header must REFUSE — proving the guard's teeth hold
+on the immune class too, so a future fence-breaking edit is caught
+rather than trusted).
+(3) mypy cannot resolve a bare `from _extraction_guard import ...`
+for a module outside the backend package — load it by path with
+importlib (the P260 module's precedent) and the finding disappears;
+the bare import also breaks under pytest's rootdir.
 
 ## P260 rebuild lessons (2026-12-19, session 526)
 

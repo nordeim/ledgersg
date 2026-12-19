@@ -1,13 +1,13 @@
 {
-  "backend": 4484,
+  "backend": 4487,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5913,
+  "badge_total": 5916,
   "generated_at": "2026-12-19",
-  "note": "P260 moved backend 4481 \u2192 4484 (+3 the family-adoption module tests/security/test_extraction_guard_family_p260.py): the apply family's marker-pair extractors ALL consult _extraction_guard at their psql boundary (p240-p251). The adoption exposed THREE real insertion-class contaminations the P259 survey's short-lookahead classifier had mis-called prose: (1) p242's whole block rides inside p241's span (re-fenced to the block's own separator); (2) the \u00a7P258 composite-FK block rides inside p245's span (relocated after p245's close \u2014 its at-most-one CHECK returned to p245's own span); (3) p249's append_event companion carried 16,172 chars of foreign DDL (the \u00a720 riders) because its fence was 'the next CREATE' not the function's own $$;. The guard itself refined to the LINE-ANCHORED header discriminator (prose mentions ride indented continuation lines; real rung blocks open at column 0). Live re-runs green on both DBs (p241 census re-aimed to the live 48/157 pair). Schema HOLDS v1.2.87 (a block relocation only); the rung ledger re-stamped p260_insertion_class. Web holds 1343; e2e holds 86; the badge moves 5910 \u2192 5913. REGISTERED for P261+: the NEXT mirror refresh (standing; Docker unavailable). IGNORED: the dev/demo-posture family.",
+  "note": "P261 moved backend 4484 \u2192 4487 (+3 the class-map closure module tests/security/test_class_map_closure_p261.py): the P260 plan's immune-family claims promoted from documented assertion to machine-checked oracle \u2014 the signature-slice family's live extractions admit under the guard (journal.prevent_mutation + gst.compute_f5_return + the p249 append_event companion: zero column-0 foreign headers inside their self-$$; fences); the inline family extracts no schema span (the source-scan invariant: p253 reads only checksum-bytes; p229/p231 define a SCHEMA path they never use); the sabotage row proves the guard REFUSES a signature-slice carrying a column-0 foreign header (the immune class is guarded by detection, not trusted by construction). No code remediation this wave \u2014 the re-verification found the claims honest. Web holds 1343; e2e holds 86; the badge moves 5913 \u2192 5916. REGISTERED for P262+: the NEXT mirror refresh (standing; Docker unavailable). IGNORED: the dev/demo-posture family.",
   "mypy_tests": 3432,
-  "wave": "P260",
-  "session_log": "session_526"
+  "wave": "P261",
+  "session_log": "session_528"
 }

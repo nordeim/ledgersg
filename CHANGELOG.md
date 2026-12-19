@@ -6,6 +6,49 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.94] — 2026-12-19 — P261: the class-map closure (the immunity oracle) — backend 4484 → 4487
+
+The P260 plan's REGISTERED forward item closed (the plan:
+`docs/REMEDIATION_PLAN_2026-12-19_P261.md`; the upstream pull was
+the owner's push of the session-526 log — docs-only, no new audits).
+
+**The wave — the immunity oracle:** the P260 lesson (the P259
+survey's short-lookahead classifier mis-called three real insertions
+as prose) demanded the same honest re-verification of the *immune*
+claims before the register closed. The live re-verification:
+
+1. **The signature-slice family ADMITS live** — the
+   `journal.prevent_mutation` slice (3,325 chars), the
+   `gst.compute_f5_return` slice (26,807 chars), and the p249
+   `audit.append_event` companion (10,722 chars) all carry zero
+   column-0 foreign headers; a `$$;`-terminated function-body slice
+   cannot carry a foreign rung block.
+2. **The inline family extracts no span** — p229, p231, p232, p233,
+   p235, p236, p239, p253 extract no schema text at all (p229/p231
+   define a `SCHEMA` path they never use; p253 reads the schema only
+   as checksum-bytes for its seed stamp).
+
+The claims were honest — so the wave is their promotion to a
+**machine-checked oracle** (3 rows,
+`tests/security/test_class_map_closure_p261.py`): the live
+admissions, the inline no-extraction invariant, and the sabotage
+row — a synthetic signature-slice carrying a column-0 foreign rung
+header REFUSES (the immune class is guarded by detection, not
+trusted by construction; a future edit that breaks a fence is
+caught).
+
+**No code remediation this wave.** The class map is now closed:
+marker-pair (guarded + admitted, P259/P260) · signature-slice
+(immune + oracle-pinned) · inline (no-extraction + oracle-pinned).
+
+**The gates after:** backend **4487/4487** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · both mypy ratchets at their pins · ruff clean
+(the bare + lint-scripts gates) · badge **5916** · schema HOLDS
+v1.2.87 · census HOLDS 48/157. IGNORED: the dev/demo-posture family
+per the owner's standing instruction. REGISTERED for P262+: the NEXT
+mirror refresh (standing — Docker unavailable).
+
+
 ## [3.99.93] — 2026-12-19 — P260: the family-wide extraction-guard adoption — three real insertions fixed — backend 4481 → 4484
 
 The P259 plan's REGISTERED follow-on (the plan:
