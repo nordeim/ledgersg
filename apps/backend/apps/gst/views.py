@@ -692,6 +692,18 @@ class GSTReturnSettlementView(APIView):
                     if alloc["recorded_at"]
                     else None
                 ),
+                # P263 (the audits' AUDIT-H01): the evidence-link
+                # disclosure the SettlementDialog renders at row
+                # level — the pre-fix view dropped every linked_*
+                # field (the service carried them, HTTP never did).
+                "linked_payment_id": alloc["linked_payment_id"],
+                "linked_bank_transaction_id": alloc["linked_bank_transaction_id"],
+                "linked_journal_entry_id": alloc["linked_journal_entry_id"],
+                "linked_at": (
+                    timezone.localtime(alloc["linked_at"]).isoformat()
+                    if alloc["linked_at"]
+                    else None
+                ),
             }
             for alloc in rows
         ]
@@ -716,6 +728,17 @@ class GSTReturnSettlementView(APIView):
                     "state": position["state"],
                     "sub_sgbfive_disregard": position["sub_sgbfive_disregard"],
                     "legacy_payment_evidence": legacy,
+                    # P263 (the audits' AUDIT-H01): the six
+                    # P245/P256 cash-reconciliation fields the view
+                    # dropped — the SettlementDialog renders
+                    # cash_state/shortfall/linked_sum; the reports'
+                    # own live probe read them all as null.
+                    "cash_state": position["cash_state"],
+                    "linked_sum": _money(position["linked_sum"]),
+                    "unlinked_amount": _money(position["unlinked_amount"]),
+                    "unmatched_cash": _money(position["unmatched_cash"]),
+                    "cash_shortfall": _money(position["cash_shortfall"]),
+                    "reconciled_cash": _money(position["reconciled_cash"]),
                     "allocations": allocations,
                 }
             }

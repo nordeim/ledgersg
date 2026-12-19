@@ -9,8 +9,13 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.23.0 (P262 — the per-org isolation: the reminder
-#            sweep's raise dropped; the check contract UNCHANGED).
+# Version : 2.24.0 (P263 — the audits' migration-provenance family:
+#            the initdb chain ARMS the apply-path stamp at first boot
+#            (docker-initdb/02-test-db.sh) + the steady-state probe
+#            gains the P263-armed apply-path stamp row; the compose
+#            contract UNCHANGED).
+#            2.23.0 was P262 — the per-org isolation: the reminder
+#            sweep's raise dropped; the check contract UNCHANGED.
 #            2.22.0 was P261 — the class-map closure: the immune-family
 #            claims promoted to an oracle; 2.21.0 was P260 — the family-wide
 #            guard adoption: the guard wired into every marker-pair

@@ -459,10 +459,15 @@ def _record_success(device: TotpDevice, matched: int) -> bool:
         now_counter * TOTP_STEP, tz=UTC
     )
     # The one-shot skip stamp: set on a future jump, cleared on the
-    # skipped window's own acceptance.
-    is_future_jump = (
-        matched == now_counter + 1
-        and device.skipped_window_start is None
+    # skipped window's own acceptance. P263 (the second consecutive
+    # jump): a NEW future jump re-stamps — the stale stamp of an
+    # earlier window must not cost the newly jumped-over window its
+    # one-shot (the pre-P263 ``is None`` condition made the second
+    # jump's skipped window permanently unavailable; a same-window
+    # re-stamp stays impossible — that IS the one-shot).
+    is_future_jump = matched == now_counter + 1 and (
+        device.skipped_window_start is None
+        or device.skipped_window_start != window_start
     )
     is_skip_acceptance = (
         matched == now_counter
@@ -1022,7 +1027,13 @@ def step_up(
     if matched is None:
         _record_wrong_code(device)
         raise ValidationError("Invalid two-factor code.", code="invalid_totp")
-    if device.last_used_counter is not None and matched <= device.last_used_counter:
+    # P263 (the audits' MFA-01/AUDIT-M05/L01 family): the SAME replay
+    # decision as the login arm — ``_replay_refused`` carries the P253
+    # one-shot skipped-window availability exception. The pre-P263
+    # raw counter pre-check refused the current-window code for up to
+    # ~30 s after a +1-skew login (the "ONE clock-tolerance policy"
+    # docstring's promise the code did not keep).
+    if _replay_refused(device, matched):
         raise ValidationError("Invalid two-factor code.", code="invalid_totp")
     if not _record_success(device, matched):
         # P146 (F-01c): the raced pin — the same code stepped up

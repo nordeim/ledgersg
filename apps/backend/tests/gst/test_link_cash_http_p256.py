@@ -117,7 +117,10 @@ def _payment(org: Organisation, amount: Decimal) -> Payment:
     return Payment.objects.create(
         id=uuid_mod.uuid4(),
         org=org,
-        payment_type="RECEIVED",
+        # P263: the direction-honest fixture — a PAYMENT (money
+        # TO IRAS) allocation's evidence is a MADE payment; the
+        # pre-P263 RECEIVED fixture was the wrong-direction shape
+        payment_type="MADE",
         payment_number=f"PAY-{uuid_mod.uuid4().hex[:8].upper()}",
         payment_date=timezone.localdate(),
         currency="SGD",

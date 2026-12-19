@@ -2577,6 +2577,34 @@ class GSTReturnService:
 
             gst_return.save()
 
+            # P263 (the audits' GST-01/AUDIT-H03/GST-02(r15) row):
+            # the statutory deadline pair re-materialises AT THE
+            # FILING SEAM. The F5 compute seam (P256's wiring) refuses
+            # FILED returns, so an early filing must not leave the
+            # pre-filing provisional deadlines (the filing due date)
+            # stale in the coverage rows — the moment the return
+            # files, every stored deadline collapses to
+            # min(filed_at, filing_due_date) (the IRAS earlier-of
+            # pair). A build failure refuses the filing's transaction
+            # (the coverage ledger is a statutory surface — the same
+            # never-silently-stale doctrine the compute seam carries).
+            try:
+                from apps.peppol.services.coverage_service import (
+                    build_coverage_ledger,
+                )
+
+                build_coverage_ledger(
+                    Organisation.objects.get(id=org_id), gst_return
+                )
+            except Exception as coverage_exc:  # noqa: BLE001 — logged, re-raised: the filing must not silently pass with a stale statutory ledger
+                logging.getLogger(__name__).error(
+                    "coverage ledger rebuild failed at filing: org=%s return=%s: %s",
+                    org_id,
+                    gst_return.id,
+                    coverage_exc,
+                )
+                raise
+
             # P241/M07-deeper: the break-glass accountability row — the
             # statutory record NAMES its emergency evidence. The USED
             # row lands ONLY on the successful FILED mutation (never
@@ -2663,8 +2691,9 @@ class GSTReturnService:
 
                 DashboardService().invalidate_dashboard_cache(str(org_id))
             except Exception:  # noqa: BLE001 — never fail the filing
-                import logging
-
+                # the module-level logging import serves this seam (the
+                # pre-P263 local import shadowed it for the whole
+                # file_return scope — the F823 the P263 edit surfaced)
                 logging.getLogger(__name__).exception(
                     "dashboard cache invalidation failed for org %s", org_id
                 )
@@ -4465,25 +4494,34 @@ class GSTReturnService:
             # narrowed to its OWN constraint (SQLSTATE 23505 +
             # uq_settlement_allocation_reverses — any other integrity
             # error propagates honestly, the P234 doctrine).
+            # P263 (the audits' AUDIT-M01/FIN-02): the create rides
+            # its OWN savepoint — the IntegrityError handler's
+            # fallback lookup must run on a LIVE transaction (the
+            # pre-fix shape aborted the whole block: PostgreSQL 25P02
+            # turned the fallback read into InternalError, the 500
+            # class the reports named).
             try:
-                allocation = GSTSettlementAllocation.objects.create(
-                    org_id=org_id,
-                    gst_return_id=return_id,
-                    idempotency_key=idempotency_key,
-                    allocation_type=allocation_type,
-                    amount=amount,
-                    payment_date=payment_date,
-                    payment_reference=payment_reference,
-                    reverses_allocation_id=(target.id if target is not None else None),
-                    request_hash=_allocation_request_hash(
+                with transaction.atomic():
+                    allocation = GSTSettlementAllocation.objects.create(
+                        org_id=org_id,
+                        gst_return_id=return_id,
+                        idempotency_key=idempotency_key,
                         allocation_type=allocation_type,
                         amount=amount,
                         payment_date=payment_date,
                         payment_reference=payment_reference,
-                        reverses_allocation_id=reverses_allocation_id,
-                    ),
-                    recorded_by_id=actor_id,
-                )
+                        reverses_allocation_id=(
+                            target.id if target is not None else None
+                        ),
+                        request_hash=_allocation_request_hash(
+                            allocation_type=allocation_type,
+                            amount=amount,
+                            payment_date=payment_date,
+                            payment_reference=payment_reference,
+                            reverses_allocation_id=reverses_allocation_id,
+                        ),
+                        recorded_by_id=actor_id,
+                    )
             except IntegrityError as exc:
                 # the genuine double-correction race: two transactions
                 # past the service's status-flip gate — the second
@@ -4756,6 +4794,10 @@ class GSTReturnService:
 
         rows = GSTSettlementAllocation.objects.filter(gst_return_id=return_id).order_by(
             "recorded_at", "id"
+        ).select_related(
+            "linked_payment__bank_account",
+            "linked_bank_transaction__bank_account",
+            "linked_journal_entry",
         )
         allocations = [
             {
@@ -4770,6 +4812,21 @@ class GSTReturnService:
                 ),
                 "recorded_by": (str(alloc.recorded_by_id) if alloc.recorded_by_id else None),
                 "recorded_at": alloc.recorded_at,
+                # P263 (the audits' AUDIT-H01): the evidence-link
+                # disclosure the SettlementDialog renders at row
+                # level — the pre-fix view dropped these entirely.
+                "linked_payment_id": (
+                    str(alloc.linked_payment_id) if alloc.linked_payment_id else None
+                ),
+                "linked_bank_transaction_id": (
+                    str(alloc.linked_bank_transaction_id)
+                    if alloc.linked_bank_transaction_id
+                    else None
+                ),
+                "linked_journal_entry_id": (
+                    str(alloc.linked_journal_entry_id) if alloc.linked_journal_entry_id else None
+                ),
+                "linked_at": alloc.linked_at,
             }
             for alloc in rows
         ]
@@ -4796,31 +4853,95 @@ class GSTReturnService:
             Decimal("0.00"),
         )
         unmatched_cash = Decimal("0.00")
-        for a in linked_rows:
-            evidence_amount: Decimal | None = None
+        # P263 (the audits' FIN-01/GST-01(r15)/M04 family): the
+        # evidence ADMISSION gate — direction, void state and
+        # currency are verified before any amount reaches the
+        # reconciliation. A bank debit (negative, money out) is the
+        # correct evidence for a PAYMENT allocation; a credit
+        # (positive, money in) is the correct evidence for a REFUND.
+        # The pre-fix block compared the RAW SIGNED bank amount with
+        # the positive allocation — an ordinary −100 debit on a 100
+        # payable produced reconciled −100 and a 200 shortfall (the
+        # reports' own exhibit).
+        org_currency = (
+            str(
+                Organisation.objects.filter(id=org_id)
+                .values_list("base_currency", flat=True)
+                .first()
+                or "SGD"
+            )
+            .strip()
+            .upper()
+        )
+
+        def _admitted_magnitude(a: Any) -> Decimal | None:
+            """The correctly-directed, non-void, base-currency
+            evidence magnitude for one linked row — None keeps the
+            journal arm's explicit-assertion doctrine apart."""
             if a.linked_payment_id is not None:
-                evidence_amount = getattr(a.linked_payment, "amount", None)
-            elif a.linked_bank_transaction_id is not None:
-                evidence_amount = getattr(a.linked_bank_transaction, "amount", None)
+                pay = a.linked_payment
+                if getattr(pay, "is_voided", False):
+                    return Decimal("0.00")
+                expected_type = "MADE" if a.allocation_type == "PAYMENT" else "RECEIVED"
+                if getattr(pay, "payment_type", None) != expected_type:
+                    return Decimal("0.00")
+                pay_currency = str(getattr(pay, "currency", "") or "").strip().upper()
+                if pay_currency and pay_currency != org_currency:
+                    return Decimal("0.00")
+                return pay.amount or Decimal("0.00")
+            if a.linked_bank_transaction_id is not None:
+                txn = a.linked_bank_transaction
+                txn_amount = txn.amount or Decimal("0.00")
+                if a.allocation_type == "PAYMENT":
+                    if txn_amount >= 0:
+                        return Decimal("0.00")  # a credit is not outgoing cash
+                    magnitude = -txn_amount
+                elif a.allocation_type == "REFUND":
+                    if txn_amount <= 0:
+                        return Decimal("0.00")  # a debit is not incoming cash
+                    magnitude = txn_amount
+                else:
+                    return Decimal("0.00")
+                account = getattr(txn, "bank_account", None)
+                txn_currency = (
+                    str(getattr(account, "currency", "") or "").strip().upper()
+                    if account is not None
+                    else ""
+                )
+                if txn_currency and txn_currency != org_currency:
+                    return Decimal("0.00")
+                return magnitude
+            return None  # no bank/payment evidence on this row
+
+        for a in linked_rows:
+            if a.linked_journal_entry_id is not None:
+                continue  # the journal arm is measured below
+            evidence_amount = _admitted_magnitude(a)
             if evidence_amount is not None and evidence_amount > a.amount:
                 unmatched_cash += evidence_amount - a.amount
 
         # P256 (the audits' M04/FIN-01/H5 family): the reconciled
         # figure is the EVIDENCE-amount truth — each linked row
-        # reconciles min(allocation, evidence) toward the liability
-        # (a S$1 payment on a S$5 allocation reconciles S$1, never
-        # the declared S$5). The journal arm (no evidence amount)
-        # counts its full allocation — the explicit-journal doctrine
-        # (the operator's own assertion of the cash leg).
+        # reconciles min(allocation, admitted evidence) toward the
+        # liability (a S$1 payment on a S$5 allocation reconciles
+        # S$1, never the declared S$5). The journal arm (no bank/
+        # payment evidence) counts its full allocation — the
+        # explicit-journal doctrine (the operator's own assertion of
+        # the cash leg) — but a REVERSED journal entry is no evidence
+        # at all (the corrections-are-reversals doctrine).
         reconciled = Decimal("0.00")
         for a in linked_rows:
-            ev: Decimal | None = None
-            if a.linked_payment_id is not None:
-                ev = getattr(a.linked_payment, "amount", None)
-            elif a.linked_bank_transaction_id is not None:
-                ev = getattr(a.linked_bank_transaction, "amount", None)
-            if ev is not None and ev < a.amount:
-                reconciled += ev
+            if a.linked_journal_entry_id is not None:
+                entry = a.linked_journal_entry
+                if getattr(entry, "is_reversed", False):
+                    continue
+                reconciled += a.amount
+                continue
+            admitted = _admitted_magnitude(a)
+            if admitted is None:
+                reconciled += a.amount
+            elif admitted < a.amount:
+                reconciled += admitted
             else:
                 reconciled += a.amount
         shortfall = liability - reconciled if liability > 0 else -liability - reconciled

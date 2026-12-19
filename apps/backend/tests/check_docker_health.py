@@ -277,6 +277,17 @@ P244_LEDGER_ROW_SQL = (
     "SELECT count(*) FROM core.schema_rung_history "
     "WHERE version='1.2.83'"
 )
+# P263 (the audits' migration-provenance family): the APPLY-PATH
+# stamp for the schema's CURRENT version — the initdb chain arms it
+# at first boot (docker-initdb/02-test-db.sh's arming block; the
+# z-sandbox runner's own documented step). A volume whose stamp
+# never armed leaves the container-run pytest suite's p244 a3 gate
+# red on the environment, not the code.
+P263_APPLY_PATH_STAMP_SQL = (
+    "SELECT count(*) FROM core.schema_rung_history "
+    "WHERE version='1.2.87' AND applied_by <> 'fresh-boot' "
+    "AND checksum <> 'FRESH-BOOT'"
+)
 # P256 (the 2026-12-19 audits' H02/M04 runtime arms — the probes the
 # contained stack must witness for the wave's source fixes to hold on a
 # fresh volume): the session_revoke RLS fence read's GUC seam lives in
@@ -975,6 +986,8 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
         ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
         ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
+        ("the P263-armed apply-path stamp (v1.2.87)",
+         P263_APPLY_PATH_STAMP_SQL, "1"),
         ("the session_revoke table (v1.2.86)", P256_SESSION_REVOKE_SQL, "1"),
         ("the revoke-row RLS policy", P256_REVOKE_POLICY_SQL, "1"),
         ("the TOTP last_used_counter column (v1.2.87)", P256_TOTP_WINDOW_SQL, "1"),

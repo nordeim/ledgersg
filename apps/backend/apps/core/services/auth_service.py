@@ -535,20 +535,37 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
 
         from apps.core.models import SessionRevoke
 
+        def _fence_refused() -> bool:
+            """The fence read — MUST run while the GUC is live."""
+            return SessionRevoke.objects.filter(
+                user_id=refresh["user_id"], sid=str(sid)
+            ).exists()
+
+        revoked = False
         if transaction.get_connection().in_atomic_block:
             with connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT set_config('app.current_user_id', %s, true)",
                     [str(refresh["user_id"])],
                 )
+            revoked = _fence_refused()
         else:
-            with transaction.atomic(), connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT set_config('app.current_user_id', %s, true)",
-                    [str(refresh["user_id"])],
-                )
+            # P263 (the audits' AUDIT-M02 row): the fence read runs
+            # INSIDE the atomic block — the GUC is transaction-local
+            # and dies at the block's exit. The pre-P263 shape closed
+            # the atomic block BEFORE the SessionRevoke lookup, so
+            # outside the middleware's outer ATOMIC (a direct service
+            # call) FORCE RLS read 0 rows as ledgersg_app — the fence
+            # silently opened.
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT set_config('app.current_user_id', %s, true)",
+                        [str(refresh["user_id"])],
+                    )
+                revoked = _fence_refused()
 
-        if SessionRevoke.objects.filter(user_id=refresh["user_id"], sid=str(sid)).exists():
+        if revoked:
             logger.warning(
                 "refresh refused (revoked lineage sid) user=%s",
                 refresh["user_id"],

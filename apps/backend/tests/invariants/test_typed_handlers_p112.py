@@ -272,6 +272,12 @@ class TestTreeGateP112:
         pinned by the P211 module's availability control row) —
         examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
+        # P263 in-step: 61 -> 62 — the file_return filing-seam coverage
+        # rebuild's except-Exception (the audits' GST-01/AUDIT-H03
+        # remedy: the ledger re-materialises AT the filing transition
+        # and a build failure REFUSES the filing — logged + re-raised,
+        # the compute seam's own never-silently-stale doctrine;
+        # # noqa: BLE001-annotated)
         # P256 in-step: 60 -> 61 — the _emit_account_audit
         # critical re-raise's except-Exception (the audits' M03
         # remedy: the flag rides the emit call and a CRITICAL
@@ -290,7 +296,7 @@ class TestTreeGateP112:
         # never-break-the-read class as the dashboard's P79 pair
         # (examined, deliberate, the disclosure returns "NONE" on any
         # failure of the position read).
-        assert len(annotated) <= 61, (
-            "the annotated broad-except set grew beyond the post-P256 freeze "
+        assert len(annotated) <= 62, (
+            "the annotated broad-except set grew beyond the post-P263 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

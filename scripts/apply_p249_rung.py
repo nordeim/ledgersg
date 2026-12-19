@@ -137,36 +137,67 @@ def main() -> None:
         # postcondition — the upgraded append_event's normalized
         # definition must match the fresh schema's BEFORE the stamp
         # runs (a drift refuses; a failed step never stamps).
+        # P263 (the audits' DB-02(r11/r15)/C02 family): the
+        # exact-identity parity probe — the pre-P263 shape cast a
+        # TRUNCATED bigint-first signature to regproc (SQLSTATE 42883:
+        # function is not unique on every fresh database) and then
+        # SKIPPED the comparison on the probe failure (a
+        # warning-shaped gate that never gated). The catalog-join
+        # form resolves the routine by name exactly once (pg_proc +
+        # pg_namespace), demands EXACTLY ONE match, and REFUSES on a
+        # failed/empty/ambiguous read — the stamp is unreachable
+        # until the parity is proven.
         parity = subprocess.run(
             [conf["psql"], "-tA", "-h", conf["host"],
              "-U", conf["user"], "-d", db, "-c",
-             "SELECT pg_get_functiondef('audit.append_event(bigint'::regproc"
-             "::oid)"],
+             "SELECT pg_get_functiondef(p.oid) FROM pg_proc p "
+             "JOIN pg_namespace n ON n.oid = p.pronamespace "
+             "WHERE n.nspname = 'audit' AND p.proname = 'append_event'"],
             capture_output=True, text=True, env=env, check=False,
         )
-        # the definition probe is best-effort-shape: the fallback takes
-        # the proc-qualified lookup; any failure is the honest refusal
+        if parity.returncode != 0:
+            print(
+                f"[apply_p249] PARITY PROBE FAILED on {db} "
+                f"(exit {parity.returncode}): {parity.stderr[:400]} — "
+                "the catalog read itself must succeed before any stamp"
+            )
+            raise SystemExit(1)
         live_def = parity.stdout.strip()
+        if not live_def:
+            print(
+                f"[apply_p249] PARITY PROBE EMPTY on {db}: no "
+                "audit.append_event routine found — refusing to stamp"
+            )
+            raise SystemExit(1)
         expected = _append_event_block()
-        if parity.returncode == 0 and live_def:
-            if _normalize_sql(live_def) != _normalize_sql(expected):
-                print(
-                    f"[apply_p249] PARITY DRIFT on {db}: the upgraded "
-                    "audit.append_event differs from the fresh schema's "
-                    "definition — the rung refused to stamp; re-run the "
-                    "full block pair."
-                )
-                raise SystemExit(1)
-            print(f"[apply_p249] {db}: append_event parity OK")
+        if _normalize_sql(live_def) != _normalize_sql(expected):
+            print(
+                f"[apply_p249] PARITY DRIFT on {db}: the upgraded "
+                "audit.append_event differs from the fresh schema's "
+                "definition — the rung refused to stamp; re-run the "
+                "full block pair."
+            )
+            raise SystemExit(1)
+        print(f"[apply_p249] {db}: append_event parity OK")
 
-    # the ledger stamp (the live file hash + the apply-path label)
+    # the ledger stamp (the live file hash + the apply-path label).
+    # P263 (the audits' DB-02 family): stamps THIS rung's version
+    # (1.2.85 — never the schema file's tip) and a FAILED STAMP IS
+    # FATAL (the pre-P263 shape printed a warning then reported done —
+    # an operator could not infer completeness from the success line)
     stamp = subprocess.run(
-        [sys.executable, str(STAMP), "--applied-by", "apply_p249_rung"],
+        [sys.executable, str(STAMP), "--applied-by", "apply_p249_rung",
+         "--rung-version", "1.2.85"],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
     if stamp.returncode != 0:
-        print(f"[apply_p249] stamp warning: {stamp.stderr[:500]}")
+        print(
+            f"[apply_p249] STAMP FAILED (fatal): {stamp.stderr[:500]} — "
+            "the ledger history does not carry this rung; investigate "
+            "before trusting the version label"
+        )
+        raise SystemExit(1)
     print("[apply_p249] done — both databases carry v1.2.85")
 
 

@@ -44,10 +44,25 @@ ON CONFLICT (version) DO NOTHING;
 
 
 def _psql_args() -> list[str]:
-    which = os.environ.get("PG_BIN") or str(
+    # P263 (the audits' M06(r14) row): the resolution chain is
+    # PG_BIN -> the sandbox rootless path -> shutil.which("psql")
+    # (the pre-P263 shape joined "psql" onto a non-existent sandbox
+    # path on any other host and crashed confusingly)
+    import shutil
+
+    candidate = os.environ.get("PG_BIN") or str(
         Path.home() / "pg/root/usr/lib/postgresql/17/bin"
     )
-    return [f"{which}/psql", "-h", os.environ.get("PGHOST", "127.0.0.1"),
+    psql = str(Path(candidate) / "psql")
+    if not Path(psql).exists():
+        found = shutil.which("psql")
+        if not found:
+            raise SystemExit(
+                "[apply_p253_rung] no psql found: set PG_BIN or put "
+                "psql on PATH"
+            )
+        psql = found
+    return [psql, "-h", os.environ.get("PGHOST", "127.0.0.1"),
             "-U", os.environ.get("PGUSER", "ledgersg"), "-v", "ON_ERROR_STOP=1"]
 
 
@@ -70,9 +85,16 @@ def main() -> int:
             proc = subprocess.run(cmd, capture_output=True, text=True)
             if proc.returncode != 0:
                 print(f"[apply_p253_rung] {db}: {label} FAILED: {proc.stderr.strip()[:200]}")
+                # P263 (the audits' DB-02(r15) row): STOP on the first
+                # failure — the pre-P263 shape continued to the seed
+                # after a failed DDL rung (a failed step attempted the
+                # stamp anyway; the process only returned failure at
+                # the end)
                 failures += 1
-            else:
-                print(f"[apply_p253_rung] {db}: {label} OK")
+                break
+            print(f"[apply_p253_rung] {db}: {label} OK")
+        if failures:
+            break
     if failures:
         return 1
     print("[apply_p253_rung] all databases at v1.2.87")

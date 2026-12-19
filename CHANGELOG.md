@@ -6,6 +6,108 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.96] — 2026-12-19 — P263: the audit-reports-11–15 remediation (the settlement-view truth, the coverage semantics, the migration provenance) — backend 4489 → 4534, badge 5963
+
+The five NEW independent audit reports
+(`docs/Independent_Code_Review_Audit_Report_2026-12-19_{11,12,13,14,15}.md`)
+read in full and **every code-level finding re-validated at source in
+this sandbox** before admission (the plan's own §0 validation ledger:
+`docs/REMEDIATION_PLAN_2026-12-19_P263.md`). The dev/demo-posture
+family stays IGNORED per the owner's standing instruction (the
+z_sandbox demo env's intentional settings). Plan:
+`docs/REMEDIATION_PLAN_2026-12-19_P263.md` · session log:
+`docs/session_532.md`.
+
+**Wave A — the settlement cash truth, end to end (AUDIT-H01 +
+FIN-01/GST-01(r15)/AUDIT-M01):** `GSTReturnSettlementView.get`
+serialized an explicit dict that DROPPED the six P245/P256
+cash-reconciliation fields (`cash_state`/`linked_sum`/
+`unlinked_amount`/`unmatched_cash`/`cash_shortfall`/`reconciled_cash`)
+and every per-row `linked_*` evidence id — the service computed
+them, the web `SettlementDialog` rendered them, HTTP never carried
+them (the service-only tests + the mocked frontend tests both missed
+the gap). The cash arithmetic compared the RAW SIGNED bank amount
+with the positive allocation — an ordinary −100 bank debit on a
+S$100 payable produced reconciled −100, shortfall 200, so the
+P263 admission gate verifies direction (a PAYMENT expects a debit; a
+REFUND expects a credit), void state and bank-side currency BEFORE
+any amount reaches the reconciliation (wrong-direction/voided/
+mismatched evidence contributes zero, never negative), caps by
+allocation, surfaces the excess as unmatched, skips reversed journal
+entries and kills the N+1 (`select_related`). The race fallback's
+`IntegrityError` handler got its savepoint (the 25P02
+aborted-transaction class). The P245/P256 fixtures'
+`payment_type="RECEIVED"` payments linked to PAYMENT-to-IRAS
+allocations were the wrong-direction shape the audits flagged —
+updated to the honest MADE.
+
+**Wave B — the InvoiceNow coverage semantics (GST-01/GST-02/GST-03/
+API-01 + AUDIT-M03/H03 + the PERF-01 read path):** `_supply_type`
+now dispatches on the tax code's OWN identity (ZR/ZP/ME at zero rate
+→ ZERO_RATED; the ES family → EXEMPT; OS/OP → OUT_OF_SCOPE; the
+strongest reportable component wins mixed documents) — the P257 shape
+labelled every pure ZR export EXEMPT (the reports' live exhibit
+INV-00002). The statutory deadline pair: pre-filing the deadline is
+the FILING DUE date (a customer payment term is not an arm of the
+IRAS rule), and `file_return` re-materialises the ledger in the
+filing's own transaction (an early filing collapses the stored
+deadlines to min(filed_at, filing_due_date)). A timestamp without
+evidence reads DECLARED (never SUBMITTED — evidence only). The
+malformed `?return_id=` answers the typed 400 (never the ORM 500);
+an unknown return the 404 family; the channel vocabulary aligns to
+the DB CHECK (OTHER refuses typed, never dies at INSERT); the AP
+onboarding fields (url/key/legalEntityId — write-only, HTTPS-only,
+numeric LEI) are real writes (the PATCH no-op closes; the key stays
+sealed at rest). The builder's read path drops its N+1 family
+(prefetched lines+codes, period-scoped transmissions, batched
+existing-row reads). The stale SQL deadline comments corrected
+(comment-only, the P252 docs-only precedent — no rung bump).
+
+**Waves C/D/E — the parity/hygiene family (MFA-01/AUDIT-M02/
+L03-H02/M06(r12)):** the step-up arm shares the login arm's
+`_replay_refused` decision (the one clock/replay policy both arms
+promised) + a second consecutive future jump re-stamps the newly
+skipped window; the refresh fence's non-ATOMIC else-branch runs its
+SessionRevoke read INSIDE the atomic block (the transaction-local
+GUC died at the block's exit — the fence silently opened outside
+ATOMIC requests); `GET /organisations/` filters `is_active` by
+default (the `?include_inactive=true` contract keeps the audit
+trail reachable); the dashboard's fail-open shape became an explicit
+degraded state (`dashboard_state: "degraded"`, `gst_threshold_status:
+"UNAVAILABLE"` — a failed compute is NEVER a SAFE zero) + the
+threshold metric is labelled the non-statutory rolling-sales trend
+it is.
+
+**Wave F — the migration-runner provenance (DB-01/DB-02/C02/M06):**
+the p243 census is era-aware (45/150 after the riders on a genuine
+v1.2.81 baseline, 48/157 on an already-current tree — the
+unconditional pin aborted every real .81 upgrade); the stamper
+stamps the RUNG the apply script names (`--rung-version`), never the
+schema file's tip; the p249 parity probe resolves the routine by
+catalog join (the truncated-signature cast raised 42883 on every
+fresh DB) and a failed probe/stamp is FATAL; the p253 psql chain
+falls back to `shutil.which` and STOPS on the first failure; the NEW
+`scripts/apply_p258_rung.py` ships the missing held-volume
+transition (the three org-composite evidence FKs: parent uniques →
+orphan pre-check → the swap → the 3/0 postcondition → the rung
+stamp; idempotent re-run safe).
+
+**The gates after:** backend **4534/4534** (+45 rows: the
+settlement-view HTTP 4 + the cash-direction 8 + the coverage
+semantics 12 + the AP onboarding 7 + the parity fixes 8 + the
+migration runner 6) · vitest 1343 · e2e 86 · tsc/eslint clean · mypy
+0/0 + 3431/3431 (tests) · ruff clean (all three gates) · badge
+**5963** · schema HOLDS v1.2.87 (comment-only edit; the ledger stamp
+re-armed to the live file hash) · census HOLDS 48/157. The live
+probe this session: the mobile-nav drawer's computed
+`transition-property: transform, translate, visibility` (the
+Tailwind v4 slide-in fix intact — 7 fresh screenshots under
+`docs/screenshots/p263_*.png`). IGNORED: the dev/demo-posture
+family. REGISTERED for P264+: the NEXT mirror refresh (standing),
+the statutory taxable-turnover monitor, the per-org InvoiceNow
+applicability/cohort model, the two-way coverage reconciliation,
+the append-only trigger re-pointing guard, the vitest act() warnings.
+
 ## [3.99.95] — 2026-12-19 — P262: the per-org isolation made real (the reminder sweep) — backend 4487 → 4489
 
 The session-528 full-suite flake's mechanism, read at source (the

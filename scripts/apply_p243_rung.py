@@ -152,15 +152,20 @@ def apply(db: str) -> None:
         capture_output=True, text=True, env=env, check=True,
     )
     census = probe.stdout.strip()
-    # P259: the era pin (45/150 — the P243-era census) refused every
-    # legitimate re-run on the live 48/157 tree: the honest probe is the
-    # CURRENT census family shape (the p213/p244 gates' own pair), with
-    # the P243-era pair recorded as the history the rung moved FROM.
-    if census != "48/157":
+    # P259 + P263 (the audits' DB-01(r11)/C02(r12) family — the
+    # era-aware pair): the FIVE riders add no table and no policy, so
+    # a GENUINE v1.2.81 baseline still reads 45/150 right after them
+    # (the era this rung belongs to), while an already-current tree
+    # reads 48/157 (the P259 re-run posture). BOTH are the honest
+    # post-apply census; anything else is drift. The pre-P263 shape
+    # demanded 48/157 unconditionally — a genuine .81 upgrade aborted
+    # on its own census gate (the audit's "block in-place upgrades").
+    if census not in {"45/150", "48/157"}:
         print(
             f"[apply_p243_rung] CENSUS DRIFT on {db}: {census} "
-            "(expected 48/157 — the P243 era's 45/150 is the "
-            "historical FROM-pair, not the live assertion)"
+            "(the P243 era's 45/150 is the historical FROM-pair a "
+            "genuine v1.2.81 baseline holds after the riders; 48/157 "
+            "is the already-current tree — anything else is drift)"
         )
         sys.exit(1)
     # the backstop probes: the three visible objects + the trigger

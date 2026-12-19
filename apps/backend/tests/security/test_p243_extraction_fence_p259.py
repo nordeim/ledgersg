@@ -157,15 +157,21 @@ class TestTheP243ExtractionFenceP259:
         honest probe asserts the CURRENT family pair (the p213/p244
         gates' own shape) with the P243 era recorded as history."""
         src = P243_SCRIPT.read_text(encoding="utf-8")
-        m = re.search(r'census != "(\d+/\d+)"', src)
+        # P263 (the audits' DB-01(r11)/C02(r12) era-aware row): the
+        # single-pin shape refused every GENUINE v1.2.81 upgrade (the
+        # five riders add no table/policy — the era pair 45/150 is
+        # the honest post-apply census on a .81 baseline). The gate
+        # now admits BOTH pairs; anything else stays drift.
+        m = re.search(r'census not in \{"(\d+/\d+)", "(\d+/\d+)"\}', src)
         assert m is not None, (
-            "P259 r4: the census assertion must exist in the script"
+            "P263 r4: the era-aware census assertion must exist in "
+            "the script (census not in {era, current})"
         )
-        assert m.group(1) == "48/157", (
-            f"P259 r4: the census pin reads {m.group(1)} — the live "
-            "family pair (the p213/p244 gates' own shape) is 48/157; "
-            "the P243-era 45/150 is the historical FROM-pair, never "
-            "the live assertion"
+        assert {m.group(1), m.group(2)} == {"45/150", "48/157"}, (
+            f"P263 r4: the census pins read {m.group(1)}/{m.group(2)} — "
+            "the era pair (45/150, a genuine .81 baseline after the "
+            "riders) and the current pair (48/157, the re-run posture) "
+            "are BOTH honest; anything else is drift"
         )
         # and the era pair is recorded as history in the message
         # (wrap-tolerant: the pieces may span string-concatenation lines)

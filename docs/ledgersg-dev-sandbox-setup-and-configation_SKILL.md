@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4489/0F/0S — the P262 count; the corpus re-aims with
+backend pytest (4534/0F/0S — the P263 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -1990,7 +1990,7 @@ walk re-proved, in the order they bit:
    first-occurrence re-applies the OLD body — split on the LAST
    occurrence (or anchor on the §-header).
 5. **The ruff/mypy gate pair on touched code**: the two-tree mypy
-   ratchets stay 0/0 + 3432/3432 — the epoch work moved the P231
+   ratchets stay 0/0 + 3431/3431 — the P263 wave's slice moved the
    seam-hardening rows to the locked-read reality (the g1/g1b
    re-aim) and the OrganisationPeppolSettings null=True conformance
    fix (the DDL's nullable column) retired the last drift.

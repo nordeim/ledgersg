@@ -68,31 +68,36 @@ _TRANSMITTED_STATUSES = {"DELIVERED"}
 
 
 def _coverage_deadline(gst_return: GSTReturn, doc_due: date | None) -> date:
-    """P257 (the audits' H03 statutory tail): the submission deadline
-    is the earlier of the return's ACTUAL filing date and its FILING
-    DUE date (the IRAS rule the primary guidance states — report 2's
-    live probe: a Q4-2026 return with filing due 2027-01-31 stored a
-    2026-11-15 declaration's deadline as 2026-11-15, the doc date).
-    Pre-filing (no filed_at) the honest estimate stands: the earlier
-    of the document's own due date and the filing due date; at/after
-    filing the statutory pair wins — the ledger re-materialises on
-    the F5 compute seam (the P256 wiring) so the filed rows carry the
-    corrected deadlines."""
+    """P263 (the audits' GST-01/AUDIT-H03/GST-02(r15) statutory
+    pair): the submission deadline is the earlier of the return's
+    ACTUAL filing date and its FILING DUE date (the IRAS rule the
+    primary guidance states). Pre-filing (no filed_at) the
+    provisional deadline is the FILING DUE date — the statutory
+    outer bound — never the document's own payment term (the
+    pre-P263 shape stored min(doc.due_date, filing_due_date): a
+    customer payment term is not an arm of the rule, and a Nov-dated
+    invoice read overdue against a Jan filing deadline). The
+    document-due parameter stays in the signature for the
+    manual-declaration path's provenance; the ledger re-materialises
+    both at the F5 compute seam AND at the filing seam (the P263
+    file_return rebuild — an early filing collapses the stored
+    deadlines to min(filed_at, filing_due_date) the moment the
+    return files)."""
     filed = (
         gst_return.filed_at.date() if gst_return.filed_at is not None else None
     )
     if filed is not None:
         return min(filed, gst_return.filing_due_date)
-    return _earlier_of(doc_due, gst_return.filing_due_date)
+    return gst_return.filing_due_date
 
 
 def _earlier_of(doc_due: date | None, filing_due: date) -> date:
-    """The deadline rule: the earlier of the document's own due date
-    and the filing due date. P256 (the audits' c5 row): a NULL
-    document due date falls back to the document's issue date — the
-    pre-fix shape raised ``TypeError: '<' not supported between
-    'NoneType' and 'datetime.date'`` on every NULL-due document (the
-    SQL column allows it)."""
+    """Retained for the manual-declaration path's own provenance
+    reads: a NULL document due date falls back to the filing due
+    date — the pre-fix shape raised ``TypeError: '<' not supported
+    between 'NoneType' and 'datetime.date'`` on every NULL-due
+    document (the SQL column allows it). P263: the coverage deadline
+    itself no longer rides the document's payment term."""
     if doc_due is None:
         return filing_due
     return min(doc_due, filing_due)
@@ -111,50 +116,75 @@ def _counterparty_name(contact: Any) -> str:
 
 
 def _supply_type(doc: Any) -> str:
-    """P257 (report 1's supply-type row): the DOCUMENT-level
-    classification — the pre-P257 amount-only shape collapsed every
-    zero-tax document to ZERO_RATED regardless of its own tax
-    treatment (an exempt supply read zero-rated). The mapping, in
-    precedence order (never an invented label):
+    """P263 (the audits' GST-02/AUDIT-H02/GST-03(r15) family): the
+    DOCUMENT-level classification dispatched on the tax code's OWN
+    identity — never amount/rate inference. The pre-P263 shapes
+    collapsed zero-tax documents both directions: the pre-P257
+    amount-only read labelled every zero-tax document ZERO_RATED
+    (an exempt supply read zero-rated); the P257 line-level read
+    inverted the defect — a Zero-Rated line (``is_gst_charged=True``,
+    ``rate=0``) never cleared ``exempt_all`` so every pure ZR export
+    read ``EXEMPT`` (the reports' live exhibit INV-00002), and OS/OP
+    codes collapsed into ``EXEMPT`` beside it.
 
-    - a taxed document (gst_total > 0) → STANDARD_RATED;
-    - the lines' tax codes: a document ALL of whose lines carry
-      non-GST-charged tax codes (the ES family — rate 0, no GST
-      charged) → EXEMPT; a GST-charging line anywhere →
-      STANDARD_RATED;
+    The mapping (the DB coverage vocabulary's own four labels):
+    - a taxed document (gst_total > 0) → ``STANDARD_RATED``;
+    - per-line families by code identity:
+      ``ZR``/``ZP``/``ME`` (or any GST-charged code at rate 0) →
+      the ZERO_RATED component; the ``ES`` family
+      (``ES``/``ES33``/``ESN33``/``EP``, not charged, rate 0) → the
+      EXEMPT component; ``OS``/``OP`` → the OUT_OF_SCOPE component;
+    - the strongest reportable component wins the document-level
+      label (SR > ZR > ES > OS) — a mixed zero-tax document carries
+      its strongest reporting obligation, never an invented label;
     - the supply_class OVR family (IMPORTED_SERVICE / IMPORTED_LVG /
-      REMOTE_SERVICE / LVG) → ZERO_RATED (the IRAS
+      REMOTE_SERVICE / LVG) → ``ZERO_RATED`` (the IRAS
       out-of-scope-but-reported family);
     - the honest fallback (zero tax, no line evidence, the STANDARD
-      class) → ZERO_RATED — never an invented classification (the
-      audits' own recommendation order).
+      class) → ``ZERO_RATED`` — never an invented classification.
     """
     net_gst = doc.gst_total or Decimal("0")
     if net_gst and net_gst > 0:
         return "STANDARD_RATED"
 
-    # the lines' tax-code evidence (a document-level read: the lines
-    # carry the TaxCode FK with is_gst_charged + rate)
+    # the lines' tax-code evidence, classified by the code's OWN
+    # identity (the P263 dispatch — never amount inference)
     lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
     if lines:
-        gst_charged_any = False
-        exempt_all = True
+        has_sr = False
+        has_zr = False
+        has_es = False
+        has_os = False
         for line in lines:
             tax_code = getattr(line, "tax_code", None)
             if tax_code is None:
-                exempt_all = False  # a line with no code: no evidence
-                continue
-            if getattr(tax_code, "is_gst_charged", True):
-                rate = getattr(tax_code, "rate", None) or Decimal("0")
-                if rate and rate > 0:
-                    gst_charged_any = True
-                    exempt_all = False
-                    break
-            # a non-GST-charged code (rate 0): the exempt family
-        if gst_charged_any:
+                continue  # a line with no code: no family evidence
+            code = str(getattr(tax_code, "code", "") or "").strip().upper()
+            rate = getattr(tax_code, "rate", None) or Decimal("0")
+            charged = bool(getattr(tax_code, "is_gst_charged", True))
+            if rate and rate > 0:
+                has_sr = True
+            elif code in {"OS", "OP"}:
+                has_os = True
+            elif charged:
+                # a GST-charged code at a zero rate: the ZR family
+                # (ZR/ZP/ME — the charged-at-zero exports)
+                has_zr = True
+            else:
+                # a non-charged zero-rate code: the ES family
+                # (ES/ES33/ESN33/EP — exempt supplies)
+                has_es = True
+        # the strongest reportable component wins (SR > ZR > ES >
+        # OS) — never an invented mixed label
+        if has_sr:
             return "STANDARD_RATED"
-        if exempt_all:
+        if has_zr:
+            return "ZERO_RATED"
+        if has_es:
             return "EXEMPT"
+        if has_os:
+            return "OUT_OF_SCOPE"
+        # lines exist but none carried a tax code: the honest fallback
 
     # the supply_class OVR quartet
     supply_class = getattr(doc, "supply_class", "STANDARD") or "STANDARD"
@@ -176,21 +206,46 @@ def build_coverage_ledger(
     non-Peppol evidence + the exclusions) are PRESERVED — the
     build touches only the source-linked rows.
     """
-    documents = InvoiceDocument.objects.filter(
-        org=org,
-        issue_date__gte=gst_return.period_start,
-        issue_date__lte=gst_return.period_end,
-        document_type__in=_TYPE_MAP.keys(),
-        status__in=_COVERED_STATUSES,
-    ).select_related("contact")
+    documents = (
+        InvoiceDocument.objects.filter(
+            org=org,
+            issue_date__gte=gst_return.period_start,
+            issue_date__lte=gst_return.period_end,
+            document_type__in=_TYPE_MAP.keys(),
+            status__in=_COVERED_STATUSES,
+        )
+        .select_related("contact")
+        # P263 (the audits' PERF-01 row): the lines + their tax codes
+        # ride ONE prefetch — the per-document lazy loads were an
+        # N+1 family on every compute (a line + a tax-code query per
+        # document inside the return's compute transaction)
+        .prefetch_related("lines__tax_code")
+    )
 
     # the successful transmissions by document (the channel + the
-    # evidence) — the latest attempt per document wins
+    # evidence) — the latest attempt per document wins.
+    # P263 (the audits' PERF-01 row): the scan is SCOPED to the
+    # period's own document ids (the pre-P263 shape read the org's
+    # ENTIRE transmission history on every rebuild)
+    period_doc_ids = list(documents.values_list("id", flat=True))
     transmissions: dict[Any, PeppolTransmissionLog] = {}
-    for log_row in PeppolTransmissionLog.objects.filter(
-        org=org, status__in=_TRANSMITTED_STATUSES
-    ).order_by("transmitted_at"):
-        transmissions[log_row.document_id] = log_row
+    if period_doc_ids:
+        for log_row in PeppolTransmissionLog.objects.filter(
+            org=org,
+            document_id__in=period_doc_ids,
+            status__in=_TRANSMITTED_STATUSES,
+        ).order_by("transmitted_at"):
+            transmissions[log_row.document_id] = log_row
+
+    # the existing coverage rows in ONE read (the pre-P263 shape
+    # ran a per-document lookup inside the loop — the N+1 class the
+    # audits' PERF-01 row named)
+    existing_rows = {
+        (row.direction, row.document_type, row.document_ref): row
+        for row in InvoiceNowCoverageDocument.objects.filter(
+            org=org, gst_return=gst_return
+        )
+    }
 
     rows: list[InvoiceNowCoverageDocument] = []
     for doc in documents:
@@ -204,13 +259,9 @@ def build_coverage_ledger(
         # non-null evidence_ref with None on every rebuild (the
         # c6 row). The transmission evidence only lands on rows the
         # build itself owns (the None-valued ones).
-        existing = InvoiceNowCoverageDocument.objects.filter(
-            org=org,
-            gst_return=gst_return,
-            direction=direction,
-            document_type=ledger_type,
-            document_ref=doc.document_number,
-        ).first()
+        existing = existing_rows.get(
+            (direction, ledger_type, doc.document_number)
+        )
         preserved_evidence = existing.evidence_ref if existing and existing.evidence_ref else None
         evidence_ref: str | None
         if preserved_evidence is not None:
@@ -397,9 +448,15 @@ def declare_document(
     gst_amount = _amount("gst_amount")
 
     channel = str(payload.get("channel", "NON_PEPPOL")).strip().upper()
-    if channel not in {"PEPPOL", "NON_PEPPOL", "OTHER"}:
+    # P263 (the audits' API-01 row): the ledger's own vocabulary is
+    # the DB CHECK's — PEPPOL/NON_PEPPOL. The pre-P263 service also
+    # accepted OTHER (which the DB CHECK refuses at INSERT: the
+    # 500-class crash on an otherwise-valid declaration).
+    if channel not in {"PEPPOL", "NON_PEPPOL"}:
         raise CoverageError(
-            "The channel must be PEPPOL, NON_PEPPOL or OTHER.",
+            "The channel must be PEPPOL or NON_PEPPOL (the coverage "
+            "ledger's own vocabulary — an OTHER channel value was "
+            "never storable).",
             code="coverage_invalid_channel",
         )
     supply_type = str(payload.get("supply_type", "STANDARD_RATED")).strip().upper()
@@ -446,13 +503,19 @@ def declare_document(
 def _row_status(row: InvoiceNowCoverageDocument, today: date) -> str:
     """The computed status — the honest read, never a stored
     green: EXCLUDED carries its reason; SUBMITTED carries its
-    evidence; the rest are PENDING until the earlier-of deadline
-    passes and become OVERDUE_NEVER_SUBMITTED (the audit's
-    'required documents never attempted')."""
+    EVIDENCE (the AP/IRAS reference — P263: a bare ``submitted_at``
+    timestamp is a DECLARATION, the operator's own assertion of
+    intent, never a statutory submission — the audits' H05/GST-03
+    exhibit stored SUBMITTED with evidence_ref null); the rest are
+    PENDING until the earlier-of deadline passes and become
+    OVERDUE_NEVER_SUBMITTED (the audit's 'required documents never
+    attempted')."""
     if row.exclusion_reason:
         return "EXCLUDED"
-    if row.evidence_ref or row.submitted_at:
+    if row.evidence_ref:
         return "SUBMITTED"
+    if row.submitted_at:
+        return "DECLARED"
     if row.deadline and today > row.deadline:
         return "OVERDUE_NEVER_SUBMITTED"
     return "PENDING"

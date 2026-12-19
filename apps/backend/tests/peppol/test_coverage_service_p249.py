@@ -133,7 +133,9 @@ def test_r1_build_materialises_both_directions(
 
     outward = InvoiceNowCoverageDocument.objects.get(document_ref="INV-001")
     assert outward.direction == "OUTWARD"
-    assert outward.deadline == date(2026, 3, 12)  # the earlier-of
+    # P263: the pre-filing deadline is the FILING DUE date (the
+    # statutory outer bound) — never the document's payment term
+    assert outward.deadline == date(2026, 4, 30)  # the filing due date
     assert outward.net_amount == Decimal("100.0000")
     assert outward.gst_amount == Decimal("9")
 
@@ -194,12 +196,14 @@ def test_r2_the_earlier_of_boundary(test_org: Any, test_contact: Any, gst_return
     from apps.peppol.models import InvoiceNowCoverageDocument
     from apps.peppol.services.coverage_service import build_coverage_ledger
 
-    # due BEFORE the filing date → the document's own date
+    # P263: pre-filing the deadline is the FILING DUE date — the
+    # statutory outer bound. A document's own payment term (2026-02-05
+    # or 2026-09-20) is not an arm of the IRAS rule (the earlier of
+    # the actual filing date and the filing due date).
     _make_document(
         test_org, test_contact, doc_type="SALES_INVOICE", number="INV-EARLY",
         issue=date(2026, 1, 5), due=date(2026, 2, 5),
     )
-    # due AFTER the filing date → the filing date
     _make_document(
         test_org, test_contact, doc_type="SALES_INVOICE", number="INV-LATE",
         issue=date(2026, 3, 20), due=date(2026, 9, 20),
@@ -208,7 +212,7 @@ def test_r2_the_earlier_of_boundary(test_org: Any, test_contact: Any, gst_return
     build_coverage_ledger(test_org, gst_return)
     early = InvoiceNowCoverageDocument.objects.get(document_ref="INV-EARLY")
     late = InvoiceNowCoverageDocument.objects.get(document_ref="INV-LATE")
-    assert early.deadline == date(2026, 2, 5)
+    assert early.deadline == date(2026, 4, 30)  # the filing due date
     assert late.deadline == date(2026, 4, 30)  # the filing due date
 
 

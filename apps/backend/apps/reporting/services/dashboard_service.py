@@ -179,11 +179,41 @@ class DashboardService:
                     "days_remaining": max(days_remaining, 0),
                 },
                 "last_updated": timezone.now().isoformat(),
+                # P263 (the audits' M06(r12) row): the explicit health
+                # state — the healthy compute answers "ok" so the
+                # degraded arm below can never be mistaken for it
+                "dashboard_state": "ok",
+                # P263 (the audits' M05(r12) row): the honest label —
+                # this threshold read is the ROLLING-12-month sales
+                # trend, not the IRAS statutory taxable-turnover
+                # determination (the retrospective calendar-year and
+                # evidence-backed prospective tests live in their
+                # own future service)
+                "gst_threshold_basis": "rolling_sales_non_statutory",
             }
 
-        except Exception as e:  # noqa: BLE001 — the dashboard degrades to the empty shape rather than 500 (the availability doctrine); the error names the org for forensics
+        except Exception as e:  # noqa: BLE001 — the dashboard degrades to the explicit degraded shape rather than 500 (the availability doctrine); the error names the org for forensics; a FAILED COMPUTE IS NEVER A SAFE ZERO
             logger.error("Error computing dashboard data for org %s: %s", org_id, e)
-            return self._get_empty_dashboard()
+            return self._get_degraded_dashboard()
+
+    def _get_degraded_dashboard(self) -> dict[str, Any]:
+        """P263 (the audits' M06(r12) row): the DEGRADED shape — a
+        computation failure is never a healthy zero. The figures read
+        zero with the explicit ``dashboard_state: "degraded"`` marker
+        and the threshold reads ``UNAVAILABLE`` (never SAFE — the
+        pre-P263 fail-open shape was indistinguishable from a healthy
+        nil position and suppressed the very warning a broken query
+        deserved)."""
+        base = self._get_empty_dashboard()
+        base["dashboard_state"] = "degraded"
+        base["gst_threshold_status"] = "UNAVAILABLE"
+        base["gst_threshold_basis"] = "unavailable"
+        base["degraded_reason"] = (
+            "dashboard computation failed — figures are placeholders, "
+            "not a healthy zero; see the server log (Error computing "
+            "dashboard data)"
+        )
+        return base
 
     def _get_empty_dashboard(self) -> dict[str, Any]:
         """Return empty dashboard structure."""
@@ -210,6 +240,9 @@ class DashboardService:
                 "days_remaining": 0,
             },
             "last_updated": timezone.now().isoformat(),
+            # P263: the honest no-data state (an unknown org is not a
+            # computed-ok org and never a degraded one)
+            "dashboard_state": "empty",
         }
 
     def _format_display(self, amount: Decimal) -> str:

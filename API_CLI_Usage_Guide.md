@@ -401,6 +401,75 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P263 Addendum — the audit-reports-11–15 remediation (2026-12-19, session 532)
+
+Six consumer-visible changes (the plan: `docs/REMEDIATION_PLAN_2026-12-19_P263.md`;
+every finding of the five new independent audit reports re-validated at source
+before the fixes landed):
+
+**(1) The settlement read carries its cash arm at last.**
+`GET /api/v1/{org_id}/gst/returns/{return_id}/settlement/` now serializes the
+six cash-reconciliation fields the P245/P256 service computed and the view
+dropped: `cash_state` (`UNPAID` | `PARTIAL_CASH_LINKED` | `CASH_RECONCILED`),
+`linked_sum`, `unlinked_amount`, `unmatched_cash`, `cash_shortfall` and
+`reconciled_cash`, and every allocation row carries its evidence ids
+(`linked_payment_id`, `linked_bank_transaction_id`, `linked_journal_entry_id`,
+`linked_at`). The cash arithmetic admits evidence by DIRECTION, void state and
+currency: a PAYMENT allocation expects an outgoing movement (a bank debit —
+negative — or a MADE payment); a REFUND expects an incoming credit; wrong-
+direction, voided or mismatched-currency evidence contributes ZERO (never a
+negative reconciliation), the magnitude is capped by the allocation and the
+excess surfaces as `unmatched_cash`.
+
+**(2) The InvoiceNow supply classification + deadline pair + evidence states.**
+`supply_type` dispatches on the tax code's own identity: a pure zero-rated
+export (ZR/ZP/ME — charged at a zero rate) reads `ZERO_RATED` (the pre-P263
+shape read every ZR document `EXEMPT`); the ES family reads `EXEMPT`; OS/OP
+reads `OUT_OF_SCOPE`; mixed documents carry their strongest reportable
+component. The deadline is the IRAS pair — the earlier of the return's actual
+filing date and its filing due date; PRE-FILING the stored deadline is the
+filing due date itself (a customer payment term is not an arm of the rule),
+and `POST .../file/` re-materialises the period's coverage rows in the filing
+transaction (an early filing collapses the deadlines immediately). The
+computed `submission_status` distinguishes evidence: a row with
+`evidence_ref` reads `SUBMITTED`; a row with only a `submitted_at` timestamp
+reads `DECLARED` (an operator's declaration of intent, never a statutory
+submission).
+
+**(3) The coverage boundary contract.** `?return_id=` parses as a UUID at the
+boundary: a malformed value answers the typed 400
+`coverage_invalid_return_id` (never the old HTTP 500); an unknown-but-valid
+return answers the 404 `not_found` family. The manual-declaration channel
+vocabulary is the ledger's own: `PEPPOL` | `NON_PEPPOL` (the previously
+accepted `OTHER` always died at the database CHECK — it now refuses typed
+`coverage_invalid_channel`).
+
+**(4) The Peppol AP onboarding PATCH is a real write.**
+`PATCH /api/v1/{org_id}/peppol/settings/` accepts `access_point_url`
+(HTTPS-only — the credential carrier), `access_point_api_key` (write-only,
+never rendered; sealed at rest) and `access_point_legal_entity_id` (the
+Storecove numeric legalEntityId contract). The pre-P263 serializer dropped
+these keys silently (`updated_fields: []`).
+
+**(5) The organisation list filters deactivated orgs.**
+`GET /api/v1/organisations/` returns active organisations only by default;
+`?include_inactive=true` keeps the audit trail reachable for the manager who
+asks for it.
+
+**(6) The dashboard's degraded state.** A failed dashboard computation
+returns `dashboard_state: "degraded"` with `gst_threshold_status:
+"UNAVAILABLE"` and an explicit `degraded_reason` — never a healthy-looking
+zero (and never `SAFE`). The healthy read carries `dashboard_state: "ok"` and
+`gst_threshold_basis: "rolling_sales_non_statutory"` (the honest label: the
+threshold read is the rolling-12-month sales trend, not the IRAS statutory
+taxable-turnover determination).
+
+**Corrected rows (the P263 honesty pass):** the P257 addendum's "pre-filing
+deadline is the document date's own arm" is SUPERSEDED by (2) above; the F5
+compute seam is no longer the only rebuild site (the filing seam rebuilds
+too); the TOTP policy is now genuinely ONE policy (the step-up arm shares the
+login arm's replay decision).
+
 ## P257 Addendum — the REGISTERED families' wave (2026-12-19, session 520)
 
 **A — the coverage deadline's statutory pair (the `GET /peppol/invoice-now-coverage/`

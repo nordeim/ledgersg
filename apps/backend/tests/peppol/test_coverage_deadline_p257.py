@@ -221,7 +221,11 @@ class TestCoverageDeadlineP257:
                 "channel": "PEPPOL",
             },
         )
-        assert row.deadline == date(2026, 11, 15), (
+        # P263: the pre-filing estimate is the FILING DUE date (the
+        # statutory outer bound) — the audits' GST-01/AUDIT-H03 row
+        # retired the document-date arm (a payment term is not an arm
+        # of the IRAS rule)
+        assert row.deadline == FILING_DUE, (
             f"P257 a4: the UNFILED return's manual declaration keeps the "
             f"doc-date estimate (no actual filing date exists); got "
             f"{row.deadline}"
@@ -244,11 +248,13 @@ class TestCoverageDeadlineP257:
             issue=date(2026, 11, 1),
             due=date(2026, 12, 1),
         )
-        # pre-filing build: the doc-due estimate (2026-12-01 < due)
+        # P263: pre-filing build — the FILING DUE date (the
+        # statutory outer bound; the doc-due arm was the audits' own
+        # defect finding, retired at P263)
         build_coverage_ledger(test_organisation, ret)
         row = InvoiceNowCoverageDocument.objects.get(gst_return=ret, document_ref="A5-001")
-        assert row.deadline == date(2026, 12, 1), (
-            f"P257 a5 precondition (the pre-file estimate): got {row.deadline}"
+        assert row.deadline == FILING_DUE, (
+            f"P263 a5 precondition (the pre-file statutory bound): got {row.deadline}"
         )
         # the return files EARLY (2026-11-15) and the ledger rebuilds
         ret.status = "FILED"

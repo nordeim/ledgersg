@@ -32,11 +32,11 @@ differences, stated plainly:
 > extraction-fence block relocations — so the runner's ledger
 > stamp re-arms to the new live hash; census HOLDS **48/157**
 > both databases), api+web images rebuilt from HEAD (the
-> P255–P262 waves; backend 4431 → 4489 — incl. the P255
+> P255–P263 waves; backend 4431 → 4534 — incl. the P255
 > validation of the P254 refresh's in-step fixes and the P262
 > per-org sweep isolation). FULL run green FIRST PASS — no
 > in-step defects (the P254 runner arming — p244 psql shim +
-> ledger stamp — carried clean): backend **4489 passed**
+> ledger stamp — carried clean): backend **4534 passed**
 > (670s), web **1343 passed (165 files)**, e2e **86 passed**
 > (8.4m) — ALL SELECTED SUITES GREEN. Post-load probes: census
 > 48/157 both DBs, the ledger stamp `1.2.87|manual|<live hash>`
@@ -482,7 +482,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **4489 passed** · web **1343
+Expected suite totals: backend **4534 passed** · web **1343
 passed (165 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`

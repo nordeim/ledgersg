@@ -91,11 +91,24 @@ class OrganisationListCreateView(APIView):
 
     @wrap_response
     def get(self, request: Request) -> Response:
-        """List organisations where user is a member."""
+        """List organisations where user is a member.
+
+        P263 (the audits' L03/H02(r13) family): deactivated orgs
+        (``is_active=False`` — the retired audit/test fixtures) stay
+        OFF the member list by default; the explicit
+        ``?include_inactive=true`` keeps the audit trail reachable
+        for the manager who asks for it.
+        """
         caller = request.user
         if not isinstance(caller, AppUser):
             raise ValidationError("Authentication required.", code="not_authenticated")
-        orgs = Organisation.objects.filter(user_memberships__user=caller).distinct()
+        include_inactive = str(
+            request.query_params.get("include_inactive", "")
+        ).strip().lower() in {"true", "1", "yes"}
+        qs = Organisation.objects.filter(user_memberships__user=caller)
+        if not include_inactive:
+            qs = qs.filter(is_active=True)
+        orgs = qs.distinct()
 
         serializer = OrganisationSerializer(orgs, many=True)
         # P21/BE-M6: the list-envelope unification — every list surface

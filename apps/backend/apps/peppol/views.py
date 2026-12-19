@@ -219,6 +219,29 @@ class PeppolSettingsView(APIView):
                 settings.transmission_retry_attempts = data["retry_attempts"]
                 updated_fields.append("retry_attempts")
 
+            # P263 (the audits' OPS-01/H04 arm): the AP onboarding
+            # writes — the columns have existed since P81; the PATCH
+            # never reached them. The api key is write-only (never in
+            # any response); the URL/LEI validations ride the
+            # serializer's own typed refusals.
+            if "access_point_url" in data:
+                settings.access_point_api_url = data["access_point_url"]
+                updated_fields.append("access_point_url")
+
+            if "access_point_api_key" in data:
+                settings.access_point_api_key = data["access_point_api_key"]
+                updated_fields.append("access_point_api_key")
+
+            if "access_point_client_id" in data:
+                settings.access_point_client_id = data["access_point_client_id"]
+                updated_fields.append("access_point_client_id")
+
+            if "access_point_legal_entity_id" in data:
+                settings.access_point_legal_entity_id = data[
+                    "access_point_legal_entity_id"
+                ]
+                updated_fields.append("access_point_legal_entity_id")
+
             org.save()
             settings.save()
 
@@ -426,21 +449,41 @@ class InvoiceNowCoverageView(APIView):
     def _get_return(self, request: Request, org_id: UUID) -> GSTReturn:
         """The ?return_id= target (404-shaped on an unknown id, the
         honest-miss family) or the org's open return (the latest
-        non-FILED — the period a declaration targets)."""
+        non-FILED — the period a declaration targets).
+
+        P263 (the audits' M01(r12)/AUDIT-M03 row): the raw
+        ``return_id`` string is parsed as a UUID FIRST — the pre-fix
+        shape fed it straight to ``qs.filter(id=return_id)`` and a
+        malformed value (``not-a-uuid``) crashed the ORM lookup into
+        HTTP 500. The typed boundary: malformed → 400
+        ``coverage_invalid_return_id``; well-formed but unknown → the
+        404 ``not_found`` family (the honest miss — a foreign return
+        is not an authorisation statement about it)."""
         from apps.core.models import GSTReturn
-        from common.exceptions import UnauthorizedOrgAccess
+        from common.exceptions import ResourceNotFound, ValidationError
 
         return_id = request.query_params.get("return_id") or (
             request.data.get("return_id") if isinstance(request.data, dict) else None
         )
         qs = GSTReturn.objects.filter(org_id=org_id)
         if return_id:
-            qs = qs.filter(id=return_id)
             try:
-                return qs.get()
+                parsed = UUID(str(return_id))
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ValidationError(
+                    "The return_id must be a valid UUID (the coverage "
+                    "ledger's target identifier).",
+                    code="coverage_invalid_return_id",
+                ) from exc
+            try:
+                return qs.get(id=parsed)
             except GSTReturn.DoesNotExist as exc:
-                raise UnauthorizedOrgAccess("Return not found") from exc
+                raise ResourceNotFound(
+                    "GST return not found for this organisation."
+                ) from exc
         obj = qs.exclude(status="FILED").order_by("-period_end").first()
         if obj is None:
-            raise UnauthorizedOrgAccess("No open GST return for this organisation")
+            raise ResourceNotFound(
+                "No open GST return for this organisation."
+            )
         return obj

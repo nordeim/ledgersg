@@ -97,7 +97,16 @@ def main() -> None:
     applied_by = "manual"
     if "--applied-by" in sys.argv:
         applied_by = sys.argv[sys.argv.index("--applied-by") + 1]
+    # P263 (the audits' DB-02/C02 family — stamp the RUNG, never the
+    # tip): an apply script stamps the version it JUST APPLIED. The
+    # pre-P263 shape stamped the schema FILE's current header, so
+    # applying P249/v1.2.85 could write v1.2.87 into the history
+    # without the P251/P253 objects (an incomplete database labelled
+    # current). --rung-version is the apply family's own label;
+    # unset (the standalone re-stamp posture) keeps the header read.
     version = _header_version()
+    if "--rung-version" in sys.argv:
+        version = sys.argv[sys.argv.index("--rung-version") + 1]
     checksum = hashlib.sha256(SCHEMA.read_bytes()).hexdigest()
 
     args = _psql_args()
