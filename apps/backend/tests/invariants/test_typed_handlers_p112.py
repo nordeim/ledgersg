@@ -272,6 +272,11 @@ class TestTreeGateP112:
         pinned by the P211 module's availability control row) —
         examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
+        # P266 in-step: 62 -> 64 — the E112 object-set census gate's
+        # TWO except-Exception blocks (the _count probe wrapper + the
+        # connection wrapper — the unreachable/uninitialized-DB
+        # conservative precedent, the E096/E100/E111 probe class: the
+        # check registry never crashes; # noqa: BLE001-annotated)
         # P263 in-step: 61 -> 62 — the file_return filing-seam coverage
         # rebuild's except-Exception (the audits' GST-01/AUDIT-H03
         # remedy: the ledger re-materialises AT the filing transition
@@ -296,7 +301,7 @@ class TestTreeGateP112:
         # never-break-the-read class as the dashboard's P79 pair
         # (examined, deliberate, the disclosure returns "NONE" on any
         # failure of the position read).
-        assert len(annotated) <= 62, (
-            "the annotated broad-except set grew beyond the post-P263 freeze "
+        assert len(annotated) <= 64, (
+            "the annotated broad-except set grew beyond the post-P266 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

@@ -35,11 +35,12 @@ This suite pins:
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import GSTReturn
 from apps.gst.services import GSTReturnService
@@ -74,7 +75,7 @@ def _base_return(
         period_end=date(2024, 1, 31),
         filing_due_date=date(2024, 3, 2),
         status=status,
-        computed_at=datetime.now(),
+        computed_at=timezone.now(),
         legacy_fallback_rows=0,
         box1_std_rated_supplies=Decimal("1000.00"),
         box4_total_supplies=Decimal("1000.00"),

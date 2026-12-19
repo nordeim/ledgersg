@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 import pytest
 from django.db import connection
 from django.test import override_settings
+from django.utils import timezone as dj_tz
 from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
@@ -44,7 +45,6 @@ MANAGER = {  # can_manage_org — the governance read gate
 def _user(email: str) -> AppUser:
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -75,8 +75,8 @@ def _member(org: Organisation, role_flags: dict) -> AppUser:
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 

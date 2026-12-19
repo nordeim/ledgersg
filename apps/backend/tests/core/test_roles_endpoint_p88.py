@@ -20,9 +20,9 @@ The contract asserted here:
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -68,8 +68,8 @@ def _org(user: AppUser, role_flags: dict = OWNER, role_name: str = "Owner"):
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return org, role
 
@@ -156,8 +156,8 @@ class TestRolesList:
             user=viewer,
             org=org,
             role=viewer_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
         )
         r = _client(viewer).get(f"/api/v1/{org.id}/roles/")
         assert r.status_code == status.HTTP_200_OK
@@ -192,7 +192,7 @@ class TestRolesList:
             user=pending,
             org=org,
             role=role,
-            invited_at=datetime.now(),
+            invited_at=timezone.now(),
             accepted_at=None,
         )
         r = _client(pending).get(f"/api/v1/{org.id}/roles/")

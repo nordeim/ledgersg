@@ -24,6 +24,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.core.models import (
@@ -74,8 +75,8 @@ def _make_user_org():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user, org
 

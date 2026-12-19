@@ -43,6 +43,7 @@ from pathlib import Path
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -97,8 +98,8 @@ def _member(org: Organisation, role_flags: dict, email: str | None = None) -> Ap
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user
 

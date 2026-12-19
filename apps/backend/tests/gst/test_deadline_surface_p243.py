@@ -26,13 +26,14 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import AppUser, GSTReturn, Organisation
 from apps.gst.services import GSTReturnService
 
 pytestmark = pytest.mark.django_db
 
-TODAY = date.today()
+TODAY = timezone.localdate()
 
 
 def _return(
@@ -52,7 +53,9 @@ def _return(
         period_end=end,
         filing_due_date=due,
         status=status,
-        computed_at=None if status == "DRAFT" else datetime(2026, 1, 20, 12, 0),
+        computed_at=None
+        if status == "DRAFT"
+        else timezone.make_aware(datetime(2026, 1, 20, 12, 0)),
         legacy_fallback_rows=0,
         box1_std_rated_supplies=Decimal("1000.00"),
         box4_total_supplies=Decimal("1000.00"),

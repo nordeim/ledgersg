@@ -94,8 +94,8 @@ def _member(org: Organisation, role_flags: dict, email: str | None = None) -> Ap
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_timezone.now(),
+        accepted_at=dj_timezone.now(),
     )
     return user
 

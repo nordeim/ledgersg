@@ -55,6 +55,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -79,8 +80,6 @@ _OLD_PW = "testpassword123"
 
 def _user() -> AppUser:
     from datetime import timedelta
-
-    from django.utils import timezone as dj_tz
 
     from apps.core.models import AppUser
 
@@ -137,7 +136,6 @@ def _org(
 
 
 def _owner(org: Organisation, user: AppUser) -> UserOrganisation:
-    from datetime import datetime
 
     from apps.core.models import Role, UserOrganisation
 
@@ -163,7 +161,7 @@ def _owner(org: Organisation, user: AppUser) -> UserOrganisation:
         org=org,
         role=role,
         is_default=True,
-        accepted_at=datetime.now(),
+        accepted_at=dj_tz.now(),
     )
 
 

@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 if TYPE_CHECKING:
@@ -334,7 +335,7 @@ def test_quote_conversion_to_invoice(
         org_id=test_organisation.id,
         document_type="SALES_QUOTE",
         contact_id=contact.id,
-        issue_date=date.today(),
+        issue_date=timezone.localdate(),
         lines=lines,
         user_id=test_user.id,
     )

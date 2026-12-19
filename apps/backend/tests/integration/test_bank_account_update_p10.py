@@ -15,9 +15,9 @@ paynow_type dangling — a semantically broken pair the DB accepts.
 """
 
 import uuid
-from datetime import date
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
@@ -28,7 +28,6 @@ pytestmark = pytest.mark.django_db
 def _org_with_banker():
     # P197 in-step (the verified-email gates): the org-creation gate
     # refuses the unverified creator — VERIFIED (the P150 grandfather).
-    from django.utils import timezone as dj_tz
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -55,8 +54,8 @@ def _org_with_banker():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user, org
 

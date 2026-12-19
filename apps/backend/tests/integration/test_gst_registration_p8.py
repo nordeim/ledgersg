@@ -9,10 +9,10 @@ register/deregister the organisation for GST post-P7.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import Role, UserOrganisation
@@ -53,7 +53,6 @@ def _make_limited_member(org, **role_flags):
     import uuid
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -72,8 +71,8 @@ def _make_limited_member(org, **role_flags):
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 

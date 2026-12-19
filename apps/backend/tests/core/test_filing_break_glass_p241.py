@@ -118,7 +118,7 @@ def _reviewed_return(
 ) -> GSTReturn:
     """A REVIEWED return — the real review seam stamps the reviewer."""
     ret = _base_return(
-        org, status="COMPUTED", computed_at=datetime.now()
+        org, status="COMPUTED", computed_at=dj_tz.now()
     )
     return GSTReturnService.review_return(
         org_id=org.id, return_id=ret.id, reviewed_by_id=reviewer_id
@@ -148,8 +148,8 @@ def _filer_member(
         org=org,
         role=role,
         is_default=False,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 
@@ -742,7 +742,7 @@ class TestThePaymentSeamP241:
         ``payment_mfa_required`` — money evidence waits for the factor
         exactly like the return itself."""
         row = _base_return(
-            test_organisation, status="COMPUTED", computed_at=datetime.now()
+            test_organisation, status="COMPUTED", computed_at=dj_tz.now()
         )
         filed = GSTReturnService.file_return(
             org_id=test_organisation.id,
@@ -773,7 +773,7 @@ class TestThePaymentSeamP241:
         factor-less privileged actor identically (the ``gst_payment``
         family shares the strict flag)."""
         row = _base_return(
-            test_organisation, status="COMPUTED", computed_at=datetime.now()
+            test_organisation, status="COMPUTED", computed_at=dj_tz.now()
         )
         filed = GSTReturnService.file_return(
             org_id=test_organisation.id,
@@ -807,7 +807,7 @@ class TestThePaymentSeamP241:
 
         assert dj_settings.REQUIRE_FILING_MFA is False
         row = _base_return(
-            test_organisation, status="COMPUTED", computed_at=datetime.now()
+            test_organisation, status="COMPUTED", computed_at=dj_tz.now()
         )
         filed = GSTReturnService.file_return(
             org_id=test_organisation.id,
@@ -831,7 +831,7 @@ class TestThePaymentSeamP241:
         ``filing_mfa_required`` — the codes never blur between the
         statutory act and its settlement."""
         row = _base_return(
-            test_organisation, status="COMPUTED", computed_at=datetime.now()
+            test_organisation, status="COMPUTED", computed_at=dj_tz.now()
         )
         with (
             override_settings(REQUIRE_FILING_MFA=True),
@@ -1095,7 +1095,7 @@ class TestTheFloorsStayGreenP241:
         _set_knob(test_organisation, enabled=True)
         _create_bg(test_organisation, test_user)
         row = _base_return(
-            test_organisation, status="COMPUTED", computed_at=datetime.now()
+            test_organisation, status="COMPUTED", computed_at=dj_tz.now()
         )
         with (
             override_settings(REQUIRE_FILING_MFA=True),

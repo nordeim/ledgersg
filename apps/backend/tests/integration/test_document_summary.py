@@ -7,10 +7,11 @@ filtered with the invalid ``PAID_PARTIAL`` enum literal, summed a phantom
 corrected contract.
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 
 from tests.conftest import create_test_contact
 
@@ -33,8 +34,8 @@ def _seeded_documents(test_organisation):
         defaults = {
             "document_type": "SALES_INVOICE",
             "contact": contact,
-            "issue_date": date.today() - timedelta(days=5),
-            "due_date": date.today() + timedelta(days=25),
+            "issue_date": timezone.localdate() - timedelta(days=5),
+            "due_date": timezone.localdate() + timedelta(days=25),
             "status": "DRAFT",
             "total_incl": Decimal("0.0000"),
         }
@@ -48,8 +49,8 @@ def _seeded_documents(test_organisation):
         "partially_paid": _make(
             "INV-SUM-002",
             status="PARTIALLY_PAID",
-            issue_date=date.today() - timedelta(days=60),
-            due_date=date.today() - timedelta(days=30),
+            issue_date=timezone.localdate() - timedelta(days=60),
+            due_date=timezone.localdate() - timedelta(days=30),
             total_incl=Decimal("50.0000"),
         ),
         "draft": _make("DRAFT-SUM-003", status="DRAFT", total_incl=Decimal("999.0000")),

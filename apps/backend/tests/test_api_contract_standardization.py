@@ -4,10 +4,10 @@ TDD Suite for API Contract Standardization.
 Verifies that all list/collection endpoints return {"results": [...], "count": n}.
 """
 
-from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import Account, BankAccount, BankTransaction
@@ -118,7 +118,7 @@ class TestAPIContractStandardization:
         tx = BankTransaction.objects.create(
             org=test_organisation,
             bank_account=bank_acc,
-            transaction_date=date.today(),
+            transaction_date=timezone.localdate(),
             amount=Decimal("100.00"),
             description="Test Tx",
         )

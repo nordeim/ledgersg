@@ -35,6 +35,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -55,7 +56,7 @@ def _user(email: str):
         email=email,
         full_name=f"P89 {email}",
         is_active=True,
-        email_verified_at=datetime.now(),
+        email_verified_at=timezone.now(),
     )
 
 
@@ -87,8 +88,8 @@ def org(test_user):
         org=organisation,
         role=owner_role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return organisation
 
@@ -428,7 +429,7 @@ class TestWithdrawAndList:
             email="foreign@example.com",
             role=member_role,
             token_hash="a" * 64,
-            expires_at=datetime.now() + timedelta(days=7),
+            expires_at=timezone.now() + timedelta(days=7),
             invited_by=test_user.id,
         )
         with pytest.raises(ResourceNotFound):
@@ -451,7 +452,7 @@ class TestWithdrawAndList:
             role_id=member_role.id,
         )
         EmailInvitation.objects.filter(email="expired@example.com").update(
-            expires_at=datetime.now() - timedelta(days=1)
+            expires_at=timezone.now() - timedelta(days=1)
         )
         email_invitation_service.invite_unregistered(
             org=org,

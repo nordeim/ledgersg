@@ -45,6 +45,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import InvoiceLine, Organisation
 from apps.gst.services.regime_monitor_service import (
@@ -143,7 +144,6 @@ def _regime_org(regime: str, *, member: AppUser | None = None) -> OrgT:
     pins the column's own gates; the monitor rows ride the word). The
     optional ``member`` wires the Owner membership (the test_organisation
     fixture's own pattern — the endpoint rows are member-only reads)."""
-    from datetime import datetime
 
     from apps.core.models import Role, UserOrganisation
 
@@ -165,7 +165,7 @@ def _regime_org(regime: str, *, member: AppUser | None = None) -> OrgT:
         )
         UserOrganisation.objects.create(
             user=member, org=org, role=owner_role, is_default=False,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            invited_at=timezone.now(), accepted_at=timezone.now(),
         )
     return org
 

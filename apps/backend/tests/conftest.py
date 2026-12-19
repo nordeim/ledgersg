@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.contrib.auth.hashers import make_password
+from django.utils import timezone as dj_tz
 from rest_framework.test import APIClient
 
 # Import models
@@ -64,7 +65,6 @@ def test_user() -> AppUser:
     """
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     user_id = uuid.uuid4()
     user = AppUser.objects.create(
@@ -139,15 +139,14 @@ def test_organisation(test_user: AppUser) -> Organisation:
     )
 
     # Assign user as Owner
-    from datetime import datetime
 
     UserOrganisation.objects.create(
         user=test_user,
         org=org,
         role=owner_role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
 
     return org
@@ -398,8 +397,8 @@ def create_test_invoice(
     defaults = {
         "document_type": "SALES_INVOICE",
         "contact": contact,
-        "issue_date": date.today(),
-        "due_date": date.today() + timedelta(days=30),
+        "issue_date": dj_tz.localdate(),
+        "due_date": dj_tz.localdate() + timedelta(days=30),
         "status": "DRAFT",
         "notes": "Test notes",
     }

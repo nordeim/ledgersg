@@ -6,6 +6,20 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.99] — 2026-12-20 — P266: the test-hygiene closure (the fixture clock, the warnings ratchet, the p198 settle, and the boot census) — backend 4582 → 4591, badge 6020, schema HOLDS v1.2.89
+
+The plan: `docs/REMEDIATION_PLAN_2026-12-20_P266.md` — the P265 register's actionable rows, each re-validated at source before admission. NO schema rung (all four waves are code/test-side; the census HOLDS 48/157). NO API contract change (the guide's P266 Addendum records the operator-side shape).
+
+- **The fixture-clock sweep (Wave A):** the naive-datetime fixture family — 80% of the suite's warnings (849 RuntimeWarnings in the census family set: 253 bare `date.today()`/`datetime.now()` sites across 82 files) — swept to the aware idioms (`timezone.now()`/`localdate()`, the same clock production runs); the P109 no-bare-clock doctrine EXTENDED to the tests tree (the new gate row in `tests/invariants/test_no_naive_today.py` with the intentional-naive exceptions enumerated — the naive-payload refusal rows stay naive BY DESIGN).
+- **The warnings shrink-only ratchet (Wave B):** NEW `scripts/warnings_ratchet.py` + `scripts/.warnings_baseline` (pinned 198, the post-sweep honest count — never the pre-sweep 1056) + the `make warnings-ratchet` gate — the R15/F1 fallback lane built (the Django-removal family ships as pytest errors; third-party families counted, never-growing).
+- **The p198 deterministic settle (Wave C):** the registered P265 residual CLOSED — the five pagination rows run on the deterministic wait (the triple conjunction: the target fetch landed + nothing in flight + the DOM shows the settled summary) inside act scopes, with the pass-through `configure({ asyncWrapper: (cb) => cb() })` (the true root: userEvent's pointer chain rides RTL's default asyncWrapper which clears the act flag) — the 25-strong stderr family ELIMINATED, the whole vitest tree warning-clean at 1343/1343.
+- **The E112 object-set boot proof (Wave D):** NEW `ledgersg.E112` check (the census drift gate, WARNING-level per the registered design) — E101 proves the schemas exist, E111 the rung version; E112 now proves the OBJECT SET (the tables/policies count vs the tree's census, the P213 filter convention, the E096 unreachable-silent precedent). 8 rows RED against the missing check first; the live boot answers silent on the aligned database.
+- **The Django 6.1 re-check:** ran live again — django-celery-beat 2.9.0 (the latest, wheel METADATA inspected) still pins `Django<6.1`; the upgrade stays REGISTERED with the pre-documented warning-family move.
+
+The corpus re-pin: the manifest (backend 4591 · badge 6020 · the P266 note) · CHANGELOG 3.99.99 · the PAD + README standing-gate rows · CLAUDE 2.174.0 · the version cells · the poster's six labels · the z-sandbox SKILL's P266 lessons (six: the assertion-literal doctrine, the AST-aware import insertion, the module-level alias scoping, the userEvent asyncWrapper root cause, the Makefile tab, the P213 census filter) · the docker runner's expect-lines + the z-summary's P266 upstream row · DEPLOYMENT §13 (the E112 gate + the warnings-ratchet operator row) · the API guide's P266 Addendum · the backend Docker service script 2.26.0.
+
+Certification: backend **4591/4591** (4582 + 9, ZERO-SKIP, the bare-`pytest` scope) · vitest **1343/1343** (act()-warning-clean) · e2e **86/86** · tsc/eslint 0 · mypy 0/0 + 3430 · ruff ×3 0 · `warnings-ratchet` 198/198 · badge **6020** · schema HOLDS **v1.2.89** · census HOLDS **48/157**.
+
 ## [3.99.98] — 2026-12-20 — P265: the standing-register closure (the framework alignment, the tax-point basis, the linkage guard, and the runner honesty) — backend 4573 → 4582, badge 6011, schema v1.2.89
 
 The standing registers of P263/P264, every row re-validated at source

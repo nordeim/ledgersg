@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import (
     Contact,
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
 @pytest.fixture
 def posting_fixtures(test_organisation):
     """Sequences for every posting type + an open period covering TODAY
-    (convert_quote_to_invoice posts with issue_date=date.today())."""
+    (convert_quote_to_invoice posts with issue_date=timezone.localdate())."""
     for doc_type, prefix in [
         ("PURCHASE_CREDIT_NOTE", "PCN-"),
         ("PURCHASE_DEBIT_NOTE", "PDN-"),
@@ -51,7 +52,7 @@ def posting_fixtures(test_organisation):
             defaults={"prefix": prefix, "next_number": 1},
         )
 
-    today = date.today()
+    today = timezone.localdate()
     fy = FiscalYear.objects.create(
         org=test_organisation,
         label=f"FY{today.year}",
@@ -352,7 +353,7 @@ class TestF5ComputationDocumentTypes:
         boxes = GSTCalculationService.get_f5_box_amounts(
             org_id=test_organisation.id,
             period_start=date(2024, 1, 1),
-            period_end=date.today(),
+            period_end=timezone.localdate(),
         )
         # One line of 100.00 SR: Box 1 must be 100.00 exactly (not 200.00)
         assert Decimal(boxes["box1"]) == Decimal("100.00"), (

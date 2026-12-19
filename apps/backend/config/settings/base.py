@@ -838,3 +838,90 @@ def check_schema_rung_ledger(
     ]
 
 
+# P266 (the P265 register's E111-family extension): the object-set
+# boot proof. E101 proves the seven schemas EXIST; E111 proves the
+# rung-ledger version; NEITHER proves the object set — a
+# manually-dropped table or policy answered silent at boot. The census
+# constants below re-pin IN-STEP on every census-moving rung (the
+# corpus convention: P263/P264/P265 all carried 48/157; the v1.2.89
+# rung was trigger-body-only, the census HOLDS).
+E112_SCHEMAS = ("core", "coa", "gst", "journal", "invoicing", "banking", "audit")
+E112_EXPECTED_TABLES = 48
+E112_EXPECTED_POLICIES = 157
+
+
+@_p243_checks.register("compatibility")
+def check_schema_object_set(  # noqa: ARG001 — the checks contract
+    app_configs: object = None, **kwargs: object
+) -> list[Any]:
+    """P266 (v1.2.89): E112 — the census drift gate (WARNING-level per
+    the registered design). Counts the E101 schema set's tables and the
+    RLS policies against the tree's census; a drifted count answers a
+    warning naming the drift and the apply-path remedy. An unreachable
+    database answers SILENT (the E096 conservative precedent — the
+    connection failure is the app's own boot failure, not a finding).
+    """
+
+    def _count(cur: Any, sql: str, params: Any = None) -> int | None:
+        try:
+            cur.execute(sql, params)
+            row = cur.fetchall()
+            return int(row[0][0]) if row else None
+        except Exception:  # noqa: BLE001 — the E096 silent precedent
+            return None
+
+    from django.db import connections
+
+    try:
+        with connections["default"].cursor() as cur:
+            # the schema names flow through the params list (the E101
+            # ANY(%s) idiom — S608-safe). The table filter is the P213
+            # census convention: Django's own tables (auth_*,
+            # django_*, token_blacklist_*) are not domain objects —
+            # excluded so the count matches the census the corpus
+            # family pins.
+            tables = _count(
+                cur,
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema = ANY(%s) "
+                "AND table_name NOT LIKE 'django_%' "
+                "AND table_name NOT LIKE 'auth_%' "
+                "AND table_name NOT LIKE 'token_blacklist_%'",
+                [list(E112_SCHEMAS)],
+            )
+            policies = _count(cur, "SELECT count(*) FROM pg_policies")
+    except Exception:  # noqa: BLE001 — the connection-refused posture
+        return []
+
+    findings: list[Any] = []
+    if tables is not None and tables != E112_EXPECTED_TABLES:
+        findings.append(
+            _p243_checks.Warning(
+                f"The schema object set drifted: the database carries "
+                f"{tables} tables over the E101 schemas while the tree's "
+                f"census pins {E112_EXPECTED_TABLES} (a manually-dropped "
+                f"or added object — the rung ledger's version stays "
+                f"honest while the objects behind it drift).",
+                id="ledgersg.E112",
+                hint="Reload the schema from database_schema.sql (the "
+                "fresh-load census) or apply the pending rung — the "
+                "operator decides; a drifted object set is a remediation "
+                "posture, never a boot error.",
+            )
+        )
+    if policies is not None and policies != E112_EXPECTED_POLICIES:
+        findings.append(
+            _p243_checks.Warning(
+                f"The RLS policy set drifted: the database carries "
+                f"{policies} policies while the tree's census pins "
+                f"{E112_EXPECTED_POLICIES} (a dropped policy is a "
+                f"tenant-isolation posture — investigate before the next "
+                f"request).",
+                id="ledgersg.E112",
+                hint="Reload the schema from database_schema.sql (the "
+                "fresh-load census) or apply the pending rung.",
+            )
+        )
+    return findings
+
+

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4582/0F/0S — the P265 count; the corpus re-aims with
+backend pytest (4591/0F/0S — the P266 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,53 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P266 session lessons (2026-12-20, session 538 — the test-hygiene closure)
+
+(1) **A mechanical sweep MUST be line-scoped against assertion
+literals.** The fixture-clock sweep (253 bare `date.today()`/
+`datetime.now()` sites) rewrote the BANNED-PATTERN STRING inside a
+negative assertion (`assert "date.today()" not in source` → `assert
+"timezone.localdate()" not in source` — instantly self-contradictory
+against the twin positive assert below it). The doctrine: an
+assertion's string literal is PROSE about a pattern, never a call —
+a sweep replaces CALL SITES ONLY (the line's syntactic role, not the
+substring), and every swept file's negative assertions re-run green
+before the tree is trusted.
+(2) **Import insertion is AST-aware or nothing.** Inserting an
+import "after the last line starting with from/import" lands INSIDE
+a parenthesized multi-line import block (the opener matches the
+line heuristic) — three files corrupted. The AST gives the honest
+end_lineno of the last module-level import; use
+`tree.body[-k].end_lineno`, never line-prefix heuristics.
+(3) **Alias detection must scope to module level.** A file whose
+only `from django.utils import timezone as dj_tz` sat INSIDE a
+function made a regex-based alias detector emit module-level
+`dj_tz.now()` calls that NameError at runtime (24 files) — the alias
+must be either importable at module level or the plain `timezone`
+form inserted.
+(4) **The p198 act()-warning root cause was userEvent, not
+findBy/waitFor.** RTL 16's DEFAULT asyncWrapper clears
+`IS_REACT_ACT_ENVIRONMENT` while it runs a callback; userEvent's
+pointer-event chain runs inside it — the Radix tab click's state
+updates landed with the flag cleared and printed the "not configured"
+family per event phase. THIS file used no findBy/waitFor (the P266
+deterministic wait replaced them) so the pass-through
+`configure({ asyncWrapper: (cb) => cb() })` is the honest fix: every
+update stays inside the caller's act() scope. The deterministic
+wait itself is a triple conjunction — the target fetch landed (its
+URL is a witness) AND `queryClient.isFetching() === 0` AND the DOM
+shows the settled summary (the notifyManager race: a resolved fetch
+whose React notification has not rendered yet).
+(5) **The Makefile is a TAB file.** A careless editor round-trip
+converted the recipe prefixes to spaces and broke every target;
+`git checkout` + a byte-safe python re-apply is the recovery (verify
+with `cat -A` — recipes show `^I`).
+(6) **The census convention is the P213 filter**: the domain-schema
+table count EXCLUDES `django_%`/`auth_%`/`token_blacklist_%` (the
+testing DB carries Django's own tables in the `core` schema) — any
+new census probe (E112 included) must carry the same filter or the
+counts disagree with the corpus family by 2-3.
 
 ## P262 rebuild lessons (2026-12-19, session 530)
 

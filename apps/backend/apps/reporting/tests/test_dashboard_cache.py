@@ -9,12 +9,13 @@ Date: 2026-03-04
 Phase: RED - Failing Tests
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from django.core.cache import cache
+from django.utils import timezone
 
 from apps.core.models import (
     Account,
@@ -87,7 +88,7 @@ def cache_test_org(cache_test_user):
         org=org,
         role=owner_role,
         is_default=True,
-        accepted_at=datetime.now(),
+        accepted_at=timezone.now(),
     )
 
     return org
@@ -247,7 +248,7 @@ class TestDashboardCacheHitMiss:
             "gst_payable": "999.99",
             "revenue_mtd": "5000.00",
             "cached": True,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": timezone.now().isoformat(),
         }
         cache.set(cache_key, cached_data, timeout=300)
 
@@ -399,8 +400,8 @@ class TestDashboardCacheWithData:
             document_type="SALES_INVOICE",
             document_number="INV-00001",
             contact=customer,
-            issue_date=date.today(),
-            due_date=date.today() + timedelta(days=30),
+            issue_date=timezone.localdate(),
+            due_date=timezone.localdate() + timedelta(days=30),
             status="APPROVED",
             total_excl=Decimal("1000.0000"),
             gst_total=Decimal("90.0000"),

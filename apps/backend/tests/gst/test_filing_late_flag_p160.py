@@ -98,7 +98,7 @@ class TestTheFilingLateFlag:
             )
 
     def test_an_unfiled_future_due_date_is_not_late(self) -> None:
-        r = _return(due=date.today() + timedelta(days=30), status="COMPUTED")
+        r = _return(due=timezone.localdate() + timedelta(days=30), status="COMPUTED")
         assert GSTReturnListSerializer().get_filing_late(r) is False
 
     def test_a_return_with_no_due_date_is_not_late(self) -> None:
@@ -111,9 +111,9 @@ class TestTheFilingLateFlag:
     def test_the_due_date_boundary(self) -> None:
         """Due TODAY is not late (the filer still has the day); due
         YESTERDAY is late."""
-        r_today = _return(due=date.today(), status="COMPUTED")
+        r_today = _return(due=timezone.localdate(), status="COMPUTED")
         assert GSTReturnListSerializer().get_filing_late(r_today) is False
-        r_yesterday = _return(due=date.today() - timedelta(days=1), status="COMPUTED")
+        r_yesterday = _return(due=timezone.localdate() - timedelta(days=1), status="COMPUTED")
         assert GSTReturnListSerializer().get_filing_late(r_yesterday) is True
 
 

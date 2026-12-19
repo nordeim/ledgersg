@@ -45,10 +45,10 @@ The contract this file pins (RED first, then GREEN):
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 import pytest
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -98,8 +98,8 @@ def _accepted_member(org, user, role, owner):
         user=user,
         org=org,
         role=role,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
 
 
@@ -164,8 +164,8 @@ def org(test_user):
         org=organisation,
         role=owner_role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return organisation
 

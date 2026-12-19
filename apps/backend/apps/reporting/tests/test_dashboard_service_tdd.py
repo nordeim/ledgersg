@@ -10,11 +10,12 @@ Date: 2026-03-03
 Phase: 3 - Production Ready (TDD)
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import (
     Account,
@@ -446,7 +447,7 @@ class TestGSTCalculations:
             fiscal_year_id=test_fiscal_period.fiscal_year_id,
             fiscal_period=test_fiscal_period,
             narration="Zero-rated sales",
-            posted_at=datetime.now(),
+            posted_at=timezone.now(),
             posted_by=test_user,
         )
 
@@ -1149,7 +1150,7 @@ class TestGSTThreshold:
         - Status: SAFE when utilization < 70%
         """
         # Create invoices totaling $500k for past 12 months (using relative dates)
-        today = date.today()
+        today = timezone.localdate()
         for i in range(10):
             InvoiceDocument.objects.create(
                 id=uuid4(),
@@ -1193,7 +1194,7 @@ class TestGSTThreshold:
         - Status: WARNING when 70% <= utilization < 90%
         """
         # Create invoices totaling $800k (using relative dates)
-        today = date.today()
+        today = timezone.localdate()
         for i in range(16):
             InvoiceDocument.objects.create(
                 id=uuid4(),
@@ -1236,7 +1237,7 @@ class TestGSTThreshold:
         - Status: CRITICAL when 90% <= utilization < 100%
         """
         # Create invoices totaling $950k (using relative dates)
-        today = date.today()
+        today = timezone.localdate()
         for i in range(19):
             InvoiceDocument.objects.create(
                 id=uuid4(),
@@ -1374,7 +1375,7 @@ class TestComplianceAlerts:
             id=uuid4(),
             org=test_org,
             bank_account=test_bank_account,
-            transaction_date=date.today() - timedelta(days=40),
+            transaction_date=timezone.localdate() - timedelta(days=40),
             amount=Decimal("1000.0000"),
             description="Unreconciled transaction",
             is_reconciled=False,

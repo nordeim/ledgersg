@@ -14,9 +14,9 @@ active; a pending (invited, not accepted) membership reports inactive.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -56,8 +56,8 @@ def _membership(accepted: bool):
         user=_user(f"p87-{uuid.uuid4().hex[:8]}@example.com"),
         org=org,
         role=role,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now() if accepted else None,
+        invited_at=timezone.now(),
+        accepted_at=timezone.now() if accepted else None,
     )
 
 

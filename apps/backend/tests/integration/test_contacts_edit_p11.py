@@ -14,9 +14,9 @@ P11/H-1 + M-4 — the contacts edit surface tells the truth.
 """
 
 import uuid
-from datetime import date
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import AppUser, Contact, Organisation, Role, UserOrganisation
@@ -49,8 +49,8 @@ def _org_with_contact(**contact_kwargs):
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     defaults = {
         "org": org,

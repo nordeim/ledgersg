@@ -28,9 +28,9 @@ seam — the accept write. The fix (the claim gate's exact copy class):
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -50,7 +50,7 @@ def _user(email: str, *, verified: bool = False):
         email=email,
         full_name=f"P155 {email}",
         is_active=True,
-        email_verified_at=datetime.now() if verified else None,
+        email_verified_at=timezone.now() if verified else None,
     )
     user.set_password("testpassword123")
     user.save()
@@ -83,8 +83,8 @@ def org(test_user):
         org=organisation,
         role=real_owner_role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return organisation
 
@@ -105,7 +105,7 @@ def _pending(org, user, role, invited_by):
         user=user,
         org=org,
         role=role,
-        invited_at=datetime.now(),
+        invited_at=timezone.now(),
         accepted_at=None,
         invited_by=invited_by.id,
     )
@@ -143,7 +143,7 @@ class TestTheAcceptGate:
             membership_service.accept_membership(membership=pending, user=invitee)
 
         # the emailed link lands the stamp...
-        invitee.email_verified_at = datetime.now()
+        invitee.email_verified_at = timezone.now()
         invitee.save(update_fields=["email_verified_at", "updated_at"])
 
         accepted = membership_service.accept_membership(membership=pending, user=invitee)
@@ -170,7 +170,7 @@ class TestTheAcceptGate:
         accepted under the old rules keep their idempotence)."""
         invitee = _user("p155-already@example.com", verified=False)
         already = _pending(org, invitee, member_role, test_user)
-        already.accepted_at = datetime.now()
+        already.accepted_at = timezone.now()
         already.save(update_fields=["accepted_at", "updated_at"])
 
         result = membership_service.accept_membership(membership=already, user=invitee)

@@ -57,12 +57,13 @@ savepoint row (1), the org-existence trio (3).
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, AuditEventLog, Organisation
@@ -180,7 +181,6 @@ class TestNegativeJournalAmountsP223:
 def _p223_user() -> AppUser:
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     return AppUser.objects.create(
         id=uuid.uuid4(),
@@ -253,7 +253,7 @@ def _p223_client_and_org(igds: bool) -> tuple[APIClient, Organisation]:
         org=org,
         role=role,
         is_default=True,
-        accepted_at=datetime.now(),
+        accepted_at=dj_tz.now(),
     )
     client = APIClient()
     refresh = RefreshToken.for_user(user)

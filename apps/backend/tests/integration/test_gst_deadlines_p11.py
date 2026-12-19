@@ -15,6 +15,7 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import AppUser, GSTReturn, Organisation, Role, UserOrganisation
@@ -48,8 +49,8 @@ def _org_with_owner():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user, org
 
@@ -79,7 +80,7 @@ class TestDeadlinesEnvelope:
     def test_deadlines_endpoint_uses_results_envelope(self) -> None:
         """RED for M-1: the envelope is {results, count}, the repo's list convention."""
         user, org = _org_with_owner()
-        _return(org, "DRAFT", date.today() + timedelta(days=10))
+        _return(org, "DRAFT", timezone.localdate() + timedelta(days=10))
         client = _client(user)
 
         response = client.get(f"/api/v1/{org.id}/gst/returns/deadlines/", format="json")
@@ -94,7 +95,7 @@ class TestDeadlinesEnvelope:
         assert "data" not in payload
         assert payload["count"] == len(payload["results"]) == 1
         assert str(payload["results"][0]["filing_due_date"]) == str(
-            date.today() + timedelta(days=10)
+            timezone.localdate() + timedelta(days=10)
         )
 
 
@@ -106,7 +107,7 @@ class TestReviewedVisibility:
         before the statutory deadline is missed.
         """
         _, org = _org_with_owner()
-        _return(org, "REVIEWED", date.today() + timedelta(days=5))
+        _return(org, "REVIEWED", timezone.localdate() + timedelta(days=5))
 
         deadlines = GSTReturnService.get_upcoming_deadlines(org_id=org.id, days=30)
 
@@ -119,7 +120,7 @@ class TestReviewedVisibility:
     def test_filed_returns_stay_invisible(self) -> None:
         """FILED returns are done — they never surface in deadlines."""
         _, org = _org_with_owner()
-        _return(org, "FILED", date.today() + timedelta(days=5))
+        _return(org, "FILED", timezone.localdate() + timedelta(days=5))
 
         deadlines = GSTReturnService.get_upcoming_deadlines(org_id=org.id, days=30)
         assert deadlines == []

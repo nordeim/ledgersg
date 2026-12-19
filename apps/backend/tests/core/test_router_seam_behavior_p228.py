@@ -30,11 +30,12 @@ from __future__ import annotations
 import sys
 import types
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
 from apps.reporting.services.dashboard_service import DashboardService
@@ -145,7 +146,7 @@ def _make_org(frequency: str, offset: int | None) -> Organisation:
         role=Role.objects.get(org=org),
         is_default=True,
         invited_at=date(2024, 1, 1),
-        accepted_at=date(2024, 1, 1),
+        accepted_at=timezone.make_aware(datetime(2024, 1, 1)),
     )
     return org
 

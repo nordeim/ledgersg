@@ -37,11 +37,12 @@ This suite pins:
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -60,7 +61,6 @@ _OLD_PW = "testpassword123"
 
 def _user() -> AppUser:
 
-    from django.utils import timezone as dj_tz
 
     from apps.core.models import AppUser
 
@@ -102,7 +102,6 @@ def _org(frequency: str = "MONTHLY", igds: bool = False) -> Organisation:
 
 
 def _owner(org: Organisation, user: AppUser) -> None:
-    from datetime import datetime
 
     from apps.core.models import Role, UserOrganisation
 
@@ -128,7 +127,7 @@ def _owner(org: Organisation, user: AppUser) -> None:
         org=org,
         role=role,
         is_default=True,
-        accepted_at=datetime.now(),
+        accepted_at=dj_tz.now(),
     )
 
 
@@ -152,7 +151,7 @@ def _live_return(org: Organisation, *, status: str = "COMPUTED") -> None:
         period_end=date(2026, 1, 31),
         filing_due_date=date(2026, 3, 2),
         status=status,
-        computed_at=datetime.now() if status != "DRAFT" else None,
+        computed_at=dj_tz.now() if status != "DRAFT" else None,
         legacy_fallback_rows=0,
         box1_std_rated_supplies=Decimal("1000.00"),
         box4_total_supplies=Decimal("1000.00"),

@@ -33,6 +33,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.utils import timezone
 
 from apps.journal.services import JournalService
 from common.exceptions import ValidationError
@@ -85,27 +86,27 @@ def mixed_documents(test_organisation: Any) -> dict[str, Any]:
     from tests.conftest import create_test_contact, create_test_invoice
 
     contact = create_test_contact(test_organisation)
-    yesterday = date.today() - timedelta(days=1)
+    yesterday = timezone.localdate() - timedelta(days=1)
 
     invoice = create_test_invoice(
         test_organisation, contact,
         document_type="SALES_INVOICE", document_number="INV-P217-001",
         status="APPROVED",
-        issue_date=date.today() - timedelta(days=40), due_date=yesterday,
+        issue_date=timezone.localdate() - timedelta(days=40), due_date=yesterday,
         total_incl=Decimal("100.0000"),
     )
     credit_note = create_test_invoice(
         test_organisation, contact,
         document_type="SALES_CREDIT_NOTE", document_number="CN-P217-002",
         status="APPROVED",
-        issue_date=date.today() - timedelta(days=39), due_date=yesterday,
+        issue_date=timezone.localdate() - timedelta(days=39), due_date=yesterday,
         total_incl=Decimal("20.0000"), related_document=invoice,
     )
     purchase = create_test_invoice(
         test_organisation, contact,
         document_type="PURCHASE_INVOICE", document_number="PUR-P217-003",
         status="APPROVED",
-        issue_date=date.today() - timedelta(days=38), due_date=yesterday,
+        issue_date=timezone.localdate() - timedelta(days=38), due_date=yesterday,
         total_incl=Decimal("50.0000"),
     )
     draft = create_test_invoice(
@@ -302,8 +303,8 @@ class TestTheCreditNoteOriginalP217:
                 org_id=test_organisation.id,
                 document_type="SALES_CREDIT_NOTE",
                 contact_id=contact.id,
-                issue_date=date.today(),
-                due_date=date.today() + timedelta(days=30),
+                issue_date=timezone.localdate(),
+                due_date=timezone.localdate() + timedelta(days=30),
                 lines=[],
                 related_document_id=draft.id,
             )
@@ -325,8 +326,8 @@ class TestTheCreditNoteOriginalP217:
             org_id=test_organisation.id,
             document_type="SALES_CREDIT_NOTE",
             contact_id=contact.id,
-            issue_date=date.today(),
-            due_date=date.today() + timedelta(days=30),
+            issue_date=timezone.localdate(),
+            due_date=timezone.localdate() + timedelta(days=30),
             lines=[],
             related_document_id=approved.id,
         )

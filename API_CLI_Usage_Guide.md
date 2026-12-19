@@ -401,6 +401,35 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P266 Addendum — the test-hygiene closure (2026-12-20, session 538)
+
+**No consumer-visible API contract changed this wave.** The P266 wave (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P266.md`) is the test-hygiene closure — every
+surface it moves is test- or operator-side:
+
+1. **The boot-check family gains `ledgersg.E112`** (the object-set census gate,
+   WARNING-level): E101 proves the seven domain schemas exist and E111 proves the
+   schema-rung ledger's version; E112 additionally proves the OBJECT SET — a
+   database carrying a drifted table or policy count over the domain schemas
+   answers a boot warning naming the drift and the apply-path remedy (a drifted
+   object set is a remediation posture, never a boot error; an unreachable
+   database stays silent per the E096 precedent).
+2. **The suite's warnings posture** (operator-visible in CI/pytest output): the
+   naive-datetime fixture family — 80% of the suite's warnings — is swept to the
+   aware idioms (the same `timezone.now()`/`localdate()` clock production runs),
+   and the new `make warnings-ratchet` gate pins the third-party warning count
+   shrink-only over the census family set (`scripts/.warnings_baseline`).
+3. **The vitest suite is act()-warning-clean** (the p198 residual closed with the
+   deterministic-settle redesign — a web-test concern, noted for operators running
+   `npm run test` who previously saw the 25-strong stderr family).
+4. **The Django 6.1 upgrade re-check ran again** (django-celery-beat 2.9.0 still
+   pins `Django<6.1` on the 2026-12-20 index) — the runtime holds 6.0.11 with the
+   django-stubs 6.0.9 alignment; the pyproject comment carries the full blocker
+   analysis for the wave that re-opens it.
+5. **The mobile navigation re-proven at the true 375×812 viewport** (the 31st
+   consecutive `transition-property: transform, translate, visibility` proof — the
+   Tailwind v4 translate family intact).
+
 ## P265 Addendum — the standing-register closure (2026-12-20, session 536)
 
 Five consumer-visible changes (the plan: `docs/REMEDIATION_PLAN_2026-12-20_P265.md`;

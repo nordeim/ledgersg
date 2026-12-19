@@ -14,9 +14,9 @@ the org derivation is sound), v1.2.7.
 """
 
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import AuditEventLog, Role, UserOrganisation
 from apps.core.services import membership_service
@@ -48,7 +48,7 @@ def _invitee(email="invitee@example.com", *, verified=False):
         email=email,
         full_name="Invitee",
         is_active=True,
-        email_verified_at=datetime.now() if verified else None,
+        email_verified_at=timezone.now() if verified else None,
     )
 
 
@@ -93,8 +93,8 @@ class TestMembershipAuditTrail:
             org=test_organisation,
             role=member_role,
             is_default=False,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
         )
 
         # P139 in-step: the privileged-role grant needs the target's
@@ -136,8 +136,8 @@ class TestMembershipAuditTrail:
             org=test_organisation,
             role=member_role,
             is_default=False,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
         )
 
         before = AuditEventLog.objects.count()
@@ -195,7 +195,7 @@ class TestMembershipAuditTrail:
             org=test_organisation,
             role=member_role,
             is_default=False,
-            invited_at=datetime.now(),
+            invited_at=timezone.now(),
             accepted_at=None,
         )
 

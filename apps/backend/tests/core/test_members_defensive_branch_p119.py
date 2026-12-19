@@ -10,10 +10,10 @@ the assert.
 """
 
 import uuid
-from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
@@ -57,8 +57,8 @@ def _org_and_membership():
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return org, role, membership
 

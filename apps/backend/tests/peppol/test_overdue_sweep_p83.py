@@ -27,6 +27,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
+from django.utils import timezone
 
 from tests.conftest import create_test_contact, create_test_invoice
 
@@ -38,9 +39,9 @@ def _today() -> date:
 
     P84 (the date-line independence doctrine): the sweep filters
     ``due_date__lt=timezone.now().date()`` — the UTC calendar date —
-    while ``date.today()`` is the SERVER-LOCAL date (UTC+8 under the
+    while ``timezone.localdate()`` is the SERVER-LOCAL date (UTC+8 under the
     repo's Asia/Singapore TIME_ZONE). Between 16:00 UTC and midnight
-    UTC the two disagree, so a fixture computed with ``date.today()``
+    UTC the two disagree, so a fixture computed with ``timezone.localdate()``
     can claim a document is "past due" that the task's own UTC filter
     says is due TODAY — the exact date-line flakiness the P83 suite
     shipped with (it passed at authoring time because that run happened
@@ -48,7 +49,6 @@ def _today() -> date:
     is derived from the SAME clock the task filters with, so the
     suite's truth is date-line-independent at any hour.
     """
-    from django.utils import timezone
 
     return timezone.now().date()
 

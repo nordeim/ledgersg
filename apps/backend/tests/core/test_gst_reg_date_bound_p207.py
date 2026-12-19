@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -45,8 +46,6 @@ _OLD_PW = "testpassword123"
 
 def _user() -> AppUser:
     from datetime import timedelta
-
-    from django.utils import timezone as dj_tz
 
     from apps.core.models import AppUser
 
@@ -113,7 +112,7 @@ class TestTheCreatePathBound:
     def test_c3_the_near_future_within_tolerance_passes(self) -> None:
         user = _user()
         client = _client(user)
-        near = (date.today() + timedelta(days=29)).isoformat()
+        near = (dj_tz.localdate() + timedelta(days=29)).isoformat()
         response = client.post(
             "/api/v1/organisations/",
             _create_payload(near),
@@ -124,7 +123,7 @@ class TestTheCreatePathBound:
     def test_c4_past_and_today_unchanged(self) -> None:
         user = _user()
         client = _client(user)
-        today = date.today().isoformat()
+        today = dj_tz.localdate().isoformat()
         response = client.post(
             "/api/v1/organisations/",
             _create_payload(today),
@@ -140,7 +139,6 @@ class TestTheCreatePathBound:
 
 class TestTheSettingsPatchBound:
     def _org(self) -> tuple[APIClient, Organisation]:
-        from datetime import datetime
 
         from apps.core.models import Organisation, Role, UserOrganisation
 
@@ -172,7 +170,7 @@ class TestTheSettingsPatchBound:
             org=org,
             role=role,
             is_default=True,
-            accepted_at=datetime.now(),
+            accepted_at=dj_tz.now(),
         )
         return _client(user), org
 
@@ -193,7 +191,7 @@ class TestTheSettingsPatchBound:
 
     def test_c2b_the_near_future_patch_passes(self) -> None:
         client, org = self._org()
-        near = date.today() + timedelta(days=30)
+        near = dj_tz.localdate() + timedelta(days=30)
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
             {"gst_reg_date": near.isoformat()},

@@ -79,8 +79,8 @@ def _member(org: Organisation, role_flags: dict, email: str | None = None) -> Ap
         org=org,
         role=role,
         is_default=True,
-        invited_at=__import__("datetime").datetime.now(),
-        accepted_at=__import__("datetime").datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user
 

@@ -23,6 +23,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -68,8 +69,8 @@ def _org(user, role_flags=OWNER, role_name="Owner"):
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return org, role
 
@@ -90,7 +91,7 @@ def _user(email: str) -> AppUser:
         email=email,
         full_name="P89 API User",
         is_active=True,
-        email_verified_at=datetime.now(),
+        email_verified_at=timezone.now(),
     )
 
 
@@ -188,8 +189,8 @@ class TestInviteDispatch:
             org=org,
             role=viewer_role,
             is_default=False,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
         )
 
         r = _client(viewer).post(
@@ -265,7 +266,7 @@ class TestRosterEnvelopeAndWithdraw:
             format="json",
         )
         invitation = EmailInvitation.objects.get(org=org)
-        invitation.accepted_at = datetime.now()
+        invitation.accepted_at = timezone.now()
         invitation.save(update_fields=["accepted_at", "updated_at"])
 
         r = client.delete(f"/api/v1/{org.id}/members/invitations/{invitation.id}/")
@@ -291,8 +292,8 @@ class TestRosterEnvelopeAndWithdraw:
             org=org,
             role=viewer_role,
             is_default=False,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
         )
 
         r = _client(viewer).delete(f"/api/v1/{org.id}/members/invitations/{invitation.id}/")

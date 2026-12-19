@@ -34,7 +34,7 @@ The boundary doctrine: adjacency is NOT overlap — a period ending
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 
 import pytest
 from django.db import DatabaseError, transaction
@@ -370,7 +370,7 @@ class TestTriggerBackstopP193:
             period_end=date(2026, 3, 31),
             filing_due_date=date(2026, 4, 30),
             status="FILED",
-            filed_at="2026-04-15",
+            filed_at=timezone.make_aware(datetime(2026, 4, 15)),
         )
         f7 = GSTReturn.objects.create(
             org=org,

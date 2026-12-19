@@ -108,7 +108,7 @@ def _a_return(org: Organisation) -> GSTReturn:
         box13_total_revenue=Decimal("1000.00"),
         box18_net_gst_copy=Decimal("90.00"),
         box20_total_tax=Decimal("90.00"),
-        computed_at=datetime(2026, 2, 1),
+        computed_at=timezone.make_aware(datetime(2026, 2, 1)),
     )
 
 

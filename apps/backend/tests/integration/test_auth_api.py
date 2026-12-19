@@ -5,6 +5,7 @@ Tests: register, login, logout, refresh, profile, change-password
 """
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import AppUser
@@ -298,13 +299,13 @@ def test_change_password_unauthenticated(api_client) -> None:
 @pytest.mark.django_db
 def test_token_expiration(api_client, test_user) -> None:
     """Test that expired tokens are rejected."""
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
     from rest_framework_simplejwt.tokens import AccessToken
 
     # Create a token that's already expired
     token = AccessToken.for_user(test_user)
-    token.set_exp(from_time=datetime.utcnow() - timedelta(hours=1))
+    token.set_exp(from_time=timezone.now() - timedelta(hours=1))
 
     url = "/api/v1/auth/me/"
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(token)}")

@@ -32,11 +32,12 @@ shape):
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 from apps.core.models import GSTReturn, Role, UserOrganisation
 from apps.gst.services import GSTReturnService
@@ -83,8 +84,6 @@ def _filer_member(org, email: str, *, name: str = "P154 Filer"):
     the conftest test_user's own posture."""
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
-
     from apps.core.models import AppUser
 
     user = AppUser.objects.create(
@@ -105,8 +104,8 @@ def _filer_member(org, email: str, *, name: str = "P154 Filer"):
         org=org,
         role=role,
         is_default=False,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 
@@ -119,7 +118,7 @@ def _reviewed_return(org, reviewer_id, *, period_start=date(2024, 1, 1),
         status="COMPUTED",
         period_start=period_start,
         period_end=period_end,
-        computed_at=datetime.now(),
+        computed_at=dj_tz.now(),
     )
     return GSTReturnService.review_return(
         org_id=org.id, return_id=ret.id, reviewed_by_id=reviewer_id
@@ -202,7 +201,7 @@ class TestReviewerFilerSegregationP154:
             status="COMPUTED",
             period_start=date(2024, 1, 1),
             period_end=date(2024, 1, 31),
-            computed_at=datetime.now(),
+            computed_at=dj_tz.now(),
         )
         assert ret.reviewed_by_id is None
 

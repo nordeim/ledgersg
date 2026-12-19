@@ -9,6 +9,7 @@ import uuid
 from datetime import date
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -29,7 +30,6 @@ class TestOrganisationSettingsView:
         """Create a test user for settings tests."""
         from datetime import timedelta
 
-        from django.utils import timezone as dj_tz
 
         user_id = uuid.uuid4()
         user = AppUser.objects.create(
@@ -89,14 +89,13 @@ class TestOrganisationSettingsView:
             is_system=True,
         )
 
-        from datetime import datetime
 
         UserOrganisation.objects.create(
             user=settings_test_user,
             org=org,
             role=owner_role,
             is_default=True,
-            accepted_at=datetime.now(),
+            accepted_at=dj_tz.now(),
         )
 
         return org

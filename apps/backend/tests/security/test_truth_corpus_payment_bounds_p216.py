@@ -43,11 +43,12 @@ on these surfaces too).
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from django.test import TestCase
+from django.utils import timezone
 
 import apps.gst.services.return_service as return_service_module
 from apps.gst.serializers import GSTReturnPaymentSerializer
@@ -252,7 +253,7 @@ class TestPaymentDateUpperBound(TestCase):
     def test_serializer_refuses_a_future_payment_date(self) -> None:
         s = GSTReturnPaymentSerializer(
             data={
-                "payment_date": (date.today() + timedelta(days=3)).isoformat(),
+                "payment_date": (timezone.localdate() + timedelta(days=3)).isoformat(),
                 "payment_amount": "10.00",
                 "payment_reference": "GIRO-1",
             }
@@ -263,7 +264,7 @@ class TestPaymentDateUpperBound(TestCase):
     def test_serializer_accepts_today_and_past(self) -> None:
         s = GSTReturnPaymentSerializer(
             data={
-                "payment_date": date.today().isoformat(),
+                "payment_date": timezone.localdate().isoformat(),
                 "payment_amount": "10.00",
                 "payment_reference": "GIRO-1",
             }
@@ -271,7 +272,7 @@ class TestPaymentDateUpperBound(TestCase):
         self.assertTrue(s.is_valid(), msg=dict(s.errors))
         s2 = GSTReturnPaymentSerializer(
             data={
-                "payment_date": (date.today() - timedelta(days=1)).isoformat(),
+                "payment_date": (timezone.localdate() - timedelta(days=1)).isoformat(),
                 "payment_amount": "10.00",
                 "payment_reference": "GIRO-1",
             }

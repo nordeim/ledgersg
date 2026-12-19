@@ -51,6 +51,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from django.utils import timezone as dj_tz
 
 from apps.core.models import GSTReturn, Role, UserOrganisation
 from apps.gst.services import GSTReturnService
@@ -96,7 +97,6 @@ def _filer_member(org: Any, email: str, *, name: str = "P208 Filer") -> Any:
     """A second accepted member holding a filing-capable role — the
     multi-filer org shape (the P154 helper's own posture: the standing
     grandfather stamp so the enrolment doctrine stays out of scope)."""
-    from django.utils import timezone as dj_tz
 
     from apps.core.models import AppUser
 
@@ -118,8 +118,8 @@ def _filer_member(org: Any, email: str, *, name: str = "P208 Filer") -> Any:
         org=org,
         role=role,
         is_default=False,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 
@@ -134,7 +134,7 @@ def _reviewed_return(
         status="COMPUTED",
         period_start=period_start,
         period_end=period_end,
-        computed_at=datetime.now(),
+        computed_at=dj_tz.now(),
     )
     return GSTReturnService.review_return(
         org_id=org.id, return_id=ret.id, reviewed_by_id=reviewer_id
@@ -250,7 +250,7 @@ class TestFourEyesStrictModeP208:
             status="COMPUTED",
             period_start=date(2024, 1, 1),
             period_end=date(2024, 1, 31),
-            computed_at=datetime.now(),
+            computed_at=dj_tz.now(),
         )
 
         filed = GSTReturnService.file_return(

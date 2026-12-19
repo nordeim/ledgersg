@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P265** upstream brief (see the refresh summary) moves the target
-   to **4582 / 1343 / 86** at **v1.2.89** (the standing-register
+   the **P266** upstream brief (see the refresh summary) moves the target
+   to **4591 / 1343 / 86** at **v1.2.89** (the test-hygiene
    closure — the coverage ledger's period basis moves to the return's
    own COALESCE(tax_point_date, document_date) gate (N-08); the
    v1.2.89 rung's allocation linkage ATTACH-ONCE guard (the re-point/

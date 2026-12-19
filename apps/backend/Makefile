@@ -16,6 +16,7 @@ help:
 	@echo "  make format       - Run ruff formatter"
 	@echo "  make typecheck    - Run mypy"
 	@echo "  make lint-mypy    - Mypy ratchet gate: the shrink-only pin (P57/BE-M1)"
+	@echo "  make warnings-ratchet - Warnings ratchet gate: shrink-only (P266)"
 	@echo "  make migrate      - Run Django migrations"
 	@echo "  make shell        - Django shell with IPython"
 	@echo "  make celery       - Start Celery worker"
@@ -96,6 +97,14 @@ lint-mypy:
 # scripts/.mypy_tests_baseline (repo root); the count may NEVER grow.
 lint-mypy-tests:
 	python3 ../../scripts/mypy_ratchet.py --tests
+
+# P266 — the third-party warnings shrink-only ratchet (R15/F1's
+# registered fallback lane, built): the Django-removal family ships as
+# pytest errors (the ini line), the third-party families stay `default`
+# and this gate counts them over the fixed census family set. The pin
+# lives in scripts/.warnings_baseline (repo root); NEVER upward.
+warnings-ratchet:
+	python3 ../../scripts/warnings_ratchet.py
 
 # Database
 # P11/M-13: the SQL-First architecture forbids migrations — the schema is

@@ -36,11 +36,12 @@ service normalises both paths (the single-writer doctrine).
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import InvoiceLine, Organisation, Role, UserOrganisation
@@ -100,7 +101,7 @@ def _member_and_org() -> tuple[Any, Organisation]:
     )
     UserOrganisation.objects.create(
         user=user, org=org, role=owner_role, is_default=True,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        invited_at=timezone.now(), accepted_at=timezone.now(),
     )
     return user, org
 
@@ -323,7 +324,7 @@ def _regime_org(regime: str, member: Any) -> Organisation:
     )
     UserOrganisation.objects.create(
         user=member, org=org, role=owner_role, is_default=False,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        invited_at=timezone.now(), accepted_at=timezone.now(),
     )
     return org
 

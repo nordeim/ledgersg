@@ -22,9 +22,9 @@ middleware) → revoke (the cached-True window dies at the revoke site).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -70,8 +70,8 @@ def _org(user, role_flags=OWNER, role_name="Owner"):
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return org, role
 
@@ -86,7 +86,6 @@ def _client(user):
 def _user(email: str, *, verified: bool = False) -> AppUser:
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     # P155 (the P150 conftest precedent): the verified param — the
     # accept-path fixture carries the stamp (the accept gate refuses
@@ -110,7 +109,7 @@ class TestMembersRoster:
             user=invitee,
             org=org,
             role=role,
-            invited_at=datetime.now(),
+            invited_at=dj_tz.now(),
             accepted_at=None,
         )
         r = _client(admin).get(f"/api/v1/{org.id}/members/")
@@ -166,8 +165,8 @@ class TestInviteEndpoint:
             user=invitee,
             org=org,
             role=role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         r = _client(admin).post(
             f"/api/v1/{org.id}/members/",
@@ -185,8 +184,8 @@ class TestInviteEndpoint:
             user=plain,
             org=org,
             role=member_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         target = _user("p87-inv403-target@example.com")
         r = _client(plain).post(
@@ -212,7 +211,7 @@ class TestAcceptInvitationEndpoint:
             org=org,
             role=role,
             invited_by=admin.id,
-            invited_at=datetime.now(),
+            invited_at=dj_tz.now(),
             accepted_at=None,
         )
 
@@ -244,8 +243,8 @@ class TestAcceptInvitationEndpoint:
             user=invitee,
             org=org,
             role=role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         r = _client(invitee).post(f"/api/v1/auth/invitations/{membership.id}/accept/")
         assert r.status_code == status.HTTP_200_OK
@@ -260,7 +259,7 @@ class TestAcceptInvitationEndpoint:
             user=invitee,
             org=org,
             role=role,
-            invited_at=datetime.now(),
+            invited_at=dj_tz.now(),
             accepted_at=None,
         )
         stranger = _user("p87-stranger@example.com")
@@ -282,8 +281,8 @@ class TestRevokeEndpoint:
             user=member,
             org=org,
             role=role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         assert verify_membership(member.id, org.id) is True  # cached now
 
@@ -311,8 +310,8 @@ class TestRevokeEndpoint:
             user=plain,
             org=org,
             role=member_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         # plain tries to revoke ANOTHER member (or even themselves) — 403
         other = _user("p87-rev-other@example.com")
@@ -320,8 +319,8 @@ class TestRevokeEndpoint:
             user=other,
             org=org,
             role=member_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         r = _client(plain).delete(f"/api/v1/{org.id}/members/{other_membership.id}/")
         assert r.status_code == status.HTTP_403_FORBIDDEN
@@ -339,8 +338,8 @@ class TestChangeRoleEndpoint:
             user=member,
             org=org,
             role=old_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
         )
         new_role = Role.objects.create(org=org, name="Treasurer", **MEMBER_NO_MANAGE)
         r = _client(admin).patch(

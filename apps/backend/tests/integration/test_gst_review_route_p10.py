@@ -10,6 +10,7 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import AppUser, GSTReturn, Role, UserOrganisation
@@ -52,8 +53,8 @@ def _limited_member(org, **role_flags):
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user
 

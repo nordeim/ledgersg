@@ -31,9 +31,10 @@ P85 seam — the endpoints exist so the seam finally has consumers).
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date
 
 import pytest
+from django.utils import timezone as dj_timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -54,7 +55,7 @@ def _user(email: str, *, verified: bool = False):
         email=email,
         full_name=f"P87 {email}",
         is_active=True,
-        email_verified_at=datetime.now() if verified else None,
+        email_verified_at=dj_timezone.now() if verified else None,
     )
 
 
@@ -98,8 +99,8 @@ def org(test_user):
         org=organisation,
         role=owner_role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_timezone.now(),
+        accepted_at=dj_timezone.now(),
     )
     return organisation
 
@@ -123,7 +124,6 @@ def member_role(org):
 
 class TestInviteMember:
     def test_invite_creates_pending_membership(self, org, test_user, invitee, member_role):
-        from django.utils import timezone as dj_timezone
 
         from apps.core.services import membership_service
 
@@ -164,8 +164,8 @@ class TestInviteMember:
             user=invitee,
             org=org,
             role=member_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_timezone.now(),
+            accepted_at=dj_timezone.now(),
         )
         with pytest.raises(DuplicateResource):
             membership_service.invite_member(
@@ -184,7 +184,7 @@ class TestInviteMember:
             user=invitee,
             org=org,
             role=member_role,
-            invited_at=datetime.now(),
+            invited_at=dj_timezone.now(),
             accepted_at=None,
         )
         with pytest.raises(DuplicateResource):
@@ -257,7 +257,7 @@ class TestAcceptMembership:
             org=org,
             role=member_role,
             invited_by=test_user.id,
-            invited_at=datetime.now(),
+            invited_at=dj_timezone.now(),
             accepted_at=None,
         )
 
@@ -305,8 +305,8 @@ class TestRevokeMembership:
             org=org,
             role=member_role,
             invited_by=test_user.id,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_timezone.now(),
+            accepted_at=dj_timezone.now(),
         )
 
     def test_revoke_closes_the_b9_window(self, org, test_user, invitee, member_role):
@@ -332,7 +332,7 @@ class TestRevokeMembership:
             org=org,
             role=member_role,
             invited_by=test_user.id,
-            invited_at=datetime.now(),
+            invited_at=dj_timezone.now(),
             accepted_at=None,
         )
         membership_service.revoke_membership(org=org, membership=pending)
@@ -357,8 +357,8 @@ class TestRevokeMembership:
             user=invitee,
             org=org,
             role=owner_role,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_timezone.now(),
+            accepted_at=dj_timezone.now(),
         )
         # test_user (an Owner) revokes invitee (the OTHER Owner) — allowed
         membership_service.revoke_membership(org=org, membership=second_owner)
@@ -379,8 +379,8 @@ class TestChangeMemberRole:
             org=org,
             role=member_role,
             invited_by=test_user.id,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=dj_timezone.now(),
+            accepted_at=dj_timezone.now(),
         )
 
     def test_role_change_updates_and_invalidates(self, org, test_user, invitee, member_role):
@@ -434,7 +434,7 @@ class TestListMembers:
             org=org,
             role=member_role,
             invited_by=test_user.id,
-            invited_at=datetime.now(),
+            invited_at=dj_timezone.now(),
             accepted_at=None,
         )
         members = membership_service.list_members(org)
@@ -446,6 +446,6 @@ class TestListMembers:
 
 
 # keep date import alive for fixture-era shapes (the P84 date-line doctrine:
-# never date.today() against a UTC filter — these fixtures use datetime.now
+# never dj_timezone.localdate() against a UTC filter — these fixtures use datetime.now
 # against DB columns only, no UTC filter involved)
 _ = date

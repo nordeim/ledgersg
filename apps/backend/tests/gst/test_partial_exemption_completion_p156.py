@@ -52,12 +52,13 @@ COLUMN-ONLY — the census UNCHANGED at 39/129/34):
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import AuditEventLog, GSTReturn, InvoiceLine, TaxCode
 from apps.gst.services import GSTReturnService
@@ -439,8 +440,8 @@ def _viewer_client(api_client, test_organisation):
         org=test_organisation,
         role=role,
         is_default=False,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     tokens = generate_tokens(viewer)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")

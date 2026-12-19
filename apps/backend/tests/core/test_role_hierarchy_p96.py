@@ -14,9 +14,9 @@ member who outranks them. The existing last-Owner guard stays.
 """
 
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser, Role, UserOrganisation
 from apps.core.services import membership_service
@@ -55,7 +55,6 @@ def _member_and_membership(org, role: Role, email: str):
     # test_mfa_enrolment_gate_p150.py owns that)
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -67,15 +66,15 @@ def _member_and_membership(org, role: Role, email: str):
         # filing-capable roles at the role-grant seam; the hierarchy
         # doctrine under test is not the verification one (the dedicated
         # P154 suite owns that doctrine)
-        email_verified_at=datetime.now(),
+        email_verified_at=dj_tz.now(),
     )
     membership = UserOrganisation.objects.create(
         user=user,
         org=org,
         role=role,
         is_default=False,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user, membership
 

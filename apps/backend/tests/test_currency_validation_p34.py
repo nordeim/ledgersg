@@ -9,9 +9,9 @@ DocumentCurrencyCode + every amount currencyID, the invoice PDF).
 """
 
 import uuid
-from datetime import date
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
@@ -21,7 +21,6 @@ pytestmark = pytest.mark.django_db
 
 def _manager_client():
     """A user + org + authenticated client (the P11 400-test pattern)."""
-    from django.utils import timezone as dj_tz
     from rest_framework.test import APIClient
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -53,8 +52,8 @@ def _manager_client():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     client = APIClient()
     refresh = RefreshToken.for_user(user)

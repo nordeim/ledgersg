@@ -75,6 +75,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 if TYPE_CHECKING:
     import psycopg
@@ -116,7 +117,6 @@ RESOLVER_FN = "core.resolve_enforced_mfa_bindings"
 
 
 def _user(email: str, deadline: datetime | None = None) -> AppUser:
-    from django.utils import timezone as dj_tz
 
     from apps.core.models import AppUser
 
@@ -171,8 +171,8 @@ def _accepted_member(
         user=user,
         org=org,
         role=role,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
 
 
@@ -398,7 +398,6 @@ class TestTheGateRows:
     app role through the resolver — the gate's own evidence row)."""
 
     def _past_window_user(self) -> tuple[Organisation, Role, AppUser]:
-        from django.utils import timezone as dj_tz
 
         org = _org(f"P207 Gate Org {uuid.uuid4().hex[:4]}")
         role = _role(org, "Clerk")
@@ -431,7 +430,6 @@ class TestTheGateRows:
         """(A5b) The grandfather shape: the ACTIVE window passes (the
         consult sees the binding AND the window — the zero-drift
         control the P157 family already pins)."""
-        from django.utils import timezone as dj_tz
 
         org = _org(f"P207 Window Org {uuid.uuid4().hex[:4]}")
         role = _role(org, "Clerk")

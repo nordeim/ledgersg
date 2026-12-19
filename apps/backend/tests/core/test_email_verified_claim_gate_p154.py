@@ -30,9 +30,9 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime
 
 import pytest
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -50,7 +50,7 @@ def _user(email: str, *, verified: bool = False):
         email=email,
         full_name=f"P154 {email}",
         is_active=True,
-        email_verified_at=datetime.now() if verified else None,
+        email_verified_at=timezone.now() if verified else None,
     )
     user.set_password("testpassword123")
     user.save()
@@ -85,8 +85,8 @@ def org(test_user):
         org=organisation,
         role=owner_role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return organisation
 
@@ -218,8 +218,8 @@ class TestTheRoleGrantGate:
             role=role,
             is_default=False,
             invited_by=inviter.id,
-            invited_at=datetime.now(),
-            accepted_at=datetime.now(),
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
         )
 
     def _role(self, org, name, **flags):

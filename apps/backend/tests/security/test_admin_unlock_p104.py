@@ -36,11 +36,12 @@ The contract this file pins (RED first, then GREEN):
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -92,8 +93,8 @@ def _membership(
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
 
 
@@ -119,7 +120,7 @@ def _client(user: AppUser) -> APIClient:
 
 def _lock(user: AppUser, *, minutes: int = 15) -> None:
     user.failed_login_attempts = 5
-    user.locked_until = datetime.now() + timedelta(minutes=minutes)
+    user.locked_until = timezone.now() + timedelta(minutes=minutes)
     user.save(update_fields=["failed_login_attempts", "locked_until"])
 
 

@@ -10,9 +10,9 @@ were the untruthful surface.
 """
 
 import uuid
-from datetime import date
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.core.models import Account, AppUser, Organisation, Role, UserOrganisation
@@ -54,8 +54,8 @@ def _make_usd_org_user():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user, org
 

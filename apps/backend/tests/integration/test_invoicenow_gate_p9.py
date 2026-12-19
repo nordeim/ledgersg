@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import Mock, patch
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from tests.conftest import create_test_contact, create_test_invoice
@@ -35,7 +36,6 @@ def _auth(api_client, user):
 
 def _make_limited_member(org, **role_flags):
     """An accepted member with an all-False role unless flags say otherwise."""
-    from datetime import date
     from uuid import uuid4
 
     from apps.core.models import AppUser, Role, UserOrganisation
@@ -66,8 +66,8 @@ def _make_limited_member(org, **role_flags):
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user
 

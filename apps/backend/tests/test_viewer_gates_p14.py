@@ -11,9 +11,9 @@ your own invoices need).
 """
 
 import uuid
-from datetime import date
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -52,8 +52,8 @@ def _org_with_role(role_flags):
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user, org
 
@@ -143,7 +143,7 @@ class TestViewerGatesP14:
             org_id=org.id,
             document_type="SALES_INVOICE",
             contact_id=contact.id,
-            issue_date=date.today(),
+            issue_date=timezone.localdate(),
             lines=[],
             user_id=user.id,
         )

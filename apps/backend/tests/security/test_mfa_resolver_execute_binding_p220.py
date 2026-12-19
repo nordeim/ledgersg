@@ -40,11 +40,11 @@ The gate rows:
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 import psycopg
 import pytest
+from django.utils import timezone as dj_tz
 
 from apps.core.models import (
     AppUser,
@@ -65,7 +65,6 @@ RESOLVER_FN = "core.resolve_enforced_mfa_bindings"
 
 
 def _user(email: str) -> AppUser:
-    from django.utils import timezone as dj_tz
 
     return AppUser.objects.create(
         id=uuid.uuid4(),
@@ -104,8 +103,8 @@ def _accepted_member(
         user=user,
         org=org,
         role=role,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
 
 

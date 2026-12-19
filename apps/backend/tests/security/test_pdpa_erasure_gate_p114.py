@@ -87,7 +87,6 @@ def _org(name: str = "P114 Org") -> Organisation:
 
 
 def _member(org: Organisation, role_flags: dict) -> AppUser:
-    import datetime as _dt
 
     user = AppUser.objects.create(
         email=f"p114_{uuid.uuid4().hex[:8]}@example.com",
@@ -100,8 +99,8 @@ def _member(org: Organisation, role_flags: dict) -> AppUser:
         org=org,
         role=role,
         is_default=True,
-        invited_at=_dt.datetime.now(),
-        accepted_at=_dt.datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     return user
 

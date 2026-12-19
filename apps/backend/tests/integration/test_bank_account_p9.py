@@ -10,9 +10,9 @@ UI (the mocked unit test could not see the contract break).
 """
 
 import uuid
-from datetime import date
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
@@ -42,8 +42,8 @@ def _org_with_banker():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user, org
 
@@ -65,7 +65,6 @@ class TestBankAccountCreateP9:
         value for "no PayNow")."""
         # P197 in-step (the verified-email gates): the org-creation gate
         # refuses the unverified creator — VERIFIED (the P150 grandfather).
-        from django.utils import timezone as dj_tz
 
         from apps.core.services.organisation_service import create_organisation
 

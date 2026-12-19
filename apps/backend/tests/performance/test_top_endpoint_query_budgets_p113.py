@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -178,8 +179,8 @@ def budget_fx(
         user=member,
         org=org,
         role=Role.objects.get(org=org, name="Viewer"),  # seeded above — the narrow
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
 
     # bank accounts: 1 (the P28 shape: GL account 1200)

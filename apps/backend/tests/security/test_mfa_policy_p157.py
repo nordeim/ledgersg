@@ -60,10 +60,10 @@ change_member_role``; the service is ``org_policy_service``.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 import pytest
+from django.utils import timezone as dj_tz
 
 pytestmark = pytest.mark.django_db
 
@@ -82,7 +82,6 @@ def _user(email: str):
     # P197 in-step (the verified-email gates): VERIFIED by default — the
     # P150 grandfather posture (the unverified rows are the P197 suite's
     # own doctrine).
-    from django.utils import timezone as dj_tz
 
     from apps.core.models import AppUser
 
@@ -120,8 +119,8 @@ def _accepted_member(org, user, role):
         user=user,
         org=org,
         role=role,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
 
 
@@ -231,7 +230,6 @@ class TestTheLoginGate:
         from common.exceptions import ValidationError
 
         user, _org, _ = _substrate("login-past", ["Owner"], knob=True)
-        from django.utils import timezone as dj_tz
 
         _deadline(user, dj_tz.now() - timedelta(days=1))
         with pytest.raises(ValidationError) as err:
@@ -240,8 +238,6 @@ class TestTheLoginGate:
 
     def test_passes_within_the_window(self) -> None:
         from datetime import timedelta
-
-        from django.utils import timezone as dj_tz
 
         from apps.core.services import auth_service
 
@@ -323,8 +319,6 @@ class TestTheRefreshGate:
     def test_refuses_a_past_window_listed_member(self) -> None:
         from datetime import timedelta
 
-        from django.utils import timezone as dj_tz
-
         from apps.core.services import auth_service
         from common.exceptions import ValidationError
 
@@ -338,8 +332,6 @@ class TestTheRefreshGate:
 
     def test_passes_within_the_window(self) -> None:
         from datetime import timedelta
-
-        from django.utils import timezone as dj_tz
 
         from apps.core.services import auth_service
 
@@ -368,8 +360,6 @@ class TestTheSeamGate:
     def test_refuses_a_past_window_listed_actor_with_the_disclosure(self) -> None:
         from datetime import timedelta
 
-        from django.utils import timezone as dj_tz
-
         from apps.core.services import mfa_service
         from common.exceptions import MfaEnrolmentRequired
 
@@ -388,8 +378,6 @@ class TestTheSeamGate:
 
     def test_passes_within_the_window(self) -> None:
         from datetime import timedelta
-
-        from django.utils import timezone as dj_tz
 
         from apps.core.services import mfa_service
 
@@ -513,8 +501,6 @@ class TestTheStamping:
     def test_the_save_stamps_a_fresh_window_for_covered_factorless_members(self) -> None:
         from datetime import timedelta
 
-        from django.utils import timezone as dj_tz
-
         from apps.core.services import org_policy_service
 
         user, org, _ = _substrate("stamp-fresh", ["Owner"], knob=True)
@@ -528,8 +514,6 @@ class TestTheStamping:
     def test_an_active_window_is_never_moved(self) -> None:
         from datetime import timedelta
 
-        from django.utils import timezone as dj_tz
-
         from apps.core.services import org_policy_service
 
         user, org, _ = _substrate("stamp-active", ["Owner"], knob=True)
@@ -542,8 +526,6 @@ class TestTheStamping:
 
     def test_the_past_window_rescue_restamps(self) -> None:
         from datetime import timedelta
-
-        from django.utils import timezone as dj_tz
 
         from apps.core.services import org_policy_service
 

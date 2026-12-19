@@ -43,11 +43,12 @@ The gate rows (14):
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser, AuditEventLog, Organisation
 
@@ -64,7 +65,6 @@ VIEWS_FILE = BACKEND_ROOT / "apps/core/views/organisations.py"
 def _user() -> AppUser:
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     return AppUser.objects.create(
         id=uuid.uuid4(),
@@ -138,7 +138,7 @@ def _owner(org: Organisation, user: AppUser) -> None:
         org=org,
         role=role,
         is_default=True,
-        accepted_at=datetime.now(),
+        accepted_at=dj_tz.now(),
     )
 
 
@@ -226,7 +226,6 @@ class TestTheEvidenceRequirementP221:
         """The date bound (the P206 org-today convention): a future
         approval date is refused — the Comptroller's approval is a
         past fact, never a scheduled one."""
-        from django.utils import timezone as dj_tz
 
         tomorrow = dj_tz.localdate() + __import__("datetime").timedelta(days=1)
         client, org = _substrate()

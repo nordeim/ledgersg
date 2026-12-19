@@ -33,6 +33,7 @@ from datetime import UTC, datetime
 
 import pytest
 from django.db import connection
+from django.utils import timezone as dj_tz
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -61,7 +62,6 @@ VIEWER = {  # neither manage-org nor manage-users
 def _user(email: str) -> AppUser:
     from datetime import timedelta
 
-    from django.utils import timezone as dj_tz
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -92,8 +92,8 @@ def _member(org: Organisation, role_flags: dict, email: str | None = None) -> Ap
         org=org,
         role=role,
         is_default=True,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 

@@ -35,11 +35,13 @@ gate).
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from django.conf import settings
+from django.utils import timezone
 
 from apps.core.models import AuditEventLog
 from apps.core.services import auth_service, mfa_service, webauthn_service
@@ -141,7 +143,7 @@ class TestLockoutVerifierP145:
         """A live lock refuses even the CORRECT password at the shared
         seam (the login_user doctrine: the lock expiry IS the gate)."""
         test_user.set_password(_OLD_PW)
-        test_user.locked_until = auth_service.timezone.now() + auth_service.timedelta(
+        test_user.locked_until = timezone.now() + timedelta(
             minutes=10
         )
         test_user.save(update_fields=["locked_until"])

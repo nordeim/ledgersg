@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import AppUser, Contact, InvoiceDocument, Organisation
@@ -60,8 +61,8 @@ def org_and_client():
         org=org,
         role=role,
         is_default=True,
-        invited_at=date.today(),
-        accepted_at=date.today(),
+        invited_at=timezone.now(),
+        accepted_at=timezone.now(),
     )
     client = APIClient()
     refresh = RefreshToken.for_user(user)

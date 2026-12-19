@@ -13,6 +13,7 @@ import uuid
 from datetime import date
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -80,14 +81,13 @@ class TestPeppolTransmissionLogView:
             is_system=True,
         )
 
-        from datetime import datetime
 
         UserOrganisation.objects.create(
             user=peppol_test_user,
             org=org,
             role=owner_role,
             is_default=True,
-            accepted_at=datetime.now(),
+            accepted_at=timezone.now(),
         )
 
         return org
@@ -220,14 +220,13 @@ class TestPeppolSettingsView:
             is_system=True,
         )
 
-        from datetime import datetime
 
         UserOrganisation.objects.create(
             user=settings_test_user,
             org=org,
             role=owner_role,
             is_default=True,
-            accepted_at=datetime.now(),
+            accepted_at=timezone.now(),
         )
 
         return org
@@ -297,14 +296,13 @@ class TestPeppolSettingsView:
             is_system=True,
         )
 
-        from datetime import datetime
 
         UserOrganisation.objects.create(
             user=settings_test_user,
             org=org,
             role=owner_role,
             is_default=True,
-            accepted_at=datetime.now(),
+            accepted_at=timezone.now(),
         )
 
         url = f"/api/v1/{org.id}/peppol/settings/"
@@ -482,14 +480,13 @@ class TestPeppolPermissions:
             is_system=False,
         )
 
-        from datetime import datetime
 
         UserOrganisation.objects.create(
             user=perm_test_user,
             org=org,
             role=user_role,
             is_default=True,
-            accepted_at=datetime.now(),
+            accepted_at=timezone.now(),
         )
 
         return org

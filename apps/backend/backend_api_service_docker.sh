@@ -9,11 +9,17 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.25.0 (P265 — the standing-register closure: the
+# Version : 2.26.0 (P266 — the test-hygiene closure: the boot family
+#            gains ledgersg.E112 (the object-set census gate — the
+#            container health's five-service sweep is unchanged; the
+#            new check rides the SAME manage.py check call); the
+#            warnings-ratchet operator gate joins the suite's posture
+#            (make warnings-ratchet); the compose contract UNCHANGED).
+#            2.25.0 was P265 — the standing-register closure: the
 #            steady-state probe's apply-path stamp row re-aims at
 #            v1.2.89 (the linkage re-pointing guard rung —
 #            tests/check_docker_health.py's P263_APPLY_PATH_STAMP_SQL
-#            + its P265-armed label); the compose contract UNCHANGED).
+#            + its P265-armed label); the compose contract UNCHANGED.
 #            2.24.0 was P263 — the audits' migration-provenance family:
 #            the initdb chain ARMS the apply-path stamp at first boot
 #            (docker-initdb/02-test-db.sh) + the steady-state probe

@@ -30,11 +30,11 @@ DISCLOSURE at three seams:
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import pytest
 from django.db import connection
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.core.models import Account, AppUser, AuditEventLog, Organisation, Role, UserOrganisation
@@ -77,7 +77,7 @@ def _manager(org: Organisation) -> AppUser:
     role = Role.objects.create(org=org, name=f"Manager {uuid.uuid4().hex[:6]}", **MANAGER)
     UserOrganisation.objects.create(
         user=user, org=org, role=role, is_default=True,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        invited_at=timezone.now(), accepted_at=timezone.now(),
     )
     return user
 

@@ -21,7 +21,7 @@ the compliance-mandated mutation is audited.
 
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -61,7 +61,7 @@ def _book(channels: tuple[str, ...] = ("SMS", "EMAIL")):
     role = Role.objects.create(org=org, name="Owner", can_manage_org=True)
     UserOrganisation.objects.create(
         user=user, org=org, role=role, is_default=True,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        invited_at=timezone.now(), accepted_at=timezone.now(),
     )
     contact = Contact.objects.create(
         org=org,

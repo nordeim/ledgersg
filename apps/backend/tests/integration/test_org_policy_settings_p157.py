@@ -25,10 +25,10 @@ ride:
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone as dj_tz
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -68,8 +68,8 @@ def _make_limited_member(org):
         user=user,
         org=org,
         role=role,
-        invited_at=datetime.now(),
-        accepted_at=datetime.now(),
+        invited_at=dj_tz.now(),
+        accepted_at=dj_tz.now(),
     )
     return user
 
@@ -139,7 +139,6 @@ class TestThePolicyPut:
         nothing (the never-weaken rule) and the date keeps its earlier
         value."""
 
-        from django.utils import timezone as dj_tz
 
         earlier = test_user.mfa_enrolment_deadline
         assert earlier is not None and earlier > dj_tz.now()

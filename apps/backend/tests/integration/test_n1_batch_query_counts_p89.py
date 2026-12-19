@@ -37,6 +37,7 @@ from decimal import Decimal
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework import status
 
 pytestmark = pytest.mark.django_db
@@ -376,8 +377,8 @@ class TestDocumentSummaryQueryCountP89:
                 document_type="SALES_INVOICE",
                 document_number=number,
                 contact=contact,
-                issue_date=date.today() - timedelta(days=5),
-                due_date=date.today() + timedelta(days=25),
+                issue_date=timezone.localdate() - timedelta(days=5),
+                due_date=timezone.localdate() + timedelta(days=25),
                 status=doc_status,
                 total_incl=Decimal(total),
             )
