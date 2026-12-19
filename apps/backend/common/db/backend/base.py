@@ -31,28 +31,22 @@ class DatabaseWrapper(base.DatabaseWrapper):
         return conn_params
 
     def get_new_connection(self, conn_params: dict[str, Any]) -> Any:
-        """Create new connection and ensure schemas exist."""
-        # Try to connect with schema configuration
-        try:
-            return super().get_new_connection(conn_params)
-        except Exception:  # noqa: BLE001 — the router probe must fall through to the default (a misconfigured DB alias is a routing decision, not a crash)
-            # If connection fails due to missing schemas, connect without search_path
-            # and create schemas
-            temp_params = conn_params.copy()
-            temp_params["options"] = "-c statement_timeout=30000 -c application_name=ledgersg_api"
-            conn = super().get_new_connection(temp_params)
+        """Create a new connection. No DDL, ever.
 
-            # Create schemas
-            with conn.cursor() as cursor:
-                schemas = ["core", "coa", "gst", "journal", "invoicing", "banking", "audit"]
-                for schema in schemas:
-                    cursor.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
-                cursor.execute(
-                    "GRANT USAGE ON SCHEMA "
-                    "core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
-                )
-            conn.commit()
-            conn.close()
+        P264/F-2 (the PR-2/PR-3 validated row + N-11): schema creation
+        is a deploy-time concern (the SQL-First rung ladder), never a
+        request-time fallback. The pre-P264 blanket except reinterpreted
+        credential, network and connection-limit failures as "missing
+        schemas" and retried them with CREATE SCHEMA plus
+        GRANT USAGE ... TO PUBLIC — widening schema usage to every role
+        in the cluster and masking the real failure class.
 
-            # Now connect with full search_path
-            return super().get_new_connection(conn_params)
+        The stated premise was never a real PostgreSQL behaviour either:
+        a search_path naming absent schemas is silently ignored at
+        connect, so "connection fails due to missing schemas" cannot
+        occur. A deployment whose database genuinely lacks a domain
+        schema now fails CLOSED at boot instead (ledgersg.E101, the
+        production checks block) — never a silently-recreated empty
+        schema at request time.
+        """
+        return super().get_new_connection(conn_params)

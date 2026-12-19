@@ -298,7 +298,9 @@ class TestSchemaFreshBootOrderingP110:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert "Version:    1.2.87" in text, "the header must carry v1.2.75"
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
+        # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
+        assert "Version:    1.2.88" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

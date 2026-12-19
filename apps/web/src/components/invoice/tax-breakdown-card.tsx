@@ -26,14 +26,23 @@ export function TaxBreakdownCard({
   const [announcement, setAnnouncement] = React.useState("");
 
   // Screen reader announcement when totals change (P19/FE-L7: the
-  // effect intentionally depends only on the displayed total —
-  // destructured so the exhaustive-deps gate can verify it).
+  // announcement fires exactly when the DISPLAYED total changes —
+  // P264/Wave G: the React-documented "adjusting state during render"
+  // pattern replaces the setState-in-effect (the eslint-config-next
+  // 16.4.6 react-hooks v6 rule); the destructured displayTotal keeps
+  // the exhaustive-deps gate's own verifiability).
   const displayTotal = totals?.display_total;
-  React.useEffect(() => {
+  // prevTotal starts undefined so the FIRST settled total announces
+  // too (the pre-P264 effect's own mount behaviour).
+  const [prevTotal, setPrevTotal] = React.useState<string | undefined>(
+    undefined,
+  );
+  if (displayTotal !== prevTotal) {
+    setPrevTotal(displayTotal);
     if (displayTotal !== undefined) {
       setAnnouncement(`Invoice total updated to S$ ${displayTotal}`);
     }
-  }, [displayTotal]);
+  }
 
   if (!totals) {
     return (

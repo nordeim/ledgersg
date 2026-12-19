@@ -28,7 +28,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone as _tz
 
 from apps.core.models import GSTReturn, InvoiceDocument, Organisation
@@ -65,6 +65,14 @@ _COVERED_STATUSES = {"APPROVED", "SENT", "PARTIALLY_PAID", "PAID", "OVERDUE"}
 # the transmission log's success vocabulary (the channel + the
 # submission evidence ride the successful attempts)
 _TRANSMITTED_STATUSES = {"DELIVERED"}
+
+# P264/A02: the channel identity comes from ANY attempt — a FAILED,
+# REJECTED, PENDING or TRANSMITTING row is still a Peppol send (the
+# pre-P264 shape read those documents as NON_PEPPOL, understating
+# Peppol coverage and hiding failed submissions from the coverage
+# read). The statutory EVIDENCE still rides DELIVERED-only
+# (_TRANSMITTED_STATUSES above) — a failed attempt is a send without
+# a submission reference.
 
 
 def _coverage_deadline(gst_return: GSTReturn, doc_due: date | None) -> date:
@@ -160,7 +168,17 @@ def _supply_type(doc: Any) -> str:
             if tax_code is None:
                 continue  # a line with no code: no family evidence
             code = str(getattr(tax_code, "code", "") or "").strip().upper()
-            rate = getattr(tax_code, "rate", None) or Decimal("0")
+            # P264/N-07: the line's own rate SNAPSHOT wins over the
+            # code's CURRENT rate — gst.tax_code is versioned by
+            # effective_from, so a re-rated code must never reclassify
+            # a historical document (a 2023 line charged 8% under a
+            # code that now reads 9% — or 0% — reports its own rate).
+            snapshot_rate = getattr(line, "tax_rate", None)
+            rate = (
+                snapshot_rate
+                if snapshot_rate is not None
+                else (getattr(tax_code, "rate", None) or Decimal("0"))
+            )
             charged = bool(getattr(tax_code, "is_gst_charged", True))
             if rate and rate > 0:
                 has_sr = True
@@ -229,7 +247,15 @@ def build_coverage_ledger(
     # ENTIRE transmission history on every rebuild)
     period_doc_ids = list(documents.values_list("id", flat=True))
     transmissions: dict[Any, PeppolTransmissionLog] = {}
+    # P264/A02: the CHANNEL identity rides ANY attempt (scoped to the
+    # period's own documents — the same PERF-01 boundary)
+    attempted: set[Any] = set()
     if period_doc_ids:
+        attempted = set(
+            PeppolTransmissionLog.objects.filter(
+                org=org, document_id__in=period_doc_ids
+            ).values_list("document_id", flat=True)
+        )
         for log_row in PeppolTransmissionLog.objects.filter(
             org=org,
             document_id__in=period_doc_ids,
@@ -251,7 +277,32 @@ def build_coverage_ledger(
     for doc in documents:
         direction, ledger_type = _TYPE_MAP[doc.document_type]
         transmission = transmissions.get(doc.id)
-        channel = "PEPPOL" if transmission else "NON_PEPPOL"
+        # P264/A02: the channel identity comes from ANY attempt (the
+        # attempted set); the statutory evidence rides the DELIVERED
+        # transmission above — a FAILED attempt keeps channel PEPPOL
+        # with evidence_ref None (the honest split: a send without a
+        # submission reference).
+        channel = "PEPPOL" if doc.id in attempted else "NON_PEPPOL"
+
+        # P264/A04/A07+N-10 (the v1.2.88 rung's is_manual): a manual
+        # declaration OWNS its identity — the build never touches a
+        # manual row (the pre-P264 shape overwrote every field except
+        # evidence_ref through the update_or_create defaults; the
+        # P256 partial guard). The explicit column is the discriminator,
+        # never source_document_id (that FK is ON DELETE SET NULL).
+        existing = existing_rows.get(
+            (direction, ledger_type, doc.document_number)
+        )
+        if existing is not None and existing.is_manual:
+            logger.info(
+                "P264 coverage build preserved manual declaration: "
+                "org=%s return=%s ref=%s",
+                org.id,
+                gst_return.id,
+                doc.document_number,
+            )
+            rows.append(existing)
+            continue
 
         # P256 (the audits' preservation finding): a manual row that
         # already carries evidence keeps it — the build's
@@ -259,9 +310,6 @@ def build_coverage_ledger(
         # non-null evidence_ref with None on every rebuild (the
         # c6 row). The transmission evidence only lands on rows the
         # build itself owns (the None-valued ones).
-        existing = existing_rows.get(
-            (direction, ledger_type, doc.document_number)
-        )
         preserved_evidence = existing.evidence_ref if existing and existing.evidence_ref else None
         evidence_ref: str | None
         if preserved_evidence is not None:
@@ -350,7 +398,23 @@ def declare_document(
             "The direction must be OUTWARD or INWARD.",
             code="coverage_invalid_direction",
         )
-    document_ref = str(payload.get("document_ref", "")).strip()
+    # P264/N-02: the bounded fields — the columns are bounded
+    # (schema: document_ref VARCHAR(50), counterparty_name 200,
+    # counterparty_uen 20, evidence_ref 100) and an over-long value
+    # previously reached PostgreSQL and answered DataError → 500 (the
+    # same untyped-500 class P256 closed for dates and decimals).
+    def _bounded(field: str, limit: int, *, default: str | None = None) -> str | None:
+        raw = str(payload.get(field, default if default is not None else "")).strip()
+        if not raw:
+            return None
+        if len(raw) > limit:
+            raise CoverageError(
+                f"The {field} must be at most {limit} characters.",
+                code=f"coverage_{field}_too_long",
+            )
+        return raw
+
+    document_ref = _bounded("document_ref", 50)
     if not document_ref:
         raise CoverageError(
             "The document reference is required.",
@@ -427,6 +491,17 @@ def declare_document(
                 "The submitted_at must be an ISO datetime.",
                 code="coverage_invalid_submitted_at",
             ) from None
+        # P264 (the naive-submitted_at rider): USE_TZ is True — a
+        # naive value is a RuntimeWarning the suite's warning
+        # filter never surfaced (pytest.ini's dead filterwarnings,
+        # N-09). The API contract requires the offset: a Singapore
+        # operator's 10:00 is not UTC 10:00.
+        if _tz.is_naive(submitted_at):
+            raise CoverageError(
+                "The submitted_at must carry a timezone offset "
+                "(e.g. 2026-12-19T10:00:00+08:00).",
+                code="coverage_submitted_at_naive",
+            )
 
     def _amount(field: str) -> Decimal:
         raw = payload.get(field, "0")
@@ -471,25 +546,83 @@ def declare_document(
             code="coverage_invalid_supply_type",
         )
 
-    row = InvoiceNowCoverageDocument.objects.create(
-        org=org,
-        gst_return=gst_return,
-        direction=direction,
-        channel=channel,
-        document_type=document_type,
-        document_ref=document_ref,
-        document_date=document_date,
-        counterparty_name=str(payload.get("counterparty_name", "Unknown counterparty")),
-        counterparty_uen=payload.get("counterparty_uen") or None,
-        supply_type=supply_type,
-        net_amount=net_amount,
-        gst_amount=gst_amount,
-        deadline=deadline,
-        submitted_at=submitted_at,
-        evidence_ref=payload.get("evidence_ref") or None,
-        exclusion_reason=payload.get("exclusion_reason") or None,
-        created_by=user,
-    )
+    # P264/A06+N-03: the invariants the schema's own table comment
+    # already promises ("An exclusion without a reason never lands" —
+    # nothing enforced it until now).
+    exclusion_reason = _bounded("exclusion_reason", 500)
+    if supply_type == "OUT_OF_SCOPE" and not exclusion_reason:
+        raise CoverageError(
+            "An OUT_OF_SCOPE declaration requires a non-empty "
+            "exclusion_reason.",
+            code="coverage_exclusion_reason_required",
+        )
+
+    # P264/A06: only a standard-rated supply carries GST.
+    if supply_type != "STANDARD_RATED" and gst_amount != Decimal("0"):
+        raise CoverageError(
+            "GST amount must be zero for a non-standard-rated supply.",
+            code="coverage_gst_not_allowed",
+        )
+
+    # P264/A06: net and GST carry the same sign — a credit note
+    # legitimately negatives BOTH; opposite signs are always an error.
+    if net_amount * gst_amount < 0:
+        raise CoverageError(
+            "net_amount and gst_amount must carry the same sign.",
+            code="coverage_amount_sign_mismatch",
+        )
+
+    # P264/A03: the pre-check above is a TOCTOU window — the unique
+    # constraint protects the data; the losing concurrent request
+    # must get the SAME typed refusal the pre-check answers, never an
+    # IntegrityError → HTTP 500. The savepoint is mandatory: without
+    # it the error poisons the enclosing ATOMIC_REQUESTS transaction
+    # and every later query in the request raises
+    # TransactionManagementError.
+    try:
+        with transaction.atomic():
+            row = InvoiceNowCoverageDocument.objects.create(
+                org=org,
+                gst_return=gst_return,
+                direction=direction,
+                channel=channel,
+                document_type=document_type,
+                document_ref=document_ref,
+                document_date=document_date,
+                counterparty_name=(
+                    _bounded("counterparty_name", 200) or "Unknown counterparty"
+                ),
+                counterparty_uen=_bounded("counterparty_uen", 20),
+                supply_type=supply_type,
+                net_amount=net_amount,
+                gst_amount=gst_amount,
+                deadline=deadline,
+                submitted_at=submitted_at,
+                evidence_ref=_bounded("evidence_ref", 100),
+                exclusion_reason=exclusion_reason,
+                created_by=user,
+                # P264 (the v1.2.88 rung's provenance stamp): the
+                # manual path's OWN marker — the build never sets it,
+                # and the coverage_guard_manual_evidence trigger
+                # makes the row's UPDATE/DELETE refuse at the DB
+                # (append-only evidence).
+                is_manual=True,
+            )
+    except IntegrityError as exc:
+        diag = getattr(getattr(exc, "__cause__", None), "diag", None)
+        constraint = getattr(diag, "constraint_name", None)
+        if constraint == "uq_invoicenow_coverage_document":
+            raise CoverageError(
+                "A ledger row for this document already exists in the "
+                "period's coverage (the unique identity: org + period + "
+                "direction + type + reference).",
+                code="coverage_duplicate_document",
+            ) from exc
+        # any other integrity violation is a domain rule, surfaced typed
+        raise CoverageError(
+            "The declaration violates a coverage-ledger integrity rule.",
+            code="coverage_declaration_invalid",
+        ) from exc
     logger.info(
         "P249 coverage declaration: org=%s return=%s ref=%s direction=%s",
         org.id,

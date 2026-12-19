@@ -359,6 +359,15 @@ class InvoiceNowCoverageDocument(models.Model):
         blank=True,
         db_column="source_document_id",
     )
+    # P264 (the PR-2 RUNG-2, N-10): the EXPLICIT provenance
+    # discriminator — TRUE only for manual declarations. Never infer
+    # from source_document_id (that FK is ON DELETE SET NULL, so a
+    # deleted source document would silently reclassify a derived row
+    # as manual and freeze it forever). A manual row OWNS its
+    # identity: the build skips it entirely, and the
+    # coverage_guard_manual_evidence trigger makes its UPDATE/DELETE
+    # refuse (append-only evidence).
+    is_manual = models.BooleanField(default=False, db_column="is_manual")
     created_by = models.ForeignKey(
         "core.AppUser",
         on_delete=models.SET_NULL,

@@ -66,21 +66,35 @@ export function SettingsClient() {
   // with the other hooks — the first cut landed below an early return and
   // tripped rules-of-hooks).
   const [uenError, setUenError] = useState<string | null>(null);
-  const [gstNumber, setGstNumber] = useState("");
-  const [gstDate, setGstDate] = useState("");
+  const [gstNumber, setGstNumber] = useState(org?.gst_reg_number ?? "");
+  const [gstDate, setGstDate] = useState(org?.gst_reg_date ?? "");
 
   // P8/S-2: local edits survive background refetches — the reset fires
-  // only when the user's own save lands (onSuccess below). The old
+  // only when the user's own save lands (the org values change). The old
   // updated_at-keyed effect wiped in-flight edits whenever GST
   // register/deregister invalidated the org query.
   const handleSaveSuccess = () => {
     setForm({});
   };
 
-  React.useEffect(() => {
+  // P264/Wave G (the eslint-config-next 16.4.6 alignment, the
+  // react-hooks v6 set-state-in-effect rule): the server-value mirror
+  // uses the React-documented "adjusting state during render" pattern
+  // (react.dev/learn/you-might-not-need-an-effect) — the fields seed
+  // from the server values at mount (the useState initializers) and
+  // the reset fires exactly when the SERVER values change (a save
+  // landing); local edits survive background refetches unchanged (the
+  // P8/S-2 contract), and no cascading effect render exists.
+  const [prevGstNumber, setPrevGstNumber] = useState(org?.gst_reg_number);
+  const [prevGstDate, setPrevGstDate] = useState(org?.gst_reg_date);
+  if (org?.gst_reg_number !== prevGstNumber) {
+    setPrevGstNumber(org?.gst_reg_number);
     setGstNumber(org?.gst_reg_number ?? "");
+  }
+  if (org?.gst_reg_date !== prevGstDate) {
+    setPrevGstDate(org?.gst_reg_date);
     setGstDate(org?.gst_reg_date ?? "");
-  }, [org?.gst_reg_number, org?.gst_reg_date]);
+  }
 
   // P7/F-12: an authenticated user with no organisation is not a load
   // failure — a disabled query reports isLoading=false and the old

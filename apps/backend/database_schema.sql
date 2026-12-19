@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.87                                                      ║
+-- ║   Version:    1.2.88                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10579,6 +10579,18 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.88 (2026-12-19) — the P264 PR-merge rung (the PR1 + PR-2/PR3
+-- validated merge, per docs/REMEDIATION_PLAN_2026-12-19_P264.md):
+-- §P264a the coverage provenance (gst.invoicenow_coverage_document.
+-- is_manual + the backfill + the ck_coverage_exclusion_has_reason +
+-- the ck_coverage_gst_only_standard CHECKs + the
+-- coverage_guard_manual_evidence immutability trigger) and §P264b
+-- the bank import identity (the two partial unique indexes
+-- uq_bank_txn_external_identity + uq_bank_txn_reference_identity —
+-- two namespaces, org_id included). The census HOLDS 48/157 (an
+-- ADD COLUMN, two CHECKs, a function, a trigger and two indexes
+-- add no tables, no policies).
+
 -- v1.2.87 (2026-12-18) — the P253 TOTP future-window availability rung
 -- (the session-509 independent sweep's REGISTERED hygiene tail, per
 -- docs/REMEDIATION_PLAN_2026-12-18_P253.md; report 4's LSG18-L06a):
@@ -12458,11 +12470,16 @@ ALTER TABLE audit.event_log
 -- per docs/REMEDIATION_PLAN_2026-12-18_P249.md). The distinct
 -- compliance ledger the audit asked for: one row per covered
 -- document, BOTH directions (the supplies AND the purchases),
--- Peppol and non-Peppol, with the earlier-of deadline (the relevant
--- GST filing date vs the document's own due date), the submission
+-- Peppol and non-Peppol, with the statutory deadline pair (P263:
+-- pre-filing the FILING DUE date — the statutory outer bound, never
+-- the document's own payment term; post-filing the earlier of the
+-- ACTUAL filing date and the filing due date), the submission
 -- evidence, the honest exclusions, and the never-submitted coverage
--- the transmission log cannot see. The census moves 46 → 47/151
--- (one new gst table).
+-- the transmission log cannot see. The census read 46 → 47/151 at
+-- this rung's own era; the LIVE pair is 48/157 (P251's logout-
+-- scoping rung) — the census surfaces live in
+-- scripts/status_manifest.json + the health checker, never in
+-- hand-written era comments (P264/F2, the N-13 fix).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS gst.invoicenow_coverage_document (
@@ -12672,7 +12689,118 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.87', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+
+-- RUNG v1.2.88 (2026-12-19, P264 — the PR1/PR-2/PR3 validated merge:
+-- Wave E's §P264a provenance + immutability, Wave D's §P264b bank
+-- import identity). The census HOLDS 48/157 (an ADD COLUMN, two
+-- CHECKs, a function, a trigger and two partial unique indexes add
+-- no tables and no policies).
+
+-- §P264a (PR-2's RUNG-2, N-10 + A04/A07 + N-03/A06): the EXPLICIT
+-- provenance column. Never infer manual rows from source_document_id
+-- — that FK is ON DELETE SET NULL, so deleting a source document
+-- would silently reclassify a derived row as manual and freeze it
+-- forever (the pre-P264 build overwrote every manual-declaration
+-- field except evidence_ref on each F5 recompute).
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD COLUMN IF NOT EXISTS is_manual BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- the backfill: rows with no source document but a declaring user
+-- are the manual declarations (the pre-rung population; every
+-- post-rung manual row carries is_manual = TRUE at insert).
+-- PRE-FLIGHT (run before applying to a HELD volume; adjudicate, do
+-- not blind-update):
+--   SELECT id, document_ref, source_document_id, created_by_id
+--     FROM gst.invoicenow_coverage_document
+--    WHERE source_document_id IS NULL;
+UPDATE gst.invoicenow_coverage_document
+   SET is_manual = TRUE
+ WHERE source_document_id IS NULL AND created_by_id IS NOT NULL;
+
+COMMENT ON COLUMN gst.invoicenow_coverage_document.is_manual IS
+    'P264 (v1.2.88): the EXPLICIT provenance discriminator — TRUE only for manual declarations (declare_document stamps it; the source build never sets it). Never infer from source_document_id (that FK is ON DELETE SET NULL — N-10). A manual row OWNS its identity: the build skips it entirely, and the coverage_guard_manual_evidence trigger makes its UPDATE/DELETE refuse (append-only evidence).';
+
+-- (b) the invariants the table comment already promised (N-03/A06):
+-- an exclusion without a reason never lands; only a standard-rated
+-- supply carries GST.
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD CONSTRAINT ck_coverage_exclusion_has_reason
+    CHECK (supply_type <> 'OUT_OF_SCOPE'
+           OR (exclusion_reason IS NOT NULL AND btrim(exclusion_reason) <> ''));
+
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD CONSTRAINT ck_coverage_gst_only_standard
+    CHECK (supply_type = 'STANDARD_RATED' OR gst_amount = 0);
+
+-- (c) the manual-evidence immutability trigger (the
+-- enforce_allocation_append_only idiom): a manual declaration's
+-- UPDATE and DELETE refuse at the source — the append-only doctrine
+-- the table comment claims. Source-derived rows stay refreshable
+-- (is_manual = FALSE) — the build's update_or_create is the legal
+-- mutation for exactly those rows. The DELETE grant was never given
+-- (the §15 grant lists SELECT/INSERT/UPDATE only) — the trigger is
+-- the DB-level guard, not a re-grant.
+CREATE OR REPLACE FUNCTION gst.coverage_guard_manual_evidence()
+RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'gst.invoicenow_coverage_document % is manual evidence — append-only (P264): DELETE never applies (org=%, ref=%).',
+            OLD.id, OLD.org_id, OLD.document_ref;
+    END IF;
+    IF OLD.is_manual THEN
+        RAISE EXCEPTION
+            'gst.invoicenow_coverage_document % UPDATE refused — a manual declaration is immutable (P264); the source build never touches a manual row (org=%, ref=%).',
+            OLD.id, OLD.org_id, OLD.document_ref;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_coverage_guard_manual ON gst.invoicenow_coverage_document;
+CREATE TRIGGER trg_coverage_guard_manual
+    BEFORE UPDATE OR DELETE ON gst.invoicenow_coverage_document
+    FOR EACH ROW EXECUTE FUNCTION gst.coverage_guard_manual_evidence();
+
+-- §P264b (PR-2's RUNG-3, A09 + N-04): the bank import identity — TWO
+-- partial unique indexes, TWO namespaces (never COALESCE external_id
+-- and reference into one expression — a bank reference must not
+-- collide with another bank's external identifier), org_id included
+-- for the composite tenant convention. Rows with NO identity stay
+-- allowed: two identical same-day S$5 charges are legitimate
+-- transactions (the description fallback keeps its application-level
+-- dedupe). PRE-FLIGHT (run before applying to a HELD volume;
+-- existing duplicates are evidence of past double-imports —
+-- adjudicate them, never DELETE ... USING blindly on a statutory
+-- ledger):
+--   SELECT org_id, bank_account_id, transaction_date, amount,
+--          btrim(external_id) AS ident, count(*)
+--     FROM banking.bank_transaction
+--    WHERE external_id IS NOT NULL AND btrim(external_id) <> ''
+--    GROUP BY 1,2,3,4,5 HAVING count(*) > 1;
+--   SELECT org_id, bank_account_id, transaction_date, amount,
+--          btrim(reference) AS ident, count(*)
+--     FROM banking.bank_transaction
+--    WHERE (external_id IS NULL OR btrim(external_id) = '')
+--      AND reference IS NOT NULL AND btrim(reference) <> ''
+--    GROUP BY 1,2,3,4,5 HAVING count(*) > 1;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_txn_external_identity
+    ON banking.bank_transaction
+       (org_id, bank_account_id, transaction_date, amount, btrim(external_id))
+    WHERE external_id IS NOT NULL AND btrim(external_id) <> '';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_txn_reference_identity
+    ON banking.bank_transaction
+       (org_id, bank_account_id, transaction_date, amount, btrim(reference))
+    WHERE (external_id IS NULL OR btrim(external_id) = '')
+      AND reference IS NOT NULL AND btrim(reference) <> '';
+
+-- the v1.2.88 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.88', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.87 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.88 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

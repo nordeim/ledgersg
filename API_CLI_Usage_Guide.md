@@ -401,6 +401,72 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P264 Addendum — the PR1 + PR-2/PR3 validated merge (2026-12-19, session 534)
+
+Seven consumer-visible changes (the plan: `docs/REMEDIATION_PLAN_2026-12-19_P264.md`;
+every finding of the three independent PR documents re-validated at source
+against the post-P263 tree before the fixes landed):
+
+**(1) The coverage declaration's typed-refusal family widens.** The
+duplicate-declaration race (two concurrent identical POSTs) now answers the
+SAME typed `coverage_duplicate_document` the pre-check answers — never an
+IntegrityError 500. Over-long values refuse typed at the column limits:
+`coverage_document_ref_too_long` (50), `coverage_counterparty_name_too_long`
+(200), `coverage_counterparty_uen_too_long` (20), `coverage_evidence_ref_too_long`
+(100). The promised invariants land:
+`coverage_exclusion_reason_required` (an OUT_OF_SCOPE declaration requires
+its reason), `coverage_gst_not_allowed` (only a standard-rated supply carries
+GST), `coverage_amount_sign_mismatch` (net and GST carry the same sign — a
+credit note legitimately negatives both), and
+`coverage_submitted_at_naive` (the submitted_at must carry a timezone
+offset, e.g. `2026-12-19T10:00:00+08:00`).
+
+**(2) The coverage channel identity is attempt-based.** A document with a
+FAILED, REJECTED, PENDING or TRANSMITTING Peppol attempt now reads
+`channel: "PEPPOL"` (it WAS sent via Peppol) with `evidence_ref: null` —
+the statutory evidence still rides DELIVERED attempts only. The pre-P264
+shape read those documents as NON_PEPPOL, understating coverage and hiding
+failed submissions.
+
+**(3) `POST /banking/bank-transactions/{id}/reconcile/` requires the EXACT
+amount.** The S$1.00 tolerance is gone: a one-cent difference answers
+`ValidationError` pointing at `suggest_matches()` (the tolerant candidate
+surface — unchanged) and the explicit adjustment posting for bank charges,
+rounding or FX differences. `POST .../suggest-matches/` is unchanged.
+
+**(4) The CSV statement import's identity is `external_id > reference >
+description`.** The bank's own external identifier — previously collected
+and stored but ignored by the dedupe — is now the strongest identity (two
+namespaces, never COALESCE'd: an external_id equal to another row's
+reference is NOT a duplicate). Concurrent imports of the same statement
+adjudicate on the v1.2.88 rung's two partial unique indexes; the loser is
+REPORTED in the response's `duplicates[]` array (the same contract as the
+pre-check duplicate).
+
+**(5) The coverage ledger's manual declarations are immutable.** A
+manually-declared row (the POST `/peppol/invoice-now-coverage/`
+declaration path) now carries `is_manual: true` internally and OWNS its
+identity: the F5 source build never overwrites it (the pre-P264 shape
+overwrote every field except evidence_ref on each recompute), and the
+DB-level guard trigger refuses its UPDATE/DELETE outright (append-only
+evidence). Source-derived rows refresh exactly as before.
+
+**(6) The supply classification reads the LINE's own rate snapshot.** A
+historical line charged at 8% under a code whose CURRENT rate reads 0% (or
+9%) now classifies at its own rate — a re-rated code no longer reclassifies
+a historical document.
+
+**(7) The production API profile is JSON-only.** The browsable API's HTML
+surface no longer ships to production deployments (`Accept: text/html` on a
+production API answers 406 — the JSON renderer is the only one registered);
+development keeps it. The custom DB backend no longer executes DDL at
+request time under any circumstances.
+
+*Corrected rows (the P264 honesty pass):* none this wave — the P262/P263
+addenda's rows all hold (the filed-rows re-materialisation, the one-TOTP
+policy, the migration parity-before-stamp were re-verified by this wave's
+gates).
+
 ## P263 Addendum — the audit-reports-11–15 remediation (2026-12-19, session 532)
 
 Six consumer-visible changes (the plan: `docs/REMEDIATION_PLAN_2026-12-19_P263.md`;

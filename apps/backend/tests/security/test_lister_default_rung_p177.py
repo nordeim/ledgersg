@@ -131,10 +131,12 @@ class TestTheSchemaRungP177:
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
-        assert "Version:    1.2.87" in sql, "the header bump"
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
+        # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
+        assert "Version:    1.2.88" in sql, "the header bump"
         assert "v1.2.67 (2026-12-15)" in sql, (
             "the historical changelog ladder keeps its older rows "
-            "(the newest is v1.2.87 — this row pins the ladder's "
+            "(the newest is v1.2.88 — this row pins the ladder's "
             "permanence, not its head) — the P243/L04 doc-truth fix"
         )
 

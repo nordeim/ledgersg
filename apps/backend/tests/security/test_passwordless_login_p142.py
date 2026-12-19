@@ -518,7 +518,9 @@ class TestTheRouteAndPosture:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert "Version:    1.2.87" in schema, "the header version must read 1.2.75"
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
+        # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
+        assert "Version:    1.2.88" in schema, "the header version must read 1.2.75"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

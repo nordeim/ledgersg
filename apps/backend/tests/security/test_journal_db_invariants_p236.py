@@ -545,7 +545,9 @@ class TestTheFileTruthPinsP236:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert "Version:    1.2.87" in text, (
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
+        # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
+        assert "Version:    1.2.88" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
@@ -566,7 +568,7 @@ class TestTheFileTruthPinsP236:
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the END banner moves with the header.
-        assert "LedgerSG v1.2.87 — PostgreSQL 16+ Database Initialization" in (
+        assert "LedgerSG v1.2.88 — PostgreSQL 16+ Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

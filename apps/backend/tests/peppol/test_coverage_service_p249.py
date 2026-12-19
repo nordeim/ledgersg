@@ -265,7 +265,7 @@ def test_r4_declare_document_and_the_duplicate_refusal(test_org: Any, gst_return
             "net_amount": "540.54",
             "gst_amount": "37.84",
             "evidence_ref": "AP-RECEIPT-009",
-            "submitted_at": "2026-02-20",
+            "submitted_at": "2026-02-20T10:00:00+08:00",
         },
     )
     position = coverage_position(test_org, gst_return)
@@ -287,7 +287,7 @@ def test_r4_declare_document_and_the_duplicate_refusal(test_org: Any, gst_return
                 "net_amount": "540.54",
                 "gst_amount": "37.84",
                 "evidence_ref": "AP-RECEIPT-009-DUP",
-                "submitted_at": "2026-02-21",
+                "submitted_at": "2026-02-21T10:00:00+08:00",
             },
         )
     assert exc_info.value.code == "coverage_duplicate_document"

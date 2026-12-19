@@ -134,7 +134,7 @@ class TestTheBackstopRungP242:
         # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
         # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert "1.2.87" in head, (
+        assert "1.2.88" in head, (
             "the top banner carries 1.2.83 — P244 in-step (the ledger rung)"
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
@@ -145,7 +145,7 @@ class TestTheBackstopRungP242:
 # 47 → 48/157, the header/banner 1.2.86).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the END banner's v-prefixed form moves too.
-        assert "v1.2.87" in tail, "the END banner carries v1.2.81"
+        assert "v1.2.88" in tail, "the END banner carries v1.2.81"
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,

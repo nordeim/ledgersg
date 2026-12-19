@@ -431,7 +431,7 @@ class TestTheDeliveryEvidence:
         # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
         # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert "Version:    1.2.87" in s, "the schema header moves to v1.2.76"
+        assert "Version:    1.2.88" in s, "the schema header moves to v1.2.76"
 
 
 # ---------------------------------------------------------------------------

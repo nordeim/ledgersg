@@ -218,7 +218,13 @@ def main() -> None:
     for db in dbs:
         apply(db, psql, env)
     # (e) the rung stamp — THIS rung's label (the P263 stamper
-    # contract; a failed stamp is fatal, never a warning)
+    # contract; a failed stamp is fatal, never a warning). ONE
+    # documented exception (the P264 posture): the ordered-history
+    # gate REFUSES an earlier-version stamp — a volume whose ledger
+    # already carries a NEWER rung (the fresh schema file) is already
+    # ahead, so the 1.2.87 stamp reads as the already-ahead no-op
+    # (the objects this script guarantees were verified in step (d)
+    # BEFORE the stamp ran).
     stamp = subprocess.run(
         [sys.executable, str(STAMP), "--applied-by", "apply_p258_rung",
          "--rung-version", "1.2.87"],
@@ -226,10 +232,18 @@ def main() -> None:
     )
     print(stamp.stdout.strip())
     if stamp.returncode != 0:
-        print(
-            f"[apply_p258_rung] STAMP FAILED (fatal): {stamp.stderr[:500]}"
-        )
-        raise SystemExit(1)
+        if "ordered-history gate" in stamp.stdout:
+            print(
+                "[apply_p258_rung] the ledger already carries a newer "
+                "rung — the 1.2.87 stamp is the documented already-ahead "
+                "posture (the objects were verified in step (d); warning, "
+                "not fatal)"
+            )
+        else:
+            print(
+                f"[apply_p258_rung] STAMP FAILED (fatal): {stamp.stderr[:500]}"
+            )
+            raise SystemExit(1)
     print("[apply_p258_rung] done — both databases carry the org-composite evidence FKs")
 
 

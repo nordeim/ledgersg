@@ -285,7 +285,7 @@ P244_LEDGER_ROW_SQL = (
 # red on the environment, not the code.
 P263_APPLY_PATH_STAMP_SQL = (
     "SELECT count(*) FROM core.schema_rung_history "
-    "WHERE version='1.2.87' AND applied_by <> 'fresh-boot' "
+    "WHERE version='1.2.88' AND applied_by <> 'fresh-boot' "
     "AND checksum <> 'FRESH-BOOT'"
 )
 # P256 (the 2026-12-19 audits' H02/M04 runtime arms — the probes the
@@ -986,7 +986,7 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
         ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
         ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
-        ("the P263-armed apply-path stamp (v1.2.87)",
+        ("the P264-armed apply-path stamp (v1.2.88)",
          P263_APPLY_PATH_STAMP_SQL, "1"),
         ("the session_revoke table (v1.2.86)", P256_SESSION_REVOKE_SQL, "1"),
         ("the revoke-row RLS policy", P256_REVOKE_POLICY_SQL, "1"),

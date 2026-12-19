@@ -100,7 +100,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN
 # ONLY — the census HOLDS 48/157).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
-        self.assertIn("v1.2.87", sentence, msg=sentence)
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the census HOLDS 48/157).
+        self.assertIn("v1.2.88", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -142,7 +143,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN
 # ONLY — the census HOLDS 48/157).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
-        self.assertIn("v1.2.87", head)
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the census HOLDS 48/157).
+        self.assertIn("v1.2.88", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()

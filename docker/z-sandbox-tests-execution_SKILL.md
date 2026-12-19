@@ -39,16 +39,17 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P263** upstream brief (see the refresh summary) moves the target
-   to **4534 / 1343 / 86** at **v1.2.87** (the audit-cohort wave —
-   the register-closure epoch's fresh-eyes pass: the v1.2.82 INDEX
-   RIDER, the one-live-record backstop on core.filing_break_glass
-   (the partial unique index uq_filing_break_glass_one_active — the
-   census HOLDS 47/151, an index adds neither a table nor a policy)
-   + the Y18 breach-flag cutoff closed (the seventh lifecycle
-   event); the audit record:
-   docs/Codebase_Rebaseline_Audit_Report_2026-12-17_P242.md; the
-   P240's 4242 and the P241's 4280 at v1.2.80 are superseded; the
+   the **P264** upstream brief (see the refresh summary) moves the target
+   to **4573 / 1343 / 86** at **v1.2.88** (the PR-merge wave —
+   the three independent PR documents validated at source and
+   merged: the production hardening (the JSON-only production
+   renderers + the runtime-DDL deletion + the E101 boot check),
+   the declaration semantics family, the exact-match reconcile, the
+   bank import identity rung + the coverage is_manual provenance —
+   the census HOLDS 48/157: the rung adds indexes/columns/CHECKs/
+   triggers, no tables, no policies; the plan:
+   docs/REMEDIATION_PLAN_2026-12-19_P264.md; the P263's 4534 at
+   v1.2.87 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
    gates).
    Your target is always the manifest's number *at run time*; a
@@ -562,7 +563,7 @@ ledger stamp re-armed to the new live sha256) — images rebuilt
 from HEAD `82f5c378` (P255–P263 waves; backend 4431 → 4534; the
 P255 wave validated the P254 refresh's in-step source fixes at
 source). FULL canonical run green FIRST PASS — no in-step
-defects: backend 4534 (670s) / web 1343 (165 files) / e2e 86
+defects: backend 4573 (670s) / web 1343 (165 files) / e2e 86
 (8.4m). The P254 runner arming carried clean (p244 psql shim +
 ledger stamp both DBs). Post-load: census 48/157, stamp
 1.2.87|manual|<live hash>, vocab intact, demo login OK.

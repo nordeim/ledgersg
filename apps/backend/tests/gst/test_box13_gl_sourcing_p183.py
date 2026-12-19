@@ -510,4 +510,6 @@ class TestTheTwinAndTheDdl:
 # HOLDS at 45/150: an index adds neither a table nor a policy).
         # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
         # header/banner 1.2.86).
-        assert "1.2.87" in header  # P253 in-step: the v1.2.87 re-pin
+        # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
+        # is_manual provenance + the bank-identity indexes).
+        assert "1.2.88" in header  # superseded by the P264 in-step above

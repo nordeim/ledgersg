@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import IO, Any
 from uuid import UUID, uuid4
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
@@ -242,25 +242,36 @@ class ReconciliationService:
                     or ""
                 )
 
-                # P97/H-03 (the audit's remainder): the row identity is
-                # (account, date, amount, REFERENCE) — the bank's own
-                # reference is the reliable identity (the pre-P97 shape
-                # deduped on the free-text DESCRIPTION, wrongly skipping
-                # same-day same-amount rows with DISTINCT references and
-                # wrongly importing the same transaction re-exported with
-                # an edited narrative). A reference-less export falls back
-                # to the description (the P-precedent); every skipped
-                # duplicate is REPORTED, never silently absorbed.
-                dedupe_filter: dict[str, object] = {
+                # P264/A09+N-04 (the PR-2 RUNG-3 design): the bank's
+                # own external identifier is the STRONGEST identity and
+                # was previously collected, stored, and then IGNORED by
+                # the dedupe filter. Identity precedence:
+                # external_id > reference > description — two separate
+                # namespaces, never COALESCE'd into one expression (a
+                # bank reference must not collide with another bank's
+                # external identifier). The v1.2.88 rung's two partial
+                # unique indexes (org_id included) backstop the races
+                # the filter cannot see.
+                from django.db.models import Q
+
+                base_ident: dict[str, object] = {
+                    "org_id": org_id,
                     "bank_account": bank_account,
                     "transaction_date": transaction_date_parsed,
                     "amount": amount,
                 }
-                if reference:
-                    dedupe_filter["reference"] = reference[:100]
+                ext = (external_id or "").strip()[:100]
+                ref = (reference or "").strip()[:100]
+                ident_q: Q
+                if ext:
+                    ident_q = Q(external_id=ext)
+                elif ref:
+                    ident_q = Q(reference=ref)
                 else:
-                    dedupe_filter["description"] = description[:500]
-                existing = BankTransaction.objects.filter(**dedupe_filter).first()
+                    ident_q = Q(description=description[:500])
+                existing = BankTransaction.objects.filter(
+                    ident_q, **base_ident
+                ).first()
 
                 if existing:
                     duplicates.append(
@@ -289,6 +300,11 @@ class ReconciliationService:
                 # (the exact class the P19/BE-M4 fix closed for
                 # create_return_periods) must land in errors[], never
                 # abort the statement's transaction and 500 the import.
+                # P264/A09: the rung's identity indexes adjudicate the
+                # TOCTOU races the filter cannot see — the IntegrityError
+                # they raise lands in duplicates[] (the reported-duplicate
+                # contract), never in the generic errors[] and never as
+                # an aborted file.
                 try:
                     with transaction.atomic():
                         BankTransaction.objects.create(
@@ -306,6 +322,21 @@ class ReconciliationService:
                             external_id=external_id[:100],
                         )
                     imported += 1
+                except IntegrityError as exc:
+                    diag = getattr(getattr(exc, "__cause__", None), "diag", None)
+                    constraint = getattr(diag, "constraint_name", "") or ""
+                    if constraint in {
+                        "uq_bank_txn_external_identity",
+                        "uq_bank_txn_reference_identity",
+                    }:
+                        duplicates.append(
+                            f"Row {row_num}: duplicate import identity "
+                            f"({transaction_date} {amount} {ext or ref or description[:30]})"
+                        )
+                        skipped += 1
+                    else:
+                        errors.append(f"Row {row_num}: {exc}")
+                        skipped += 1
                 except Exception as e:  # noqa: BLE001 — a per-row failure is SKIPPED with its error string (the import contract: one bad row never aborts the file)
                     errors.append(f"Row {row_num}: {str(e)}")
                     skipped += 1
@@ -408,11 +439,23 @@ class ReconciliationService:
         if payment.bank_account_id != transaction_obj.bank_account_id:
             raise ValidationError("Payment bank account does not match transaction bank account.")
 
-        tolerance = Decimal("1.00")
-        if abs(transaction_obj.amount - payment.amount) > tolerance:
+        # P264/A08 (the PR-2 Blocker): matching tolerance belongs to
+        # suggest_matches() ONLY. Marking both rows reconciled with an
+        # unexplained residual leaves the bank ledger and the bank
+        # statement differing by that residual — the reconciliation
+        # itself no longer ties out. A fixed absolute S$1.00 is also
+        # scale-blind (50% of a S$2 payment) and currency-blind (JPY
+        # has 0 decimals). Variances require an explicit, audited
+        # adjustment posting (the workflow is REGISTERED — inventing
+        # a bank-charges account code without CA sign-off would be
+        # worse than the defect).
+        if transaction_obj.amount != payment.amount:
             raise ValidationError(
                 f"Amount mismatch: Transaction ({transaction_obj.amount}) vs "
-                f"Payment ({payment.amount}). Difference exceeds tolerance ({tolerance})."
+                f"Payment ({payment.amount}). Automatic reconciliation requires "
+                "an exact match. Use suggest_matches() for tolerant candidates "
+                "and post an explicit adjustment for bank charges, rounding or "
+                "FX differences."
             )
 
         transaction_obj.is_reconciled = True

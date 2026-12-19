@@ -6,6 +6,97 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.97] — 2026-12-19 — P264: the PR1 + PR-2/PR3 validated merge (the production hardening, the declaration semantics, the reconciliation exactness, the bank import identity) — backend 4534 → 4573, badge 6002, schema v1.2.88
+
+The three independent PR documents
+(`docs/independent_PR1_to_merge_after_careful_validation_against_current_codebase.md`
+· `docs/PR-2.md` ·
+`docs/independent_PR3_to_merge_after_careful_validation_against_current_codebase.md`)
+read in full and **every finding re-validated at source in this
+sandbox against the post-P263 tree** before admission (the plan's own
+§0 validation ledger: `docs/REMEDIATION_PLAN_2026-12-19_P264.md`) —
+the PRs' own patches audited the same way they audited each other:
+the findings P263 already fixed better are marked so, the patches
+that would be worse than the current code are superseded (PR-1's
+rate-inference FIX-4, PR-2's FIX-8 deadline re-arm), and PR-2's four
+corrections of PR-1 (the dead OUT_OF_SCOPE branch, the unsafe
+source_document_id discriminator, the COALESCE'd index namespaces,
+the E097/E098 id collisions) are honoured. The dev/demo-posture
+family stays IGNORED per the owner's standing instruction.
+
+**Wave A — the production hardening (F-1 + F-2):** the Browsable
+API's HTML surface leaves the production profile (the copy-on-write
+`REST_FRAMEWORK` rebind — development keeps it); the DB backend's
+runtime `CREATE SCHEMA` ×7 + `GRANT USAGE … TO PUBLIC` fallback is
+DELETED (its premise was never a real PostgreSQL failure mode — a
+search_path naming absent schemas is silently ignored at connect;
+what the blanket except actually swallowed was credential/network
+failures, misreported and retried with DDL that widened usage to
+PUBLIC), replaced by the fail-closed **ledgersg.E101**
+schema-presence boot check (the E095–E100 convention's next id —
+PR-2's proposed E097/E098 were both taken).
+
+**Wave B — the declaration semantics (A03 + A06/N-03 + N-02 + N-07
++ A02):** the duplicate-declaration race answers the SAME typed
+`coverage_duplicate_document` the pre-check answers (the savepoint +
+the constraint-name dispatch — a genuine two-thread race test pins
+it); the bounded fields refuse typed at the column limits
+(50/200/20/100 — the DataError-500 class closed); the schema's own
+promised invariants land (an exclusion requires its reason; only a
+standard-rated supply carries GST; net and GST carry the same sign
+— a credit note legitimately negatives both); a naive `submitted_at`
+refuses typed (USE_TZ); the supply classification reads the LINE's
+own rate snapshot over the code's current rate; the channel identity
+comes from ANY Peppol attempt (a FAILED send keeps channel PEPPOL
+with evidence null — statutory evidence still rides DELIVERED-only).
+
+**Wave C — the reconciliation exactness (A08, the Blocker):**
+`reconcile()` requires the EXACT amount — the S$1.00 tolerance
+auto-cleared unexplained variances with no adjustment journal,
+leaving the bank ledger and the statement permanently differing by
+the residual. `suggest_matches()` keeps its tolerance (the candidate
+surface); the adjustment-posting workflow is REGISTERED (it needs a
+CA-signed account code — PR-2's own disclosure).
+
+**Wave D + E — the v1.2.88 rung (A09/N-04 + A04/A07/N-10):** the
+bank import identity becomes `external_id > reference > description`
+(two namespaces, never COALESCE'd) backed by TWO partial unique
+indexes (`uq_bank_txn_external_identity` +
+`uq_bank_txn_reference_identity`, org_id included — the rung's
+pre-flight queries ran clean on both dev DBs); the IntegrityError
+branch reports the race loser in `duplicates[]`. The coverage
+ledger gains the EXPLICIT `is_manual` provenance column (never
+inferred from `source_document_id` — that FK is ON DELETE SET NULL):
+`declare_document` stamps it, the build SKIPS manual rows entirely
+(the pre-P264 shape overwrote every field but evidence_ref on each F5
+recompute), and the `coverage_guard_manual_evidence` trigger makes a
+manual row's UPDATE/DELETE refuse at the DB (the
+enforce_allocation_append_only idiom — the append-only doctrine the
+table comment always claimed). `scripts/apply_p264_rung.py` ships
+the held-volume transition (the apply_p258 pattern: pre-flights,
+one-transaction DDL, postcondition probes, the rung-versioned
+stamp, idempotent re-run — proven live on both databases).
+
+**Wave F + G — the hygiene + the dependency alignment:** the
+pytest.ini dead `filterwarnings` key resolved (`-p no:warnings`
+dropped; warnings visible; the Django-6.1 removal signals are
+ERRORS now — the symbol verified in the installed Django); the
+schema's stale P249-era table comment re-pinned (the census
+hand-written `46 → 47/151` + the superseded deadline wording); the
+absolute-security-claims gate lands (the "100% secure" wording
+banned from the tracked claim surfaces — the tree-side half of
+PR-2's FIX-14; the GitHub description itself is the owner's action
+item); `eslint-config-next` aligns to the resolved Next 16.4.6
+(the two react-hooks v6 set-state-in-effect findings fixed with the
+React-documented render-time adjustment — no guardrail weakened).
+**REGISTERED:** the Django 6.0.11 → 6.1.4 upgrade (its own wave —
+PR-2/PR-3's converged recommendation), the reconciliation
+adjustment-posting workflow, the retention/cascade conflict, N-08
+(the tax-point period membership), the warnings shrink-only error
+ratchet for third-party deprecations. Plan:
+`docs/REMEDIATION_PLAN_2026-12-19_P264.md` · session log:
+`docs/session_534.md`.
+
 ## [3.99.96] — 2026-12-19 — P263: the audit-reports-11–15 remediation (the settlement-view truth, the coverage semantics, the migration provenance) — backend 4489 → 4534, badge 5963
 
 The five NEW independent audit reports

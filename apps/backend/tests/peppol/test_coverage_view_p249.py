@@ -66,7 +66,7 @@ def test_post_declares_a_purchase_document(
             "net_amount": "1000.00",
             "gst_amount": "70.00",
             "evidence_ref": "AP-RECEIPT-V001",
-            "submitted_at": "2026-02-20T10:00:00",
+            "submitted_at": "2026-02-20T10:00:00+08:00",
         },
         format="json",
     )

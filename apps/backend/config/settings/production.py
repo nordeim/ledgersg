@@ -26,6 +26,7 @@ from .base import *
 from .base import (
     CONTENT_SECURITY_POLICY_REPORT_ONLY,  # noqa: F401
     DATABASES,
+    REST_FRAMEWORK,  # noqa: F401 — the star-import shadow this rebind copies
 )
 
 # P170: the production CSP is the base's report-only shape PROMOTED
@@ -35,6 +36,22 @@ from .base import (
 CONTENT_SECURITY_POLICY: dict[str, dict[str, list[str]]] = (  # type: ignore[no-redef]
     CONTENT_SECURITY_POLICY_REPORT_ONLY
 )
+
+# P264/F-1 (the PR-2/PR-3 validated row): the production API is
+# JSON-ONLY. The base profile's BrowsableAPIRenderer adds an
+# HTML/template-rendering branch no JSON test exercises, selected by
+# ``Accept: text/html`` — unnecessary attack surface for an API-only
+# backend. The rebind is the copy-on-write idiom (the CSP precedent
+# above): development keeps the browsable renderer, production
+# ships the single JSON renderer.
+# (the same-name rebind IS the product's setting key — the CSP
+# precedent above; the explicit base import feeds the copy-on-write)
+REST_FRAMEWORK: dict[str, object] = {  # type: ignore[no-redef]
+    **REST_FRAMEWORK,
+    "DEFAULT_RENDERER_CLASSES": [
+        "common.renderers.DecimalSafeJSONRenderer",
+    ],
+}
 
 # =============================================================================
 # SECURITY SETTINGS
@@ -796,6 +813,68 @@ def check_mfa_recovery_pepper(
                 "Set MFA_RECOVERY_PEPPER (32+ chars) — the dual-read "
                 "window keeps the pre-pepper rows consuming; the runbook "
                 "is docs/DEPLOYMENT.md §12.9c.",
+            )
+        ]
+    return []
+
+
+# P264/F-2 — the schema-presence boot gate: ledgersg.E101. The
+# pre-P264 runtime fallback in common/db/backend/base.py met a
+# missing domain schema by CREATING it (plus GRANT USAGE ... TO
+# PUBLIC) at request time — a silent empty-state failure: the app
+# served against a database whose domain tables never loaded. The
+# fallback is deleted (a search_path naming absent schemas is
+# silently ignored at connect — the premise was never a real
+# PostgreSQL failure mode); THIS check is its fail-closed
+# replacement: a deployment whose database is missing a domain
+# schema answers a boot ERROR naming it, before the first request.
+# An unreachable/uninitialized database returns no finding (the
+# E096 conservative precedent — the app's own connection fails the
+# boot there).
+REQUIRED_SCHEMAS = (
+    "core",
+    "coa",
+    "gst",
+    "journal",
+    "invoicing",
+    "banking",
+    "audit",
+)
+
+
+@checks.register("database")  # type: ignore[unused-ignore]
+def check_schema_presence(
+    app_configs: object, **kwargs: object  # noqa: ARG001 — the checks contract
+) -> list[checks.Error]:
+    """Refuse to boot against a database missing a domain schema."""
+    from django.db import connections
+
+    try:
+        with connections["default"].cursor() as cursor:
+            cursor.execute(
+                "SELECT nspname FROM pg_catalog.pg_namespace "
+                "WHERE nspname = ANY(%s)",
+                [list(REQUIRED_SCHEMAS)],
+            )
+            present = {str(row[0]) for row in cursor.fetchall()}
+    except Exception:  # noqa: BLE001 — the E096 conservative precedent
+        # an uninitialized/unreachable DB returns no finding (the boot
+        # fails at the app's own connection there)
+        return []
+
+    missing = sorted(set(REQUIRED_SCHEMAS) - present)
+    if missing:
+        return [
+            checks.Error(
+                "Database is missing required schemas: "
+                + ", ".join(missing)
+                + ". Apply apps/backend/database_schema.sql before "
+                "starting the app (schema creation is deploy-time "
+                "only — the SQL-First doctrine).",
+                id="ledgersg.E101",
+                hint="The pre-P264 runtime fallback silently recreated "
+                "empty schemas at request time; the boot now fails "
+                "closed instead.",
             )
         ]
     return []

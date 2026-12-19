@@ -514,5 +514,8 @@ class TestTwinSourceGatesP148:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert "Version:    1.2.87" in sql, "the header rung"
+        # P264 in-step: the v1.2.88 provenance + bank-identity rung
+        # (the is_manual column + the two coverage CHECKs + the guard
+        # trigger + the two partial unique bank-identity indexes).
+        assert "Version:    1.2.88" in sql, "the header rung"
         assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"

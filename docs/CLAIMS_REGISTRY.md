@@ -92,8 +92,16 @@ registered forward — audit 1's R1-M-06.)*
 | JWT/HttpOnly session security (the honest blast radius) | `apps/backend/tests/integration/test_auth_api.py` · `docs/TOKEN_THEFT_RUNBOOK.md` (P117) | `apps/backend/tests/security/test_token_theft_runbook_p117.py` |
 | The badge scope (backend · web-unit · e2e) | `scripts/status_manifest.json` | `apps/backend/tests/security/test_no_status_corpus_drift_p84.py` |
 | Hermetic suite posture | `apps/backend/tests/security/test_hermetic_posture_p115.py` | `apps/backend/tests/security/test_claims_registry_p118.py` |
+| No absolute security claims in the product surfaces (P264/F3: the absolute-security wording in the GitHub description is banned from the tracked surfaces — the repo's own registered limits contradict it; the scoped threat-model wording replaces it) | `docs/REMEDIATION_PLAN_2026-12-19_P264.md` §0 (the FIX-14 row) · `SECURITY.md` (the registered limits) | `apps/backend/tests/security/test_absolute_claims_gate_p264.py` |
 
 *Sprint notes live in `CHANGELOG.md` (the P118 seed) — the
 README/AGENTS/CLAUDE heads carry the pointer; the per-sprint
 narrative stays in `docs/REMEDIATION_PLAN_*.md` + the session
 logs (historical narrative, per the precedence above).*
+
+*P264/F3's scope note: the gate covers the TRACKED claim surfaces
+(README, SECURITY, AGENTS, CLAUDE, this registry, the poster). The
+GitHub repository description itself is NOT a tracked file — the
+owner's action item (the P264 plan's register §3.8); the historical
+audit/PR artifacts that QUOTE the finding are evidence and are
+deliberately out of scope.*
