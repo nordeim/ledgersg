@@ -248,6 +248,21 @@ def _deliver_reminder(gst_return: GSTReturn, recipients: list[str], milestone_da
     )
 
 
+def _list_org_ids(active_only: bool = False) -> list[UUID]:
+    """The sweep's org-discovery list (the SECURITY DEFINER lister).
+
+    P262: the lister returns SETOF uuid with NO ORDER BY — heap-scan
+    order, non-deterministic in a large table. The sweep must be
+    order-independent (a failing org never aborts the orgs after
+    it); the seam exists as the named helper so the order-
+    independence rows can force an adversarial order (the test
+    probe; production never passes a non-default).
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM core.list_organisation_ids(FALSE)")
+        return [row[0] for row in cursor.fetchall()]
+
+
 def send_filing_due_reminders() -> dict[str, int]:
     """The daily filing-due reminder sweep (the beat-facing entry).
 
@@ -278,9 +293,7 @@ def send_filing_due_reminders() -> dict[str, int]:
     # operational state, not a data freeze — the statutory filing
     # duty survives it). Never the bare default (the active-only
     # footgun).
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT * FROM core.list_organisation_ids(FALSE)")
-        org_ids = [row[0] for row in cursor.fetchall()]
+    org_ids = _list_org_ids()
 
     orgs_with_milestones = 0
     reminded = 0
@@ -340,16 +353,25 @@ def send_filing_due_reminders() -> dict[str, int]:
                 delivered_here += 1
                 reminded += 1
             except Exception:  # noqa: BLE001 — the per-org isolation
+                # P262: the sweep KEEPS ITERATING — the failure is
+                # counted + logged (the exception stack rides the beat
+                # log), the claim stays unstamped (the 15-minute lease
+                # recovers it on the next run), and no org's processing
+                # is aborted by another org's failure. The pre-P262
+                # `raise` killed the whole sweep mid-loop: the org
+                # lister's heap-scan order is unsorted, so a failing
+                # org B swept FIRST meant org A was never swept at all —
+                # the "per-org isolation" was only ever order-luck (the
+                # session-528 full-suite flake's own mechanism).
                 failed += 1
                 logger.exception(
                     "[filing-reminder] org %s: delivery FAILED for return "
                     "%s to %s — the claim stays unstamped (the lease "
-                    "recovers it)",
+                    "recovers it on the next run; the sweep continues)",
                     org_id,
                     gst_return.id,
                     recipient,
                 )
-                raise
         logger.info(
             "[filing-reminder] org %s: %d milestone return(s) reminded to "
             "%d filing-capable member(s)",

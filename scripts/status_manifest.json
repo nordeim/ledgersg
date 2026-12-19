@@ -1,13 +1,13 @@
 {
-  "backend": 4487,
+  "backend": 4489,
   "web_unit": 1343,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 5916,
+  "badge_total": 5918,
   "generated_at": "2026-12-19",
-  "note": "P261 moved backend 4484 \u2192 4487 (+3 the class-map closure module tests/security/test_class_map_closure_p261.py): the P260 plan's immune-family claims promoted from documented assertion to machine-checked oracle \u2014 the signature-slice family's live extractions admit under the guard (journal.prevent_mutation + gst.compute_f5_return + the p249 append_event companion: zero column-0 foreign headers inside their self-$$; fences); the inline family extracts no schema span (the source-scan invariant: p253 reads only checksum-bytes; p229/p231 define a SCHEMA path they never use); the sabotage row proves the guard REFUSES a signature-slice carrying a column-0 foreign header (the immune class is guarded by detection, not trusted by construction). No code remediation this wave \u2014 the re-verification found the claims honest. Web holds 1343; e2e holds 86; the badge moves 5913 \u2192 5916. REGISTERED for P262+: the NEXT mirror refresh (standing; Docker unavailable). IGNORED: the dev/demo-posture family.",
+  "note": "P262 moved backend 4487 \u2192 4489 (+2 the per-org isolation made real): the session-528 full-suite flake's mechanism, read at source \u2014 the reminder sweep iterated orgs in core.list_organisation_ids's UNSORTED heap-scan order and re-raised the first delivery failure mid-loop, so a failing org swept FIRST meant every later org was never swept (the P186 module's 'per-org isolation' was only ever order-luck). The fix: the raise is dropped (the failure counted + logged with the exception stack, the claim stays unstamped for the lease to recover on the next run, the sweep continues) + the _list_org_ids seam (the named helper the order-independence rows force an adversarial order through). The 2 new rows + the 1 updated row: the B-before-A determinism row (org A stamped even when B is swept first) + the every-org-failing no-raise row + the updated partial-failure row (the pytest.raises harness asserted the bug's own shape; the row now asserts the completed-sweep contract). Web holds 1343; e2e holds 86; the badge moves 5916 \u2192 5918. REGISTERED for P263+: the NEXT mirror refresh (standing; Docker unavailable). IGNORED: the dev/demo-posture family.",
   "mypy_tests": 3432,
-  "wave": "P261",
-  "session_log": "session_528"
+  "wave": "P262",
+  "session_log": "session_530"
 }

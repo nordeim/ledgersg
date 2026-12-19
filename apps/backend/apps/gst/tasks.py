@@ -53,11 +53,13 @@ def send_filing_due_reminders() -> dict[str, int]:
     The proactive half of the P160 late-flag pair: emails the org's
     filing-capable members when an unfiled return hits a milestone day
     (D-14 the fortnight warning, D-3 the final warning, D-1-overdue
-    the first overdue day — the stateless dedup; no stored stamp, the
-    refusal-to-invent doctrine). The service owns the doctrine (the
-    P102 precedent); this task is the beat-facing seam. Seeded daily
-    by ``scripts/seed_beat_tasks.py`` as the gst-filing-reminder-sweep
-    PeriodicTask.
+    the first overdue day — the outbox dedup, the P186 doctrine). The
+    service owns the doctrine (the P102 precedent); this task is the
+    beat-facing seam. Seeded daily by ``scripts/seed_beat_tasks.py`` as
+    the gst-filing-reminder-sweep PeriodicTask. P262: a failing org's
+    send is counted in the return's ``failed`` key (the beat log's own
+    surface) — the sweep never raises mid-loop; the next run's lease
+    re-claims the failed org's unstamped rows.
     """
     from apps.gst.services.filing_reminder_service import (
         send_filing_due_reminders as _sweep,

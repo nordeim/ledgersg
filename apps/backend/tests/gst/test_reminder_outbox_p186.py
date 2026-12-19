@@ -190,10 +190,13 @@ class TestTheIdempotence:
 class TestThePartialFailure:
     def test_org_b_failure_reports_failed_and_org_a_is_stamped(self) -> None:
         """The audit's own scenario, first half: A delivers, B's send
-        raises — the run reports failed, A's delivery rows carry
-        sent_at (the evidence survives the failure)."""
+        raises — the sweep CONTINUES (P262: the per-org isolation the
+        audit asked for), org A's delivery rows carry sent_at (the
+        evidence survives the failure), org B's claim stays unstamped
+        (the lease recovers it), the counts report failed."""
         from unittest import mock
 
+        from apps.core.models import ReminderDelivery
         from apps.gst.services import filing_reminder_service
         from apps.gst.services.filing_reminder_service import (
             send_filing_due_reminders,
@@ -208,25 +211,37 @@ class TestThePartialFailure:
 
         real_deliver = filing_reminder_service._deliver_reminder
 
-        def failing_deliver(gst_return, recipients, milestone_day):
-            if gst_return.org_id == org_b.id:
+        def failing_deliver(
+            gst_return: object, recipients: list[str], milestone_day: int
+        ) -> None:
+            if gst_return.org_id == org_b.id:  # type: ignore[attr-defined]
                 raise RuntimeError("SMTP down for org B (the P186 test fault)")
-            return real_deliver(gst_return, recipients, milestone_day)
+            return real_deliver(gst_return, recipients, milestone_day)  # type: ignore[arg-type]
 
         mail.outbox.clear()
         with mock.patch.object(
             filing_reminder_service, "_deliver_reminder", side_effect=failing_deliver
-        ), pytest.raises(RuntimeError):
-            send_filing_due_reminders()
+        ):
+            result = send_filing_due_reminders()
 
-        from apps.core.models import ReminderDelivery
-
+        assert result["failed"] >= 1, (
+            "the counts report the failure (the beat log's own surface — "
+            "the sweep must complete, never die mid-loop)"
+        )
+        assert result["reminded"] >= 1, "org A's delivery is counted too"
         stamped = ReminderDelivery.objects.filter(
             return_obj__org_id=org_a.id, sent_at__isnull=False
         )
         assert stamped.count() >= 1, (
             "org A's evidence survives org B's failure (the per-org "
             "isolation the audit asked for)"
+        )
+        unstamped = ReminderDelivery.objects.filter(
+            return_obj__org_id=org_b.id, sent_at__isnull=True
+        )
+        assert unstamped.count() >= 1, (
+            "org B's claim stays unstamped — the 15-minute lease is the "
+            "recovery surface (the retry re-claims it)"
         )
 
     def test_the_retry_dedupes_a_and_delivers_b(self) -> None:
@@ -556,3 +571,112 @@ class TestTheRegressions:
         ) as _m:
             assert task() == expected
             _m.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# 6. the P262 rows — the per-org isolation made real (the order-independence)
+# ---------------------------------------------------------------------------
+
+
+class TestThePartialFailureIsOrderIndependentP262:
+    """P262 (the session-528 full-suite flake's mechanism, read at
+    source): the sweep iterated orgs in core.list_organisation_ids's
+    UNSORTED heap-scan order and re-raised the first delivery failure
+    mid-loop — when org B came first, the whole sweep died before org
+    A was ever swept, and the module's own "per-org isolation" was
+    only ever order-luck. The rows pin the real contract: the sweep
+    completes at ANY org order, the failure is counted + logged, the
+    failed org's claims stay unstamped (the lease recovers), and no
+    org's processing is aborted by another org's failure."""
+
+    def test_org_b_first_order_still_stamps_org_a(self) -> None:
+        """The determinism row (RED at the bug): the org-listing
+        order FORCED to B-before-A — the sweep must complete: org A
+        stamped, org B unstamped, failed == 1, no raise."""
+        from unittest import mock
+
+        from apps.core.models import ReminderDelivery
+        from apps.gst.services import filing_reminder_service
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org_a = _org()
+        _member(org_a, "filer-a@p186.test")
+        _milestone_return(org_a)
+        org_b = _org()
+        _member(org_b, "filer-b@p186.test")
+        _milestone_return(org_b)
+
+        real_deliver = filing_reminder_service._deliver_reminder
+
+        def failing_deliver(
+            gst_return: object, recipients: list[str], milestone_day: int
+        ) -> None:
+            if gst_return.org_id == org_b.id:  # type: ignore[attr-defined]
+                raise RuntimeError("SMTP down for org B (the P262 order fault)")
+            return real_deliver(gst_return, recipients, milestone_day)  # type: ignore[arg-type]
+
+        def ordered_list_ids(active_only: bool = False) -> list:  # type: ignore[type-arg]
+            # the heap-scan order the flake rode: org B FIRST — the
+            # sweep must survive it
+            return [org_b.id, org_a.id]
+
+        mail.outbox.clear()
+        with mock.patch.object(
+            filing_reminder_service, "_deliver_reminder", side_effect=failing_deliver
+        ), mock.patch.object(
+            filing_reminder_service, "_list_org_ids", side_effect=ordered_list_ids
+        ):
+            result = send_filing_due_reminders()
+
+        assert result["failed"] == 1, "org B's failure is counted"
+        assert result["reminded"] >= 1, "org A still delivers (B first)"
+        stamped = ReminderDelivery.objects.filter(
+            return_obj__org_id=org_a.id, sent_at__isnull=False
+        )
+        assert stamped.count() >= 1, (
+            "org A's evidence survives even when org B is swept FIRST — "
+            "the isolation is order-independent"
+        )
+        unstamped = ReminderDelivery.objects.filter(
+            return_obj__org_id=org_b.id, sent_at__isnull=True
+        )
+        assert unstamped.count() >= 1, "org B's claim stays unstamped"
+
+    def test_every_org_failing_still_completes_the_sweep(self) -> None:
+        """The no-raise regression row: a sweep where EVERY org's
+        delivery fails still returns the counts dict (failed == n,
+        zero exceptions) — the sweep cannot die mid-loop, ever (the
+        beat task's own retry semantics ride the next run, never an
+        in-flight raise)."""
+        from unittest import mock
+
+        from apps.core.models import ReminderDelivery
+        from apps.gst.services import filing_reminder_service
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org_a = _org()
+        _member(org_a, "filer-a@p186.test")
+        _milestone_return(org_a)
+        org_b = _org()
+        _member(org_b, "filer-b@p186.test")
+        _milestone_return(org_b)
+
+        def always_failing(
+            gst_return: object, recipients: list[str], milestone_day: int
+        ) -> None:
+            raise RuntimeError("SMTP down for everyone (the P262 total fault)")
+
+        mail.outbox.clear()
+        with mock.patch.object(
+            filing_reminder_service, "_deliver_reminder", side_effect=always_failing
+        ):
+            result = send_filing_due_reminders()  # no raise may escape
+
+        assert result["failed"] >= 2, "both orgs' failures are counted"
+        assert result["reminded"] == 0, "nothing delivered anywhere"
+        unstamped = ReminderDelivery.objects.filter(sent_at__isnull=True)
+        assert unstamped.count() >= 2, "every claim stays unstamped (the lease)"

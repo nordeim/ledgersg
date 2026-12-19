@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4487/0F/0S — the P261 count; the corpus re-aims with
+backend pytest (4489/0F/0S — the P262 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,33 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P262 rebuild lessons (2026-12-19, session 530)
+
+(1) **The stale-web-server attach class is now a named, recurring
+harness failure mode** (hit twice in two sessions): after a sandbox
+recycle, a leftover `next dev` PID can still hold port 3000 — the
+session-start `npm run dev` prints "Another next dev server is
+already running" and exits, but the OLD PID is the one serving
+(and it may die mid-session). Before launching e2e (or trusting
+any web smoke check), verify the server is YOUR pid: `pgrep -f
+"next dev"` against the PID your start printed; if the "Another
+next dev server" message appeared, `pkill -f "next dev"` + remove
+`apps/web/.next/dev/lock` + restart, then confirm `✓ Ready` in the
+fresh log. An e2e run with ZERO checks executed and exit 1 is this
+class, not a product regression — read the log head for the
+"Port 3000 is in use" line before diagnosing product code.
+(2) A full-suite flake that "passes in isolation and in the re-run"
+still deserves the root-cause read before it is written off: the
+P262 wave exists because the session-528 reminder-outbox flake was
+diagnosed at source (the unordered org lister + the mid-loop
+re-raise) instead of re-run until green — the mechanism was a real
+order-dependence bug, not timing luck.
+(3) When a test harness wraps the call in `pytest.raises(...)` for
+a failure path, the harness itself can end up pinning the BUG's
+shape rather than the contract: the honest RED is rewriting the
+assertion to the contract (no raise, the failure counted, the
+sweep completed) and watching it fail at the old code.
 
 ## P261 rebuild lessons (2026-12-19, session 528)
 

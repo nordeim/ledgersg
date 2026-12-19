@@ -75,8 +75,10 @@ DOMAIN_OBJECTS_SQL = (
 # core.uen_claim — the register's second census move)
 # P241 in-step: 44 -> 45 (the sole-filer break-glass record rung's
 # core.filing_break_glass — the register's third census move)
-# P261 (the class-map closure): script-side only — the immune-family
-# claims promoted to an oracle (NO schema move; the pair 48/157).
+# P262 (the per-org isolation): script-side only — the reminder
+# sweep's raise dropped (NO schema move; the pair 48/157).
+# P261 (the class-map closure): the immune-family claims promoted to
+# an oracle (NO schema move; the pair 48/157).
 # P260 (the family-wide guard adoption): the guard wired into every
 # marker-pair extractor + three spans re-fenced (NO schema move;
 # the pair still reads 48/157).

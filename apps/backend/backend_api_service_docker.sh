@@ -9,9 +9,10 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.22.0 (P261 — the class-map closure: the immune-family
-#            claims promoted to a machine-checked oracle; the check
-#            contract UNCHANGED). 2.21.0 was P260 — the family-wide
+# Version : 2.23.0 (P262 — the per-org isolation: the reminder
+#            sweep's raise dropped; the check contract UNCHANGED).
+#            2.22.0 was P261 — the class-map closure: the immune-family
+#            claims promoted to an oracle; 2.21.0 was P260 — the family-wide
 #            guard adoption: the guard wired into every marker-pair
 #            extractor + three spans re-fenced; 2.20.0 was
 #            P259 — the p243 insertion fix: the extraction fence +

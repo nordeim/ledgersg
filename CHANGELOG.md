@@ -6,6 +6,48 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.95] — 2026-12-19 — P262: the per-org isolation made real (the reminder sweep) — backend 4487 → 4489
+
+The session-528 full-suite flake's mechanism, read at source (the
+plan: `docs/REMEDIATION_PLAN_2026-12-19_P262.md`; the upstream pull
+was the owner's push of the session-528 log — docs-only, no new
+audits).
+
+**The bug:** the filing-reminder sweep iterated orgs in
+`core.list_organisation_ids(FALSE)`'s order — a `SETOF uuid` SQL
+function with NO ORDER BY (heap-scan order, non-deterministic in a
+`--reuse-db` full-suite DB with hundreds of org rows) — and on a
+delivery failure the per-claim `except` block **re-raised**, killing
+the whole sweep mid-loop. When the scan order put org B before org A,
+org B's simulated SMTP failure aborted the sweep **before org A was
+ever swept** — org A's `sent_at` evidence never landed, and the P186
+module's own "the per-org isolation the audit asked for" was only
+ever order-luck. The P186 plan's decision (3) intended the sweep to
+keep iterating orgs with the failure counted; the shipped `raise`
+delivered abort-without-completion.
+
+**The fix (TDD, RED 3/11 → GREEN 14/14 — 2 new rows + the 1 updated row):** the raise is dropped —
+the failure is counted + logged (`logger.exception` rides the beat
+log), the failed claim stays unstamped (the 15-minute lease recovers
+it on the next run), and the sweep continues to the next org; the
+`_list_org_ids` seam (the named helper over the cursor call) lets
+the order-independence rows force the adversarial B-before-A order.
+The 3 new rows: the B-before-A determinism row (org A stamped even
+when B is swept first) · the every-org-failing no-raise row (the
+sweep cannot die mid-loop, ever — `failed == n`, zero exceptions) ·
+the updated partial-failure row (its `pytest.raises(RuntimeError)`
+harness was asserting the bug's own shape; it now asserts the
+completed-sweep contract: no raise, `failed >= 1`, A stamped, B
+unstamped).
+
+**The gates after:** backend **4489/4489** · vitest 1343 · e2e 86 ·
+tsc/eslint clean · both mypy ratchets at their pins · ruff clean
+(the bare + lint-scripts gates) · badge **5918** · schema HOLDS
+v1.2.87 · census HOLDS 48/157. IGNORED: the dev/demo-posture family
+per the owner's standing instruction. REGISTERED for P263+: the
+NEXT mirror refresh (standing — Docker unavailable).
+
+
 ## [3.99.94] — 2026-12-19 — P261: the class-map closure (the immunity oracle) — backend 4484 → 4487
 
 The P260 plan's REGISTERED forward item closed (the plan:
