@@ -1,13 +1,13 @@
 {
- "backend": 4628,
- "web_unit": 1348,
+ "backend": 4635,
+ "web_unit": 1351,
  "e2e": 86,
  "e2e_always": 15,
  "e2e_gated": 71,
- "badge_total": 6062,
+ "badge_total": 6072,
  "generated_at": "2026-12-20",
- "note": "P271 (session 548, the coverage totals' status-vocabulary honesty): the coverage GET's totals gain the additive declared key — the count of rows whose submitted_at is set but whose evidence_ref is null (the P263 operator-assertion doctrine: a declaration of intent, never a statutory submission). Pre-P271 such a row fell into NO bucket — the five-key totals predate the P263 split, so a DECLARED row read an ALL-ZERO totals dict over a covered document, the web dialog's green all-clear was FALSE over it (it carries neither evidence nor an exclusion), and the never_submitted callout was blind to it. Now the five disjoint buckets (submitted + declared + pending + overdue + excluded) count every row exactly once; never_submitted keeps the P249 r5 never-ATTEMPTED doctrine (PENDING + OVERDUE only). The web dialog renders the DECLARED badge + a styled chip and its gap callout fires over BOTH unevidenced populations. Backend 4621 + 7 new rows (the declared-totals module's 7: the declared/submitted/pending controls + the never-submitted doctrine row + the past-deadline arm + the exhaustive-vocabulary row + the orthogonality row); web 1343 + 5 (the coverage-dialog module's P271 rows); e2e holds 86; the schema HOLDS v1.2.89 (no rung — the wave is read/test/docs-side); the census HOLDS 48/157.",
+ "note": "P272 (session 550, the coverage declaration write seam's evidence honesty): a JSON null in any of the declaration POST's five optional string fields (document_ref, counterparty_name, counterparty_uen, evidence_ref, exclusion_reason) now takes the ABSENT key's semantics — the pre-P272 str(None) coercion stored the literal string \"None\", fabricating statutory evidence (an evidence_ref: null row read SUBMITTED), fabricating an exclusion (exclusion_reason: null read EXCLUDED and bypassed the OUT_OF_SCOPE reason requirement), and keying rows on the ref \"None\". Now a null evidence reference stores NULL and the row reads DECLARED (the operator-assertion doctrine); the typed refusals coverage_document_ref_required and coverage_exclusion_reason_required fire honestly. The web CoverageDialog's form retires the synthetic DECLARED-{ref} evidence string: the operator's own document-date input (the pre-P272 hardcode of today was refused by the P256 period-membership check for every past-period return) + the optional IRAS submission-reference input. Backend 4628 + 7 new rows (the declare-null-honesty module's 7: the null-evidence/null-exclusion/OUT_OF_SCOPE-invariant/null-ref/null-counterparty arms + the absent-key equivalence control + the real-string control); web 1348 + 3 (the coverage-dialog module's P272 rows: the honest declaration, the optional reference, the date-gated button); e2e holds 86; the schema HOLDS v1.2.89 (no rung — the wave is write-validation/test/docs-side); the census HOLDS 48/157.",
  "mypy_tests": 3428,
- "wave": "P271",
- "session_log": "session_548"
+ "wave": "P272",
+ "session_log": "session_550"
 }

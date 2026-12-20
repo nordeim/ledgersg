@@ -218,6 +218,10 @@ describe("P250 CoverageDialog — the honest coverage position", () => {
 
     await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-NEW");
     await user.type(screen.getByLabelText(/Counterparty/i), "New Supply Pte Ltd");
+    // P272: the document date input (the operator's own date — the
+    // pre-P272 form hardcoded today, which the P256 period-membership
+    // check refuses for every past-period return)
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-10");
     await user.type(screen.getByLabelText(/Net amount/i), "100");
     await user.type(screen.getByLabelText(/GST amount/i), "7");
     await user.click(screen.getByRole("button", { name: /Declare document/i }));
@@ -236,6 +240,7 @@ describe("P250 CoverageDialog — the honest coverage position", () => {
     // duplicate attempt (the second declaration of the same ref)
     await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-NEW");
     await user.type(screen.getByLabelText(/Counterparty/i), "New Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-10");
     await user.type(screen.getByLabelText(/Net amount/i), "100");
     await user.type(screen.getByLabelText(/GST amount/i), "7");
 
@@ -358,5 +363,99 @@ describe("P271 CoverageDialog — the DECLARED bucket (the totals' status-vocabu
     expect(
       screen.getByText(/2 never attempted/i)
     ).toBeInTheDocument();
+  });
+});
+
+describe("P272 CoverageDialog — the declaration form's evidence honesty (the write seam's last fabrication retired)", () => {
+  // The pre-P272 form hardcoded evidence_ref: `DECLARED-${ref}` — a
+  // SYNTHETIC string the backend read as SUBMITTED (statutory evidence
+  // manufactured by the form itself; the DECLARED doctrine unreachable
+  // from the only UI write path) — and hardcoded document_date: today
+  // with NO date input (the P256 period-membership refusal made the
+  // form unusable for every past-period return, the dialog's own
+  // primary use case). Validated live at source this wave (the plan's
+  // §0, arms A + C).
+
+  it("w1: submits the honest declaration — no fabricated evidence, the operator's own date", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-272");
+    await user.type(screen.getByLabelText(/Counterparty/i), "Honest Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-10");
+    await user.type(screen.getByLabelText(/Net amount/i), "100");
+    await user.type(screen.getByLabelText(/GST amount/i), "7");
+    await user.click(screen.getByRole("button", { name: /Declare document/i }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    // the declaration of intent rides (the DECLARED doctrine — the
+    // operator's own assertion, never a statutory submission)
+    expect(payload.submitted_at).toBeTruthy();
+    // NO fabricated evidence: the empty optional reference sends null
+    // (the honest absent semantics) — never "DECLARED-{ref}"
+    expect(payload.evidence_ref ?? null).toBeNull();
+    expect(JSON.stringify(payload)).not.toContain("DECLARED-");
+    // the operator's own date, never today's hardcode
+    expect(payload.document_date).toBe("2026-02-10");
+  });
+
+  it("w2: the optional IRAS reference rides the payload when the operator has one", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-272-EV");
+    await user.type(screen.getByLabelText(/Counterparty/i), "Evidenced Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-11");
+    await user.type(
+      screen.getByLabelText(/IRAS submission reference/i),
+      "IRAS-SUB-272-001"
+    );
+    await user.type(screen.getByLabelText(/Net amount/i), "100");
+    await user.type(screen.getByLabelText(/GST amount/i), "7");
+    await user.click(screen.getByRole("button", { name: /Declare document/i }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    // the REAL reference the operator typed — the statutory path
+    expect(payload.evidence_ref).toBe("IRAS-SUB-272-001");
+    expect(payload.document_date).toBe("2026-02-11");
+  });
+
+  it("w3: the button stays disabled until the operator picks the document's own date", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    // ref + counterparty + amounts filled — the DATE still empty: the
+    // pre-P272 form had NO date input at all (the disabled condition
+    // could not gate it; the P256 typed refusal answered at the server
+    // instead of at the client). Now the client gates it.
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-272-NODATE");
+    await user.type(screen.getByLabelText(/Counterparty/i), "No Date Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Net amount/i), "100");
+    await user.type(screen.getByLabelText(/GST amount/i), "7");
+
+    const button = screen.getByRole("button", { name: /Declare document/i });
+    expect(button).toBeDisabled();
+
+    // the operator picks the date — the button enables
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-10");
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
   });
 });

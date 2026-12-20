@@ -401,6 +401,46 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P272 Addendum — the coverage declaration write seam's evidence honesty (2026-12-20, session 550)
+
+**ONE consumer-visible correction this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P272.md`):
+
+1. **A JSON `null` in any of the five optional string fields of
+   `POST /api/v1/{org_id}/peppol/invoice-now-coverage/` now takes the
+   ABSENT key's semantics.** The five `_bounded` fields
+   (`document_ref`, `counterparty_name`, `counterparty_uen`,
+   `evidence_ref`, `exclusion_reason`) previously ran
+   `str(payload.get(field))` — an explicit JSON `null` VALUE became the
+   LITERAL STRING `"None"`, which is truthy: `evidence_ref: null`
+   stored `"None"` and the row read **SUBMITTED** (fabricated statutory
+   evidence — the P263 doctrine's vocabulary bypassed);
+   `exclusion_reason: null` stored `"None"` and a STANDARD_RATED row
+   read **EXCLUDED** (a fabricated exclusion), while the P264/A06
+   invariant "an OUT_OF_SCOPE exclusion requires a non-empty reason"
+   was bypassed by the same truthy string; `document_ref: null` keyed a
+   row on the ref `"None"`. Now: `evidence_ref: null` stores NULL and
+   the row reads **DECLARED** (the operator-assertion doctrine, the
+   P271 totals vocabulary); `exclusion_reason: null` stores NULL and
+   the row reads per its own status; `counterparty_name: null` takes
+   the honest `"Unknown counterparty"` fallback; `counterparty_uen:
+   null` stores NULL; `document_ref: null` answers the typed 400
+   `coverage_document_ref_required` (a null ref is an absent ref);
+   OUT_OF_SCOPE with a null reason answers the typed 400
+   `coverage_exclusion_reason_required` (the invariant restored). The
+   absent-key behavior is UNCHANGED — null and absent now take the
+   SAME semantics. A real evidence string still reads SUBMITTED (the
+   statutory path unchanged). The web CoverageDialog's declaration
+   form stops manufacturing the synthetic `DECLARED-{ref}` evidence
+   string: it now sends the operator's own document date (a required
+   input — the pre-P272 form hardcoded today, which the P256
+   period-membership check refused for every past-period return) and
+   the IRAS submission reference ONLY when the operator has one (an
+   optional input; a declaration without a reference is the honest
+   DECLARED status). No endpoint, envelope, or status code changed
+   beyond the null-semantics correction and the two typed refusals
+   that now fire honestly.
+
 ## P271 Addendum — the coverage totals' status-vocabulary honesty (2026-12-20, session 548)
 
 **ONE consumer-visible addition this wave** (the plan:

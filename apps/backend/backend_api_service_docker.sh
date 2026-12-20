@@ -9,7 +9,23 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.31.0 (P271 — the coverage totals' status-vocabulary
+# Version : 2.32.0 (P272 — the coverage declaration write seam's
+#            evidence honesty: a JSON null in any of the declaration
+#            POST's five optional string fields (document_ref,
+#            counterparty_name, counterparty_uen, evidence_ref,
+#            exclusion_reason) now takes the ABSENT key's semantics —
+#            the pre-P272 str(None) coercion stored the literal
+#            string "None", fabricating statutory evidence (an
+#            evidence_ref: null row read SUBMITTED), fabricating an
+#            exclusion (exclusion_reason: null read EXCLUDED and
+#            bypassed the OUT_OF_SCOPE reason requirement), and keying
+#            rows on the ref "None"; the web CoverageDialog's form
+#            retires the synthetic DECLARED-{ref} evidence string and
+#            gains the operator's own document-date input + the
+#            optional IRAS submission-reference input; a
+#            write-validation/UI-side change, the compose contract
+#            UNCHANGED).
+#            2.31.0 was P271 — the coverage totals' status-vocabulary
 #            honesty: the coverage GET's totals object gains the
 #            additive `declared` key — the count of rows whose
 #            submitted_at is set but whose evidence_ref is null (the

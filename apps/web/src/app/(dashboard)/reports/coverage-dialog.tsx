@@ -68,8 +68,10 @@ export function CoverageDialog({
   const [form, setForm] = useState({
     document_ref: "",
     counterparty_name: "",
+    document_date: "",
     net_amount: "",
     gst_amount: "",
+    evidence_ref: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [declared, setDeclared] = useState(false);
@@ -80,25 +82,38 @@ export function CoverageDialog({
     setError(null);
     setDeclared(false);
     try {
+      // P272 (the write seam's evidence honesty): the form sends the
+      // operator's OWN date (the pre-P272 form hardcoded today, which
+      // the P256 period-membership check refused for every
+      // past-period return — the dialog's primary use case) and NO
+      // fabricated evidence: the pre-P272 form manufactured the
+      // synthetic "DECLARED-{ref}" string the backend read as
+      // SUBMITTED (statutory evidence the operator never supplied,
+      // masking the P263/P271 DECLARED doctrine from the only UI
+      // write path). Now the declaration of intent rides
+      // submitted_at, and the IRAS reference rides the payload ONLY
+      // when the operator has one.
       await declare.mutateAsync({
         direction: "INWARD",
         channel: "NON_PEPPOL",
         document_type: "INVOICE",
         document_ref: form.document_ref,
-        document_date: new Date().toISOString().slice(0, 10),
+        document_date: form.document_date,
         counterparty_name: form.counterparty_name,
         supply_type: "STANDARD_RATED",
         net_amount: form.net_amount,
         gst_amount: form.gst_amount,
-        evidence_ref: `DECLARED-${form.document_ref}`,
+        evidence_ref: form.evidence_ref.trim() || null,
         submitted_at: new Date().toISOString(),
       });
       setDeclared(true);
       setForm({
         document_ref: "",
         counterparty_name: "",
+        document_date: "",
         net_amount: "",
         gst_amount: "",
+        evidence_ref: "",
       });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -261,10 +276,19 @@ export function CoverageDialog({
               </div>
             )}
 
-            {/* the declaration form — the INWARD purchases / the non-Peppol evidence */}
+            {/* the declaration form — the INWARD purchases / the non-Peppol evidence.
+                P272: the operator's OWN date + the OPTIONAL IRAS
+                reference — a declaration without a reference is the
+                honest DECLARED status (the P263 doctrine), never a
+                fabricated SUBMITTED. */}
             <div className="rounded-md border p-3">
               <div className="mb-2 text-sm font-medium">
                 Declare a purchase document (INWARD, non-Peppol)
+              </div>
+              <div className="mb-2 text-xs text-muted-foreground">
+                The document&apos;s own date, inside the return&apos;s period —
+                the declaration is your assertion of intent; the IRAS
+                submission reference only if you have one.
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Input
@@ -281,6 +305,22 @@ export function CoverageDialog({
                   value={form.counterparty_name}
                   onChange={(e) =>
                     setForm({ ...form, counterparty_name: e.target.value })
+                  }
+                />
+                <Input
+                  aria-label="Document date"
+                  type="date"
+                  value={form.document_date}
+                  onChange={(e) =>
+                    setForm({ ...form, document_date: e.target.value })
+                  }
+                />
+                <Input
+                  aria-label="IRAS submission reference (optional)"
+                  placeholder="IRAS submission reference (optional)"
+                  value={form.evidence_ref}
+                  onChange={(e) =>
+                    setForm({ ...form, evidence_ref: e.target.value })
                   }
                 />
                 <Input
@@ -319,7 +359,8 @@ export function CoverageDialog({
                 disabled={
                   declare.isPending ||
                   !form.document_ref ||
-                  !form.counterparty_name
+                  !form.counterparty_name ||
+                  !form.document_date
                 }
               >
                 Declare document

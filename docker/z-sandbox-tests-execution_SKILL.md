@@ -39,17 +39,21 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P271** upstream brief (see the refresh summary) moves the target
-   to **4628 / 1348 / 86** at **v1.2.89** (the coverage totals'
-   status-vocabulary honesty — the totals gain the additive `declared`
-   key: the count of rows whose submitted_at is set but whose
-   evidence_ref is null [the P263 operator-assertion doctrine — a
-   declaration of intent, never a statutory submission]; pre-P271 such
-   a row fell into NO bucket and the totals read an all-zero dict over
-   a covered document; the five disjoint buckets now count every row
-   exactly once, never_submitted keeps the never-ATTEMPTED doctrine —
+   the **P272** upstream brief (see the refresh summary) moves the target
+   to **4635 / 1351 / 86** at **v1.2.89** (the coverage declaration
+   write seam's evidence honesty — a JSON null in any of the
+   declaration POST's five optional string fields [document_ref,
+   counterparty_name, counterparty_uen, evidence_ref, exclusion_reason]
+   now takes the ABSENT key's semantics: the pre-P272 str(None)
+   coercion stored the literal string "None", fabricating statutory
+   evidence [an evidence_ref: null row read SUBMITTED], fabricating an
+   exclusion [exclusion_reason: null read EXCLUDED and bypassed the
+   OUT_OF_SCOPE reason requirement], and keying rows on the ref
+   "None"]; the web CoverageDialog's form retires the synthetic
+   DECLARED-{ref} evidence string and gains the operator's own
+   document-date input + the optional IRAS submission-reference input —
    the schema HOLDS v1.2.89 with NO rung, the census HOLDS 48/157; the
-   plan: docs/REMEDIATION_PLAN_2026-12-20_P271.md; the P270's 4621 at
+   plan: docs/REMEDIATION_PLAN_2026-12-20_P272.md; the P271's 4628 at
    v1.2.89 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
    gates).
@@ -211,7 +215,7 @@ missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
 above its test file). Expected shape: `Test Files 165 passed`,
-`Tests 1348 passed` (counts per manifest at run time).
+`Tests 1351 passed` (counts per manifest at run time).
 
 ## 7. E2E leg (playwright via the runner, expect manifest `e2e` passed)
 

@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4628/0F/0S — the P271 count; the corpus re-aims with
-every wave), web vitest (1348/1348), the Playwright e2e
+backend pytest (4635/0F/0S — the P272 count; the corpus re-aims with
+every wave), web vitest (1351/1351), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -2283,6 +2283,12 @@ the repo root, so the captures landed in `apps/docs/screenshots/`
 (a NEW stray tree). The verified form:
 `path.resolve(__dirname, "../../../docs/screenshots")` — always
 print the resolved OUT before the first capture.
+
+## P272 session lessons (2026-12-20, session 550 — the coverage declaration write seam's evidence honesty)
+
+1. **`str(payload.get(...))` turns a JSON null into the literal string "None" — and "None" is truthy.** The declaration write seam's `_bounded` family coerced an explicit `null` VALUE into a stored string that satisfied every non-empty check: `evidence_ref: null` fabricated SUBMITTED, `exclusion_reason: null` fabricated EXCLUDED (and bypassed the OUT_OF_SCOPE reason requirement), `document_ref: null` keyed a row on "None". The typed-validation family (P256/P264) closed the malformed values but never the null VALUE — an absent key and an explicit null took different paths. When a parser runs `str()` over `payload.get()`, audit the null arm: in this codebase the OTHER sites all landed in typed refusals (the direction/type/date/channel/supply_type vocabulary checks), so the damage was exactly the one function — but only a live scratch (declare with a null, read the stored value) proved it.
+2. **Audit the WRITE seam after the READ family completes — the reads' honesty can be masked by a dishonest writer.** The P268–P271 read family made every coverage read honest, but the web declaration form still manufactured the synthetic `DECLARED-{ref}` evidence string — the row read SUBMITTED, the green all-clear fired over no statutory evidence, and the DECLARED status the read family built its vocabulary for was UNREACHABLE from the only UI write path. The fix's own test rows (the payload carries no fabricated evidence; the optional reference only when typed) pin the write seam the way the read modules pin the reads. When a read family closes, walk every writer that feeds it.
+3. **A hardcoded "today" is a hidden contract with the server's period check.** The declaration form sent `document_date: new Date()` with no date input — the P256 period-membership typed refusal (`coverage_document_outside_period`) then made the form unusable for every past-period return, the dialog's own primary use case (declare purchases for the period being viewed). The client's own UI gate (the required date input, the disabled button) is the honest fix; the server's refusal stays as the backstop.
 
 ## P271 session lessons (2026-12-20, session 548 — the coverage totals' status-vocabulary honesty)
 

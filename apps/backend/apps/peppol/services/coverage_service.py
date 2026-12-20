@@ -624,7 +624,16 @@ def declare_document(
     # previously reached PostgreSQL and answered DataError → 500 (the
     # same untyped-500 class P256 closed for dates and decimals).
     def _bounded(field: str, limit: int, *, default: str | None = None) -> str | None:
-        raw = str(payload.get(field, default if default is not None else "")).strip()
+        # P272 (the write seam's evidence honesty): a JSON null VALUE
+        # takes the ABSENT key's semantics — never ``str(None)`` = the
+        # literal string "None" (the pre-P272 coercion fabricated
+        # statutory evidence (SUBMITTED over "None"), fabricated an
+        # exclusion reason (EXCLUDED over "None" — the P264/A06
+        # non-empty check bypassed), and keyed a row on the ref "None").
+        raw_value = payload.get(field, default if default is not None else "")
+        if raw_value is None:
+            return None
+        raw = str(raw_value).strip()
         if not raw:
             return None
         if len(raw) > limit:
