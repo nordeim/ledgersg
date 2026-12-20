@@ -9,7 +9,20 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.29.0 (P269 — the coverage missing read's identity
+# Version : 2.30.0 (P270 — the coverage reads' content honesty: the
+#            GET gains the NEW additive stale_source_rows key — the
+#            count of source-linked ledger rows whose materialised
+#            content no longer matches what the build would
+#            materialise from the source document's current content
+#            (the amounts, the document date, the return's filing-due
+#            basis, the document type — the drift that previously
+#            read a clean all-clear over stale rows; manual
+#            declarations are never stale by design, the
+#            attempt-dependent channel/evidence fields are never
+#            compared) + the activation.ledger_stale flag's
+#            either-of-three basis (missing OR extra OR stale); a
+#            read-side change, the compose contract UNCHANGED).
+#            2.29.0 was P269 — the coverage missing read's identity
 #            alignment: the GET's missing_source_rows membership moves
 #            from the bare ref to the ledger row's OWN identity triple
 #            (the direction/ledger_type/ref of

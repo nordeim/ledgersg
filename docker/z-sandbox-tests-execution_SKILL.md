@@ -39,10 +39,11 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P269** upstream brief (see the refresh summary) moves the target
-   to **4613 / 1343 / 86** at **v1.2.89** (the coverage missing read's identity
-   honesty — the GET's missing_source_rows membership moves from the bare ref
-   to the ledger row's own identity triple [the direction/ledger_type/ref of
+   the **P270** upstream brief (see the refresh summary) moves the target
+   to **4621 / 1343 / 86** at **v1.2.89** (the coverage reads' content
+   honesty — the GET gains the NEW additive stale_source_rows key (the count
+   of source-linked rows whose materialised content no longer matches what
+   the build would materialise from the source's current content [the direction/ledger_type/ref of
    uq_invoicenow_coverage_document; the DB enforces source-document uniqueness
    only per org+type+number, so two documents of different types legitimately
    share a number — the pre-P269 read let one identity's row satisfy another's:

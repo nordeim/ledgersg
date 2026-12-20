@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4613/0F/0S — the P269 count; the corpus re-aims with
+backend pytest (4621/0F/0S — the P270 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2283,6 +2283,12 @@ the repo root, so the captures landed in `apps/docs/screenshots/`
 (a NEW stray tree). The verified form:
 `path.resolve(__dirname, "../../../docs/screenshots")` — always
 print the resolved OUT before the first capture.
+
+## P270 session lessons (2026-12-20, session 546 — the coverage reads' content honesty)
+
+1. **Write the drift arm against the DOMAIN's real transition rules, not the ORM's theoretical mutability.** The stale-read module's first draft carried a "number edit" arm that the RED phase itself refuted: the DB's own `trg_document_number_immutable` trigger freezes the legal number after approval (IRAS sequentiality — "the status machine, payment columns and void fields stay free — only the number is frozen"), and the VOID transition requires `void_reason` (`chk_document_void`). The reachable content drift is narrower than the model's columns suggest: the amounts, the issue date, the return's filing basis, and the type. When a test arm fights a trigger, the test is wrong — read the schema's triggers and checks BEFORE designing the edit arms, and pin the unreachable arms as doctrine in the module's docstring (the read's comparison still holds them as defense in depth).
+2. **A computed field's drift arm must edit the COMPUTATION's inputs, and only those.** The coverage deadline's P263 doctrine is `min(filed_at, filing_due_date)` — the RETURN's statutory pair, never the document's payment term. A first instinct to edit `doc.due_date` (the build call's own parameter!) produces a test that can never go stale: the parameter is provenance-only, not an arm of the rule. Read the function you are recomputing BEFORE choosing the edit arm — the honest arm for a deadline drift is the return's `filing_due_date`.
+3. **A read family closes its arms one grain at a time; the module's docstring should name the next open grain.** The coverage reads went period basis (P268) → identity (P269) → content (P270) — each wave's plan and module docstring named the remaining silence explicitly ("only at the IDENTITY grain, never the content grain"), which is exactly what the next wave's audit reads to find the gap. A registered-models baseline table that states the open grain in the register's own words is the next wave's finding, pre-validated.
 
 ## P269 session lessons (2026-12-20, session 544 — the coverage missing read's identity)
 

@@ -370,6 +370,7 @@ class InvoiceNowCoverageView(APIView):
         lack ledger rows is never presented as a clean all-clear."""
         from apps.peppol.services.coverage_service import (
             count_extra_source_documents,
+            count_stale_source_documents,
             count_unmaterialised_source_documents,
             coverage_position,
         )
@@ -388,7 +389,21 @@ class InvoiceNowCoverageView(APIView):
         position["extra_source_rows"] = count_extra_source_documents(
             org, gst_return
         )
-        if position["missing_source_rows"] or position["extra_source_rows"]:
+        # P270 (the content arm of the same read family): the CONTENT
+        # side — source-linked rows whose materialised content no
+        # longer matches what the build would materialise from the
+        # source's CURRENT content (the amounts/date/identity drift
+        # that previously read a clean all-clear). The additive key;
+        # the manual declarations are never stale (their content is
+        # the operator's own assertion).
+        position["stale_source_rows"] = count_stale_source_documents(
+            org, gst_return
+        )
+        if (
+            position["missing_source_rows"]
+            or position["extra_source_rows"]
+            or position["stale_source_rows"]
+        ):
             position.setdefault("activation", {})[
                 "ledger_stale"
             ] = True

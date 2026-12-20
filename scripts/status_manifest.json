@@ -1,13 +1,13 @@
 {
- "backend": 4613,
+ "backend": 4621,
  "web_unit": 1343,
  "e2e": 86,
  "e2e_always": 15,
  "e2e_gated": 71,
- "badge_total": 6042,
+ "badge_total": 6050,
  "generated_at": "2026-12-20",
- "note": "P269 (session 544, the coverage missing read's identity honesty + the registered-models baseline): the GET's missing_source_rows membership moves from the bare ref to the ledger row's OWN identity \u2014 the (direction, ledger_type, ref) triple of uq_invoicenow_coverage_document (the DB enforces source-document uniqueness only per org+type+number, so two documents of different types legitimately share a number; the pre-P269 read let one identity's row satisfy another's \u2014 the cross-type and cross-direction FALSE-CLEAN arms). The four code-side REGISTERED rows (the full two-way reconciliation model, the per-org applicability cohort, the adjustment-posting workflow, the retention/cascade design) are baseline-mapped in the P269 plan for the next wave. Backend 4608 + 5 new rows (the read-identity module's 4 + the p159 corpus total-pin row). Web holds 1343 (no web change); e2e holds 86; the schema HOLDS v1.2.89 (no rung \u2014 the wave is read/test/docs-side); the census HOLDS 48/157.",
+ "note": "P270 (session 546, the coverage reads' content honesty): the GET gains the NEW additive stale_source_rows key — the count of source-linked ledger rows whose materialised content no longer matches what the build would materialise from the source document's CURRENT content (the comparison basis is the build's own update_or_create defaults — the identity triple + the stable content fields; the attempt-dependent channel/evidence fields are never compared, manual declarations are never stale by design). The either-of-three ledger_stale activation (missing OR extra OR stale). The RED phase surfaced the domain rules: the number arm is structurally unreachable (trg_document_number_immutable — the legal number is frozen after approval, IRAS sequentiality) and VOID requires void_reason. Backend 4613 + 8 new rows (the stale-read module's 8: the amounts/date/filing-basis/type edit arms + the manual/left-the-set/aligned controls + the GET row). The P269-era README expected-output comment's projected-count drift (4612 vs the manifest's 4613) caught by the p84 gate and re-aimed. Web holds 1343 (no web change); e2e holds 86; the schema HOLDS v1.2.89 (no rung — the wave is read/test/docs-side); the census HOLDS 48/157.",
  "mypy_tests": 3428,
- "wave": "P269",
- "session_log": "session_544"
+ "wave": "P270",
+ "session_log": "session_546"
 }

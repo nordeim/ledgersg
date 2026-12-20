@@ -401,6 +401,37 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P270 Addendum — the coverage reads' content honesty (2026-12-20, session 546)
+
+**ONE consumer-visible addition this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P270.md`):
+
+1. **The NEW additive `stale_source_rows` key** — the content arm of the
+   coverage read family.
+   `GET /api/v1/{org_id}/peppol/invoice-now-coverage/?return_id={id}`: beside
+   `missing_source_rows` (the identity grain, P269) and `extra_source_rows`
+   (the left-the-set side, P268), the GET now reports **`stale_source_rows`** —
+   the count of source-linked ledger rows whose materialised content no longer
+   matches what the build would materialise from the source document's CURRENT
+   content. The comparison basis is the build's own materialisation (the
+   identity triple + the stable content fields: the document date, the
+   counterparty pair, the supply type, the net/gst amounts, the deadline);
+   the attempt-dependent fields (channel, evidence) are never compared, and
+   manual declarations are never stale (their content is the operator's own
+   assertion — the preservation doctrine, unchanged). The pre-P270 GET read a
+   clean all-clear over drifted content: after the build, a source document's
+   amounts edit left the row carrying the stale net/gst with
+   `missing_source_rows=0, extra_source_rows=0`. The reachable drift arms: the
+   amounts, the issue date, the return's filing-due basis (the deadline's
+   statutory pair), and the document type. `activation.ledger_stale` now fires
+   on ANY of the three figures (missing OR extra OR stale — the either-of-three
+   activation). No endpoint, envelope, or status code changed beyond the
+   additive key.
+2. **No other consumer-visible change.** The wave's second leg is the standing
+   deliverables batch (screenshots, .env.example zero-drift, the Docker/config
+   series re-aimed) — the registered-models register carries forward (the
+   two-way model's build-side decisions stay REGISTERED).
+
 ## P269 Addendum — the coverage missing read's identity honesty (2026-12-20, session 544)
 
 **ONE consumer-visible correction this wave** (the plan:
@@ -766,7 +797,14 @@ materialised (the F5 compute builds them). **P268 closes the read's two honesty 
 and a moved-in one read false-clean), and the NEW additive `extra_source_rows` key reports the
 OVER-COMPLETE side (source-linked rows whose document was deleted, voided, or basis-moved out —
 the one-sided read never saw them; manual declarations are never extras by design). Either side
-non-zero activates `ledger_stale`.** `POST` gains strict typed validation: malformed
+non-zero activates `ledger_stale`. P269 makes the missing read's membership IDENTITY-EXACT (the
+(direction, ledger type, ref) triple — two documents of different types legitimately share a
+number, so the pre-P269 bare-ref membership let one identity's row satisfy another's). **P270
+adds the CONTENT arm: the NEW additive `stale_source_rows` key reports source-linked rows whose
+materialised content no longer matches what the build would materialise from the source's
+current content (the amounts, the document date, the return's filing-due basis, the type — the
+drift that previously read a clean all-clear); manual declarations are never stale by design,
+and any of the three figures non-zero activates `ledger_stale`.** `POST` gains strict typed validation: malformed
 `document_date` / `submitted_at` / amounts / `channel` / `supply_type` answer typed 400s (the house
 `{"error": {"code": ..., "message": ...}}` envelope — the pre-fix `{detail, code}` envelope is
 retired), a `document_date` outside the return's window answers

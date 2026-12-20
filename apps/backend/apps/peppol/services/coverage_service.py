@@ -498,6 +498,108 @@ def count_extra_source_documents(org: Organisation, gst_return: GSTReturn) -> in
     return extras
 
 
+def count_stale_source_documents(org: Organisation, gst_return: GSTReturn) -> int:
+    """P270 (the content arm of the P268/P269 read family): the
+    count of SOURCE-LINKED ledger rows whose materialised content no
+    longer matches what the build would materialise from the source
+    document's CURRENT content — the read-side content slice of the
+    registered two-way reconciliation model (the build's own
+    ``update_or_create`` defaults are the comparison basis; NO build
+    change, NO schema rung, NO deletion policy rides this read).
+
+    The pre-P270 silence, demonstrated live at ``755b4c71``: after
+    the build, a source document's AMOUNTS edit reads
+    ``missing=0 extra=0`` while the row carries the stale net/gst;
+    an ISSUE-DATE edit (still inside the period basis) reads the
+    same silence with the stale ``document_date``; a NUMBER edit
+    answers ``missing=1`` (the new identity — the P269 read, honest)
+    while the OLD source-linked row stays invisible to every read —
+    the GET presented a false all-clear over drifted content, the
+    exact gap the P269 registered-models baseline table named ("only
+    at the IDENTITY grain, never the content grain").
+
+    The comparison basis — the build's OWN ``update_or_create``
+    defaults, recomputed from the source's current content:
+    the identity triple (``direction``/``document_type`` vs
+    ``_TYPE_MAP``, ``document_ref`` vs ``document_number``) and the
+    stable content fields (``document_date``, ``counterparty_name``,
+    ``counterparty_uen``, ``supply_type``, ``net_amount``,
+    ``gst_amount``, ``deadline``). The attempt-dependent fields
+    (``channel``, ``evidence_ref`` — the preserved-evidence
+    doctrine) are NEVER compared: they ride the transmissions, not
+    the source's content.
+
+    The MANUAL declarations (``is_manual=True``) are never stale —
+    a manual declaration OWNS its identity and its content is the
+    operator's own assertion (the P256/P264 preservation doctrine).
+    Rows whose source LEFT the build's set (deleted, voided,
+    basis-moved) are the EXTRAS read's rows, never stale — the clean
+    split: ``count_extra_source_documents`` owns the left-the-set
+    side, this read owns the in-set content drift."""
+    from django.db.models import Q
+
+    period_basis = Q(
+        tax_point_date__gte=gst_return.period_start,
+        tax_point_date__lte=gst_return.period_end,
+    ) | Q(
+        tax_point_date__isnull=True,
+        issue_date__gte=gst_return.period_start,
+        issue_date__lte=gst_return.period_end,
+    )
+    # the build's own basis set — the same expected_ids idiom the
+    # extras read uses (the P265/P268 doctrine: the read audits the
+    # SAME set the build materialises, never a second basis)
+    expected_ids = set(
+        InvoiceDocument.objects.filter(
+            period_basis,
+            org=org,
+            document_type__in=_TYPE_MAP.keys(),
+            status__in=_COVERED_STATUSES,
+        ).values_list("id", flat=True)
+    )
+    rows = (
+        InvoiceNowCoverageDocument.objects.filter(
+            org=org,
+            gst_return=gst_return,
+            is_manual=False,
+            source_document__isnull=False,
+        )
+        # the PERF-01 N+1 discipline: the source, its contact, and
+        # its lines' tax codes ride two prefetches — never a query
+        # per row (the supply-type recomputation reads the lines)
+        .select_related("source_document__contact")
+        .prefetch_related("source_document__lines__tax_code")
+    )
+    stale = 0
+    for row in rows:
+        doc = row.source_document
+        if doc is None:
+            # the isnull=False filter guarantees this never fires at
+            # runtime; the explicit check narrows the FK's Optional
+            # type (a deleted source is the extras read's row — the
+            # ON DELETE SET NULL arm the P268 read owns)
+            continue
+        if doc.id not in expected_ids:
+            # the left-the-set rows are the extras read's rows —
+            # the P268 split holds (never both, never neither)
+            continue
+        direction, ledger_type = _TYPE_MAP[doc.document_type]
+        if (
+            row.direction != direction
+            or row.document_type != ledger_type
+            or row.document_ref != doc.document_number
+            or row.document_date != doc.issue_date
+            or row.counterparty_name != _counterparty_name(doc.contact)
+            or row.counterparty_uen != getattr(doc.contact, "uen", None)
+            or row.supply_type != _supply_type(doc)
+            or row.net_amount != (doc.total_excl or Decimal("0"))
+            or row.gst_amount != (doc.gst_total or Decimal("0"))
+            or row.deadline != _coverage_deadline(gst_return, doc.due_date)
+        ):
+            stale += 1
+    return stale
+
+
 def declare_document(
     *,
     org: Organisation,
