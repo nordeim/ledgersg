@@ -505,7 +505,17 @@ class InvoiceNowCoverageView(APIView):
                 raise ResourceNotFound(
                     "GST return not found for this organisation."
                 ) from exc
-        obj = qs.exclude(status="FILED").order_by("-period_end").first()
+        # P274 (R1-LOW-01): the FULL immutable family — FILED,
+        # AMENDED and EXPIRED are all unactionable targets for a
+        # declaration (the POST refuses the family with
+        # ``coverage_period_filed``); an AMENDED or EXPIRED return
+        # must never shadow the open period a declaration targets
+        # (the pre-P274 shape excluded FILED only).
+        obj = (
+            qs.exclude(status__in=["FILED", "AMENDED", "EXPIRED"])
+            .order_by("-period_end")
+            .first()
+        )
         if obj is None:
             raise ResourceNotFound(
                 "No open GST return for this organisation."

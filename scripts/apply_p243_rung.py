@@ -100,7 +100,15 @@ def _extract(sql: str) -> str:
     database is touched.
     """
     start = sql.index("-- P243. The five-report validation rung")
-    end = sql.index("-- ─────────────", start)
+    # P274 (R1-CRIT-01/R8-AUD-C01, validated at source): the FIRST
+    # separator after the start marker is the comment HEADER's own
+    # closing border — the extraction returned 60 lines of comments
+    # and ZERO DDL (the real statements sit AFTER it). The fence is
+    # the separator that follows the block's own TRAILING epilogue
+    # (the END $$; notice), and the extracted span is VERIFIED to
+    # carry the executable DDL it names.
+    ddl_start = sql.index("ALTER TABLE core.app_user", start)
+    end = sql.index("-- ─────────────", ddl_start)
     rung = sql[start:end]
     return rung
 

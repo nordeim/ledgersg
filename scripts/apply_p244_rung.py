@@ -95,14 +95,20 @@ def main() -> None:
         tail = [ln for ln in proc.stdout.splitlines() if ln.strip()][-1:]
         print(f"[apply_p244] {db}: {tail[0] if tail else 'OK'}")
 
-    # the ledger stamp (the live file hash + the apply-path label)
+    # the ledger stamp (the live file hash + the apply-path label) —
+    # P274 (R1-HIGH-03): THIS rung's own version (the pre-P274 shape
+    # omitted --rung-version, so the stamper pinned the TIP version
+    # 1.2.89 — a FALSE stamp on a 1.2.83 rung) and a failed stamp is
+    # FATAL (never a printed warning that answers 0)
     stamp = subprocess.run(
-        [sys.executable, str(STAMP), "--applied-by", "apply_p244_rung"],
+        [sys.executable, str(STAMP), "--applied-by", "apply_p244_rung",
+         "--rung-version", "1.2.83"],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
     if stamp.returncode != 0:
-        print(f"[apply_p244] stamp warning: {stamp.stderr[:500]}")
+        print(f"[apply_p244] STAMP FAILED: {stamp.stderr[:500]}")
+        sys.exit(1)
     print("[apply_p244] done — both databases carry v1.2.83 + the stamped ledger row")
 
 

@@ -23,6 +23,12 @@ export interface PeppolSettings {
   auto_transmit: boolean;
   retry_attempts: number;
   status: "configured" | "not_configured";
+  /** P274 (R1-MED-01's AP arm): the AP onboarding read-back fields —
+   * the API key and client ID are WRITE-ONLY (never returned), the
+   * URL and the Storecove legalEntityId read back for the operator's
+   * own confirmation. */
+  access_point_url?: string | null;
+  access_point_legal_entity_id?: string | null;
 }
 
 /** The typed PATCH payload (PeppolSettingsSerializer). */
@@ -32,6 +38,13 @@ export interface PeppolSettingsUpdate {
   auto_transmit?: boolean;
   access_point_provider?: string;
   retry_attempts?: number;
+  /** P274: the four AP onboarding fields (the P263 typed path — the
+   * HTTPS-only URL, the write-only key/client pair, the numeric
+   * legalEntityId) previously unreachable from the only UI surface. */
+  access_point_url?: string;
+  access_point_api_key?: string;
+  access_point_client_id?: string;
+  access_point_legal_entity_id?: string;
 }
 
 export function usePeppolSettings(orgId: string | null) {

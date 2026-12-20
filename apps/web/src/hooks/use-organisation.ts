@@ -107,7 +107,17 @@ export interface CoveragePosition {
     ap_configured: boolean;
     c5_activation_verified: boolean;
     note: string;
+    /** P274 (the false-all-clear family): the view's either-of-three
+     * reconciliation flag — a stale/over/under ledger never reads a
+     * clean all-clear beside it. */
+    ledger_stale?: boolean;
   };
+  /** P274: the three reconciliation counts the GET already returns —
+   * the green all-clear is gated on the COMPLETE ledger (never
+   * `never_submitted + declared === 0` alone). */
+  missing_source_rows?: number;
+  extra_source_rows?: number;
+  stale_source_rows?: number;
   rows: Array<{
     id: string;
     direction: string;

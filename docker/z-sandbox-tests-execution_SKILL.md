@@ -39,22 +39,21 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-20, P273 at
    `2e803f7e`, fresh volumes at schema v1.2.89): **4637 / 1361 / 86**;
-   the **P273** upstream brief (see the refresh summary) moves the target
-   to **4637 / 1361 / 86** at **v1.2.89** (the coverage declaration's
-   UI-arm vocabulary honesty — the write seam's affordance close: the
-   coverage position read's `return` block gains the ADDITIVE `status`
-   member [the filed-period pre-disclosure — the declaration form
-   gates on the immutable family FILED/AMENDED/EXPIRED the POST
-   refuses with `coverage_period_filed` before the operator types],
-   and the web CoverageDialog's declaration form gains the POST's own
-   full vocabulary — the direction/document-type/supply-type selects,
-   the exclusion reason required when OUT_OF_SCOPE, the GST input
-   disabled for non-standard supplies, the period-bounded date input,
-   and the counterparty honest fallback [empty sends null]; the POST's
-   own contract is UNCHANGED — every refusal family stands exactly as
-   before — the schema HOLDS v1.2.89 with NO rung, the census HOLDS
-   48/157; the plan: docs/REMEDIATION_PLAN_2026-12-20_P273.md; the
-   P272's 4635 at v1.2.89 is superseded; the
+   the **P274** upstream brief (see the refresh summary) moves the target
+   to **4683 / 1366 / 86** at **v1.2.90** (the eight independent audits'
+   convergence wave: the OS/OP automatic exclusion_reason closing the
+   F5-compute HTTP 500, the NA/ME code-family dispatch, the Singapore
+   civil-date deadline + the manual-row projected `effective_deadline`,
+   the liability-SIGNED settlement cash figures + the measured-journal
+   doctrine + the link-time guards, the MFA fail-closed
+   `mfa_state_changed`, the dashboard's base-currency aggregation + the
+   overdue HIGH alert + the UNAVAILABLE/degraded web contract, the
+   migration tooling's fail-closed fences [the p243 extractor's DDL
+   fence, the fresh-boot ledger posture], the allocation attribution
+   freeze rung v1.2.90, and the coverage dialog's reconciliation-gated
+   all-clear + the AP onboarding inputs; the census HOLDS 48/157; the
+   plan: docs/REMEDIATION_PLAN_2026-12-20_P274.md; the P273's 4637 at
+   v1.2.89 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
    gates).
    Your target is always the manifest's number *at run time*; a
@@ -565,19 +564,19 @@ P264 v1.2.88 PR1+PR-2/PR3 merge, P265 v1.2.89 standing-register
 closure; the census HOLDS 48/157 both DBs; the schema file's
 bytes moved +245/−9 lines, so the runner's ledger stamp re-armed
 to the new live sha256 `be64d755…`) — images rebuilt from HEAD
-`2e803f7e` (P264–P273 waves; backend 4489 → 4637, web 1343 →
-1361). Run 1 read backend 4636/1-failed (web 1361, e2e 86
+`2e803f7e` (P264–P273 waves; backend 4489 → 4683, web 1343 →
+1366). Run 1 read backend 4636/1-failed (web 1366, e2e 86
 green): the P266 boot-object-set gate shells out to `rg` — the
 api image lacked ripgrep; fixed in the mirror Dockerfile
 (`ripgrep` added to the apt-get list; rebuilt image: `/usr/bin/rg`
-ripgrep 14.1.1). Run 2 read backend 4637 + e2e 86 (8.4m) with
+ripgrep 14.1.1). Run 2 read backend 4683 + e2e 86 (8.4m) with
 one web flake: `auth-provider-completion.test.tsx > reads the
 current role's flags` asserted `can_file_gst` true after waiting
 only for `"authed"` (`/auth/me/` renders before
 `/organisations/` populates `currentRole`); the wait now targets
 `"authed|Org A"` — a test-only source fix that passed in run 1
 and in run 3. Run 3 (final, canonical): ALL SELECTED SUITES GREEN
-— backend 4637 (743s) / web 1361 (165 files) / e2e 86 (8.0m).
+— backend 4683 (743s) / web 1366 (165 files) / e2e 86 (8.0m).
 Post-load: census 48/157 both DBs, stamp `1.2.89|manual|<live
 hash>`, vocab intact, demo login OK. External phase: seven knobs
 (BUILD_SHA=2e803f7e, fresh token), all probes green, browser

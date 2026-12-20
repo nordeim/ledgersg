@@ -123,6 +123,9 @@ export function CreditNoteForm({ originalId }: CreditNoteFormProps) {
     watch,
   } = methods;
 
+  // react-hook-form's watch() subscription model is not compiler-
+  // compatible by design — the documented disable (P274/LOW-02)
+  // eslint-disable-next-line react-hooks/incompatible-library
   const issueDate = watch("issue_date");
   const { data: taxCodes } = useTaxCodes(orgId, issueDate);
   const { data: revenueAccounts } = useRevenueAccounts(orgId);

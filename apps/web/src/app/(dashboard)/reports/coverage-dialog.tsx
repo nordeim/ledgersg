@@ -171,9 +171,9 @@ export function CoverageDialog({
           <DialogDescription>
             The distinct compliance ledger — covered supplies AND
             purchases, Peppol and non-Peppol, with the earlier-of
-            deadline (the GST filing date vs the document&apos;s own
-            due date). The statuses are computed at the read: a row
-            without evidence past its deadline is
+            deadline (the return&apos;s actual filing date vs its
+            filing due date). The statuses are computed at the read:
+            a row without evidence past its deadline is
             OVERDUE_NEVER_SUBMITTED — never silently green.
           </DialogDescription>
         </DialogHeader>
@@ -218,7 +218,33 @@ export function CoverageDialog({
                 — the P263 doctrine); the green all-clear claims
                 "evidence or an honest exclusion", so it must never
                 fire over a DECLARED row (it carries neither). */}
-            {(totals?.never_submitted ?? 0) + (totals?.declared ?? 0) > 0 ? (
+            {/* P274 (the false-all-clear family — six of the eight
+                reports): the reconciliation counts gate the green
+                message FIRST — a stale, over- or under-complete
+                ledger never reads "every covered document carries
+                its evidence" over a period the ledger cannot
+                honestly describe. */}
+            {(data.missing_source_rows ?? 0) > 0 ||
+            (data.extra_source_rows ?? 0) > 0 ||
+            (data.stale_source_rows ?? 0) > 0 ||
+            data.activation.ledger_stale ? (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-700">
+                <span className="font-semibold">
+                  The coverage ledger needs a rebuild before its
+                  position can be read honestly
+                </span>{" "}
+                —{" "}
+                {(data.missing_source_rows ?? 0) > 0 &&
+                  `${data.missing_source_rows} covered document(s) missing from the ledger. `}
+                {(data.extra_source_rows ?? 0) > 0 &&
+                  `${data.extra_source_rows} ledger row(s) no longer match the sources. `}
+                {(data.stale_source_rows ?? 0) > 0 &&
+                  `${data.stale_source_rows} row(s) carry stale content. `}
+                Recompute the period&apos;s GST return to re-materialise
+                the ledger (the write seam), then read the position
+                again.
+              </div>
+            ) : (totals?.never_submitted ?? 0) + (totals?.declared ?? 0) > 0 ? (
               <div className="rounded-md border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-700">
                 <span className="font-semibold">
                   {(totals?.never_submitted ?? 0) + (totals?.declared ?? 0)} covered

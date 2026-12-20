@@ -88,8 +88,25 @@ class TestTheP243ExtractionFenceP259:
         sql = _p243_extracted_sql()
         text = SCHEMA.read_text(encoding="utf-8")
         start = text.index("-- P243. The five-report validation rung")
-        # the block's own boundary: the first separator after start
-        sep = text.index("-- ─────────────", start)
+        # P274 (R1-CRIT-01/R8-AUD-C01, validated at source): the
+        # FIRST separator after the start marker is the comment
+        # HEADER's own closing border — the pre-P274 fence extracted
+        # a comments-only span (60 lines, ZERO executable DDL), so a
+        # genuine v1.2.81 upgrade executed NOTHING and aborted at
+        # the rider gate. The P274 fence spans to the block's
+        # TRAILING separator (after the DDL epilogue) and the span
+        # is VERIFIED to carry the executable statements it names.
+        assert "ALTER TABLE core.app_user" in sql, (
+            "the extracted span carries the token_version DDL"
+        )
+        assert "uq_settlement_allocation_reverses" in sql, (
+            "the extracted span carries the reversal-backstop index DDL"
+        )
+        assert "enforce_min_two_lines" in sql, (
+            "the extracted span carries the journal min-lines trigger DDL"
+        )
+        ddl_start = text.index("ALTER TABLE core.app_user", start)
+        sep = text.index("-- ─────────────", ddl_start)
         own_block = text[start:sep]
         assert len(sql) <= len(own_block) + 200, (
             f"P259 r2: the extraction span is {len(sql)}c — the P243 "

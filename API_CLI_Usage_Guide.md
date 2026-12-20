@@ -403,6 +403,102 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P274 Addendum — the eight independent audits' convergence wave (2026-12-20, session 554)
+
+**The consumer-visible changes this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P274.md` — the eight reports
+`docs/Independent_Code_Review_Audit_Report_2026-12-20_{1..8}.md`
+validated at source, every finding):
+
+1. **An approved OS/OP document no longer HTTP-500s the F5 compute.**
+   the F5 compute/filing seams (`POST /api/v1/{org_id}/gst/returns/`
+   over the period, and `POST .../gst/returns/{id}/file/`) over a
+   period carrying an approved out-of-scope invoice
+   previously crashed with `internal_error` (the v1.2.88
+   `ck_coverage_exclusion_has_reason` CHECK refused the AUTOMATIC
+   build's reason-less OUT_OF_SCOPE row — verified live by four of
+   the eight reports). The build now derives the statutory exclusion
+   basis from the document's own tax-code identity (e.g. *"Out-of-
+   scope supply — source tax code OS (auto-classified; no InvoiceNow
+   submission required)"*); the CHECK stands untouched; a MANUAL
+   declaration's own reason is never overwritten. The code-family
+   dispatch also follows the code's own identity: `NA` classifies
+   OUT_OF_SCOPE (previously misread EXEMPT) and `ME` classifies
+   ZERO_RATED.
+
+2. **The coverage deadlines derive from the Singapore civil date.**
+   A return filed at 2026-12-21 00:04 SGT (2026-12-20 16:04 UTC) now
+   collapses the earlier-of deadline to the **21st** — the pre-P274
+   UTC `.date()` truncation read the prior day and marked every
+   unsubmitted row OVERDUE on the filing day itself. The position
+   read's rows also gain the ADDITIVE **`effective_deadline`** member
+   (a MANUAL row's stored `deadline` stays its immutable
+   declaration-time record; the projection carries the return's own
+   earlier-of arm once filed — `min(civil-filed-date,
+   filing_due_date)`) and the status comparison rides the projected
+   value, so an early filing no longer understates a manual row's
+   overdue posture.
+
+3. **The settlement position's cash figures are liability-SIGNED and
+   the journal arm is MEASURED.** `GET .../gst/returns/{id}/`
+   settlement position: `linked_sum` and `reconciled_cash` now net
+   REFUND allocations against PAYMENTs on a positive liability (the
+   mirror on a refund position) — the pre-P274 shape summed every
+   allocation positively (a 72.00 liability with PAYMENT allocations
+   30+20 and a REFUND 20 linked read `reconciled_cash: 70.00`
+   instead of 30.00). A linked journal entry contributes its
+   MEASURED bank/cash GL leg (posted, unreversed, base-currency,
+   direction-matching), capped at `min(allocation, eligible cash)` —
+   a non-cash journal is an attestation, never reconciled cash. Two
+   new link-time typed refusals join `link_cash_evidence`:
+   **`cash_evidence_journal_no_cash_leg`** (a journal with no
+   bank/cash GL line) and **`cash_evidence_journal_reversed`** (a
+   reversed entry), and the bank-transaction arm now enforces the
+   base-currency rule at link time
+   (**`cash_evidence_currency_mismatch`** — the payment arm's own).
+
+4. **The MFA login gate fails CLOSED on a mid-flight factor change.**
+   A password-verified login whose confirmed device vanishes between
+   the gate's read and the verify (a concurrent deactivation racing
+   the login) now answers the typed **`mfa_state_changed`** refusal
+   ("start the sign-in again") — the pre-P274 shape completed the
+   login single-factor.
+
+5. **The dashboard payload's degraded state is parseable.** The web
+   schema now carries `UNAVAILABLE` (the threshold status the
+   degraded shape emits), `dashboard_state`, `gst_threshold_basis`
+   and `degraded_reason`; the client renders its own retry banner —
+   a failed computation is never zero-shaped figures. The revenue
+   figures aggregate the BASE-currency pair (`base_total_amount −
+   base_total_gst`) — a multi-currency period no longer sums mixed
+   document currencies. An OVERDUE unfiled return raises a HIGH
+   alert (the pre-P274 `days_remaining > 0` bound hid the
+   penalty-bearing state entirely).
+
+6. **The coverage position's reconciliation keys reach the web type.**
+   `GET .../peppol/invoice-now-coverage/` has returned
+   `missing_source_rows`/`extra_source_rows`/`stale_source_rows` and
+   `activation.ledger_stale` since P268–P270 — the web dialog now
+   consumes them: the green all-clear is gated on the COMPLETE ledger
+   and a discrepancy banner renders first (a stale or incomplete
+   ledger never reads "every covered document carries its
+   evidence").
+
+7. **Schema rung v1.2.90** (the census HOLDS 48 tables / 157
+   policies): `gst.enforce_allocation_append_only` freezes the
+   attribution tuple — once any `linked_*` FK is attached,
+   `linked_at`/`linked_by` are immutable (writable only WITH the
+   first attachment); `audit.append_event`'s default-org resolution
+   is ordered (`ORDER BY accepted_at DESC, created_at DESC`) beside
+   the service-level demotion (a user carries at most one default
+   org). The migration tooling's fences are fail-closed: the p243
+   extractor actually extracts the DDL (the pre-P274 fence shipped a
+   comments-only span), the p244/p251 rungs stamp their OWN versions
+   fatally, the history gate refuses on every error but the
+   documented fresh-boot shape, and the fresh-boot ledger posture is
+   a first-class apply path (the mirror's initdb load is its own
+   application — the `fresh-boot` provenance stays truthful).
+
 ## P273 Addendum — the coverage declaration's UI-arm vocabulary honesty (2026-12-20, session 552)
 
 **ONE consumer-visible addition this wave** (the plan:

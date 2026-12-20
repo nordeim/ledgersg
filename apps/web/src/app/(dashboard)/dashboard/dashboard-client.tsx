@@ -28,7 +28,14 @@ export function DashboardClient() {
   // ["dashboard", orgId], which TanStack prefix-matching NEVER matched —
   // all 10 mutation→dashboard invalidations were silent no-ops and the
   // compliance landing page served stale figures.
-  const { data, isLoading, error } = useDashboardMetrics(orgId ?? "");
+  const { data, isLoading, error, refetch } = useDashboardMetrics(orgId ?? "");
+
+  // P274 (R1-UI-02's UI half): a DEGRADED/UNAVAILABLE backend state
+  // renders its own banner with a retry — never zero-shaped figures
+  // that read as a healthy nil position.
+  const degraded =
+    data?.dashboard_state === "degraded" ||
+    data?.gst_threshold_status === "UNAVAILABLE";
 
   if (authLoading) {
     return (
@@ -86,6 +93,30 @@ export function DashboardClient() {
     );
   }
 
+  // P274 (the degraded-state banner): a DEGRADED/UNAVAILABLE backend
+  // state renders its own alert with a retry — never zero-shaped
+  // figures that read as a healthy nil position. The banner is a
+  // const rendered inside the main JSX (the pre-fix shape was a
+  // non-JSX expression statement — unrendered AND a lint warning).
+  const degradedBanner = degraded && data ? (
+    <div className="mb-6 rounded-md border border-amber-500/40 bg-amber-500/5 p-4" role="alert">
+      <p className="text-sm font-semibold text-amber-700">
+        Dashboard data is currently unavailable
+      </p>
+      <p className="mt-1 text-xs text-amber-700/80">
+        {data.degraded_reason ??
+          "The dashboard computation failed — the figures below are placeholders, not a healthy zero."}
+      </p>
+      <button
+        type="button"
+        onClick={() => refetch()}
+        className="mt-2 rounded-md border border-amber-500/40 px-3 py-1 text-xs font-medium text-amber-700 hover:bg-amber-500/10"
+      >
+        Retry
+      </button>
+    </div>
+  ) : null;
+
   if (error) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
@@ -106,6 +137,7 @@ export function DashboardClient() {
 
   return (
     <div className="space-y-6">
+      {degradedBanner}
       {/* P88/T4: an already-orged user may still have pending invites
           elsewhere — the card is silent when there are none. */}
       <InvitationsCard />

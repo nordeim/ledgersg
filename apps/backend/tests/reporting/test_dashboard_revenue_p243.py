@@ -87,6 +87,8 @@ def _invoice(
         status=status,
         issue_date=when,
         total_excl=Decimal(net),
+        base_total_amount=(Decimal(net)),
+        base_total_gst=Decimal("0"),
         total_incl=Decimal(net),
         gst_total=Decimal("0"),
         currency="SGD",

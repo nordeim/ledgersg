@@ -271,14 +271,18 @@ class DashboardService:
             status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=month_start,
             issue_date__lte=today,
-        ).aggregate(total=Sum("total_excl"))
+        ).annotate(_net_base=F("base_total_amount") - F("base_total_gst")).aggregate(
+            total=Sum("_net_base")
+        )
         credited = InvoiceDocument.objects.filter(
             org_id=org_uuid,
             document_type="SALES_CREDIT_NOTE",
             status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=month_start,
             issue_date__lte=today,
-        ).aggregate(total=Sum("total_excl"))
+        ).annotate(_net_base=F("base_total_amount") - F("base_total_gst")).aggregate(
+            total=Sum("_net_base")
+        )
         net = (counted.get("total") or Decimal("0.0000")) - (
             credited.get("total") or Decimal("0.0000")
         )
@@ -299,7 +303,9 @@ class DashboardService:
             status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=fiscal_year.start_date,
             issue_date__lte=fiscal_year.end_date,
-        ).aggregate(total=Sum("total_excl"))
+        ).annotate(_net_base=F("base_total_amount") - F("base_total_gst")).aggregate(
+            total=Sum("_net_base")
+        )
         # P243 (ADR-7): the same-window approved credit notes net
         # (the books-mirror fix — the live 1,500-vs-1,300 shape).
         credited = InvoiceDocument.objects.filter(
@@ -308,7 +314,9 @@ class DashboardService:
             status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=fiscal_year.start_date,
             issue_date__lte=fiscal_year.end_date,
-        ).aggregate(total=Sum("total_excl"))
+        ).annotate(_net_base=F("base_total_amount") - F("base_total_gst")).aggregate(
+            total=Sum("_net_base")
+        )
         net = (counted.get("total") or Decimal("0.0000")) - (
             credited.get("total") or Decimal("0.0000")
         )
@@ -478,14 +486,18 @@ class DashboardService:
             status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=twelve_months_ago,
             issue_date__lte=today,
-        ).aggregate(total=Sum("total_excl"))
+        ).annotate(_net_base=F("base_total_amount") - F("base_total_gst")).aggregate(
+            total=Sum("_net_base")
+        )
         credited = InvoiceDocument.objects.filter(
             org_id=org_uuid,
             document_type="SALES_CREDIT_NOTE",
             status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
             issue_date__gte=twelve_months_ago,
             issue_date__lte=today,
-        ).aggregate(total=Sum("total_excl"))
+        ).annotate(_net_base=F("base_total_amount") - F("base_total_gst")).aggregate(
+            total=Sum("_net_base")
+        )
         net = (counted.get("total") or Decimal("0.0000")) - (
             credited.get("total") or Decimal("0.0000")
         )
@@ -557,14 +569,60 @@ class DashboardService:
         prescribed_offset = (
             getattr(org_row, "gst_prescribed_offset_months", None) if org_row else None
         )
-        _, _, filing_due_date = GSTReturnService.last_ended_prescribed_period(
+        period_start_cal, _, filing_due_date = GSTReturnService.last_ended_prescribed_period(
             filing_frequency,
             prescribed_offset,
             today,
         )
         days_remaining = (filing_due_date - today).days
 
-        if days_remaining <= 14 and days_remaining > 0:
+        # P274 (R5-R16-H02): the OVERDUE arm — an unfiled return past
+        # its own due date alerts FIRST and HIGH (the pre-P274
+        # ``days_remaining > 0`` bound hid the penalty-bearing state
+        # entirely; a 295-day-late COMPUTED return never surfaced).
+        # The arm reads the ACTUAL return rows (the prescribed
+        # calendar alone can never be overdue — its last-ended period
+        # is always due at a month end ahead of today).
+        from apps.core.models import GSTReturn
+
+        # the prescribed period's own return: FILED/AMENDED raises
+        # neither the approaching nor the overdue arm (the calendar
+        # alone never knew the filing happened — R16-H02's second
+        # half)
+        prescribed_return = GSTReturn.objects.filter(
+            org_id=org_uuid,
+            period_start=period_start_cal,
+            status__in=["FILED", "AMENDED"],
+        ).first()
+        overdue_returns = GSTReturn.objects.filter(
+            org_id=org_uuid,
+            status__in=["DRAFT", "COMPUTED", "REVIEWED"],
+            filing_due_date__lt=today,
+        ).order_by("filing_due_date")
+        for past_due in overdue_returns:
+            days_late = (today - past_due.filing_due_date).days
+            alerts.append(
+                {
+                    "id": f"gst_filing_overdue_{past_due.id}",
+                    "severity": "HIGH",
+                    "title": "GST Filing OVERDUE",
+                    "message": (
+                        f"The {past_due.period_start.strftime('%b %Y')} "
+                        f"return is {days_late} day(s) past its filing "
+                        f"due date ({past_due.filing_due_date.strftime('%d %b %Y')}) "
+                        "— late filing penalties apply."
+                    ),
+                    "action_required": (
+                        "File the overdue GST return now (penalties "
+                        "accrue from the due date)."
+                    ),
+                }
+            )
+        if (
+            days_remaining <= 14
+            and days_remaining > 0
+            and prescribed_return is None
+        ):
             alerts.append(
                 {
                     "id": f"gst_filing_{org_id}",

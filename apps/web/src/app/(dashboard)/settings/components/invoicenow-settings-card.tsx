@@ -77,6 +77,12 @@ function InvoiceNowForm({
     enabled: settings.enabled,
     participant_id: settings.participant_id ?? "",
     access_point_provider: settings.access_point_provider ?? "",
+    // P274: the AP onboarding pair that reads back (the key/client are
+    // write-only — the form's empty string means "unchanged")
+    access_point_url: settings.access_point_url ?? "",
+    access_point_legal_entity_id: settings.access_point_legal_entity_id ?? "",
+    access_point_api_key: "",
+    access_point_client_id: "",
     auto_transmit: settings.auto_transmit,
     retry_attempts: String(settings.retry_attempts),
   });
@@ -84,15 +90,34 @@ function InvoiceNowForm({
   const retryValue = Number.parseInt(form.retry_attempts, 10);
   const retryInvalid =
     Number.isNaN(retryValue) || retryValue < 0 || retryValue > 10;
+  // P274: the client-side mirrors of the backend's own typed
+  // refusals (ap_url_must_be_https / ap_legal_entity_id_not_numeric)
+  const urlInvalid =
+    form.access_point_url !== "" && !form.access_point_url.startsWith("https://");
+  const entityIdInvalid =
+    form.access_point_legal_entity_id !== "" &&
+    !/^\d+$/.test(form.access_point_legal_entity_id.trim());
 
   const handleSave = () => {
-    if (retryInvalid) return;
+    if (retryInvalid || urlInvalid || entityIdInvalid) return;
+    // P274: the AP onboarding pair that reads back always rides the
+    // PATCH; the WRITE-ONLY pair (api key / client id) rides only
+    // when the operator typed one — an empty box never clears the
+    // stored secret (the backend has no read-back to prefill).
     update.mutate({
       enabled: form.enabled,
       participant_id: form.participant_id,
       access_point_provider: form.access_point_provider,
       auto_transmit: form.auto_transmit,
       retry_attempts: retryValue,
+      access_point_url: form.access_point_url,
+      access_point_legal_entity_id: form.access_point_legal_entity_id,
+      ...(form.access_point_api_key !== ""
+        ? { access_point_api_key: form.access_point_api_key }
+        : {}),
+      ...(form.access_point_client_id !== ""
+        ? { access_point_client_id: form.access_point_client_id }
+        : {}),
     });
   };
 
@@ -168,6 +193,67 @@ function InvoiceNowForm({
               }
               disabled={!canManage || update.isPending}
             />
+            {/* P274 (R1-MED-01's AP arm): the four AP onboarding inputs —
+                the P263 typed secure-onboarding path was unreachable
+                from the only UI surface (the backend serializer has
+                carried the fields since P263). */}
+            <Input
+              label="Access point URL (HTTPS only)"
+              placeholder="https://api.storecove.com"
+              type="url"
+              value={form.access_point_url}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, access_point_url: e.target.value }))
+              }
+              disabled={!canManage || update.isPending}
+              aria-invalid={urlInvalid || undefined}
+            />
+            {urlInvalid ? (
+              <p className="text-xs text-alert md:col-span-2" role="alert">
+                The access point URL must be HTTPS — it carries the API key
+                (a plaintext endpoint is never acceptable).
+              </p>
+            ) : null}
+            <Input
+              label="Access point API key (write-only)"
+              placeholder={settings.is_configured ? "•••• stored — type to replace" : "the AP-issued secret"}
+              type="password"
+              value={form.access_point_api_key}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, access_point_api_key: e.target.value }))
+              }
+              disabled={!canManage || update.isPending}
+            />
+            <Input
+              label="Access point client ID (write-only)"
+              placeholder={settings.is_configured ? "•••• stored — type to replace" : "the AP-issued client id"}
+              type="password"
+              value={form.access_point_client_id}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, access_point_client_id: e.target.value }))
+              }
+              disabled={!canManage || update.isPending}
+            />
+            <Input
+              label="Access point legal entity ID (numeric)"
+              placeholder="123456"
+              inputMode="numeric"
+              value={form.access_point_legal_entity_id}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  access_point_legal_entity_id: e.target.value,
+                }))
+              }
+              disabled={!canManage || update.isPending}
+              aria-invalid={entityIdInvalid || undefined}
+            />
+            {entityIdInvalid ? (
+              <p className="text-xs text-alert md:col-span-2" role="alert">
+                The access point legal entity ID must be numeric (the
+                Storecove legalEntityId contract).
+              </p>
+            ) : null}
           </div>
 
           <label

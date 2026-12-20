@@ -512,6 +512,7 @@ class TestTheTwinAndTheDdl:
         # header/banner 1.2.86).
         # P264 in-step: the v1.2.88 PR-merge rung re-pin (the coverage
         # is_manual provenance + the bank-identity indexes).
-        # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
-        # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "1.2.89" in header  # superseded by the P264 in-step above
+        # P265 in-step: the standing-register rung re-pin (the allocation
+        # linkage re-pointing guard; the census HOLDS 48/157) — P274
+        # re-aims the header pin at v1.2.90 (the attribution freeze).
+        assert "1.2.90" in header  # superseded by the P264 in-step above

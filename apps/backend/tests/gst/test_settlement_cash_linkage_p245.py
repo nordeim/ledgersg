@@ -40,7 +40,14 @@ EIGHT = Decimal("8.00")
 
 
 def _filed_return(org: Organisation, box8: Decimal) -> GSTReturn:
-    period_end = timezone.localdate() - timedelta(days=20)
+    period_end = timezone.localdate().replace(day=1) - timedelta(days=1)
+    # P274 (the fresh-environment audit's date-fragility find): the
+    # pre-P274 `today - 20 days` lands on a MONTH'S DAY 1 when the
+    # Asia/Singapore civil date has rolled past midnight (the sandbox
+    # runs UTC) — period_end.replace(day=1) == period_end then, and
+    # chk_return_dates (period_end > period_start) refuses the row.
+    # The previous month's LAST day is always a valid statutory
+    # period end on any calendar day.
     # the chk_box8_net identity (v1.2.7's derived-box discipline):
     # box8 = box6 - box7 — the fixture's honest pair
     if box8 >= 0:

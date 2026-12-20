@@ -404,6 +404,8 @@ class TestDashboardCacheWithData:
             due_date=timezone.localdate() + timedelta(days=30),
             status="APPROVED",
             total_excl=Decimal("1000.0000"),
+            base_total_amount=Decimal("1000.0000"),
+            base_total_gst=Decimal("0"),
             gst_total=Decimal("90.0000"),
             total_incl=Decimal("1090.0000"),
             amount_paid=Decimal("0.0000"),

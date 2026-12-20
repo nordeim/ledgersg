@@ -52,7 +52,14 @@ FIVE = Decimal("5.00")
 
 
 def _filed_return(org: Organisation, box8: Decimal) -> GSTReturn:
-    period_end = timezone.localdate() - timedelta(days=20)
+    period_end = timezone.localdate().replace(day=1) - timedelta(days=1)
+    # P274 (the fresh-environment audit's date-fragility find): the
+    # pre-P274 `today - 20 days` lands on a MONTH'S DAY 1 when the
+    # Asia/Singapore civil date has rolled past midnight (the sandbox
+    # runs UTC) — period_end.replace(day=1) == period_end then, and
+    # chk_return_dates (period_end > period_start) refuses the row.
+    # The previous month's LAST day is always a valid statutory
+    # period end on any calendar day.
     if box8 >= 0:
         box6, box7 = box8 + Decimal("1.00"), Decimal("1.00")
     else:
@@ -179,8 +186,13 @@ class TestLinkCashHttpP256:
         ret_a = _filed_return(test_organisation, FIVE)
         # a NON-overlapping second return (the one-per-period rule:
         # the model guard refuses a second filed window over the same
-        # supplies — the honest second fixture is a different month)
-        period_end_b = timezone.localdate() - timedelta(days=50)
+        # supplies — the honest second fixture is a different month).
+        # P274: the month BEFORE ret_a's own month, anchored on its
+        # LAST day — the pre-P274 `today - 50 days` lands on a day-1
+        # (and overlaps ret_a's own month) when the Singapore civil
+        # date has rolled past midnight.
+        month_a_end = timezone.localdate().replace(day=1) - timedelta(days=1)
+        period_end_b = month_a_end.replace(day=1) - timedelta(days=1)
         ret_b = GSTReturn.objects.create(
             id=uuid_mod.uuid4(),
             org=test_organisation,

@@ -155,6 +155,8 @@ def _overdue_invoice(org, customer):
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
         total_excl=Decimal("1000.0000"),
+        base_total_amount=Decimal("1000.0000"),
+        base_total_gst=Decimal("0"),
         gst_total=Decimal("90.0000"),
         total_incl=Decimal("1090.0000"),
         status="APPROVED",

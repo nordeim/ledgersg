@@ -6,15 +6,19 @@ import { z } from "zod";
  * Purpose: Type-safe dashboard metrics with IRAS compliance context
  */
 
-// GST Threshold Status
-export const GST_THRESHOLD_STATUS = ["SAFE", "WARNING", "CRITICAL", "EXCEEDED"] as const;
+// GST Threshold Status — P274 (R1-UI-02/R4-UI-02/R6-M08/R7-L01/R8-L01):
+// the UNAVAILABLE member the backend's degraded shape already emits
+// (the pre-P274 schema could not parse the honest failure payload)
+export const GST_THRESHOLD_STATUS = ["SAFE", "WARNING", "CRITICAL", "EXCEEDED", "UNAVAILABLE"] as const;
 
 // Compliance Alert Severity
 export const ALERT_SEVERITY = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 
-// Compliance Alert Schema
+// Compliance Alert Schema — P274: the id is the backend's own
+// `overdue_{org}` / `gst_filing_{org}` / `gst_filing_overdue_{return}`
+// shape, never a UUID
 export const complianceAlertSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string(),
   severity: z.enum(ALERT_SEVERITY),
   title: z.string(),
   message: z.string(),
@@ -61,6 +65,13 @@ export const dashboardMetricsSchema = z.object({
 
   // Last Updated
   last_updated: z.string(), // ISO timestamp
+
+  // P274: the backend's honest health keys (present since P263 —
+  // the schema never carried them; a degraded dashboard parsed as
+  // a healthy zero)
+  dashboard_state: z.enum(["ok", "degraded", "empty"]).optional(),
+  gst_threshold_basis: z.string().optional(),
+  degraded_reason: z.string().optional().nullable(),
 });
 
 export type DashboardMetrics = z.infer<typeof dashboardMetricsSchema>;

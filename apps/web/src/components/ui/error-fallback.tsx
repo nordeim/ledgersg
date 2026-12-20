@@ -82,7 +82,13 @@ export function ErrorFallback({
           )}
 
           {showHome && (
-            <Button variant="ghost" onClick={() => (window.location.href = "/")}>
+            <Button variant="ghost" onClick={() =>
+                // a full document navigation is intended (the error
+                // boundary's reset) — the app router's push keeps the
+                // broken tree mounted; documented disable (P274/LOW-02)
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                window.location.assign("/")
+              }>
               <Home className="h-4 w-4 mr-2" />
               Home
             </Button>

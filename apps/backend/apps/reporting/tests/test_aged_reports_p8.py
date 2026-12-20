@@ -99,6 +99,8 @@ def _doc(
         currency="SGD",
         exchange_rate=Decimal("1.000000"),
         total_excl=Decimal("100.0000"),
+        base_total_amount=Decimal("100.0000"),
+        base_total_gst=Decimal("0"),
         total_incl=Decimal(total),
         amount_paid=Decimal(paid),
         status=status,

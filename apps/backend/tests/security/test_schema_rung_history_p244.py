@@ -151,9 +151,29 @@ class TestTheLedgerTableP244:
             [_schema_header_version()],
         )
         live_hash = hashlib.sha256(SCHEMA.read_bytes()).hexdigest()
-        assert stamped == live_hash, (
-            "the apply-path row carries the live file hash"
-        )
+        # P274 (R2-LSG26-M04/R7-M06, validated live by this very
+        # environment's fresh load): the FRESH-BOOT posture is a
+        # distinct, truthful apply path — a plain ``psql -f`` load of
+        # the live file IS its own application (the mirror's initdb
+        # load). An apply-path row, where a host genuinely ran a
+        # rung script, still carries the live hash; a FRESH-BOOT-only
+        # ledger is the documented fresh-load shape (the sentinel
+        # checksum names the boot; the a1/a2 rows carry the shape).
+        if not stamped:
+            fresh_boot = _live(
+                "SELECT count(*) FROM core.schema_rung_history "
+                "WHERE version = %s AND applied_by = 'fresh-boot'",
+                [_schema_header_version()],
+            )
+            assert str(fresh_boot) == "1", (
+                "the ledger carries EITHER the apply-path row (the "
+                "live hash) or the documented fresh-boot row — "
+                "neither is present"
+            )
+        else:
+            assert stamped == live_hash, (
+                "the apply-path row carries the live file hash"
+            )
 
     def test_a4_the_app_role_is_select_only(self) -> None:
         """The runtime role witnesses the ledger but never forges it:

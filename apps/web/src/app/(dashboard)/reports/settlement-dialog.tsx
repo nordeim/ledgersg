@@ -54,6 +54,11 @@ export interface SettlementPositionFigure {
   linked_sum: string;
   unlinked_amount: string;
   unmatched_cash: string;
+  /** P274 (R1-MED-01's settlement arm): the backend's measured cash
+   * figures — the pre-P274 interface dropped both and the dialog
+   * hid the reconciliation's own truth. */
+  reconciled_cash?: string;
+  cash_shortfall?: string;
 }
 
 export interface SettlementAllocationRow {
@@ -124,7 +129,9 @@ export function SettlementDialog({
       ? "Cash evidence reconciled — the DB proof that money moved."
       : position?.cash_state === "PARTIAL_CASH_LINKED"
         ? "Cash evidence partially linked — some allocations still lack their cash object."
-        : "No cash evidence linked — the declared figures stand alone (DECLARED_SETTLED).";
+        : position?.cash_state === "UNPAID"
+          ? "No cash evidence linked at all — the return is UNPAID (the declared figures stand alone until evidence links)."
+          : "No cash evidence linked — the declared figures stand alone (DECLARED_SETTLED).";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -190,6 +197,30 @@ export function SettlementDialog({
                   {position.unlinked_amount}
                 </p>
               </div>
+              {/* P274: the measured cash figures — the reconciliation's
+                  own truth, never hidden behind the linked sum */}
+              <div>
+                <p className="text-xs text-muted-foreground">
+                  Reconciled cash
+                </p>
+                <p
+                  className="font-medium"
+                  aria-label="reconciled cash"
+                >
+                  {position.reconciled_cash ?? "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">
+                  Cash shortfall
+                </p>
+                <p
+                  className="font-medium"
+                  aria-label="cash shortfall"
+                >
+                  {position.cash_shortfall ?? "—"}
+                </p>
+              </div>
             </div>
 
             {/* the P245 cash arm — the two-tier evidence posture */}
@@ -252,8 +283,13 @@ export function SettlementDialog({
                         </span>
                       </td>
                       <td className="px-3 py-2">
-                        {row.linked_payment_id ? (
+                        {row.linked_payment_id || row.linked_bank_transaction_id || row.linked_journal_entry_id ? (
                           <span className="text-xs text-muted-foreground">
+                            {row.linked_payment_id
+                              ? "payment"
+                              : row.linked_bank_transaction_id
+                                ? "bank txn"
+                                : "journal"}{" "}
                             linked
                             {row.linked_by ? ` by ${row.linked_by}` : ""}
                           </span>

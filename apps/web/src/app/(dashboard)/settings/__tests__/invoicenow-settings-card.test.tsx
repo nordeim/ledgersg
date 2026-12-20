@@ -132,3 +132,72 @@ describe("InvoiceNowSettingsCard (P10/M-10)", () => {
     expect(screen.getByTestId("invoicenow-card-loading")).toBeInTheDocument();
   });
 });
+
+describe("P274 — the four AP onboarding inputs (R1-MED-01's AP arm)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    __testAuth.hasPermission.mockReturnValue(true);
+    vi.mocked(peppolHooks.usePeppolSettings).mockReturnValue({
+      data: { ...SETTINGS, access_point_url: null, access_point_legal_entity_id: null },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof peppolHooks.usePeppolSettings>);
+  });
+
+  it("v1 — renders the four AP onboarding inputs the P263 serializer always carried", () => {
+    renderCard();
+    expect(screen.getByLabelText(/access point URL \(HTTPS only\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/access point API key \(write-only\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/access point client ID \(write-only\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/access point legal entity ID \(numeric\)/i)).toBeInTheDocument();
+  });
+
+  it("v2 — the PATCH payload carries the read-back pair and the typed write-only pair", async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.type(screen.getByLabelText(/access point URL \(HTTPS only\)/i), "https://api.storecove.com");
+    await user.type(screen.getByLabelText(/access point legal entity ID \(numeric\)/i), "123456");
+    await user.type(screen.getByLabelText(/access point API key \(write-only\)/i), "sk-secret-1");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => {
+      expect(patchMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          access_point_url: "https://api.storecove.com",
+          access_point_legal_entity_id: "123456",
+          access_point_api_key: "sk-secret-1",
+        })
+      );
+    });
+  });
+
+  it("v3 — an http:// URL is refused client-side with the backend's own refusal copy", async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.type(screen.getByLabelText(/access point URL \(HTTPS only\)/i), "http://api.storecove.com");
+    expect(screen.getByText(/must be HTTPS — it carries the API key/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  it("v4 — a non-numeric legal entity ID is refused client-side (the Storecove contract)", async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.type(screen.getByLabelText(/access point legal entity ID \(numeric\)/i), "12A45");
+    expect(screen.getByText(/must be numeric/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  it("v5 — an empty write-only box never rides the PATCH (a stored secret is never cleared)", async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => {
+      expect(patchMock).toHaveBeenCalled();
+    });
+    const payload = patchMock.mock.calls[0][0];
+    expect("access_point_api_key" in payload).toBe(false);
+    expect("access_point_client_id" in payload).toBe(false);
+  });
+});

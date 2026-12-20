@@ -903,11 +903,21 @@ def verify_login_code(user: AppUser, code: str) -> None:
     # accounting below run as one serialised unit per device.
     device = _confirmed_device(user)
     if device is None:
-        # the login gate's own read found a confirmed device; a
-        # mid-flight deactivation (the password re-auth raced the
-        # login) leaves nothing to verify — the account is
-        # single-factor again
-        return
+        # P274 (the four reports' convergent finding — LSG26-M02 /
+        # R16-M04 / LSG27-M02 / AUD-M03): the login GATE read a
+        # confirmed device (auth_service calls this verify only when
+        # it saw one) — a device that vanished before the verify is
+        # ALWAYS the mid-flight change (a concurrent deactivation or
+        # revoke racing the password-verified login). The gate fails
+        # CLOSED: the typed mfa_state_changed refusal forces a fresh
+        # login (the pre-P274 ``return`` completed the login
+        # single-factor — the fail-open shape).
+        raise ValidationError(
+            "Your two-factor setup changed during sign-in — start "
+            "the sign-in again (the account's factor state changed "
+            "mid-flight; a fresh login re-reads it).",
+            code="mfa_state_changed",
+        )
 
     device_locked = (
         device.locked_until is not None and device.locked_until > timezone.now()

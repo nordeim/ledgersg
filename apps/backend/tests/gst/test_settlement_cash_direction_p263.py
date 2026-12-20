@@ -55,7 +55,14 @@ HUNDRED = Decimal("100.00")
 
 
 def _filed_return(org: Organisation, box8: Decimal) -> GSTReturn:
-    period_end = timezone.localdate() - timedelta(days=20)
+    period_end = timezone.localdate().replace(day=1) - timedelta(days=1)
+    # P274 (the fresh-environment audit's date-fragility find): the
+    # pre-P274 `today - 20 days` lands on a MONTH'S DAY 1 when the
+    # Asia/Singapore civil date has rolled past midnight (the sandbox
+    # runs UTC) — period_end.replace(day=1) == period_end then, and
+    # chk_return_dates (period_end > period_start) refuses the row.
+    # The previous month's LAST day is always a valid statutory
+    # period end on any calendar day.
     # the chk_box8_net parity: box8 = box6 − box7, always
     if box8 >= 0:
         box6, box7 = box8 + Decimal("1.00"), Decimal("1.00")
@@ -374,11 +381,16 @@ class TestSettlementCashDirectionP263:
         )
         usd = _bank_account(test_organisation, currency="USD")
         txn = _bank_txn(test_organisation, usd, Decimal("-100.00"))
-        GSTReturnService.link_cash_evidence(
-            org_id=test_organisation.id,
-            return_id=ret.id,
-            allocation_id=alloc.id,
-            bank_transaction_id=txn.id,
+        # P274: the SERVICE refuses a NEW foreign-currency link (the
+        # typed cash_evidence_currency_mismatch — the link-time half
+        # of R1-MED-04); this row's own arm is the READ-side
+        # defense-in-depth over a pre-P274 population, linked directly
+        from apps.core.models import GSTSettlementAllocation as _AllocORM
+
+        _AllocORM.objects.filter(id=alloc.id).update(
+            linked_bank_transaction_id=txn.id,
+            linked_at=timezone.now(),
+            linked_by="p263-d5",
         )
         position = _position(test_organisation, ret)
         assert position["reconciled_cash"] == Decimal("0.00"), (
@@ -403,11 +415,15 @@ class TestSettlementCashDirectionP263:
             idempotency_key="p263-d6-" + uuid_mod.uuid4().hex[:10],
         )
         entry = _journal_entry(test_organisation, test_user, reversed_entry=True)
-        GSTReturnService.link_cash_evidence(
-            org_id=test_organisation.id,
-            return_id=ret.id,
-            allocation_id=alloc.id,
-            journal_entry_id=entry.id,
+        # P274: the SERVICE refuses a NEW reversed-journal link (the
+        # typed cash_evidence_journal_reversed); this row's arm is
+        # the READ-side defense-in-depth over a pre-P274 population
+        from apps.core.models import GSTSettlementAllocation as _AllocORM
+
+        _AllocORM.objects.filter(id=alloc.id).update(
+            linked_journal_entry_id=entry.id,
+            linked_at=timezone.now(),
+            linked_by="p263-d6",
         )
         position = _position(test_organisation, ret)
         assert position["reconciled_cash"] == Decimal("0.00"), (

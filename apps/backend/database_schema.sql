@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.89                                                      ║
+-- ║   Version:    1.2.90                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6013,9 +6013,14 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape takes no org-source anchor'
                 USING ERRCODE = '42501';
         END IF;
+        -- v1.2.90 (P274 — R16-M02's determinism arm): the default-org
+        -- read resolves DETERMINISTICALLY (the newest default wins) —
+        -- the unordered LIMIT 1 picked an arbitrary row when a user
+        -- held multiple defaults (the pre-P274 service shape).
         SELECT uo.org_id INTO v_org_id
         FROM core.user_organisation uo
         WHERE uo.user_id = p_user_id AND uo.is_default
+        ORDER BY uo.accepted_at DESC, uo.created_at DESC
         LIMIT 1;
     ELSE
         -- The entity-bearing shape: the org is DERIVED from a live
@@ -10582,6 +10587,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.90 (2026-12-20) — the P274 attribution-freeze rung (the eight independent audit reports' DB-01/M01 family: the allocation trigger's linked_at/linked_by tuple is immutable once ANY linked_* FK is attached) + the ordered audit default-org resolution. The census HOLDS 48 objects / 157 policies.
 -- v1.2.89 (2026-12-20) — the P265 standing-register rung (the
 -- standing-register closure, per
 -- docs/REMEDIATION_PLAN_2026-12-20_P265.md): the
@@ -12861,6 +12867,21 @@ BEGIN
                 OR (OLD.linked_bank_transaction_id IS NULL AND NEW.linked_bank_transaction_id IS NOT NULL))
            AND (NEW.linked_journal_entry_id IS NOT DISTINCT FROM OLD.linked_journal_entry_id
                 OR (OLD.linked_journal_entry_id IS NULL AND NEW.linked_journal_entry_id IS NOT NULL))
+           -- v1.2.90 (P274 — the attribution freeze, the six reports'
+           -- convergent DB-01/M01 family): once ANY cash-evidence FK is
+           -- attached, the ATTRIBUTION tuple (linked_at/linked_by) is
+           -- immutable — the pre-v1.2.90 fast path stripped both from
+           -- the jsonb diff and carried no predicate on them, so a
+           -- post-attachment rewrite of WHO linked evidence and WHEN
+           -- passed the trigger (the audit's direct-SQL exhibit).
+           -- Attribution may be set only with the FIRST attachment.
+           AND (
+                (NEW.linked_at IS NOT DISTINCT FROM OLD.linked_at
+                 AND NEW.linked_by IS NOT DISTINCT FROM OLD.linked_by)
+                OR (OLD.linked_payment_id IS NULL
+                    AND OLD.linked_bank_transaction_id IS NULL
+                    AND OLD.linked_journal_entry_id IS NULL)
+           )
         THEN
             RETURN NEW;
         END IF;
@@ -12909,6 +12930,113 @@ VALUES ('1.2.89', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.90 (2026-12-20, P274 — the eight independent reports'            ║
+-- ║  attribution-freeze closure). The census HOLDS 48/157 (trigger-only).        ║
+-- ╚════════════════════════════════════════════════════════════════════════════╝
+-- The six-report convergent finding (R1-DB-01 / R2-M01 / R5-R16-M03 /
+-- R6-LSG27-M01 / R7-M01 / R8-AUD-M01, each validated at source):
+-- gst.enforce_allocation_append_only's fast path stripped
+-- linked_at/linked_by from the jsonb comparison and carried NO
+-- predicate on them — after the first attachment (and equally on a
+-- same-status row), a rewrite of WHO attached the cash evidence and
+-- WHEN passed the trigger (the audit's direct-SQL exhibit: a
+-- post-attachment linked_by rewrite was accepted). v1.2.90 freezes
+-- the attribution tuple once ANY linked_* FK is set; it may be
+-- written only WITH the first attachment. The reversal flip's drift
+-- check already refuses linked_* mutations there. The base
+-- definition above carries the same v2 body (fresh loads); this
+-- rung re-applies it for held volumes.
+--
+-- The same rung aligns audit.append_event's default-org resolution
+-- with ORDER BY accepted_at DESC, created_at DESC (the R16-M02
+-- determinism arm — the base definition above carries the ordered
+-- read; the P274 service-level demotion is the held volumes' primary
+-- guard, this read merely stops being arbitrary).
+
+CREATE OR REPLACE FUNCTION gst.enforce_allocation_append_only()
+RETURNS trigger AS $$
+DECLARE
+    v_target_status  TEXT;
+    v_target_return   UUID;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'gst.settlement_allocation % is append-only — settlement evidence is immutable (P239): DELETE never applies; a mistaken allocation is REVERSED by a correction row (reverses_allocation_id), never erased.',
+            OLD.id;
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF OLD.status = NEW.status
+           AND to_jsonb(OLD) - 'linked_payment_id'
+                        - 'linked_bank_transaction_id'
+                        - 'linked_journal_entry_id' - 'linked_at'
+                        - 'linked_by' - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'linked_payment_id'
+                            - 'linked_bank_transaction_id'
+                            - 'linked_journal_entry_id' - 'linked_at'
+                            - 'linked_by' - 'updated_at'
+           AND (NEW.linked_payment_id IS NOT DISTINCT FROM OLD.linked_payment_id
+                OR (OLD.linked_payment_id IS NULL AND NEW.linked_payment_id IS NOT NULL))
+           AND (NEW.linked_bank_transaction_id IS NOT DISTINCT FROM OLD.linked_bank_transaction_id
+                OR (OLD.linked_bank_transaction_id IS NULL AND NEW.linked_bank_transaction_id IS NOT NULL))
+           AND (NEW.linked_journal_entry_id IS NOT DISTINCT FROM OLD.linked_journal_entry_id
+                OR (OLD.linked_journal_entry_id IS NULL AND NEW.linked_journal_entry_id IS NOT NULL))
+           -- v1.2.90: the attribution freeze — see the rung header
+           AND (
+                (NEW.linked_at IS NOT DISTINCT FROM OLD.linked_at
+                 AND NEW.linked_by IS NOT DISTINCT FROM OLD.linked_by)
+                OR (OLD.linked_payment_id IS NULL
+                    AND OLD.linked_bank_transaction_id IS NULL
+                    AND OLD.linked_journal_entry_id IS NULL)
+           )
+        THEN
+            RETURN NEW;
+        END IF;
+        IF NOT (OLD.status = 'POSTED' AND NEW.status = 'REVERSED') THEN
+            IF OLD.status = NEW.status
+               AND (NEW.linked_payment_id IS DISTINCT FROM OLD.linked_payment_id
+                    OR NEW.linked_bank_transaction_id IS DISTINCT FROM OLD.linked_bank_transaction_id
+                    OR NEW.linked_journal_entry_id IS DISTINCT FROM OLD.linked_journal_entry_id)
+            THEN
+                RAISE EXCEPTION
+                    'gst.settlement_allocation % UPDATE refused — the cash-evidence linkage is ATTACH-ONCE (P265): a linked_* column may fill from NULL exactly once and never re-point or unlink; the correction row (REVERSED + replacement) is the sole remedy.',
+                    OLD.id;
+            END IF;
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — the ONLY legal mutations are the POSTED to REVERSED correction flip (P239) and the fresh P245 cash-evidence linkage (the status-unchanged linked_* attachment); REVERSED is terminal and a POSTED row''s figures are immutable.',
+                OLD.id;
+        END IF;
+        IF to_jsonb(OLD) - 'status' - 'updated_at'
+           IS DISTINCT FROM to_jsonb(NEW) - 'status' - 'updated_at'
+        THEN
+            RAISE EXCEPTION
+                'gst.settlement_allocation % UPDATE refused — a column beside status/updated_at drifted (P239: the correction flip is the sole figure mutation; the P245 linkage rides its own carve-out); amounts, dates and references never rewrite.',
+                OLD.id;
+        END IF;
+        RETURN NEW;
+    ELSE  -- INSERT
+        IF NEW.reverses_allocation_id IS NOT NULL THEN
+            SELECT status, return_id
+              INTO v_target_status, v_target_return
+              FROM gst.settlement_allocation
+             WHERE id = NEW.reverses_allocation_id;
+            IF NOT FOUND OR v_target_status <> 'POSTED' OR v_target_return <> NEW.return_id THEN
+                RAISE EXCEPTION
+                    'gst.settlement_allocation INSERT refused — the reverses target % must be a POSTED row on the SAME return (P239: the wrong-return and double-reversal forgeries refuse at the source).',
+                    NEW.reverses_allocation_id;
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+-- the v1.2.90 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.90', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.89 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.90 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -25,6 +25,9 @@ from django.db.models.functions import Coalesce
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
+# P274 (the measured-journal doctrine): the settlement read's cash-
+# account identification — the bank accounts' own GL accounts
+from apps.core.models import BankAccount as _BankAccount
 from apps.core.models import (
     GSTReturn,
     GSTSettlementAllocation,
@@ -4711,15 +4714,19 @@ class GSTReturnService:
                     code="cash_evidence_org_mismatch",
                 ) from None
 
-            # the currency guard (the audit's own family)
+            # the currency guard (the audit's own family) — P274
+            # (R1-MED-04): ALL THREE evidence kinds carry the
+            # base-currency/direction guard at LINK time, never the
+            # link-200-then-read-0 shape (the bank arm enforced
+            # nothing; the journal arm had no guard at all)
+            org_currency = str(
+                Organisation.objects.filter(id=org_id)
+                .values_list("base_currency", flat=True)
+                .first()
+                or "SGD"
+            ).upper()
             if kind == "payment_id":
                 evidence_currency = str(getattr(evidence, "currency", "") or "").upper()
-                org_currency = str(
-                    Organisation.objects.filter(id=org_id)
-                    .values_list("base_currency", flat=True)
-                    .first()
-                    or "SGD"
-                )
                 if evidence_currency and evidence_currency != org_currency:
                     raise ValidationError(
                         f"The payment's currency ({evidence_currency}) "
@@ -4727,6 +4734,57 @@ class GSTReturnService:
                         f"({org_currency}) — the cash evidence must "
                         "denominate in the statutory base.",
                         code="cash_evidence_currency_mismatch",
+                    )
+            elif kind == "bank_transaction_id":
+                # P274: the payment arm's own rule, extended to the
+                # bank account the transaction rides (a foreign-
+                # currency account linked with 200 then evaluated 0.00
+                # at read — the honest refusal belongs at the seam)
+                account = getattr(evidence, "bank_account", None)
+                account_currency = (
+                    str(getattr(account, "currency", "") or "").strip().upper()
+                    if account is not None
+                    else ""
+                )
+                if account_currency and account_currency != org_currency:
+                    raise ValidationError(
+                        f"The bank account's currency ({account_currency}) "
+                        f"does not match the organisation's base currency "
+                        f"({org_currency}) — the cash evidence must "
+                        "denominate in the statutory base.",
+                        code="cash_evidence_currency_mismatch",
+                    )
+            elif kind == "journal_entry_id":
+                # P274 (the measured-journal doctrine's link-time
+                # twin): a journal with no measurable bank/cash leg is
+                # an attestation, never cash evidence — refuse the
+                # LINK (R1-FIN-01/AUD-H06's live exhibit: a
+                # sales-invoice journal flipped a return
+                # CASH_RECONCILED)
+                if getattr(evidence, "is_reversed", False):
+                    raise ValidationError(
+                        "This journal entry is REVERSED — a reversed "
+                        "entry is no cash evidence at all (the "
+                        "corrections-are-reversals doctrine).",
+                        code="cash_evidence_journal_reversed",
+                    )
+                cash_gl_ids = set(
+                    _BankAccount.objects.filter(org_id=org_id)
+                    .exclude(gl_account_id=None)
+                    .values_list("gl_account_id", flat=True)
+                )
+                cash_lines = [
+                    line
+                    for line in evidence.lines.all()
+                    if line.account_id in cash_gl_ids
+                ]
+                if not cash_lines:
+                    raise ValidationError(
+                        "This journal entry carries no bank/cash GL "
+                        "line — an attested journal is never measured "
+                        "cash evidence (link a bank transaction, a "
+                        "payment, or a journal with a cash leg).",
+                        code="cash_evidence_journal_no_cash_leg",
                     )
 
             # the duplicate-cash-reuse refusal (the read; the unique
@@ -4880,7 +4938,28 @@ class GSTReturnService:
             or a.linked_bank_transaction_id is not None
             or a.linked_journal_entry_id is not None
         ]
-        linked_sum = sum((a.amount for a in linked_rows), Decimal("0.00"))
+        # P274 (R1-HIGH-02/LSG24-H02, the sign truth): the linked sum
+        # is LIABILITY-SIGNED — against a positive liability the
+        # PAYMENT allocations add and the REFUND allocations NET
+        # (money back from IRAS reduces the cash-out evidence); the
+        # negative-liability (refund-pending) return is the mirror.
+        # The pre-P274 shape summed every allocation POSITIVELY: a
+        # 72.00 liability with PAYMENT allocations 30+20 linked and a
+        # REFUND allocation 20 linked read linked_sum 70.00 /
+        # reconciled 70.00 (the reports' live exhibit) instead of the
+        # honest 30.00.
+        def _allocation_sign(kind: str) -> int:
+            if liability > 0:
+                return 1 if kind == "PAYMENT" else -1
+            return 1 if kind == "REFUND" else -1
+
+        linked_sum = sum(
+            (
+                _allocation_sign(a.allocation_type) * (a.amount or Decimal("0.00"))
+                for a in linked_rows
+            ),
+            Decimal("0.00"),
+        )
         unlinked_amount = sum(
             (a.amount for a in live if a not in linked_rows),
             Decimal("0.00"),
@@ -4957,26 +5036,54 @@ class GSTReturnService:
         # figure is the EVIDENCE-amount truth — each linked row
         # reconciles min(allocation, admitted evidence) toward the
         # liability (a S$1 payment on a S$5 allocation reconciles
-        # S$1, never the declared S$5). The journal arm (no bank/
-        # payment evidence) counts its full allocation — the
-        # explicit-journal doctrine (the operator's own assertion of
-        # the cash leg) — but a REVERSED journal entry is no evidence
-        # at all (the corrections-are-reversals doctrine).
+        # S$1, never the declared S$5), SIGN-ADJUSTED by the
+        # liability's own arm (P274: a REFUND allocation against a
+        # positive liability NETS, never adds).
+        # P274 (the measured-journal doctrine — FIN-01/AUD-H06/rep7-
+        # M02/R16-H07/LSG27-H09): the journal arm no longer credits
+        # the full allocation on the operator's assertion — it
+        # MEASURES the entry's posted, unreversed, base-currency
+        # bank/cash GL lines matching the allocation's direction
+        # (PAYMENT → credit cash = money out; REFUND → debit cash =
+        # money back in) and caps recognition at the eligible leg. A
+        # REVERSED journal entry is no evidence at all (the
+        # corrections-are-reversals doctrine); a non-cash journal is
+        # an attestation, not reconciled cash (it contributes ZERO).
+        def _journal_cash_magnitude(a: Any) -> Decimal:
+            entry = a.linked_journal_entry
+            if getattr(entry, "is_reversed", False):
+                return Decimal("0.00")
+            cash_gl_ids = set(
+                _BankAccount.objects.filter(org_id=org_id)
+                .exclude(gl_account_id=None)
+                .values_list("gl_account_id", flat=True)
+            )
+            total = Decimal("0.00")
+            for line in entry.lines.all():
+                if line.account_id not in cash_gl_ids:
+                    continue
+                # the DIRECTION is the allocation type's own arm —
+                # never the liability sign: a PAYMENT is money OUT
+                # (the CREDIT side of the cash account); a REFUND is
+                # money back IN (the DEBIT side).
+                if a.allocation_type == "PAYMENT":
+                    total += line.base_credit or Decimal("0.00")
+                else:
+                    total += line.base_debit or Decimal("0.00")
+            return total
+
         reconciled = Decimal("0.00")
         for a in linked_rows:
+            sign = _allocation_sign(a.allocation_type)
             if a.linked_journal_entry_id is not None:
-                entry = a.linked_journal_entry
-                if getattr(entry, "is_reversed", False):
-                    continue
-                reconciled += a.amount
+                eligible = _journal_cash_magnitude(a)
+                reconciled += sign * min(a.amount or Decimal("0.00"), eligible)
                 continue
             admitted = _admitted_magnitude(a)
             if admitted is None:
-                reconciled += a.amount
-            elif admitted < a.amount:
-                reconciled += admitted
+                reconciled += sign * (a.amount or Decimal("0.00"))
             else:
-                reconciled += a.amount
+                reconciled += sign * min(a.amount or Decimal("0.00"), admitted)
         shortfall = liability - reconciled if liability > 0 else -liability - reconciled
         if max(shortfall, Decimal("0.00")) > 0:
             shortfall = max(shortfall, Decimal("0.00"))

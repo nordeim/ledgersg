@@ -221,6 +221,8 @@ def _approved_document(org, contact, total_incl=Decimal("1090.0000"), doc_type="
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
         total_excl=(total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
+        base_total_amount=(total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
+        base_total_gst=Decimal("0"),
         gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
         total_incl=total_incl,
         status="APPROVED",

@@ -189,6 +189,11 @@ async function fetchWithAuth(
         !currentPath.includes("/login")
           ? `?redirect=${encodeURIComponent(currentPath)}`
           : "";
+      // the session-expired bounce from a non-React module — the app
+      // router is unavailable here; a full document navigation is the
+      // intended reset (the api-client test family pins the href
+      // assignment shape). Documented disable (P274/LOW-02)
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = `/login${returnUrl}`;
       throw new ApiError(401, "Session expired. Please log in again.");
     }

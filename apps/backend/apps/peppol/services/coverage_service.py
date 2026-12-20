@@ -92,7 +92,18 @@ def _coverage_deadline(gst_return: GSTReturn, doc_due: date | None) -> date:
     deadlines to min(filed_at, filing_due_date) the moment the
     return files)."""
     filed = (
-        gst_return.filed_at.date() if gst_return.filed_at is not None else None
+        # P274 (the eight reports' convergent UTC-truncation finding —
+        # GST-03/LSG26-H04/R16-H05/LSG27-H06/rep7-M03/AUD-H03): the
+        # SINGAPORE CIVIL DATE of the aware filing timestamp, never
+        # the UTC ``.date()`` — a 2026-12-21 00:04 SGT filing
+        # (2026-12-20 16:04 UTC) read the prior day, collapsing the
+        # earlier-of deadline one day early and marking every
+        # unsubmitted row OVERDUE on the filing day itself. The
+        # ``coverage_position`` idiom's own basis (``_tz.localdate()``)
+        # — ONE consistent basis for every deadline reader.
+        _tz.localdate(gst_return.filed_at)
+        if gst_return.filed_at is not None
+        else None
     )
     if filed is not None:
         return min(filed, gst_return.filing_due_date)
@@ -163,6 +174,15 @@ def _supply_type(doc: Any) -> str:
         has_zr = False
         has_es = False
         has_os = False
+        # P274 (R1-MED-02, the eight reports' code-family arm): the
+        # code's OWN identity dispatches BEFORE the rate/charged
+        # inference — NA (not applicable) is the OUT_OF_SCOPE family
+        # (the pre-P274 inference read it EXEMPT via the not-charged
+        # else arm) and ME (the Major Exporter Scheme import) is the
+        # ZERO_RATED family (never the charged-flag accident).
+        os_codes = {"OS", "OP", "NA"}
+        zr_codes = {"ZR", "ZP", "ME"}
+        es_codes = {"ES", "ES33", "ESN33", "EP"}
         for line in lines:
             tax_code = getattr(line, "tax_code", None)
             if tax_code is None:
@@ -180,17 +200,21 @@ def _supply_type(doc: Any) -> str:
                 else (getattr(tax_code, "rate", None) or Decimal("0"))
             )
             charged = bool(getattr(tax_code, "is_gst_charged", True))
-            if rate and rate > 0:
-                has_sr = True
-            elif code in {"OS", "OP"}:
+            if code in os_codes:
                 has_os = True
+            elif code in zr_codes:
+                has_zr = True
+            elif code in es_codes:
+                has_es = True
+            elif rate and rate > 0:
+                has_sr = True
             elif charged:
-                # a GST-charged code at a zero rate: the ZR family
-                # (ZR/ZP/ME — the charged-at-zero exports)
+                # a GST-charged code at a zero rate outside the named
+                # families: the ZR family's own shape
                 has_zr = True
             else:
-                # a non-charged zero-rate code: the ES family
-                # (ES/ES33/ESN33/EP — exempt supplies)
+                # a non-charged zero-rate code outside the named
+                # families: the exempt shape
                 has_es = True
         # the strongest reportable component wins (SR > ZR > ES >
         # OS) — never an invented mixed label
@@ -211,6 +235,43 @@ def _supply_type(doc: Any) -> str:
 
     # the honest fallback (zero tax, no line evidence)
     return "ZERO_RATED"
+
+
+def _automatic_exclusion_reason(doc: Any) -> str | None:
+    """P274 (the eight reports' convergent top finding — R1-HIGH-01 /
+    GST-01 / R16-H01 / LSG27-H02 / rep7-H01 / AUD-H01): the
+    statutory exclusion basis an AUTOMATIC out-of-scope row carries,
+    derived from the document's own tax-code identity. The
+    v1.2.88 ``ck_coverage_exclusion_has_reason`` CHECK refuses an
+    OUT_OF_SCOPE row without a non-empty reason — the pre-P274 build
+    supplied none, so an approved OS/OP document crashed the F5
+    compute with SQLSTATE 23514 (HTTP 500 for the whole return,
+    verified live by four of the eight reports). The CHECK stays
+    untouched; the build states its basis. The MANUAL path's own
+    operator reason is NEVER overwritten (the build never touches
+    manual rows — the P264 doctrine)."""
+    codes: list[str] = []
+    lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    for line in lines:
+        tax_code = getattr(line, "tax_code", None)
+        if tax_code is None:
+            continue
+        code = str(getattr(tax_code, "code", "") or "").strip().upper()
+        if code in {"OS", "OP", "NA"}:
+            codes.append(code)
+    if codes:
+        seen = sorted(set(codes))
+        return (
+            "Out-of-scope supply — source tax code "
+            f"{'/'.join(seen)} (auto-classified; no InvoiceNow "
+            "submission required)"
+        )
+    # no explicit code evidence (the supply_class fallback arm): the
+    # generic statutory basis, still the build's own statement
+    return (
+        "Out-of-scope supply — auto-classified from the document's "
+        "own figures; no InvoiceNow submission required"
+    )
 
 
 @transaction.atomic
@@ -359,6 +420,14 @@ def build_coverage_ledger(
                 # never overwritten by the build (the preserved_evidence
                 # branch above)
                 "evidence_ref": evidence_ref,
+                # P274: the automatic OUT_OF_SCOPE row carries its
+                # statutory exclusion basis — the CHECK's own demand,
+                # never a fabricated blank (the OS/OP F5-500 family)
+                "exclusion_reason": (
+                    _automatic_exclusion_reason(doc)
+                    if _supply_type(doc) == "OUT_OF_SCOPE"
+                    else None
+                ),
                 "source_document": doc,
             },
         )
@@ -746,6 +815,23 @@ def declare_document(
                 f"The {field} must be a finite decimal number.",
                 code="coverage_invalid_amount",
             )
+        # P274 (R1-MED-03): the NUMERIC(19,4) column's own contract —
+        # an oversized or over-precise value reached PostgreSQL and
+        # answered DataError → HTTP 500 (the create's except clause
+        # catches IntegrityError only). The typed refusal keeps the
+        # 400 envelope family.
+        if abs(value) >= Decimal("1000000000000000"):
+            raise CoverageError(
+                f"The {field} must be less than 10^15 (the ledger's own "
+                "NUMERIC(19,4) magnitude bound).",
+                code="coverage_invalid_amount",
+            )
+        if -value.as_tuple().exponent > 4:
+            raise CoverageError(
+                f"The {field} must carry at most 4 decimal places (the "
+                "ledger's own NUMERIC(19,4) precision).",
+                code="coverage_invalid_amount",
+            )
         return value
 
     net_amount = _amount("net_amount")
@@ -862,7 +948,11 @@ def declare_document(
     return row
 
 
-def _row_status(row: InvoiceNowCoverageDocument, today: date) -> str:
+def _row_status(
+    row: InvoiceNowCoverageDocument,
+    today: date,
+    effective_deadline: date | None = None,
+) -> str:
     """The computed status — the honest read, never a stored
     green: EXCLUDED carries its reason; SUBMITTED carries its
     EVIDENCE (the AP/IRAS reference — P263: a bare ``submitted_at``
@@ -871,14 +961,23 @@ def _row_status(row: InvoiceNowCoverageDocument, today: date) -> str:
     exhibit stored SUBMITTED with evidence_ref null); the rest are
     PENDING until the earlier-of deadline passes and become
     OVERDUE_NEVER_SUBMITTED (the audit's 'required documents never
-    attempted')."""
+    attempted').
+
+    P274 (the stale-manual-deadline family — GST-02/R16-H05(H)/
+    LSG27-H07/rep7-H03/AUD-H04): ``effective_deadline`` is the
+    CALLER's projected arm — ``coverage_position`` derives a MANUAL
+    row's effective deadline from the return's own earlier-of rule
+    (the stored row stays immutable; the read projects). Absent, the
+    row's own stored deadline stands (the source rows' arm — the
+    build re-materialises them at the filing seam)."""
+    deadline = effective_deadline if effective_deadline is not None else row.deadline
     if row.exclusion_reason:
         return "EXCLUDED"
     if row.evidence_ref:
         return "SUBMITTED"
     if row.submitted_at:
         return "DECLARED"
-    if row.deadline and today > row.deadline:
+    if deadline and today > deadline:
         return "OVERDUE_NEVER_SUBMITTED"
     return "PENDING"
 
@@ -911,7 +1010,22 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
     for row in InvoiceNowCoverageDocument.objects.filter(org=org, gst_return=gst_return).order_by(
         "deadline", "document_ref"
     ):
-        status = _row_status(row, today)
+        # P274 (the read-side projection, the P273 register's own
+        # disposition): a MANUAL row's stored deadline is its
+        # declaration-time provisional — immutable by the append-only
+        # trigger, CORRECT by projection at read time. The effective
+        # deadline is the return's own earlier-of arm once the return
+        # has filed (an early filing collapses the automatic rows at
+        # the filing seam; the manual rows' projection agrees here);
+        # pre-filing it equals the stored deadline (the filing due
+        # date — the P263 rule at declaration time). Source rows keep
+        # their stored deadline (the build's own materialisation).
+        effective = (
+            _coverage_deadline(gst_return, row.deadline)
+            if row.is_manual
+            else row.deadline
+        )
+        status = _row_status(row, today, effective)
         if status == "SUBMITTED":
             totals["submitted"] += 1
         elif status == "DECLARED":
@@ -951,6 +1065,11 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
                 "net_amount": str(row.net_amount),
                 "gst_amount": str(row.gst_amount),
                 "deadline": row.deadline.isoformat() if row.deadline else None,
+                # P274: the projected effective deadline (the manual
+                # row's own provenance disclosure — the API guide
+                # states the projection's rule; the stored member
+                # above stays the immutable declaration-time record)
+                "effective_deadline": effective.isoformat() if effective else None,
                 "submitted_at": (row.submitted_at.isoformat() if row.submitted_at else None),
                 "evidence_ref": row.evidence_ref,
                 "exclusion_reason": row.exclusion_reason,
