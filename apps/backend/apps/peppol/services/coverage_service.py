@@ -877,7 +877,13 @@ def _row_status(row: InvoiceNowCoverageDocument, today: date) -> str:
 def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any]:
     """The honest position: the rows with their computed status,
     the totals, and the activation honesty (the AP presence vs
-    the C5/IRAS activation — the H03 naming ask)."""
+    the C5/IRAS activation — the H03 naming ask).
+
+    P271: the totals carry the FULL status vocabulary — the five
+    DISJOINT buckets (submitted / declared / pending / overdue /
+    excluded) count every row exactly once, and never_submitted
+    (the P249 r5 never-ATTEMPTED doctrine: PENDING + OVERDUE)
+    reports the IRAS gap figure beside them."""
     from apps.peppol.models import OrganisationPeppolSettings
 
     # the P13/B-6 discipline: timezone.localdate() (Asia/Singapore),
@@ -886,6 +892,7 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
     rows: list[dict[str, Any]] = []
     totals = {
         "submitted": 0,
+        "declared": 0,
         "pending": 0,
         "overdue": 0,
         "excluded": 0,
@@ -898,6 +905,20 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         status = _row_status(row, today)
         if status == "SUBMITTED":
             totals["submitted"] += 1
+        elif status == "DECLARED":
+            # P271 (the totals-grain arm of the P249→P270 read
+            # family): the P263 split gave the status vocabulary its
+            # fifth member — a submitted_at WITHOUT evidence_ref, the
+            # operator's own assertion of intent — but the P249-born
+            # totals were never widened, so a DECLARED row fell into
+            # NO bucket: an all-zero totals dict over a covered
+            # document, the UI's green all-clear FALSE over it (it
+            # carries neither evidence nor an exclusion), and the
+            # never_submitted callout blind to it. The additive
+            # member counts it; never_submitted keeps the P249 r5
+            # never-ATTEMPTED doctrine (PENDING + OVERDUE only — a
+            # declaration IS an attempt assertion).
+            totals["declared"] += 1
         elif status == "PENDING":
             totals["pending"] += 1
         elif status == "OVERDUE_NEVER_SUBMITTED":

@@ -39,20 +39,17 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P270** upstream brief (see the refresh summary) moves the target
-   to **4621 / 1343 / 86** at **v1.2.89** (the coverage reads' content
-   honesty — the GET gains the NEW additive stale_source_rows key (the count
-   of source-linked rows whose materialised content no longer matches what
-   the build would materialise from the source's current content [the direction/ledger_type/ref of
-   uq_invoicenow_coverage_document; the DB enforces source-document uniqueness
-   only per org+type+number, so two documents of different types legitimately
-   share a number — the pre-P269 read let one identity's row satisfy another's:
-   the cross-type and cross-direction false-clean arms] + the AGENTS.md Total
-   Passing row's drift closure [the P255-era 5,863 carried eleven waves — the
-   p159 gate's new total pin] + the registered-models baseline [the plan's S1
-   table maps the four code-side REGISTERED rows for the next wave] — the
-   schema HOLDS v1.2.89 with NO rung, the census HOLDS 48/157; the plan:
-   docs/REMEDIATION_PLAN_2026-12-20_P269.md; the P268's 4608 at
+   the **P271** upstream brief (see the refresh summary) moves the target
+   to **4628 / 1348 / 86** at **v1.2.89** (the coverage totals'
+   status-vocabulary honesty — the totals gain the additive `declared`
+   key: the count of rows whose submitted_at is set but whose
+   evidence_ref is null [the P263 operator-assertion doctrine — a
+   declaration of intent, never a statutory submission]; pre-P271 such
+   a row fell into NO bucket and the totals read an all-zero dict over
+   a covered document; the five disjoint buckets now count every row
+   exactly once, never_submitted keeps the never-ATTEMPTED doctrine —
+   the schema HOLDS v1.2.89 with NO rung, the census HOLDS 48/157; the
+   plan: docs/REMEDIATION_PLAN_2026-12-20_P271.md; the P270's 4621 at
    v1.2.89 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
    gates).
@@ -214,7 +211,7 @@ missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
 above its test file). Expected shape: `Test Files 165 passed`,
-`Tests 1343 passed` (counts per manifest at run time).
+`Tests 1348 passed` (counts per manifest at run time).
 
 ## 7. E2E leg (playwright via the runner, expect manifest `e2e` passed)
 

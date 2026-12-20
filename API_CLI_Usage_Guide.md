@@ -401,6 +401,40 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P271 Addendum — the coverage totals' status-vocabulary honesty (2026-12-20, session 548)
+
+**ONE consumer-visible addition this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P271.md`):
+
+1. **The totals gain the `declared` member — the P263 vocabulary's
+   fifth status joins the P249-born aggregation.**
+   `GET /api/v1/{org_id}/peppol/invoice-now-coverage/?return_id={id}`: the
+   `totals` object now carries **`declared`** beside
+   `submitted`/`pending`/`overdue`/`excluded`/`never_submitted` — the count of
+   rows whose `submitted_at` is set but whose `evidence_ref` is null (the
+   P263 doctrine: an operator's declaration of intent, never a statutory
+   submission). Pre-P271 such a row fell into NO bucket: the five keys
+   predate the P263 split, so a DECLARED row read an ALL-ZERO totals dict
+   while the rows array carried it — invisible to every badge, to the
+   web dialog's gap callout, and to the green all-clear ("Every covered
+   document carries its submission evidence or an honest exclusion"
+   was FALSE over it — it carries neither). Now the five DISJOINT buckets
+   (submitted + declared + pending + overdue + excluded) count every
+   row exactly once, and `never_submitted` KEEPS its P249 r5 semantics
+   (PENDING + OVERDUE only — the never-ATTEMPTED doctrine: a declaration
+   IS an attempt assertion, never the "required documents never attempted"
+   gap IRAS asks about). The web CoverageDialog renders the DECLARED badge
+   and a styled status chip, and its gap callout fires over BOTH
+   unevidenced populations (never-attempted AND declared-but-unevidenced,
+   the honest split named in the callout). No endpoint, envelope, or
+   status code changed beyond the additive totals key; the three
+   staleness figures and `activation.ledger_stale` are untouched by a
+   DECLARED row (the two read families stay orthogonal).
+2. **No other consumer-visible change.** The wave's second leg is the
+   standing deliverables batch (screenshots, .env.example zero-drift, the
+   Docker/config series re-aimed) — the registered-models register carries
+   forward (the two-way model's build-side decisions stay REGISTERED).
+
 ## P270 Addendum — the coverage reads' content honesty (2026-12-20, session 546)
 
 **ONE consumer-visible addition this wave** (the plan:
@@ -804,7 +838,12 @@ adds the CONTENT arm: the NEW additive `stale_source_rows` key reports source-li
 materialised content no longer matches what the build would materialise from the source's
 current content (the amounts, the document date, the return's filing-due basis, the type — the
 drift that previously read a clean all-clear); manual declarations are never stale by design,
-and any of the three figures non-zero activates `ledger_stale`.** `POST` gains strict typed validation: malformed
+and any of the three figures non-zero activates `ledger_stale`.** **P271 widens the
+TOTALS to the full status vocabulary: the additive `declared` key counts the rows
+whose `submitted_at` is set but whose `evidence_ref` is null (the P263 operator-
+assertion doctrine) — pre-P271 such a row fell into NO bucket and read an all-zero
+totals dict over a covered document; `never_submitted` keeps its never-ATTEMPTED
+semantics (PENDING + OVERDUE only).** `POST` gains strict typed validation: malformed
 `document_date` / `submitted_at` / amounts / `channel` / `supply_type` answer typed 400s (the house
 `{"error": {"code": ..., "message": ...}}` envelope — the pre-fix `{detail, code}` envelope is
 retired), a `document_date` outside the return's window answers

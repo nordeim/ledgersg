@@ -9,7 +9,18 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.30.0 (P270 — the coverage reads' content honesty: the
+# Version : 2.31.0 (P271 — the coverage totals' status-vocabulary
+#            honesty: the coverage GET's totals object gains the
+#            additive `declared` key — the count of rows whose
+#            submitted_at is set but whose evidence_ref is null (the
+#            P263 operator-assertion doctrine: a declaration of
+#            intent, never a statutory submission; pre-P271 such a
+#            row fell into NO bucket and the totals read an
+#            all-zero dict over a covered document); the five
+#            disjoint buckets now count every row exactly once,
+#            never_submitted keeps the never-ATTEMPTED doctrine; a
+#            read-side change, the compose contract UNCHANGED).
+#            2.30.0 was P270 — the coverage reads' content honesty: the
 #            GET gains the NEW additive stale_source_rows key — the
 #            count of source-linked ledger rows whose materialised
 #            content no longer matches what the build would

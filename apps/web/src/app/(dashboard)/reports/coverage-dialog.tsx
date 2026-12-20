@@ -37,6 +37,7 @@ import { ApiError } from "@/lib/api-client";
 
 const STATUS_STYLES: Record<string, string> = {
   SUBMITTED: "bg-emerald-500/10 text-emerald-600",
+  DECLARED: "bg-blue-500/10 text-blue-600",
   PENDING: "bg-amber-500/10 text-amber-600",
   OVERDUE_NEVER_SUBMITTED: "bg-red-500/10 text-red-600",
   EXCLUDED: "bg-muted text-muted-foreground",
@@ -44,6 +45,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const BADGES: Array<{ key: keyof CoveragePosition["totals"]; label: string }> = [
   { key: "submitted", label: "SUBMITTED" },
+  { key: "declared", label: "DECLARED" },
   { key: "pending", label: "PENDING" },
   { key: "overdue", label: "OVERDUE" },
   { key: "excluded", label: "EXCLUDED" },
@@ -136,8 +138,10 @@ export function CoverageDialog({
           </p>
         ) : (
           <div className="space-y-4">
-            {/* the honest position badges */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* the honest position badges (P271: the DECLARED member
+                joins the P249-born four — the five disjoint buckets
+                count every row exactly once) */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {BADGES.map(({ key, label }) => (
                 <div
                   key={key}
@@ -154,16 +158,32 @@ export function CoverageDialog({
               ))}
             </div>
 
-            {/* the never-submitted gap callout — the audit's own disclosure */}
-            {(totals?.never_submitted ?? 0) > 0 ? (
+            {/* the never-submitted gap callout — the audit's own
+                disclosure. P271: the UNEVIDENCED populations both fire
+                it — never-attempted AND declared-but-unevidenced (a
+                submitted_at without evidence_ref is the operator's
+                own assertion of intent, never a statutory submission
+                — the P263 doctrine); the green all-clear claims
+                "evidence or an honest exclusion", so it must never
+                fire over a DECLARED row (it carries neither). */}
+            {(totals?.never_submitted ?? 0) + (totals?.declared ?? 0) > 0 ? (
               <div className="rounded-md border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-700">
                 <span className="font-semibold">
-                  {totals?.never_submitted} covered document(s) with no
-                  submission evidence
+                  {(totals?.never_submitted ?? 0) + (totals?.declared ?? 0)} covered
+                  document(s) with no submission evidence
                 </span>{" "}
-                — the coverage gap IRAS asks about (the required
-                documents never attempted). Declare their evidence or
-                the honest exclusion below.
+                — the coverage gap IRAS asks about (
+                {(totals?.declared ?? 0) > 0 && (
+                  <>
+                    {totals?.declared} declared but unevidenced
+                    {(totals?.never_submitted ?? 0) > 0 ? ", " : ""}
+                  </>
+                )}
+                {(totals?.never_submitted ?? 0) > 0 && (
+                  <>{totals?.never_submitted} never attempted</>
+                )}
+                ). Declare their evidence or the honest exclusion
+                below.
               </div>
             ) : (
               <div className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm text-emerald-700">

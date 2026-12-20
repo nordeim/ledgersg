@@ -89,6 +89,10 @@ export interface CoveragePosition {
   };
   totals: {
     submitted: number;
+    /** P271: the P263 vocabulary's fifth status joins the P249-born
+     * totals — a submitted_at without evidence_ref (the operator's
+     * assertion of intent, never a statutory submission). */
+    declared: number;
     pending: number;
     overdue: number;
     excluded: number;

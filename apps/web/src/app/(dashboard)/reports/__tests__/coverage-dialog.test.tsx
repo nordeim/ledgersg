@@ -56,7 +56,7 @@ const POSITION = {
     period_end: "2026-03-31",
     filing_due_date: "2026-04-30",
   },
-  totals: { submitted: 2, pending: 1, overdue: 1, excluded: 1, never_submitted: 2 },
+  totals: { submitted: 2, declared: 1, pending: 1, overdue: 1, excluded: 1, never_submitted: 2 },
   activation: {
     ap_configured: true,
     c5_activation_verified: false,
@@ -117,6 +117,24 @@ const POSITION = {
       exclusion_reason: "Imported under an approved GST scheme (IMS); no InvoiceNow obligation.",
       submission_status: "EXCLUDED",
     },
+    {
+      id: "row-4",
+      direction: "OUTWARD",
+      channel: "NON_PEPPOL",
+      document_type: "INVOICE",
+      document_ref: "INV-DECL-004",
+      document_date: "2026-02-25",
+      counterparty_name: "Asserted Intent Pte Ltd",
+      counterparty_uen: "T08LL0044D",
+      supply_type: "STANDARD_RATED",
+      net_amount: "200.0000",
+      gst_amount: "18.0000",
+      deadline: "2026-04-30",
+      submitted_at: "2026-02-26T10:00:00",
+      evidence_ref: null,
+      exclusion_reason: null,
+      submission_status: "DECLARED",
+    },
   ],
 };
 
@@ -152,9 +170,17 @@ describe("P250 CoverageDialog — the honest coverage position", () => {
     expect(screen.getByText("OVERDUE 1")).toBeInTheDocument();
     expect(screen.getByText("EXCLUDED 1")).toBeInTheDocument();
 
-    // the never-submitted gap callout (the audit's own disclosure)
+    // the never-submitted gap callout (the audit's own disclosure;
+    // P271: the count names BOTH unevidenced populations — 2 never
+    // attempted + 1 declared but unevidenced = 3)
     expect(
-      screen.getByText(/2 covered document\(s\) with no submission evidence/)
+      screen.getByText(/3 covered document\(s\) with no submission evidence/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 never attempted/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 declared but unevidenced/)
     ).toBeInTheDocument();
 
     // the H03 activation honesty, verbatim in the UI
@@ -239,7 +265,7 @@ describe("P250 CoverageDialog — the honest coverage position", () => {
   it("r4b: renders the empty position — the honest zero posture, never a fake one", () => {
     __useCoveragePosition.mockReturnValue({
       data: { ...POSITION, rows: [], totals: {
-        submitted: 0, pending: 0, overdue: 0, excluded: 0, never_submitted: 0,
+        submitted: 0, declared: 0, pending: 0, overdue: 0, excluded: 0, never_submitted: 0,
       } },
       isLoading: false,
     });
@@ -247,6 +273,90 @@ describe("P250 CoverageDialog — the honest coverage position", () => {
 
     expect(
       screen.getByText(/No covered documents recorded for this period yet/)
+    ).toBeInTheDocument();
+  });
+});
+
+describe("P271 CoverageDialog — the DECLARED bucket (the totals' status-vocabulary honesty)", () => {
+  // The P263 split gave the computed-status vocabulary its fifth
+  // member (a submitted_at without evidence_ref — the operator's own
+  // assertion of intent, never a statutory submission); the P249-born
+  // totals and this dialog were never widened, so a DECLARED row
+  // fell into NO badge, rendered an UNSTYLED chip, and the green
+  // all-clear read FALSE over it (it carries neither evidence nor
+  // an exclusion).
+
+  it("p1: renders the DECLARED badge beside the other four", () => {
+    renderDialog();
+
+    expect(screen.getByText("DECLARED 1")).toBeInTheDocument();
+    // the standing four hold
+    expect(screen.getByText("SUBMITTED 2")).toBeInTheDocument();
+    expect(screen.getByText("PENDING 1")).toBeInTheDocument();
+    expect(screen.getByText("OVERDUE 1")).toBeInTheDocument();
+    expect(screen.getByText("EXCLUDED 1")).toBeInTheDocument();
+  });
+
+  it("p2: a DECLARED row's status chip renders styled, never bare", () => {
+    renderDialog();
+
+    // "DECLARED" renders twice — the badge label and the row chip;
+    // the CHIP carries the styled class (the pre-P271 fallback
+    // rendered it unstyled, the `?? ""` arm)
+    const chips = screen.getAllByText("DECLARED");
+    const styled = chips.some(
+      (el) => el.className.includes("bg-blue-500/10") &&
+        el.className.includes("text-blue-600")
+    );
+    expect(styled).toBe(true);
+  });
+
+  it("p3: a declared-but-unevidenced period never reads the green all-clear", () => {
+    __useCoveragePosition.mockReturnValue({
+      data: {
+        ...POSITION,
+        totals: {
+          submitted: 0, declared: 1, pending: 0, overdue: 0, excluded: 0,
+          never_submitted: 0,
+        },
+      },
+      isLoading: false,
+    });
+    renderDialog();
+
+    // the gap callout fires over the declared row — the all-clear
+    // claim ("carries its submission evidence or an honest
+    // exclusion") would be FALSE over it
+    expect(
+      screen.getByText(/1 covered document/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Every covered document carries its submission evidence/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("p4: the green all-clear still fires for the clean zero posture", () => {
+    __useCoveragePosition.mockReturnValue({
+      data: { ...POSITION, rows: [], totals: {
+        submitted: 1, declared: 0, pending: 0, overdue: 0, excluded: 0, never_submitted: 0,
+      } },
+      isLoading: false,
+    });
+    renderDialog();
+
+    expect(
+      screen.getByText(/Every covered document carries its submission evidence or an honest exclusion/)
+    ).toBeInTheDocument();
+  });
+
+  it("p5: the callout names both populations — declared but unevidenced, never attempted", () => {
+    renderDialog();
+
+    expect(
+      screen.getByText(/1 declared but unevidenced/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 never attempted/i)
     ).toBeInTheDocument();
   });
 });

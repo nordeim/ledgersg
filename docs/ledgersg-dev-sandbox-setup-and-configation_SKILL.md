@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4621/0F/0S — the P270 count; the corpus re-aims with
-every wave), web vitest (1343/1343), the Playwright e2e
+backend pytest (4628/0F/0S — the P271 count; the corpus re-aims with
+every wave), web vitest (1348/1348), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -2283,6 +2283,12 @@ the repo root, so the captures landed in `apps/docs/screenshots/`
 (a NEW stray tree). The verified form:
 `path.resolve(__dirname, "../../../docs/screenshots")` — always
 print the resolved OUT before the first capture.
+
+## P271 session lessons (2026-12-20, session 548 — the coverage totals' status-vocabulary honesty)
+
+1. **When a vocabulary gains a member, audit every aggregation over that vocabulary.** The P263 split gave the coverage status vocabulary its fifth member (DECLARED — a `submitted_at` without `evidence_ref`), but the P249-born `totals` dict was never widened: a DECLARED row fell into NO bucket, read an ALL-ZERO totals dict over a covered document, and the web dialog's green all-clear ("Every covered document carries its submission evidence or an honest exclusion") was FALSE over it. The gap lived three waves through P268/P269/P270 because each audited the READS while the totals — an older surface born before the split — sat beside them. Grep for every consumer of a vocabulary the moment it gains a member; the aggregation is a consumer too.
+2. **A standalone scratch reproduction must not import the suite's DB machinery.** This session's first scratch used `DiscoverRunner().setup_databases()` — which RAN Django's migrations against the SQL-first test DB, died partway (the legacy 4-column `django_content_type` with the pre-2.2 `name` column is exactly the contenttypes-0001-before-0002 shape), and left a half-migrated test DB that the later schema reload could not repair (`CREATE TABLE IF NOT EXISTS` no-ops over the wrong table; the race gate then failed on the null-name insert). The drop-and-reload repair confirmed it: the documented schema-only path is the ONLY sound test-DB build. Scratch reproductions in this repo go through pytest (the suite's own `--no-migrations` machinery) — never a bare runner.
+3. **The never-ATTEMPTED doctrine and the unevidenced population are two different questions.** The fix's design call: a DECLARED row gets its own bucket but never joins `never_submitted` (the P249 r5 doctrine — "required documents never attempted" is about attempts, and a declaration IS an attempt assertion), while the UI's all-clear claim is about EVIDENCE (a DECLARED row carries none) — so the green callout must fire only when BOTH populations are zero, and the red callout names both splits. When two surfaces measure different questions over the same rows, keep their bases distinct and make each surface answer its own question honestly.
 
 ## P270 session lessons (2026-12-20, session 546 — the coverage reads' content honesty)
 

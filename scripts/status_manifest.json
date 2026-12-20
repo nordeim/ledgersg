@@ -1,13 +1,13 @@
 {
- "backend": 4621,
- "web_unit": 1343,
+ "backend": 4628,
+ "web_unit": 1348,
  "e2e": 86,
  "e2e_always": 15,
  "e2e_gated": 71,
- "badge_total": 6050,
+ "badge_total": 6062,
  "generated_at": "2026-12-20",
- "note": "P270 (session 546, the coverage reads' content honesty): the GET gains the NEW additive stale_source_rows key — the count of source-linked ledger rows whose materialised content no longer matches what the build would materialise from the source document's CURRENT content (the comparison basis is the build's own update_or_create defaults — the identity triple + the stable content fields; the attempt-dependent channel/evidence fields are never compared, manual declarations are never stale by design). The either-of-three ledger_stale activation (missing OR extra OR stale). The RED phase surfaced the domain rules: the number arm is structurally unreachable (trg_document_number_immutable — the legal number is frozen after approval, IRAS sequentiality) and VOID requires void_reason. Backend 4613 + 8 new rows (the stale-read module's 8: the amounts/date/filing-basis/type edit arms + the manual/left-the-set/aligned controls + the GET row). The P269-era README expected-output comment's projected-count drift (4612 vs the manifest's 4613) caught by the p84 gate and re-aimed. Web holds 1343 (no web change); e2e holds 86; the schema HOLDS v1.2.89 (no rung — the wave is read/test/docs-side); the census HOLDS 48/157.",
+ "note": "P271 (session 548, the coverage totals' status-vocabulary honesty): the coverage GET's totals gain the additive declared key — the count of rows whose submitted_at is set but whose evidence_ref is null (the P263 operator-assertion doctrine: a declaration of intent, never a statutory submission). Pre-P271 such a row fell into NO bucket — the five-key totals predate the P263 split, so a DECLARED row read an ALL-ZERO totals dict over a covered document, the web dialog's green all-clear was FALSE over it (it carries neither evidence nor an exclusion), and the never_submitted callout was blind to it. Now the five disjoint buckets (submitted + declared + pending + overdue + excluded) count every row exactly once; never_submitted keeps the P249 r5 never-ATTEMPTED doctrine (PENDING + OVERDUE only). The web dialog renders the DECLARED badge + a styled chip and its gap callout fires over BOTH unevidenced populations. Backend 4621 + 7 new rows (the declared-totals module's 7: the declared/submitted/pending controls + the never-submitted doctrine row + the past-deadline arm + the exhaustive-vocabulary row + the orthogonality row); web 1343 + 5 (the coverage-dialog module's P271 rows); e2e holds 86; the schema HOLDS v1.2.89 (no rung — the wave is read/test/docs-side); the census HOLDS 48/157.",
  "mypy_tests": 3428,
- "wave": "P270",
- "session_log": "session_546"
+ "wave": "P271",
+ "session_log": "session_548"
 }
