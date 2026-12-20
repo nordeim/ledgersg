@@ -2085,6 +2085,39 @@ class GSTReturnService:
                     code="f7_request_expired",
                 )
 
+            # P267 (the audits' GST-04, report 11 — "check both limits
+            # at submission"): the five-year correction window gates
+            # BOTH creation seams (amend_return, request_f7 — the P257
+            # calendar-anniversary helper) but never the FILE seam: an
+            # F7 requested inside the window could sit COMPUTED while
+            # the fifth anniversary passed, and the filing was
+            # accepted — the internal workflow's availability implying
+            # an ordinary correction was still timely when IRAS would
+            # refuse it. The gate is the creation seams' own twin, at
+            # the only non-test mutation to FILED. F7-ONLY by
+            # construction (an ordinary late F5 keeps its filed_late
+            # disclosure family — the 14-day gate's own doctrine;
+            # F5/F8 statutory due dates are NOT correction windows).
+            # The boundary day accepts (the inclusive-boundary doctrine
+            # the creation seams carry); the 14-day extension seam
+            # moves only the request's own lifetime, never this
+            # horizon. NO exception policy is invented here — the
+            # documented-IRAS-exception seam beyond the statutory
+            # horizon stays the tax-owner's registered decision.
+            if gst_return.return_type == "F7" and gst_return.period_end is not None:
+                window_close = _f7_correction_window_close(gst_return.period_end)
+                if timezone.localdate() > window_close:
+                    raise ValidationError(
+                        "This F7 cannot be filed: the period closed "
+                        f"{gst_return.period_end.isoformat()} and the "
+                        "five-year correction window closed "
+                        f"{window_close.isoformat()} — IRAS does not "
+                        "accept corrections beyond five years from the "
+                        "period close (the request was mintable inside "
+                        "the window; the filing is not).",
+                        code="f7_correction_window_expired",
+                    )
+
             # P154 (audit 1's M-07): the segregation-of-duties gate —
             # the reviewer and the filer must be different people when
             # the org has a second accepted filing-capable member: the

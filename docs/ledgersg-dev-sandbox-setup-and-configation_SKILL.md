@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4591/0F/0S — the P266 count; the corpus re-aims with
+backend pytest (4599/0F/0S — the P266 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,33 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P267 session lessons (2026-12-20, session 540 — the filing-seam window)
+
+(1) **NEVER run the warnings-ratchet gate concurrently with another
+backend suite.** `make warnings-ratchet` shells out to a plain
+`pytest tests/core tests/gst` WITHOUT `--reuse-db` — pytest-django
+DROPS AND RECREATES `test_ledgersg_dev` at that inner session's
+start. A background full-suite run holding the same database gets
+its objects ripped out mid-run (observed live this session: one E
+in `test_dashboard_revenue_p243` at 56% — a contaminated baseline
+that would have poisoned the wave's own count). The ratchet gate
+and any other suite run SEQUENTIALLY, always.
+(2) **A background suite needs `setsid`, not bare `nohup`.** A plain
+`nohup cmd &` launched from a tool-call shell is reaped when that
+call's session ends (observed live: the vitest baseline died
+silently mid-stream, its log ending at an ordinary passing row with
+no summary). The durable form: `setsid nohup cmd > log 2>&1 <
+/dev/null &` — the double-fork survives the parent shell's exit and
+the suite finishes with its summary intact.
+(3) **A prose claim about a version must be verified against the
+file it names, in the same commit.** The P266 corpus re-pin claimed
+"CLAUDE 2.174.0" while the same commit bumped the file to 2.173.0
+(`git show ba6ae298 -- CLAUDE.md` proves the bump) — three surfaces
+carried the false claim and no gate caught the class. The P267
+closure: the p233 family's g6 row (the CHANGELOG head's CLAUDE
+claim, when present, must equal the file's Version cell) — the
+claimed-vs-file drift dies with the corpus family it belongs to.
 
 ## P266 session lessons (2026-12-20, session 538 — the test-hygiene closure)
 

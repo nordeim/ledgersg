@@ -401,6 +401,35 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P267 Addendum — the filing-seam window and the corpus-claim honesty (2026-12-20, session 540)
+
+**ONE consumer-visible contract change this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P267.md`):
+
+1. **The F7 filing seam now gates on the five-year correction window** (audit
+   report 11's GST-04, "check both limits at submission"). `POST /api/v1/{org_id}/gst/returns/{id}/file/`
+   on an **F7** whose source period's fifth anniversary has passed now refuses
+   with the typed 400 `f7_correction_window_expired` (the boundary day itself
+   still accepts — the inclusive-boundary doctrine). Previously only the two
+   CREATION seams (`amend_return`, `request_f7`) gated on the window: an F7
+   requested inside the window could sit COMPUTED while the anniversary passed,
+   and the filing was accepted — the internal workflow implying an ordinary
+   correction was still timely when IRAS would refuse it. The refusal message
+   names the period close, the window close, and the statutory basis. F7-ONLY
+   by construction: an ordinary late F5 still files with its `filed_late`
+   disclosure family (F5/F8 statutory due dates are not correction windows),
+   and the 14-day `extend-f7-deadline` seam moves only the request's own
+   lifetime, never the statutory horizon (both limits are enforced at the seam
+   independently — an expired request keeps its own `f7_request_expired`).
+   The documented-IRAS-exception policy beyond the statutory horizon stays
+   the tax-owner's registered decision (no exception seam is invented).
+2. **No other endpoint, envelope or status code changed.** The wave's second
+   leg is the corpus-claim honesty gate (the p233 family's new row: the
+   CHANGELOG head's prose claim about CLAUDE.md's version, when present, must
+   equal the file — the P266 "CLAUDE 2.174.0" claim was corrected to the
+   commit's actual 2.173.0 bump) plus the standing deliverables batch
+   (screenshots, .env.example zero-drift, the Docker/config series re-aimed).
+
 ## P266 Addendum — the test-hygiene closure (2026-12-20, session 538)
 
 **No consumer-visible API contract changed this wave.** The P266 wave (the plan:
@@ -637,7 +666,13 @@ closes on the period close's **calendar anniversary** (a period ending
 pre-P257 1825 elapsed days (which closed 29 Dec 2028 — two days early). A
 29-Feb period close normalises to 28 Feb in the anniversary year. The typed
 `f7_correction_window_expired` refusal is unchanged; `request_f7` gains it
-(the pre-P257 request path carried no window gate at all).
+(the pre-P257 request path carried no window gate at all). **P267 closes the
+family's third seam**: `file_return` now gates on the same window for F7
+filings (an F7 requested inside the window that sits COMPUTED past its
+fifth anniversary now refuses the filing with the same typed
+`f7_correction_window_expired` — "check both limits at submission", audit
+report 11's GST-04; the boundary day accepts; the 14-day extension seam
+never moves this horizon).
 
 **C — the settlement race fallback's fingerprint.** A concurrent duplicate
 `idempotency_key` insert that loses the race now answers the SAME typed

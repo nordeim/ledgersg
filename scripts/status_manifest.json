@@ -1,13 +1,13 @@
 {
-  "backend": 4591,
-  "web_unit": 1343,
-  "e2e": 86,
-  "e2e_always": 15,
-  "e2e_gated": 71,
-  "badge_total": 6020,
-  "generated_at": "2026-12-20",
-  "note": "P266 (session 538, the test-hygiene closure): the P265 register's actionable rows executed \u2014 the fixture-clock sweep (the naive-datetime RuntimeWarning family 849 -> 0 in the census set; the P109 no-bare-clock doctrine extended to the tests tree with the gate), the warnings shrink-only ratchet lane (scripts/warnings_ratchet.py + scripts/.warnings_baseline, pinned 198), the NEW fixture-clock gate row + the p198 deterministic-settle redesign (the act() stderr family ELIMINATED - the whole vitest tree warning-clean), and the E112 object-set boot proof (the census drift gate, warning-level). The Django 6.1 re-check ran: django-celery-beat 2.9.0 still pins Django<6.1 - the upgrade stays REGISTERED. NO schema rung: v1.2.89 HOLDS, the census HOLDS 48/157. Web holds 1343 (no row-count change); e2e holds 86.",
-  "mypy_tests": 3430,
-  "wave": "P266",
-  "session_log": "session_538"
+ "backend": 4599,
+ "web_unit": 1343,
+ "e2e": 86,
+ "e2e_always": 15,
+ "e2e_gated": 71,
+ "badge_total": 6028,
+ "generated_at": "2026-12-20",
+ "note": "P267 (session 540, the filing-seam window + the corpus-claim honesty): the F7 filing seam gains the five-year correction-window gate (the audits' GST-04 'check both limits at submission' \u2014 the same calendar-anniversary rule amend_return and request_f7 carry; F7-only by construction, the boundary day accepts, the 14-day extension never moves the horizon) and the corpus-claim honesty gate joins the p233 family (the CHANGELOG head's CLAUDE-version claim must equal the file \u2014 the P266 2.174.0-vs-2.173.0 drift corrected and gated). Backend 4591 + 8 new rows (the F7 filing-window module's 7 + the corpus g6 row). Web holds 1343 (no web change); e2e holds 86; the schema HOLDS v1.2.89 (no rung this wave); the census HOLDS 48/157.",
+ "mypy_tests": 3428,
+ "wave": "P267",
+ "session_log": "session_540"
 }

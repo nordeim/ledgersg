@@ -43,6 +43,7 @@ DEPLOYMENT = REPO / "docs" / "DEPLOYMENT.md"
 SETUP_SKILL = REPO / "docs" / "ledgersg-dev-sandbox-setup-and-configation_SKILL.md"
 AGENTS = REPO / "AGENTS.md"
 PAD = REPO / "Project_Architecture_Document.md"
+CLAUDE = REPO / "CLAUDE.md"
 CHANGELOG = REPO / "CHANGELOG.md"
 MANIFEST = REPO / "scripts" / "status_manifest.json"
 
@@ -156,3 +157,35 @@ class TestCorpusPinsP233:
                 f"{doc.name}'s version cell reads {cell.group(1)} — the "
                 f"CHANGELOG head says {version}"
             )
+
+    def test_g6_the_changelog_head_claim_about_claude_matches_the_file(
+        self,
+    ) -> None:
+        """P267: the CHANGELOG head entry's PROSE claim about
+        CLAUDE's version (when it carries one) must equal CLAUDE.md's
+        actual Version cell. The P266 wave claimed "CLAUDE 2.174.0"
+        in its head entry while the commit bumped the file to
+        2.173.0 — the claimed-vs-file drift class the corpus family
+        was born to kill (the P233 doctrine: the unpinned-surface
+        drift dies). CLAUDE's own header still stays deliberately
+        unpinned (the N-3 head-drift doctrine — g5's own carve-out);
+        THIS row pins only the CLAIM: a head entry that names a
+        version must name the true one."""
+        text = CHANGELOG.read_text(encoding="utf-8")
+        entries = re.split(r"^## ", text, flags=re.M)
+        assert len(entries) >= 2, "the CHANGELOG must carry a head entry"
+        head = entries[1]  # the top entry's own body only
+        claim = re.search(r"CLAUDE (\d+\.\d+\.\d+)", head)
+        if claim is None:
+            return  # the claim is optional prose — nothing to pin
+        claude_text = CLAUDE.read_text(encoding="utf-8")
+        cell = re.search(
+            r">\s*\*\*Version\*\*:\s*(\d+\.\d+\.\d+)", claude_text
+        )
+        assert cell, "CLAUDE.md must carry a Version cell"
+        assert claim.group(1) == cell.group(1), (
+            f"the CHANGELOG head claims CLAUDE {claim.group(1)} but "
+            f"CLAUDE.md's Version cell reads {cell.group(1)} — the "
+            "claimed-vs-file drift (the P266 shape: prose that outruns "
+            "the commit it describes)"
+        )

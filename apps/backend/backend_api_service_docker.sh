@@ -9,7 +9,14 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.26.0 (P266 — the test-hygiene closure: the boot family
+# Version : 2.27.0 (P267 — the filing-seam window: the F7 filing path
+#            gains the five-year correction-window gate (the same
+#            _f7_correction_window_close calendar-anniversary rule the
+#            amend/request seams carry — the audits' GST-04 "check
+#            both limits at submission"; a typed refusal, the compose
+#            contract UNCHANGED); the corpus-claim honesty gate joins
+#            the suite's posture (the p233 family's g6 row).
+#            2.26.0 was P266 — the test-hygiene closure: the boot family
 #            gains ledgersg.E112 (the object-set census gate — the
 #            container health's five-service sweep is unchanged; the
 #            new check rides the SAME manage.py check call); the

@@ -98,7 +98,7 @@ operator row); the poster's labels; the sandbox SKILL's P266
 lessons (six); the backend Docker service script 2.26.0; the
 docker/ z-sandbox series re-aimed (the runner's expect-lines +
 the z-summary's P266 upstream row); the corpus re-pin at
-4591/6020 (the manifest, CHANGELOG 3.99.99, CLAUDE 2.174.0,
+4591/6020 (the manifest, CHANGELOG 3.99.99, CLAUDE 2.173.0,
 AGENTS 3.99.99, the hostinger p110 arithmetic 4589+1=4591).
 
 **The certification:** backend **4591/4591** (4582 + 9 new rows — the E112 module's 8 + the fixture-clock gate row,
