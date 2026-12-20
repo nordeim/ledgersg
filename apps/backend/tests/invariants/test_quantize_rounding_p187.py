@@ -147,8 +147,8 @@ class TestTheQuantizeRoundingGate:
         # filing-presentation precision doctrine) — the
         # honest measured denominator, re-pin in-step when a rung
         # adds one
-        assert total == 86, (
-            f"the production quantize population moved ({total} != 86) — "
+        assert total == 88, (
+            f"the production quantize population moved ({total} != 88) — "
             "re-pin this row in-step when a rung adds one"
         )
 

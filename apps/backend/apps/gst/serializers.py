@@ -301,6 +301,12 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
     filed_late = serializers.SerializerMethodField()
     days_late = serializers.SerializerMethodField()
     net_gst = serializers.SerializerMethodField()
+    # P275 Wave E (R8 §5.1's named residual): the honest disclosure —
+    # a REQUESTED F7 whose five-year correction window closed during
+    # the 14-day request lifetime still displays its filing_due_date,
+    # but the deadlines read now discloses the closed window (the
+    # file seam already refuses it — one policy, every surface).
+    f7_window_closed = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -318,7 +324,20 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
             "days_late",
             "net_gst",
             "overdue",
+            "f7_window_closed",
         ]
+
+    def get_f7_window_closed(self, obj: GSTReturn) -> bool:
+        """True only for an F7 row whose correction window has closed
+        (the same helper the file/amend/request seams enforce —
+        _f7_correction_window_close, never a second basis)."""
+        if obj.return_type != "F7" or obj.period_end is None:
+            return False
+        from django.utils import timezone as dj_tz
+
+        from apps.gst.services.return_service import _f7_correction_window_close
+
+        return _f7_correction_window_close(obj.period_end) < dj_tz.localdate()
 
     def get_days_until_due(self, obj: GSTReturn) -> int:
         """Get days until due date."""

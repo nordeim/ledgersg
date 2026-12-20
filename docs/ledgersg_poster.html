@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0A0A0C">
 <title>LedgerSG — Accounting that agents can trust</title>
-<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 6,135 gate-pinned tests. Built for humans and AI agents.">
+<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 6,154 gate-pinned tests. Built for humans and AI agents.">
 <meta property="og:title" content="LedgerSG — Accounting that agents can trust">
 <meta property="og:description" content="SQL-first double-entry accounting for Singapore SMBs. GST F5, InvoiceNow/Peppol, BCRS, database-enforced multi-tenancy, deterministic money — and every claim pinned by a gate that can fail.">
 <meta property="og:type" content="website">
@@ -16,9 +16,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230A0A0C'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%2300E585' stroke-width='7'/%3E%3Ccircle cx='46' cy='20' r='5' fill='%23E8A33D'/%3E%3C/svg%3E">
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
-  Figures: scripts/status_manifest.json (P274, generated 2026-12-20):
-  backend 4683 · web 1366 · e2e 86 (15 always + 71 gated) · badge 6135.
-  Schema v1.2.90 · census 48 domain objects / 157 RLS policies / 41 audit-covered tables (the P244 ledger rung moves the census — the schema_rung_history table + its ONE §17b policy).
+  Figures: scripts/status_manifest.json (P275, generated 2026-12-20):
+  backend 4702 · web 1366 · e2e 86 (15 always + 71 gated) · badge 6154.
+  Schema v1.2.91 · census 48 domain objects / 157 RLS policies / 41 audit-covered tables (the P244 ledger rung moves the census — the schema_rung_history table + its ONE §17b policy).
   P213 (the unpinned-surface truth wave): the stat tiles + the prov
   line + the sprint-era links are now PINNED to the live census /
   the manifest / the schema header / the plan register by the
@@ -342,7 +342,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P274 · schema v1.2.90 · manifest 2026-12-20</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P275 · schema v1.2.91 · manifest 2026-12-20</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -380,7 +380,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="6135" data-final="6,135" aria-hidden="true">6,135</b><span class="sr-only">6,135</span>
+        <b class="num" data-n="6154" data-final="6,154" aria-hidden="true">6,154</b><span class="sr-only">6,154</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -391,12 +391,12 @@ footer{padding:18px 0}}
         <b class="num" data-n="48" data-final="48" aria-hidden="true">48</b><span class="sr-only">48</span>
         <small>Domain objects · 7 PostgreSQL schemas</small>
       </a>
-      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-20_P274.md" target="_blank" rel="noopener noreferrer">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-20_P275.md" target="_blank" rel="noopener noreferrer">
         <b class="num">211+</b>
-        <small>RED→GREEN sprints · latest P274</small>
+        <small>RED→GREEN sprints · latest P275</small>
       </a>
     </div>
-    <p class="stat-note">4,683 backend (pytest) · 1,366 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">4,702 backend (pytest) · 1,366 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -610,7 +610,7 @@ footer{padding:18px 0}}
         <li>API/CLI guide truth passes, re-validated against the live stack.</li>
       </ul>
     </div>
-    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-20_P274.md" target="_blank" rel="noopener noreferrer">remediation plan (P274)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-20_P275.md" target="_blank" rel="noopener noreferrer">remediation plan (P275)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
   </div>
 </section>
 
@@ -646,7 +646,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P274 · generated 2026-12-20 · schema v1.2.90 · census 48 objects / 157 policies / 40 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P275 · generated 2026-12-20 · schema v1.2.91 · census 48 objects / 157 policies / 40 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

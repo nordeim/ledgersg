@@ -521,3 +521,85 @@ class InvoiceNowCoverageView(APIView):
                 "No open GST return for this organisation."
             )
         return obj
+
+
+class InvoiceNowCoverageEvidenceView(APIView):
+    """P275 Wave D (the registered manual-evidence UPGRADE seam's HTTP
+    half): POST upgrades a DECLARED manual row with its IRAS
+    submission evidence — exactly once (the one-shot doctrine; the
+    v1.2.91 rung's guarded carve-out is the DB half).
+
+    POST-only by design (never PATCH): the append-only doctrine's own
+    shape — a new submission event, never an edit of a prior one.
+    The permission is CanFileGST (the filer's own act — the
+    declaration endpoint's own floor).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: UUID) -> Response:
+        from datetime import datetime
+
+        from apps.peppol.services.coverage_service import (
+            CoverageError,
+            submit_manual_evidence,
+        )
+
+        org = InvoiceNowCoverageView()._get_org(org_id)
+        gst_return = InvoiceNowCoverageView()._get_return(request, org_id)
+        payload = request.data if isinstance(request.data, dict) else {}
+
+        submitted_raw = payload.get("submitted_at")
+        submitted_at: datetime | None = None
+        if submitted_raw:
+            try:
+                submitted_at = datetime.fromisoformat(str(submitted_raw))
+            except (TypeError, ValueError):
+                return Response(
+                    {
+                        "error": {
+                            "code": "coverage_invalid_submitted_at",
+                            "message": "The submitted_at must be an ISO datetime.",
+                        }
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        try:
+            row = submit_manual_evidence(
+                org=org,
+                gst_return=gst_return,
+                direction=str(payload.get("direction", "")),
+                document_type=str(payload.get("document_type", "")),
+                document_ref=str(payload.get("document_ref", "")),
+                evidence_ref=str(payload.get("evidence_ref", "") or ""),
+                submitted_at=submitted_at,
+                user=request.user if isinstance(request.user, AppUser) else None,
+            )
+        except CoverageError as exc:
+            return Response(
+                {
+                    "error": {
+                        "code": exc.code,
+                        "message": str(exc),
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {
+                "coverage_document": {
+                    "id": str(row.id),
+                    "direction": row.direction,
+                    "document_type": row.document_type,
+                    "document_ref": row.document_ref,
+                    "evidence_ref": row.evidence_ref,
+                    "submitted_at": (
+                        row.submitted_at.isoformat() if row.submitted_at else None
+                    ),
+                    "status": "SUBMITTED",
+                }
+            }
+        )

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.90                                                      ║
+-- ║   Version:    1.2.91                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10587,6 +10587,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.91 (2026-12-20) — the P275 BUILD-side rung (the registered two-way model's landing: the coverage row's persisted content_checksum + build_version columns + the manual-evidence ONE-SHOT upgrade carve-out in the guard trigger). The census HOLDS 48 objects / 157 policies.
 -- v1.2.90 (2026-12-20) — the P274 attribution-freeze rung (the eight independent audit reports' DB-01/M01 family: the allocation trigger's linked_at/linked_by tuple is immutable once ANY linked_* FK is attached) + the ordered audit default-org resolution. The census HOLDS 48 objects / 157 policies.
 -- v1.2.89 (2026-12-20) — the P265 standing-register rung (the
 -- standing-register closure, per
@@ -12727,6 +12728,18 @@ ON CONFLICT (version) DO NOTHING;
 ALTER TABLE gst.invoicenow_coverage_document
     ADD COLUMN IF NOT EXISTS is_manual BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- v1.2.91 (P275 Wave A — the two-way model's BUILD side): the
+-- persisted content identity. content_checksum: a stable 16-hex
+-- truncated SHA-256 over the row's own materialised content
+-- fields (the P270 comparison basis) — the staleness read's
+-- cached basis, never a new rule (the field comparison stays the
+-- authority). build_version: the schema version stamped by BOTH
+-- writers at materialisation. NULLable: the pre-rung population
+-- stays NULL until its next build/declaration.
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD COLUMN IF NOT EXISTS content_checksum CHAR(16),
+    ADD COLUMN IF NOT EXISTS build_version VARCHAR(12);
+
 -- the backfill: rows with no source document but a declaring user
 -- are the manual declarations (the pre-rung population; every
 -- post-rung manual row carries is_manual = TRUE at insert).
@@ -12766,13 +12779,46 @@ CREATE OR REPLACE FUNCTION gst.coverage_guard_manual_evidence()
 RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        RAISE EXCEPTION
-            'gst.invoicenow_coverage_document % is manual evidence — append-only (P264): DELETE never applies (org=%, ref=%).',
-            OLD.id, OLD.org_id, OLD.document_ref;
+        -- v1.2.91 (P275 Wave C — the resolved deletion policy): the
+        -- append-only guard is the MANUAL row's own; a SOURCE-LINKED
+        -- row is the build's materialisation (not evidence) and the
+        -- build's own deletion policy owns it (the ledger mirrors
+        -- the return at build time).
+        IF OLD.is_manual THEN
+            RAISE EXCEPTION
+                'gst.invoicenow_coverage_document % is manual evidence — append-only (P264): DELETE never applies (org=%, ref=%).',
+                OLD.id, OLD.org_id, OLD.document_ref;
+        END IF;
+        RETURN OLD;
     END IF;
     IF OLD.is_manual THEN
+        -- v1.2.91 (P275 Wave D — the registered UPGRADE seam's DB half):
+        -- a manual row's UPDATE is permitted EXACTLY for the ONE-SHOT
+        -- evidence fill: evidence_ref/submitted_at may move from NULL
+        -- to a value (never re-point); every other column is frozen
+        -- (the append-only doctrine intact).
+        IF NEW.evidence_ref IS NOT DISTINCT FROM OLD.evidence_ref
+           AND NEW.submitted_at IS NOT DISTINCT FROM OLD.submitted_at
+           AND to_jsonb(OLD) - 'evidence_ref' - 'submitted_at'
+                          - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'evidence_ref' - 'submitted_at'
+                            - 'updated_at'
+        THEN
+            RETURN NEW;  -- the frozen no-op (a touch write with no change)
+        END IF;
+        IF (NEW.evidence_ref IS DISTINCT FROM OLD.evidence_ref
+            AND OLD.evidence_ref IS NULL AND NEW.evidence_ref IS NOT NULL)
+           AND to_jsonb(OLD) - 'evidence_ref' - 'submitted_at'
+                          - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'evidence_ref' - 'submitted_at'
+                            - 'updated_at'
+        THEN
+            RETURN NEW;  -- the one-shot upgrade (submit_manual_evidence's own carve)
+        END IF;
         RAISE EXCEPTION
-            'gst.invoicenow_coverage_document % UPDATE refused — a manual declaration is immutable (P264); the source build never touches a manual row (org=%, ref=%).',
+            'gst.invoicenow_coverage_document % UPDATE refused — a manual declaration is immutable (P264; the v1.2.91 upgrade carve-out is the one-shot evidence fill only; org=%, ref=%).',
             OLD.id, OLD.org_id, OLD.document_ref;
     END IF;
     RETURN NEW;
@@ -13037,6 +13083,81 @@ ON CONFLICT (version) DO NOTHING;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.91 (2026-12-20, P275 — the two-way model's BUILD side).           ║
+-- ║  The census HOLDS 48/157 (two columns + a trigger body).                     ║
+-- ╚════════════════════════════════════════════════════════════════════════════╝
+-- The registered model's landing (docs/REMEDIATION_PLAN_2026-12-20_P275.md):
+-- (a) the persisted content identity — gst.invoicenow_coverage_document
+-- gains content_checksum CHAR(16) (a stable 16-hex truncated SHA-256
+-- over the materialised content fields — the P270 comparison basis)
+-- + build_version VARCHAR(12) (the schema version at materialisation;
+-- both writers stamp them); (b) the manual-evidence ONE-SHOT upgrade
+-- carve-out — gst.coverage_guard_manual_evidence permits a manual
+-- row's evidence_ref/submitted_at fill from NULL exactly once, every
+-- other column frozen (the append-only doctrine intact). The base
+-- definitions above carry the same bodies (fresh loads); this rung
+-- re-applies them for held volumes.
+
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD COLUMN IF NOT EXISTS content_checksum CHAR(16),
+    ADD COLUMN IF NOT EXISTS build_version VARCHAR(12);
+
+CREATE OR REPLACE FUNCTION gst.coverage_guard_manual_evidence()
+RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        -- v1.2.91 (P275 Wave C — the resolved deletion policy): the
+        -- append-only guard is the MANUAL row's own; a SOURCE-LINKED
+        -- row is the build's materialisation (not evidence) and the
+        -- build's own deletion policy owns it (the ledger mirrors
+        -- the return at build time).
+        IF OLD.is_manual THEN
+            RAISE EXCEPTION
+                'gst.invoicenow_coverage_document % is manual evidence — append-only (P264): DELETE never applies (org=%, ref=%).',
+                OLD.id, OLD.org_id, OLD.document_ref;
+        END IF;
+        RETURN OLD;
+    END IF;
+    IF OLD.is_manual THEN
+        -- v1.2.91 (P275 Wave D — the registered UPGRADE seam's DB half):
+        -- a manual row's UPDATE is permitted EXACTLY for the ONE-SHOT
+        -- evidence fill: evidence_ref/submitted_at may move from NULL
+        -- to a value (never re-point); every other column is frozen
+        -- (the append-only doctrine intact).
+        IF NEW.evidence_ref IS NOT DISTINCT FROM OLD.evidence_ref
+           AND NEW.submitted_at IS NOT DISTINCT FROM OLD.submitted_at
+           AND to_jsonb(OLD) - 'evidence_ref' - 'submitted_at'
+                          - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'evidence_ref' - 'submitted_at'
+                            - 'updated_at'
+        THEN
+            RETURN NEW;  -- the frozen no-op (a touch write with no change)
+        END IF;
+        IF (NEW.evidence_ref IS DISTINCT FROM OLD.evidence_ref
+            AND OLD.evidence_ref IS NULL AND NEW.evidence_ref IS NOT NULL)
+           AND to_jsonb(OLD) - 'evidence_ref' - 'submitted_at'
+                          - 'updated_at'
+               IS NOT DISTINCT FROM
+              to_jsonb(NEW) - 'evidence_ref' - 'submitted_at'
+                            - 'updated_at'
+        THEN
+            RETURN NEW;  -- the one-shot upgrade (submit_manual_evidence's own carve)
+        END IF;
+        RAISE EXCEPTION
+            'gst.invoicenow_coverage_document % UPDATE refused — a manual declaration is immutable (P264; the v1.2.91 upgrade carve-out is the one-shot evidence fill only; org=%, ref=%).',
+            OLD.id, OLD.org_id, OLD.document_ref;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- the v1.2.91 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.91', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.90 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.91 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

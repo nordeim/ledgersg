@@ -36,6 +36,71 @@ from apps.peppol.models import InvoiceNowCoverageDocument, PeppolTransmissionLog
 
 logger = logging.getLogger(__name__)
 
+# P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
+# the build version stamp — re-aimed with every schema rung (the
+# version-drift disclosure: "materialised at vX, the schema is vY").
+SCHEMA_BUILD_VERSION = "1.2.91"
+
+
+def _norm_digest_value(value: Any) -> str:
+    """The digest's normalisation: Decimals quantised to 4 places (the
+    NUMERIC(19,4) contract), dates/datetimes ISO, None -> the empty
+    string, text stripped (the writer's own cleaning)."""
+    from decimal import Decimal, InvalidOperation
+
+    if value is None:
+        return ""
+    if isinstance(value, Decimal):
+        from decimal import ROUND_HALF_UP
+
+        return str(value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    text = str(value).strip()
+    try:
+        return str(Decimal(text).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError):
+        return text
+
+
+def _coverage_content_checksum(
+    *,
+    direction: str,
+    document_type: str,
+    document_ref: str,
+    document_date: date,
+    counterparty_name: str | None,
+    counterparty_uen: str | None,
+    supply_type: str,
+    net_amount: Any,
+    gst_amount: Any,
+    deadline: date,
+) -> str:
+    """P275 Wave A: the stable 16-hex truncated SHA-256 over the row's
+    own materialised content fields — the P270 comparison basis,
+    hashed. The canonical field order is the CONTRACT (never reorder);
+    the attempt-dependent fields (channel/evidence_ref/exclusion_reason)
+    are deliberately ABSENT (they ride the transmissions, not the
+    source's content — the P270 doctrine verbatim)."""
+    import hashlib
+
+    basis = "|".join(
+        _norm_digest_value(v)
+        for v in (
+            direction,
+            document_type,
+            document_ref,
+            document_date,
+            counterparty_name,
+            counterparty_uen,
+            supply_type,
+            net_amount,
+            gst_amount,
+            deadline,
+        )
+    )
+    return hashlib.sha256(basis.encode("utf-8")).hexdigest()[:16]
+
 
 class CoverageError(Exception):
     """The typed coverage refusal — the code carries the family's
@@ -354,6 +419,10 @@ def build_coverage_ledger(
     }
 
     rows: list[InvoiceNowCoverageDocument] = []
+    # P275 Wave B: the batched materialisation's collectors.
+    to_create: list[InvoiceNowCoverageDocument] = []
+    to_update: list[InvoiceNowCoverageDocument] = []
+    update_fields: set[str] = set()
     for doc in documents:
         direction, ledger_type = _TYPE_MAP[doc.document_type]
         transmission = transmissions.get(doc.id)
@@ -399,39 +468,104 @@ def build_coverage_ledger(
         else:
             evidence_ref = None
 
-        row, _created = InvoiceNowCoverageDocument.objects.update_or_create(
-            org=org,
-            gst_return=gst_return,
-            direction=direction,
-            document_type=ledger_type,
-            document_ref=doc.document_number,
-            defaults={
-                "document_date": doc.issue_date,
-                "counterparty_name": _counterparty_name(doc.contact),
-                "counterparty_uen": getattr(doc.contact, "uen", None),
-                "supply_type": _supply_type(doc),
-                "net_amount": doc.total_excl or Decimal("0"),
-                "gst_amount": doc.gst_total or Decimal("0"),
-                "deadline": _coverage_deadline(gst_return, doc.due_date),
-                "channel": channel,
-                # the evidence rides the transmission (the IRAS
-                # submission id + the transmitted timestamp); the
-                # manual evidence (a non-Peppol declaration) is
-                # never overwritten by the build (the preserved_evidence
-                # branch above)
-                "evidence_ref": evidence_ref,
-                # P274: the automatic OUT_OF_SCOPE row carries its
-                # statutory exclusion basis — the CHECK's own demand,
-                # never a fabricated blank (the OS/OP F5-500 family)
-                "exclusion_reason": (
-                    _automatic_exclusion_reason(doc)
-                    if _supply_type(doc) == "OUT_OF_SCOPE"
-                    else None
-                ),
-                "source_document": doc,
-            },
+        # P275 Wave A: the desired field set, computed ONCE — the same
+        # defaults the pre-P275 update_or_create carried, plus the
+        # persisted content identity (the digest over the P270
+        # comparison basis + the build version stamp).
+        supply_type = _supply_type(doc)
+        desired = {
+            "document_date": doc.issue_date,
+            "counterparty_name": _counterparty_name(doc.contact),
+            "counterparty_uen": getattr(doc.contact, "uen", None),
+            "supply_type": supply_type,
+            "net_amount": doc.total_excl or Decimal("0"),
+            "gst_amount": doc.gst_total or Decimal("0"),
+            "deadline": _coverage_deadline(gst_return, doc.due_date),
+            "channel": channel,
+            # the evidence rides the transmission (the IRAS
+            # submission id + the transmitted timestamp); the
+            # manual evidence (a non-Peppol declaration) is
+            # never overwritten by the build (the preserved_evidence
+            # branch above)
+            "evidence_ref": evidence_ref,
+            # P274: the automatic OUT_OF_SCOPE row carries its
+            # statutory exclusion basis — the CHECK's own demand,
+            # never a fabricated blank (the OS/OP F5-500 family)
+            "exclusion_reason": (
+                _automatic_exclusion_reason(doc)
+                if supply_type == "OUT_OF_SCOPE"
+                else None
+            ),
+            "source_document": doc,
+            "content_checksum": _coverage_content_checksum(
+                direction=direction,
+                document_type=ledger_type,
+                document_ref=doc.document_number,
+                document_date=doc.issue_date,
+                counterparty_name=_counterparty_name(doc.contact),
+                counterparty_uen=getattr(doc.contact, "uen", None),
+                supply_type=supply_type,
+                net_amount=doc.total_excl or Decimal("0"),
+                gst_amount=doc.gst_total or Decimal("0"),
+                deadline=_coverage_deadline(gst_return, doc.due_date),
+            ),
+            "build_version": SCHEMA_BUILD_VERSION,
+        }
+        if existing is None:
+            row = InvoiceNowCoverageDocument(
+                org=org,
+                gst_return=gst_return,
+                direction=direction,
+                document_type=ledger_type,
+                document_ref=doc.document_number,
+                **desired,
+            )
+            to_create.append(row)
+            rows.append(row)
+        else:
+            # P275 Wave B: the per-row diff against the persisted
+            # row — an UNCHANGED row issues NO write at all (the
+            # checksum is the content skip test; channel/evidence/
+            # exclusion ride their own comparison). The changed rows
+            # collect for ONE bulk UPDATE (the write shape is
+            # CONSTANT in the document count — the pre-P275 loop
+            # issued one SELECT + one INSERT/UPDATE per document).
+            changed: list[str] = []
+            for field, value in desired.items():
+                if getattr(existing, field) != value:
+                    setattr(existing, field, value)
+                    changed.append(field)
+            if changed:
+                existing.updated_at = _tz.now()
+                to_update.append(existing)
+                update_fields.update(changed)
+                update_fields.add("updated_at")
+            rows.append(existing)
+
+    # P275 Wave B: the batched apply — ONE bulk INSERT for the new
+    # rows + ONE bulk UPDATE for the changed ones. The observable
+    # behavior is the loop's own (the manual-row skip + the preserved
+    # evidence rode the decisions above).
+    if to_create:
+        InvoiceNowCoverageDocument.objects.bulk_create(to_create)
+    if to_update:
+        InvoiceNowCoverageDocument.objects.bulk_update(
+            to_update, sorted(update_fields)
         )
-        rows.append(row)
+
+    # P275 Wave C (the register's resolved deletion policy): a stale
+    # SOURCE-LINKED row — its source left the period basis (voided,
+    # tax-point moved, or deleted outright) — is the build's own
+    # materialisation gone stale, NOT evidence: the build DELETES it
+    # (the ledger mirrors the return it reconciles against). MANUAL
+    # rows are never touched (the append-only doctrine). The P268
+    # read keeps its between-builds disclosure role (the drift
+    # window between a source change and the next rebuild is exactly
+    # when extra_source_rows speaks).
+    expected_doc_ids = {doc.id for doc in documents}
+    InvoiceNowCoverageDocument.objects.filter(
+        org=org, gst_return=gst_return, is_manual=False
+    ).exclude(source_document_id__in=expected_doc_ids).delete()
 
     logger.info(
         "P249 coverage ledger built: org=%s return=%s rows=%d",
@@ -653,6 +787,33 @@ def count_stale_source_documents(org: Organisation, gst_return: GSTReturn) -> in
             # the P268 split holds (never both, never neither)
             continue
         direction, ledger_type = _TYPE_MAP[doc.document_type]
+        # P275 Wave A (the checksum fast path): the recomputed digest
+        # over the SAME fields the field comparison compares — a
+        # matching stored digest means the row is NOT stale with no
+        # field-by-field work. A NULL or differing digest falls
+        # through to the field comparison (the AUTHORITY — the
+        # persisted digest is the cached basis, never a new rule;
+        # the observable semantics are unchanged).
+        recomputed = _coverage_content_checksum(
+            direction=direction,
+            document_type=ledger_type,
+            document_ref=doc.document_number,
+            document_date=doc.issue_date,
+            counterparty_name=_counterparty_name(doc.contact),
+            counterparty_uen=getattr(doc.contact, "uen", None),
+            supply_type=_supply_type(doc),
+            net_amount=doc.total_excl or Decimal("0"),
+            gst_amount=doc.gst_total or Decimal("0"),
+            deadline=_coverage_deadline(gst_return, doc.due_date),
+        )
+        if (
+            row.content_checksum is not None
+            and row.content_checksum == recomputed
+            and row.direction == direction
+            and row.document_type == ledger_type
+            and row.document_ref == doc.document_number
+        ):
+            continue  # the cached basis answers: not stale
         if (
             row.direction != direction
             or row.document_type != ledger_type
@@ -922,6 +1083,25 @@ def declare_document(
                 # makes the row's UPDATE/DELETE refuse at the DB
                 # (append-only evidence).
                 is_manual=True,
+                # P275 Wave A: the manual writer stamps the SAME
+                # content-identity contract as the source build (the
+                # digest over the P270 comparison basis + the build
+                # version).
+                content_checksum=_coverage_content_checksum(
+                    direction=direction,
+                    document_type=document_type,
+                    document_ref=document_ref,
+                    document_date=document_date,
+                    counterparty_name=(
+                        _bounded("counterparty_name", 200) or "Unknown counterparty"
+                    ),
+                    counterparty_uen=_bounded("counterparty_uen", 20),
+                    supply_type=supply_type,
+                    net_amount=net_amount,
+                    gst_amount=gst_amount,
+                    deadline=deadline,
+                ),
+                build_version=SCHEMA_BUILD_VERSION,
             )
     except IntegrityError as exc:
         diag = getattr(getattr(exc, "__cause__", None), "diag", None)
@@ -980,6 +1160,115 @@ def _row_status(
     if deadline and today > deadline:
         return "OVERDUE_NEVER_SUBMITTED"
     return "PENDING"
+
+
+def submit_manual_evidence(
+    *,
+    org: Organisation,
+    gst_return: GSTReturn,
+    direction: str,
+    document_type: str,
+    document_ref: str,
+    evidence_ref: str,
+    submitted_at: datetime | None,
+    user: Any = None,
+) -> InvoiceNowCoverageDocument:
+    """P275 Wave D (the registered UPGRADE seam's service half): a
+    DECLARED manual row — declared without its evidence reference —
+    gains the IRAS submission evidence exactly ONCE. The lifecycle
+    completes: the row reads SUBMITTED at the position read. The
+    typed refusals mirror declare_document's own family: the already-
+    submitted row (the one-shot doctrine), the filed period (the
+    immutable family), the non-manual row (the build owns those).
+
+    The DB half is the v1.2.91 rung's guarded carve-out —
+    gst.coverage_guard_manual_evidence permits a manual row's
+    evidence_ref/submitted_at fill from NULL exactly once, every
+    other column frozen (defense in depth, the allocation trigger's
+    own pattern)."""
+    direction = str(direction or "").strip().upper()
+    if direction not in {"OUTWARD", "INWARD"}:
+        raise CoverageError(
+            "The direction must be OUTWARD or INWARD.",
+            code="coverage_invalid_direction",
+        )
+    document_type = str(document_type or "").strip().upper()
+    if document_type not in {"INVOICE", "CREDIT_NOTE", "DEBIT_NOTE"}:
+        raise CoverageError(
+            "The document type must be INVOICE, CREDIT_NOTE or DEBIT_NOTE.",
+            code="coverage_invalid_document_type",
+        )
+    document_ref = str(document_ref or "").strip()
+    if not document_ref:
+        raise CoverageError(
+            "The document reference is required.",
+            code="coverage_document_ref_required",
+        )
+    evidence_ref = str(evidence_ref or "").strip()
+    if not evidence_ref:
+        raise CoverageError(
+            "The evidence reference is required — the upgrade is the "
+            "evidence fill (an empty reference would fabricate a "
+            "submission with no substance).",
+            code="coverage_evidence_required",
+        )
+    if len(evidence_ref) > 100:
+        raise CoverageError(
+            "The evidence_ref must be at most 100 characters.",
+            code="coverage_evidence_ref_too_long",
+        )
+    if submitted_at is not None and not isinstance(submitted_at, datetime):
+        raise CoverageError(
+            "The submitted_at must be an ISO datetime.",
+            code="coverage_invalid_submitted_at",
+        )
+    if gst_return.status in {"FILED", "AMENDED", "EXPIRED"}:
+        raise CoverageError(
+            "The period's return is already filed — the coverage ledger "
+            "for a filed period is the filed evidence, never rewritten.",
+            code="coverage_period_filed",
+        )
+    row = (
+        InvoiceNowCoverageDocument.objects.filter(
+            org=org,
+            gst_return=gst_return,
+            direction=direction,
+            document_type=document_type,
+            document_ref=document_ref,
+        ).first()
+    )
+    if row is None:
+        raise CoverageError(
+            "No coverage row carries this document in the period's "
+            "coverage (the unique identity: org + period + direction + "
+            "type + reference).",
+            code="coverage_document_not_found",
+        )
+    if not row.is_manual:
+        raise CoverageError(
+            "The row is a source-linked materialisation — the build "
+            "owns its evidence (the transmission), never an upgrade.",
+            code="coverage_not_a_manual_declaration",
+        )
+    if row.evidence_ref:
+        raise CoverageError(
+            "The declaration already carries its evidence — the "
+            "upgrade is one-shot (the append-only doctrine's own "
+            "carve).",
+            code="coverage_evidence_already_submitted",
+        )
+    row.evidence_ref = evidence_ref
+    if submitted_at is not None:
+        row.submitted_at = submitted_at
+    row.save(update_fields=["evidence_ref", "submitted_at", "updated_at"])
+    logger.info(
+        "P275 manual evidence upgraded: org=%s return=%s ref=%s by=%s",
+        org.id,
+        gst_return.id,
+        document_ref,
+        getattr(user, "id", None),
+    )
+    return row
 
 
 def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any]:

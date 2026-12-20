@@ -102,7 +102,7 @@ class TestTruthCorpusSurfaces(TestCase):
 # ONLY — the census HOLDS 48/157).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the census HOLDS 48/157).
-        self.assertIn("v1.2.90", sentence, msg=sentence)
+        self.assertIn("v1.2.91", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -145,7 +145,7 @@ class TestTruthCorpusSurfaces(TestCase):
 # ONLY — the census HOLDS 48/157).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the census HOLDS 48/157).
-        self.assertIn("v1.2.90", head)
+        self.assertIn("v1.2.91", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()

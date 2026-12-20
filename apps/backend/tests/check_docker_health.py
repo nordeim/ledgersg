@@ -283,10 +283,34 @@ P244_LEDGER_ROW_SQL = (
 # z-sandbox runner's own documented step). A volume whose stamp
 # never armed leaves the container-run pytest suite's p244 a3 gate
 # red on the environment, not the code.
+# P275: the version follows the schema header (the v1.2.91 BUILD-side
+# rung) — the initdb chain's arming block derives it dynamically; the
+# probe pins the SAME value the schema banner carries.
 P263_APPLY_PATH_STAMP_SQL = (
     "SELECT count(*) FROM core.schema_rung_history "
-    "WHERE version='1.2.89' AND applied_by <> 'fresh-boot' "
+    "WHERE version='1.2.91' AND applied_by <> 'fresh-boot' "
     "AND checksum <> 'FRESH-BOOT'"
+)
+# P274 (the six reports' convergent DB-01/M01 family): the allocation
+# attribution freeze — once ANY linked_* FK is set, linked_at/linked_by
+# are immutable. The probe witnesses the rung's presence on a fresh
+# volume (the trigger body's freeze predicate).
+P274_ATTRIBUTION_FREEZE_SQL = (
+    "SELECT count(*) FROM pg_trigger t "
+    "JOIN pg_proc p ON p.oid = t.tgfoid "
+    "WHERE t.tgrelid = 'gst.settlement_allocation'::regclass "
+    "AND p.proname = 'enforce_allocation_append_only' "
+    "AND position('linked_at IS NOT DISTINCT FROM OLD.linked_at' "
+    "             in p.prosrc) > 0"
+)
+# P275 (the BUILD-side rung): the coverage row's persisted content
+# identity — the columns exist on a fresh volume (the v1.2.91 rung's
+# ADD COLUMN IF NOT EXISTS pair).
+P275_CONTENT_IDENTITY_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema='gst' "
+    "AND table_name='invoicenow_coverage_document' "
+    "AND column_name IN ('content_checksum', 'build_version')"
 )
 # P256 (the 2026-12-19 audits' H02/M04 runtime arms — the probes the
 # contained stack must witness for the wave's source fixes to hold on a
@@ -986,8 +1010,12 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
         ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
         ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
-        ("the P265-armed apply-path stamp (v1.2.89)",
+        ("the armed apply-path stamp (v1.2.91)",
          P263_APPLY_PATH_STAMP_SQL, "1"),
+        ("the allocation attribution freeze (v1.2.90)",
+         P274_ATTRIBUTION_FREEZE_SQL, "1"),
+        ("the coverage content identity (v1.2.91)",
+         P275_CONTENT_IDENTITY_SQL, "2"),
         ("the session_revoke table (v1.2.86)", P256_SESSION_REVOKE_SQL, "1"),
         ("the revoke-row RLS policy", P256_REVOKE_POLICY_SQL, "1"),
         ("the TOTP last_used_counter column (v1.2.87)", P256_TOTP_WINDOW_SQL, "1"),

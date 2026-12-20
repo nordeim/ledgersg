@@ -9,7 +9,7 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.34.0 (P274 — the eight independent audits' convergence
+# Version : 2.35.0 (P275 — the two-way model's BUILD side (the
 #            honesty, the write seam's affordance close: the coverage
 #            position read's return block gains the ADDITIVE `status`
 #            member — the return's own lifecycle status, the

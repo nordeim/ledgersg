@@ -7,6 +7,7 @@ Routes for InvoiceNow/Peppol integration endpoints.
 from django.urls import path
 
 from .views import (
+    InvoiceNowCoverageEvidenceView,
     InvoiceNowCoverageView,
     PeppolAckIngestView,
     PeppolExceptionQueueView,
@@ -35,5 +36,12 @@ urlpatterns += [
         "invoice-now-coverage/",
         InvoiceNowCoverageView.as_view(),
         name="peppol-invoicenow-coverage",
+    ),
+    # P275 Wave D: the manual-evidence UPGRADE seam (the one-shot
+    # evidence fill — POST-only, the append-only doctrine's own shape)
+    path(
+        "invoice-now-coverage/evidence/",
+        InvoiceNowCoverageEvidenceView.as_view(),
+        name="peppol-invoicenow-coverage-evidence",
     ),
 ]

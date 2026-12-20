@@ -403,6 +403,55 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P275 Addendum — the two-way reconciliation model's BUILD side (2026-12-20, session 556)
+
+**The consumer-visible changes this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P275.md` — the registered model's
+landing wave):
+
+1. **The manual-evidence UPGRADE endpoint (NEW).**
+   `POST /api/v1/{org_id}/peppol/invoice-now-coverage/evidence/` —
+   a DECLARED manual row (declared without its evidence reference)
+   gains its IRAS submission evidence exactly ONCE. The payload:
+   `direction` (INWARD/OUTWARD), `document_type`
+   (INVOICE/CREDIT_NOTE/DEBIT_NOTE), `document_ref`,
+   `evidence_ref` (required, ≤ 100 chars) and the optional
+   `submitted_at` (ISO datetime). The typed refusals mirror the
+   declaration endpoint's own family:
+   **`coverage_evidence_already_submitted`** (the one-shot
+   doctrine — an evidenced row never re-points), **`coverage_period_filed`**
+   (the immutable family), **`coverage_not_a_manual_declaration`**
+   (a source-linked row's evidence is the transmission's, never an
+   upgrade), **`coverage_document_not_found`**, and the bounded-field
+   family. POST-only by design (never PATCH): the append-only
+   doctrine's own shape — a new submission event, never an edit.
+   The response carries the upgraded row's `evidence_ref` +
+   `submitted_at` + `status: "SUBMITTED"` (the position read
+   derives SUBMITTED for the upgraded row).
+
+2. **The F7 window disclosure (ADDITIVE read key).**
+   `GET /api/v1/{org_id}/gst/returns/deadlines/`: every serialized
+   return row now carries **`f7_window_closed`** — `true` only for
+   a REQUESTED F7 whose five-year correction window closed during
+   the 14-day request lifetime (the `filing_due_date` still
+   displays, but the file seam refuses it; the disclosure is
+   computed from the same `_f7_correction_window_close` helper the
+   file/amend/request seams enforce). The member is `false` for
+   every F5 and every open-window row.
+
+3. **The coverage ledger's build behaviour (contract notes, no
+   API change).** The GET payload is UNCHANGED. Internally the
+   materialisation now persists a `content_checksum` +
+   `build_version` on every row (the staleness read's cached fast
+   path — the field comparison stays the authority), issues a
+   CONSTANT number of write statements regardless of the
+   document count (a steady-state rebuild writes nothing at all),
+   and DELETES a source-linked row whose source left the period
+   basis at the next rebuild (the ledger mirrors the return at
+   build time; the between-builds drift window keeps its
+   `extra_source_rows` disclosure role). MANUAL rows are never
+   touched by the build (the append-only doctrine).
+
 ## P274 Addendum — the eight independent audits' convergence wave (2026-12-20, session 554)
 
 **The consumer-visible changes this wave** (the plan:

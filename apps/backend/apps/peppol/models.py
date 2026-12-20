@@ -368,6 +368,18 @@ class InvoiceNowCoverageDocument(models.Model):
     # coverage_guard_manual_evidence trigger makes its UPDATE/DELETE
     # refuse (append-only evidence).
     is_manual = models.BooleanField(default=False, db_column="is_manual")
+    # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
+    # the persisted content identity. content_checksum — a stable
+    # 16-hex truncated SHA-256 over the row's materialised content
+    # fields (the P270 comparison basis); build_version — the schema
+    # version at materialisation (both writers stamp them). Nullable:
+    # the pre-rung population stays NULL until its next write.
+    content_checksum = models.CharField(
+        max_length=16, null=True, blank=True, db_column="content_checksum"
+    )
+    build_version = models.CharField(
+        max_length=12, null=True, blank=True, db_column="build_version"
+    )
     created_by = models.ForeignKey(
         "core.AppUser",
         on_delete=models.SET_NULL,
