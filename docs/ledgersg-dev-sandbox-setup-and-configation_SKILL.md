@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4599/0F/0S — the P266 count; the corpus re-aims with
+backend pytest (4608/0F/0S — the P266 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2253,6 +2253,36 @@ adjacent-literal scanner catches the missing-comma class at source
 (the six latent sites the final-block fix alone left) and the live
 census catches it at execution. Readiness-gate numbers at this
 tree: pytest **3868/3868**.
+
+## P268 session lessons (2026-12-20, session 542 — the coverage staleness read)
+
+(1) **A read that audits a write must carry the write's OWN filter,
+not a sibling's.** The coverage build moved to the tax-point basis
+at P265 while its staleness-read twin kept `issue_date` — a
+freshly-built, perfectly-reconciled ledger read FALSE-STALE (and the
+moved-in arm read FALSE-CLEAN) for three cycles because both sides
+were "correct in isolation". The audit question that catches the
+class: for every read/write pair on the same set, do the two
+filters match VERBATIM? The P268 gate pins the pair.
+
+(2) **The one-sided completeness read is half a contract.** The
+coverage GET reported `missing_source_rows` (documents without
+rows) for nine cycles while the OVER-COMPLETE side (rows whose
+sources left the set — deleted, voided, basis-moved) was invisible
+BY CONSTRUCTION: the build update_or_creates and never deletes.
+The honest read reports BOTH directions of the gap (`extra_source_rows`),
+with the discriminator the model already carried (`is_manual`).
+When a "detect the missing" surface exists, ask where "detect the
+extra" lives — the audits' own ask ("reconcile both ways").
+
+(3) **A `__dirname`-resolved output path must be DEPTH-CHECKED.**
+The P268 capture script fixed the CWD lesson at the source
+(`path.resolve(__dirname, "../../docs/screenshots")`) but
+miscounted the depth — `apps/web/scripts` sits THREE levels below
+the repo root, so the captures landed in `apps/docs/screenshots/`
+(a NEW stray tree). The verified form:
+`path.resolve(__dirname, "../../../docs/screenshots")` — always
+print the resolved OUT before the first capture.
 
 ## P267 session lessons (2026-12-20, session 540 — the filing-seam window)
 

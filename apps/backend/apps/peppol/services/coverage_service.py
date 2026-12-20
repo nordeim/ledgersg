@@ -383,11 +383,30 @@ def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTRetu
     ``ledger_stale`` activation flag). The rows themselves are
     materialised by the WRITE seams (the F5 compute —
     ``generate_f5`` — and this module's build when invoked
-    operationally)."""
-    documents = InvoiceDocument.objects.filter(
-        org=org,
+    operationally).
+
+    P268 (the N-08 read-side twin): the membership filter is the
+    build's OWN ``period_basis`` Q idiom — ``tax_point_date`` in the
+    period, OR tax-point-NULL + ``issue_date`` in the period —
+    verbatim from ``build_coverage_ledger`` (the P265 doctrine: the
+    read audits the SAME set the build materialises, never a second
+    basis; the pre-P268 shape filtered ``issue_date`` alone, so a
+    moved-out document read FALSE-STALE on a freshly-built ledger
+    and a moved-in one read FALSE-CLEAN — the exact class the wave's
+    RED rows pin)."""
+    from django.db.models import Q
+
+    period_basis = Q(
+        tax_point_date__gte=gst_return.period_start,
+        tax_point_date__lte=gst_return.period_end,
+    ) | Q(
+        tax_point_date__isnull=True,
         issue_date__gte=gst_return.period_start,
         issue_date__lte=gst_return.period_end,
+    )
+    documents = InvoiceDocument.objects.filter(
+        period_basis,
+        org=org,
         document_type__in=_TYPE_MAP.keys(),
         status__in=_COVERED_STATUSES,
     ).values_list("document_number", flat=True)
@@ -397,6 +416,60 @@ def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTRetu
         )
     )
     return sum(1 for ref in documents if ref not in existing_refs)
+
+
+def count_extra_source_documents(org: Organisation, gst_return: GSTReturn) -> int:
+    """P268 (audit report 12's LSG23-M03, the read-side slice of the
+    registered two-way reconciliation): the count of SOURCE-LINKED
+    ledger rows whose source document no longer belongs to the
+    build's set — the over-complete side the one-sided
+    ``missing_source_rows`` read never saw (the audit: "a stale or
+    over-complete ledger can read missing_source_rows=0").
+
+    The extras, in the honest order the build itself defines:
+    - a row whose source document was DELETED (the ON DELETE SET
+      NULL FK fired — ``is_manual=False`` with a NULL source);
+    - a row whose source document VOIDED out of
+      ``_COVERED_STATUSES``;
+    - a row whose source document's tax point moved the document
+      OUT of the period basis (the build would not re-materialise
+      it).
+
+    The MANUAL declarations (``is_manual=True``) are never extras —
+    the build preserves them BY DESIGN (the P256/P264 preservation
+    doctrine); a manual row carries no source expectation. NO
+    build change and NO deletion policy ride this read (the full
+    reconciliation model — checksums, version stamps, batch upserts
+    — stays REGISTERED; this is the honest-visibility half)."""
+    from django.db.models import Q
+
+    period_basis = Q(
+        tax_point_date__gte=gst_return.period_start,
+        tax_point_date__lte=gst_return.period_end,
+    ) | Q(
+        tax_point_date__isnull=True,
+        issue_date__gte=gst_return.period_start,
+        issue_date__lte=gst_return.period_end,
+    )
+    expected_ids = set(
+        InvoiceDocument.objects.filter(
+            period_basis,
+            org=org,
+            document_type__in=_TYPE_MAP.keys(),
+            status__in=_COVERED_STATUSES,
+        ).values_list("id", flat=True)
+    )
+    rows = InvoiceNowCoverageDocument.objects.filter(
+        org=org,
+        gst_return=gst_return,
+        is_manual=False,
+    ).select_related("source_document")
+    extras = 0
+    for row in rows:
+        source = row.source_document
+        if source is None or source.id not in expected_ids:
+            extras += 1
+    return extras
 
 
 def declare_document(

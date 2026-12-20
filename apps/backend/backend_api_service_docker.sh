@@ -9,7 +9,13 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.27.0 (P267 — the filing-seam window: the F7 filing path
+# Version : 2.28.0 (P268 — the coverage staleness read: the GET's
+#            missing_source_rows membership moves to the build's own
+#            tax-point basis (the N-08 read-side twin) + the NEW
+#            additive extra_source_rows key (M03's over-complete
+#            side, the ledger_stale flag on either side; a read-side
+#            change, the compose contract UNCHANGED).
+#            2.27.0 was P267 — the filing-seam window: the F7 filing path
 #            gains the five-year correction-window gate (the same
 #            _f7_correction_window_close calendar-anniversary rule the
 #            amend/request seams carry — the audits' GST-04 "check

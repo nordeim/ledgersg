@@ -401,6 +401,26 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P268 Addendum — the coverage staleness read's basis and its two-way honesty (2026-12-20, session 542)
+
+**ONE consumer-visible additive change this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P268.md`):
+
+1. **The coverage staleness GET reads the build's own basis + reports the over-complete side.**
+   `GET /api/v1/{org_id}/peppol/invoice-now-coverage/?return_id={id}`: the `missing_source_rows`
+   membership now follows the ledger build's OWN tax-point basis (the IRAS earlier-of rule —
+   `tax_point_date` in the period, or tax-point-NULL + `issue_date`; the pre-P268 read filtered
+   `issue_date` alone, so a tax-point-moved-out document read FALSE-STALE on a freshly-built
+   ledger and a moved-in one read FALSE-CLEAN — the N-08 read-side twin). The NEW additive key
+   **`extra_source_rows`** (audit report 12's LSG23-M03 read slice) reports the over-complete
+   side: source-linked ledger rows whose source document was deleted (the SET NULL FK), voided,
+   or basis-moved out of the period — rows the one-sided read never saw. Manual declarations
+   (`is_manual`) are never extras by design. `activation.ledger_stale` now fires on EITHER side
+   non-zero. No other endpoint, envelope, or status code changed; the build's semantics are
+   untouched (the full two-way reconciliation model stays REGISTERED).
+2. **No other consumer-visible change.** The wave's second leg is the standing deliverables
+   batch (screenshots, .env.example zero-drift, the Docker/config series re-aimed).
+
 ## P267 Addendum — the filing-seam window and the corpus-claim honesty (2026-12-20, session 540)
 
 **ONE consumer-visible contract change this wave** (the plan:
@@ -712,7 +732,14 @@ unchanged: `refresh_revoked` (401) for the revoked lineage; the stock messages o
 **C — the coverage surfaces.** `GET /peppol/invoice-now-coverage/` now reports staleness honestly:
 `missing_source_rows` (the count of the period's covered source documents with no ledger row) and
 `activation.ledger_stale` — a period is never presented as a clean all-clear before its rows are
-materialised (the F5 compute builds them). `POST` gains strict typed validation: malformed
+materialised (the F5 compute builds them). **P268 closes the read's two honesty gaps: the
+`missing_source_rows` membership is the BUILD'S OWN basis (the tax-point earlier-of rule —
+`tax_point_date` in the period, or tax-point-NULL + `issue_date`; the pre-P268 read filtered
+`issue_date` alone, so a tax-point-moved-out document read false-stale on a freshly-built ledger
+and a moved-in one read false-clean), and the NEW additive `extra_source_rows` key reports the
+OVER-COMPLETE side (source-linked rows whose document was deleted, voided, or basis-moved out —
+the one-sided read never saw them; manual declarations are never extras by design). Either side
+non-zero activates `ledger_stale`.** `POST` gains strict typed validation: malformed
 `document_date` / `submitted_at` / amounts / `channel` / `supply_type` answer typed 400s (the house
 `{"error": {"code": ..., "message": ...}}` envelope — the pre-fix `{detail, code}` envelope is
 retired), a `document_date` outside the return's window answers

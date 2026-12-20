@@ -369,6 +369,7 @@ class InvoiceNowCoverageView(APIView):
         (``missing_source_rows``): a period whose approved documents
         lack ledger rows is never presented as a clean all-clear."""
         from apps.peppol.services.coverage_service import (
+            count_extra_source_documents,
             count_unmaterialised_source_documents,
             coverage_position,
         )
@@ -379,7 +380,15 @@ class InvoiceNowCoverageView(APIView):
         position["missing_source_rows"] = count_unmaterialised_source_documents(
             org, gst_return
         )
-        if position["missing_source_rows"]:
+        # P268 (M03's read-side slice): the OVER-COMPLETE side —
+        # source-linked rows whose document left the build's set
+        # (deleted, voided, or basis-moved). The additive key; the
+        # manual declarations are never extras (the build preserves
+        # them BY DESIGN).
+        position["extra_source_rows"] = count_extra_source_documents(
+            org, gst_return
+        )
+        if position["missing_source_rows"] or position["extra_source_rows"]:
             position.setdefault("activation", {})[
                 "ledger_stale"
             ] = True
