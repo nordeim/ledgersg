@@ -9,7 +9,20 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.28.0 (P268 — the coverage staleness read: the GET's
+# Version : 2.29.0 (P269 — the coverage missing read's identity
+#            alignment: the GET's missing_source_rows membership moves
+#            from the bare ref to the ledger row's OWN identity triple
+#            (the direction/ledger_type/ref of
+#            uq_invoicenow_coverage_document; the DB enforces
+#            source-document uniqueness only per org+type+number, so
+#            two documents of different types legitimately share a
+#            number — the pre-P269 read let one identity's row
+#            satisfy another's: the cross-type and cross-direction
+#            FALSE-CLEAN arms) + the AGENTS.md Total Passing row's
+#            drift closure (the p159 gate's new total pin) + the
+#            registered-models baseline (the plan's §1 table maps the
+#            next wave's intake); the compose contract UNCHANGED.
+#            2.28.0 was P268 — the coverage staleness read: the GET's
 #            missing_source_rows membership moves to the build's own
 #            tax-point basis (the N-08 read-side twin) + the NEW
 #            additive extra_source_rows key (M03's over-complete

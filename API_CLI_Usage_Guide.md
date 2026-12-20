@@ -401,6 +401,33 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P269 Addendum — the coverage missing read's identity honesty (2026-12-20, session 544)
+
+**ONE consumer-visible correction this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P269.md`):
+
+1. **The `missing_source_rows` figure's membership is identity-exact.**
+   `GET /api/v1/{org_id}/peppol/invoice-now-coverage/?return_id={id}`: the
+   `missing_source_rows` count now audits the ledger row's OWN identity — the
+   (direction, ledger type, document ref) triple of the coverage ledger's unique
+   constraint — never the bare ref. The database enforces source-document
+   uniqueness only per `(org, document_type, document_number)`, so two documents
+   of DIFFERENT types legitimately share a number; the pre-P269 membership let
+   one identity's row satisfy another's (a built invoice's ref hid a missing
+   credit note carrying the same number — the cross-type arm; an OUTWARD manual
+   declaration hid a missing INWARD purchase — the cross-direction arm: both read
+   FALSE-CLEAN). A manual declaration occupying a document's EXACT identity
+   triple still covers it (the preservation doctrine, unchanged). The
+   `extra_source_rows` figure and the `activation.ledger_stale` either-side
+   activation are unchanged; no endpoint, envelope, or status code changed
+   beyond the corrected figure.
+2. **No other consumer-visible change.** The wave's second leg is the
+   registered-models baseline (the four code-side REGISTERED rows mapped at
+   source — the full two-way reconciliation model, the per-org applicability
+   cohort, the adjustment-posting workflow, the retention/cascade design) plus
+   the standing deliverables batch (screenshots, .env.example zero-drift, the
+   Docker/config series re-aimed).
+
 ## P268 Addendum — the coverage staleness read's basis and its two-way honesty (2026-12-20, session 542)
 
 **ONE consumer-visible additive change this wave** (the plan:

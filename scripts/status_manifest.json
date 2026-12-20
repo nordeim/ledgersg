@@ -1,13 +1,13 @@
 {
- "backend": 4608,
+ "backend": 4613,
  "web_unit": 1343,
  "e2e": 86,
  "e2e_always": 15,
  "e2e_gated": 71,
- "badge_total": 6037,
+ "badge_total": 6042,
  "generated_at": "2026-12-20",
- "note": "P268 (session 542, the coverage staleness read's basis + its two-way honesty): the GET's missing_source_rows membership moves to the build's own tax-point period_basis (the N-08 read-side twin \u2014 the pre-P268 read filtered issue_date alone: false-stale on a freshly-built ledger, false-clean on a moved-in document), and the NEW additive extra_source_rows key reports the over-complete side (audit report 12's LSG23-M03 read slice: source-linked rows whose document was deleted, voided, or basis-moved out; is_manual rows never extras; the ledger_stale flag fires on either side). Backend 4599 + 9 new rows. Web holds 1343 (no web change); e2e holds 86; the schema HOLDS v1.2.89 (no rung \u2014 the wave is read/test/docs-side); the census HOLDS 48/157.",
+ "note": "P269 (session 544, the coverage missing read's identity honesty + the registered-models baseline): the GET's missing_source_rows membership moves from the bare ref to the ledger row's OWN identity \u2014 the (direction, ledger_type, ref) triple of uq_invoicenow_coverage_document (the DB enforces source-document uniqueness only per org+type+number, so two documents of different types legitimately share a number; the pre-P269 read let one identity's row satisfy another's \u2014 the cross-type and cross-direction FALSE-CLEAN arms). The four code-side REGISTERED rows (the full two-way reconciliation model, the per-org applicability cohort, the adjustment-posting workflow, the retention/cascade design) are baseline-mapped in the P269 plan for the next wave. Backend 4608 + 5 new rows (the read-identity module's 4 + the p159 corpus total-pin row). Web holds 1343 (no web change); e2e holds 86; the schema HOLDS v1.2.89 (no rung \u2014 the wave is read/test/docs-side); the census HOLDS 48/157.",
  "mypy_tests": 3428,
- "wave": "P268",
- "session_log": "session_542"
+ "wave": "P269",
+ "session_log": "session_544"
 }

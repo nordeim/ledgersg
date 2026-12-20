@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4608/0F/0S — the P266 count; the corpus re-aims with
+backend pytest (4613/0F/0S — the P269 count; the corpus re-aims with
 every wave), web vitest (1343/1343), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2283,6 +2283,12 @@ the repo root, so the captures landed in `apps/docs/screenshots/`
 (a NEW stray tree). The verified form:
 `path.resolve(__dirname, "../../../docs/screenshots")` — always
 print the resolved OUT before the first capture.
+
+## P269 session lessons (2026-12-20, session 544 — the coverage missing read's identity)
+
+1. **A read that audits a write must carry the write's OWN identity, not just its filter.** The P268 wave aligned the coverage missing-read's period basis with the build's — but the membership still tested the BARE document ref against a flat set of every row's ref. The ledger row's identity is the (direction, ledger_type, ref) triple (its own unique constraint), and the DB enforces source-document uniqueness only per (org, document_type, document_number) — so two documents of different types legitimately share a number, and one identity's row silently satisfied another's membership (the cross-type and cross-direction false-clean arms). When a read's membership check is weaker than the write's identity, collisions read clean.
+2. **Pin the whole table, not just its rows.** The AGENTS.md "Total Passing" row drifted eleven waves (P255-era 5,863 under a P269-era manifest) while the per-suite rows directly above it were gate-pinned and re-aimed every wave — the p159 gate pinned the siblings but not the total. A truth gate that pins a family's rows should pin the family's derived totals too (the new p159 row closes the class).
+3. **A corpus gate failure the moment a plan file lands is the gate working, not the tree broken.** The p213/p228 "latest plan" gates fail the instant `docs/REMEDIATION_PLAN_*_P269.md` exists while the poster still names P268 — run the corpus gates right after saving the plan to see exactly which surfaces the wave must re-aim (this session: the three failures named the poster prov, the sprint tile, and the foot-prov before any edit was made).
 
 ## P267 session lessons (2026-12-20, session 540 — the filing-seam window)
 

@@ -393,7 +393,17 @@ def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTRetu
     basis; the pre-P268 shape filtered ``issue_date`` alone, so a
     moved-out document read FALSE-STALE on a freshly-built ledger
     and a moved-in one read FALSE-CLEAN — the exact class the wave's
-    RED rows pin)."""
+    RED rows pin).
+
+    P269 (the identity arm of the same family): the membership is
+    the build's OWN identity — the (direction, ledger_type, ref)
+    triple of ``uq_invoicenow_coverage_document`` — never the bare
+    ref. The DB enforces source-document uniqueness only per (org,
+    document_type, document_number), so two documents of DIFFERENT
+    types legitimately share a number; the pre-P269 read let one
+    identity's row satisfy another identity's membership (the
+    cross-type and cross-direction FALSE-CLEAN arms the P269 RED
+    rows pin)."""
     from django.db.models import Q
 
     period_basis = Q(
@@ -404,18 +414,34 @@ def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTRetu
         issue_date__gte=gst_return.period_start,
         issue_date__lte=gst_return.period_end,
     )
+    # P269 (the identity arm of the P268 read family): the ledger
+    # row's identity is the build's OWN (direction, ledger_type, ref)
+    # triple — the ``uq_invoicenow_coverage_document`` unique
+    # constraint — and the DB enforces source-document uniqueness
+    # only per (org, document_type, document_number), so two
+    # documents of DIFFERENT types legitimately share a number. The
+    # pre-P269 membership tested the BARE ref: a built invoice's
+    # ref satisfied a missing credit note's membership (the
+    # cross-type false-clean) and an OUTWARD manual declaration
+    # satisfied a missing INWARD purchase (the cross-direction arm).
+    # The read audits the SAME identity the build materialises.
     documents = InvoiceDocument.objects.filter(
         period_basis,
         org=org,
         document_type__in=_TYPE_MAP.keys(),
         status__in=_COVERED_STATUSES,
-    ).values_list("document_number", flat=True)
-    existing_refs = set(
+    ).values_list("document_type", "document_number")
+    existing_identities = set(
         InvoiceNowCoverageDocument.objects.filter(org=org, gst_return=gst_return).values_list(
-            "document_ref", flat=True
+            "direction", "document_type", "document_ref"
         )
     )
-    return sum(1 for ref in documents if ref not in existing_refs)
+    return sum(
+        1
+        for doc_type, number in documents
+        if (_TYPE_MAP[doc_type][0], _TYPE_MAP[doc_type][1], number)
+        not in existing_identities
+    )
 
 
 def count_extra_source_documents(org: Organisation, gst_return: GSTReturn) -> int:

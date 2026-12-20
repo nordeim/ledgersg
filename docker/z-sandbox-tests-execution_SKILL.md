@@ -39,17 +39,19 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P268** upstream brief (see the refresh summary) moves the target
-   to **4608 / 1343 / 86** at **v1.2.89** (the coverage staleness read's
-   basis + its two-way honesty — the GET's missing_source_rows moves to
-   the build's own tax-point period_basis [the N-08 read-side twin:
-   false-stale on a freshly-built ledger, false-clean on a moved-in
-   document] and the NEW additive extra_source_rows key reports the
-   over-complete side [M03's read slice: deleted/voided/basis-moved
-   sources; is_manual never extras; ledger_stale on either side] — the
-   schema HOLDS v1.2.89 with NO rung, the census
-   HOLDS 48/157; the plan:
-   docs/REMEDIATION_PLAN_2026-12-20_P268.md; the P267's 4599 at
+   the **P269** upstream brief (see the refresh summary) moves the target
+   to **4613 / 1343 / 86** at **v1.2.89** (the coverage missing read's identity
+   honesty — the GET's missing_source_rows membership moves from the bare ref
+   to the ledger row's own identity triple [the direction/ledger_type/ref of
+   uq_invoicenow_coverage_document; the DB enforces source-document uniqueness
+   only per org+type+number, so two documents of different types legitimately
+   share a number — the pre-P269 read let one identity's row satisfy another's:
+   the cross-type and cross-direction false-clean arms] + the AGENTS.md Total
+   Passing row's drift closure [the P255-era 5,863 carried eleven waves — the
+   p159 gate's new total pin] + the registered-models baseline [the plan's S1
+   table maps the four code-side REGISTERED rows for the next wave] — the
+   schema HOLDS v1.2.89 with NO rung, the census HOLDS 48/157; the plan:
+   docs/REMEDIATION_PLAN_2026-12-20_P269.md; the P268's 4608 at
    v1.2.89 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
    gates).

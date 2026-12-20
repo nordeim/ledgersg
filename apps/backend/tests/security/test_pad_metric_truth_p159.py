@@ -107,6 +107,26 @@ class TestTheTestBreakdownTable:
                 "2,026 total (audit 1's I-01)"
             )
 
+    def test_the_total_passing_row_matches_the_manifest(self) -> None:
+        """P269 (the unpinned-surface drift class, found this wave): the
+        AGENTS copy's Total Passing row carried the P255-era 5,863 for
+        ELEVEN waves — the per-suite rows above it were pinned (this
+        suite's own first row) while the total underneath them was not.
+        The row now carries the manifest's badge_total in BOTH copies,
+        same as every sibling in the table."""
+        m = _manifest()
+        expected_total = f"| **Total Passing** | **{m['badge_total']:,}**"
+        for doc in (AGENTS, PAD):
+            text = doc.read_text()
+            region = text.split("### Test Breakdown", 1)[1]
+            region = region.split("\n### ", 1)[0].split("\n## ", 1)[0]
+            assert expected_total in region, (
+                f"{doc.name}'s Test Breakdown 'Total Passing' row must carry "
+                f"the manifest's badge_total ({expected_total}) — the "
+                "P269 finding: the unpinned total row drifted eleven waves "
+                "while its pinned siblings above it re-aimed every wave"
+            )
+
 
 class TestTheEngineAndRelationsRows:
     def test_the_engine_line_says_postgres_17(self) -> None:

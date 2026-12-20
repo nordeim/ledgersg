@@ -42,11 +42,31 @@ REPO = Path(__file__).resolve().parent.parent
 BASELINE_FILE = Path(__file__).resolve().parent / ".warnings_baseline"
 # The fixed representative set — the P266 census's own family scope.
 FAMILY_SCOPE = ["tests/core", "tests/gst"]
+# P269 — the DETERMINISM filter. The psycopg connection-GC
+# ResourceWarning ("<psycopg.Connection object ...> was deleted while
+# still open") fires at garbage-collection time inside psycopg's own
+# destructor, so its count flickers across sessions on an UNCHANGED
+# tree (observed live: the P268 tree measured 196 during session 542
+# and 198 during session 544 — same commit, different GC schedule).
+# A census that counts GC noise is not a ratchet, it is a dice roll:
+# the gate could fail a future wave at random. The narrow filter
+# ignores ONLY this message class — every other ResourceWarning (file
+# handles, sockets) and the whole naive-datetime family stay counted.
+GC_NOISE_FILTER = "ignore:<psycopg.Connection object:ResourceWarning"
 
 
 def run_family() -> tuple[int, str]:
     """Run pytest over the family set; return (warning_count, summary)."""
-    cmd = [sys.executable, "-m", "pytest", *FAMILY_SCOPE, "-q", "--no-header"]
+    cmd = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-W",
+        GC_NOISE_FILTER,
+        *FAMILY_SCOPE,
+        "-q",
+        "--no-header",
+    ]
     try:
         proc = subprocess.run(
             cmd,
