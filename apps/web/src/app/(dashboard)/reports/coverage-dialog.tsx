@@ -65,10 +65,31 @@ export function CoverageDialog({
   const { data, isLoading } = useCoveragePosition(orgId, returnId);
   const declare = useDeclareCoverageDocument(orgId, returnId);
 
+  // P273 (the immutable family the POST refuses with
+  // coverage_period_filed): the form gates on the return's own status
+  // — disclosed by the P273 additive read key — so the operator never
+  // fills an unactionable form over a filed/amended/expired period.
+  const IMMUTABLE_STATUSES = new Set(["FILED", "AMENDED", "EXPIRED"]);
+  const periodFiled =
+    data?.return.status !== undefined &&
+    IMMUTABLE_STATUSES.has(data.return.status);
+
   const [form, setForm] = useState({
     document_ref: "",
     counterparty_name: "",
     document_date: "",
+    // P273 (the write seam's affordance close): the POST's own full
+    // vocabulary — the pre-P273 form hardcoded all three (INWARD /
+    // INVOICE / STANDARD_RATED), leaving the honest exclusion
+    // (OUT_OF_SCOPE + its reason), the EXEMPT/ZERO_RATED purchases,
+    // the CREDIT_NOTE/DEBIT_NOTE purchases, and the OUTWARD
+    // non-Peppol evidence UNDECLARABLE from the only UI write path
+    // — while the gap callout instructed "Declare their evidence or
+    // the honest exclusion below".
+    direction: "INWARD",
+    document_type: "INVOICE",
+    supply_type: "STANDARD_RATED",
+    exclusion_reason: "",
     net_amount: "",
     gst_amount: "",
     evidence_ref: "",
@@ -94,15 +115,27 @@ export function CoverageDialog({
       // submitted_at, and the IRAS reference rides the payload ONLY
       // when the operator has one.
       await declare.mutateAsync({
-        direction: "INWARD",
+        // P273: the operator's OWN choices — the selects carry the
+        // POST's full vocabulary (the pre-P273 form hardcoded
+        // INWARD/INVOICE/STANDARD_RATED). The counterparty falls back
+        // honestly: empty sends null (the backend's "Unknown
+        // counterparty" fallback — the P272 null-honesty arm), and a
+        // non-standard supply carries no GST (the A06 rule the
+        // coverage_gst_not_allowed refusal guards at the server).
+        direction: form.direction,
         channel: "NON_PEPPOL",
-        document_type: "INVOICE",
+        document_type: form.document_type,
         document_ref: form.document_ref,
         document_date: form.document_date,
-        counterparty_name: form.counterparty_name,
-        supply_type: "STANDARD_RATED",
+        counterparty_name: form.counterparty_name.trim() || null,
+        supply_type: form.supply_type,
         net_amount: form.net_amount,
-        gst_amount: form.gst_amount,
+        gst_amount:
+          form.supply_type === "STANDARD_RATED" ? form.gst_amount : "0",
+        exclusion_reason:
+          form.supply_type === "OUT_OF_SCOPE"
+            ? form.exclusion_reason.trim() || null
+            : null,
         evidence_ref: form.evidence_ref.trim() || null,
         submitted_at: new Date().toISOString(),
       });
@@ -111,6 +144,10 @@ export function CoverageDialog({
         document_ref: "",
         counterparty_name: "",
         document_date: "",
+        direction: "INWARD",
+        document_type: "INVOICE",
+        supply_type: "STANDARD_RATED",
+        exclusion_reason: "",
         net_amount: "",
         gst_amount: "",
         evidence_ref: "",
@@ -280,17 +317,74 @@ export function CoverageDialog({
                 P272: the operator's OWN date + the OPTIONAL IRAS
                 reference — a declaration without a reference is the
                 honest DECLARED status (the P263 doctrine), never a
-                fabricated SUBMITTED. */}
+                fabricated SUBMITTED.
+                P273: the form's full vocabulary — the direction /
+                document-type / supply-type selects (the POST's own
+                documented use cases, reachable at last), the
+                exclusion reason (required when OUT_OF_SCOPE — the A06
+                invariant's client-side mirror), the period-bounded
+                date input, and the filed-period gate. */}
+            {periodFiled ? (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-700">
+                The period&apos;s return is already filed — the coverage
+                ledger for a filed period is the filed evidence, never
+                rewritten. A new declaration belongs to the next open
+                period.
+              </div>
+            ) : (
             <div className="rounded-md border p-3">
               <div className="mb-2 text-sm font-medium">
-                Declare a purchase document (INWARD, non-Peppol)
+                Declare a document (purchase or non-Peppol evidence)
               </div>
               <div className="mb-2 text-xs text-muted-foreground">
-                The document&apos;s own date, inside the return&apos;s period —
-                the declaration is your assertion of intent; the IRAS
+                The document&apos;s own date, inside the return&apos;s period
+                ({data.return.period_start} to {data.return.period_end})
+                — the declaration is your assertion of intent; the IRAS
                 submission reference only if you have one.
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <select
+                  aria-label="Direction"
+                  value={form.direction}
+                  onChange={(e) =>
+                    setForm({ ...form, direction: e.target.value })
+                  }
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+                >
+                  <option value="INWARD">
+                    INWARD — a purchase received
+                  </option>
+                  <option value="OUTWARD">
+                    OUTWARD — non-Peppol sales evidence
+                  </option>
+                </select>
+                <select
+                  aria-label="Document type"
+                  value={form.document_type}
+                  onChange={(e) =>
+                    setForm({ ...form, document_type: e.target.value })
+                  }
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+                >
+                  <option value="INVOICE">INVOICE</option>
+                  <option value="CREDIT_NOTE">CREDIT_NOTE</option>
+                  <option value="DEBIT_NOTE">DEBIT_NOTE</option>
+                </select>
+                <select
+                  aria-label="Supply type"
+                  value={form.supply_type}
+                  onChange={(e) =>
+                    setForm({ ...form, supply_type: e.target.value })
+                  }
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+                >
+                  <option value="STANDARD_RATED">STANDARD_RATED</option>
+                  <option value="ZERO_RATED">ZERO_RATED</option>
+                  <option value="EXEMPT">EXEMPT</option>
+                  <option value="OUT_OF_SCOPE">
+                    OUT_OF_SCOPE (the honest exclusion)
+                  </option>
+                </select>
                 <Input
                   aria-label="Document reference"
                   placeholder="Document reference (e.g. SUP-BILL-010)"
@@ -300,8 +394,8 @@ export function CoverageDialog({
                   }
                 />
                 <Input
-                  aria-label="Counterparty name"
-                  placeholder="Counterparty name"
+                  aria-label="Counterparty name (optional)"
+                  placeholder="Counterparty name (leave blank for Unknown counterparty)"
                   value={form.counterparty_name}
                   onChange={(e) =>
                     setForm({ ...form, counterparty_name: e.target.value })
@@ -310,6 +404,8 @@ export function CoverageDialog({
                 <Input
                   aria-label="Document date"
                   type="date"
+                  min={data.return.period_start}
+                  max={data.return.period_end}
                   value={form.document_date}
                   onChange={(e) =>
                     setForm({ ...form, document_date: e.target.value })
@@ -336,11 +432,26 @@ export function CoverageDialog({
                   aria-label="GST amount"
                   placeholder="GST amount"
                   inputMode="decimal"
-                  value={form.gst_amount}
+                  disabled={form.supply_type !== "STANDARD_RATED"}
+                  value={
+                    form.supply_type === "STANDARD_RATED"
+                      ? form.gst_amount
+                      : "0"
+                  }
                   onChange={(e) =>
                     setForm({ ...form, gst_amount: e.target.value })
                   }
                 />
+                {form.supply_type === "OUT_OF_SCOPE" ? (
+                  <Input
+                    aria-label="Exclusion reason"
+                    placeholder="Exclusion reason (required — why the document is out of scope)"
+                    value={form.exclusion_reason}
+                    onChange={(e) =>
+                      setForm({ ...form, exclusion_reason: e.target.value })
+                    }
+                  />
+                ) : null}
               </div>
               {error ? (
                 <div className="mt-2 rounded bg-red-500/10 p-2 text-xs text-red-700">
@@ -359,13 +470,15 @@ export function CoverageDialog({
                 disabled={
                   declare.isPending ||
                   !form.document_ref ||
-                  !form.counterparty_name ||
-                  !form.document_date
+                  !form.document_date ||
+                  (form.supply_type === "OUT_OF_SCOPE" &&
+                    !form.exclusion_reason.trim())
                 }
               >
                 Declare document
               </Button>
             </div>
+            )}
           </div>
         )}
       </DialogContent>

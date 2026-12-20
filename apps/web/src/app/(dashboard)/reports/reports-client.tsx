@@ -1031,14 +1031,6 @@ export function ReportsClient() {
                                   >
                                     Settlement
                                   </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-8 rounded-sm"
-                                    onClick={() => setCoverageFor(row.id)}
-                                  >
-                                    Coverage
-                                  </Button>
                                   {!row.paid_at && (
                                     <Button
                                       variant="outline"
@@ -1058,6 +1050,32 @@ export function ReportsClient() {
                                     Amend
                                   </Button>
                                 </>
+                              )}
+                              {/* P273 (the coverage action's REACHABILITY):
+                                  the P250 wiring rode the Settlement
+                                  precedent's FILED-only gate — but the
+                                  declaration POST refuses a filed period
+                                  (coverage_period_filed), so the form was
+                                  unreachable for its primary use case
+                                  (declare the period's non-Peppol purchases
+                                  + exclusions BEFORE filing). The action
+                                  now rides its OWN condition: every
+                                  non-tombstone row (the EXPIRED F7 record
+                                  is not a coverage surface); the dialog's
+                                  filed-gate (the P273 additive status
+                                  disclosure) renders the honest
+                                  already-filed note on the immutable
+                                  family, and the form serves the open
+                                  periods. */}
+                              {canFileGst && row.status !== "EXPIRED" && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 rounded-sm"
+                                  onClick={() => setCoverageFor(row.id)}
+                                >
+                                  Coverage
+                                </Button>
                               )}
                             </div>
                           </td>

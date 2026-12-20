@@ -1,3 +1,5 @@
+> **Version**: 3.100.6 (the P273 sprint — the coverage declaration's UI-arm vocabulary honesty: the position read's `return` block gains the ADDITIVE `status` member [the filed-period pre-disclosure — the declaration form gates on the immutable family FILED/AMENDED/EXPIRED before the operator types]; the CoverageDialog's form gains the direction/document-type/supply-type selects + the required exclusion reason + the period-bounded date input — the POST's own full declaration vocabulary, reachable from the only UI write path at last). No endpoint, envelope, or status code changed beyond the additive read key.
+
 > **Version**: 3.99.55 (the P250 sprint — the GST InvoiceNow coverage ledger's web surface: the CoverageDialog on the reports page — the returns table's Coverage row action opens the per-return position [the badges, the never-submitted gap callout, the activation honesty verbatim, the ledger rows with the earlier-of deadlines, the INWARD declaration with the typed refusals inline]).
 
 > **Version**: 3.99.54 (the P249 sprint — the GST InvoiceNow coverage ledger: `GET/POST /api/v1/{org_id}/peppol/invoice-now-coverage/` — the member-open position read [the honest activation note: `is_configured` is the AP presence, NOT the C5/IRAS activation] + the filer-gated declaration [CanFileGST; the typed refusals `coverage_duplicate_document` / `coverage_period_filed`]).
@@ -400,6 +402,36 @@ operational shape.
 Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline pair; the
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
+
+## P273 Addendum — the coverage declaration's UI-arm vocabulary honesty (2026-12-20, session 552)
+
+**ONE consumer-visible addition this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P273.md`):
+
+1. **The position read's `return` block gains the ADDITIVE `status`
+   member.**
+   `GET /api/v1/{org_id}/peppol/invoice-now-coverage/?return_id={id}`:
+   the `return` object now carries **`status`** beside
+   `id`/`period_start`/`period_end`/`filing_due_date` — the return's
+   own lifecycle status (`DRAFT`/`COMPUTED`/`REVIEWED`/`FILED`/
+   `AMENDED`/`EXPIRED`). Pre-P273 the write seam's UI arm could not
+   know the period was in the immutable family (FILED/AMENDED/
+   EXPIRED — the family the POST refuses with `coverage_period_filed`),
+   so an operator filled the whole declaration form and learned the
+   refusal only at submit. The web CoverageDialog now gates the
+   declaration form on the disclosed status (the honest note carries
+   the refusal's own vocabulary) — the typed refusal remains the
+   backend's own guard; the disclosure is additive, never a bypass.
+   The POST's own contract is UNCHANGED. The web declaration form
+   also gains the POST's full vocabulary — the direction
+   (INWARD/OUTWARD), document type (INVOICE/CREDIT_NOTE/DEBIT_NOTE),
+   and supply type (STANDARD_RATED/ZERO_RATED/EXEMPT/OUT_OF_SCOPE)
+   selects, the required exclusion reason (the A06 invariant's
+   client-side mirror), the period-bounded date input (`min`/`max`
+   from the return block), and the counterparty honest fallback
+   (empty sends `null` — the P272 null-honesty arm's "Unknown
+   counterparty"). No endpoint, envelope, or status code changed
+   beyond the additive read key.
 
 ## P272 Addendum — the coverage declaration write seam's evidence honesty (2026-12-20, session 550)
 

@@ -968,6 +968,15 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
     return {
         "return": {
             "id": str(gst_return.id),
+            # P273 (the filed-period pre-disclosure): the additive
+            # status member — the write seam's UI arm gates the
+            # declaration form on the immutable family (FILED/
+            # AMENDED/EXPIRED — the family the POST refuses with
+            # coverage_period_filed) BEFORE the operator types, never
+            # learning the rule from the refusal at submit. The typed
+            # refusal stays the backend's own guard — this disclosure
+            # is additive, never a bypass.
+            "status": gst_return.status,
             "period_start": gst_return.period_start.isoformat(),
             "period_end": gst_return.period_end.isoformat(),
             "filing_due_date": gst_return.filing_due_date.isoformat(),

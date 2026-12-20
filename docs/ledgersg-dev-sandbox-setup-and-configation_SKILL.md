@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4635/0F/0S — the P272 count; the corpus re-aims with
-every wave), web vitest (1351/1351), the Playwright e2e
+backend pytest (4637/0F/0S — the P273 count; the corpus re-aims with
+every wave), web vitest (1361/1361), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -2283,6 +2283,12 @@ the repo root, so the captures landed in `apps/docs/screenshots/`
 (a NEW stray tree). The verified form:
 `path.resolve(__dirname, "../../../docs/screenshots")` — always
 print the resolved OUT before the first capture.
+
+## P273 session lessons (2026-12-20, session 552 — the coverage declaration's UI-arm vocabulary honesty)
+
+1. **Audit what a form CANNOT send, not only what it sends wrong.** The P272 audit caught the fabricated payload fields (what the form sent dishonestly); the P273 audit found the harder gap — the vocabulary the form could NEVER send: `supply_type`/`direction`/`document_type` were hardcoded literals, so the honest exclusion (OUT_OF_SCOPE + reason), the EXEMPT/ZERO_RATED purchases, the credit/debit notes, and the OUTWARD non-Peppol evidence were undeclarable from the only UI write path — while the backend had supported the full vocabulary since P249/P256/P264 and the dialog's own gap callout instructed "Declare their evidence or the honest exclusion below". A form's hardcoded payload literals are silent capability deletions: grep the payload construction for string literals and compare each against the API contract's own documented vocabulary.
+2. **A UI instruction must be actionable by the UI that carries it.** The red gap callout promised "the honest exclusion below" — the form below had no exclusion affordance. When copy promises a capability, the test suite must pin the full round trip (the instruction's claim → the affordance's existence → the payload the affordance produces). The vitest module's own POSITION fixture carried an EXCLUDED row — the READ side rendering a status the WRITE path could never create; the fixture itself was the tell.
+3. **The pre-disclosure beats the typed refusal.** A typed refusal at submit is honest, but the operator's typed work is already wasted. The position read now carries the return's own `status` (the additive `return.status` member), so the declaration form gates on the immutable family (FILED/AMENDED/EXPIRED) BEFORE the operator types. When a write surface can be refused by a state a read already knows, surface that state in the read: the refusal stays the server's guard (defense in depth), the disclosure saves the operator's work. The same doctrine applies to the date input's `min`/`max` bounds — the period the dialog already holds, enforced at the client, with the P256 typed refusal as the backstop.
 
 ## P272 session lessons (2026-12-20, session 550 — the coverage declaration write seam's evidence honesty)
 

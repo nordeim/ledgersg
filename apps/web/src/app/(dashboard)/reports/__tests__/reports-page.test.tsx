@@ -1422,5 +1422,74 @@ describe("ReportsClient filing flow — the step-up prompt wiring (P175)", () =>
     // the activation honesty renders verbatim
     expect(screen.getByText(/access-point presence only/)).toBeInTheDocument();
   });
+
+  // P273: the coverage action's REACHABILITY — the declaration form
+  // (the only UI write path, the full P273 vocabulary) exists for the
+  // OPEN period it covers. The P250 wiring rode the Settlement
+  // precedent's FILED-only gate — but the POST refuses a filed period
+  // (coverage_period_filed), so the form was unreachable for its
+  // primary use case (declare the period's non-Peppol purchases +
+  // exclusions BEFORE filing). Found live at the P273 screenshot
+  // capture: the demo substrate's open return rendered no Coverage
+  // action at all.
+  it("r6: a COMPUTED (open) return renders the Coverage action — the declaration form reachable pre-filing", async () => {
+    mockFilingSubstrate();
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({
+        data: {
+          results: [
+            { ...reviewedRow, id: "r-coverage-p273-open", status: "COMPUTED" },
+          ],
+          count: 1,
+        },
+      })
+    );
+    const user = userEvent.setup();
+
+    renderPage();
+    await user.click(await screen.findByRole("tab", { name: /gst f5/i }));
+    expect(await screen.findByText("COMPUTED")).toBeInTheDocument();
+
+    const coverageButtons = await screen.findAllByRole("button", {
+      name: "Coverage",
+    });
+    await user.click(coverageButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText("GST InvoiceNow coverage")).toBeInTheDocument();
+    });
+    // the OPEN period's dialog renders the declaration form (the
+    // full-vocabulary form reachable at last — never the filed-gate
+    // note, which is the FILED row's own honest posture)
+    expect(
+      screen.getByLabelText(/Document reference/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/already filed/)
+    ).not.toBeInTheDocument();
+  });
+
+  it("r6b: the EXPIRED tombstone renders no Coverage action — the F7 request's dead record is not a coverage surface", async () => {
+    mockFilingSubstrate();
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({
+        data: {
+          results: [
+            { ...reviewedRow, id: "r-coverage-p273-exp", status: "EXPIRED" },
+          ],
+          count: 1,
+        },
+      })
+    );
+    const user = userEvent.setup();
+
+    renderPage();
+    await user.click(await screen.findByRole("tab", { name: /gst f5/i }));
+    expect(await screen.findByText("EXPIRED")).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: "Coverage" })
+    ).toBeNull();
+  });
 });
 

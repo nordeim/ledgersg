@@ -39,22 +39,22 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
    `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
-   the **P272** upstream brief (see the refresh summary) moves the target
-   to **4635 / 1351 / 86** at **v1.2.89** (the coverage declaration
-   write seam's evidence honesty — a JSON null in any of the
-   declaration POST's five optional string fields [document_ref,
-   counterparty_name, counterparty_uen, evidence_ref, exclusion_reason]
-   now takes the ABSENT key's semantics: the pre-P272 str(None)
-   coercion stored the literal string "None", fabricating statutory
-   evidence [an evidence_ref: null row read SUBMITTED], fabricating an
-   exclusion [exclusion_reason: null read EXCLUDED and bypassed the
-   OUT_OF_SCOPE reason requirement], and keying rows on the ref
-   "None"]; the web CoverageDialog's form retires the synthetic
-   DECLARED-{ref} evidence string and gains the operator's own
-   document-date input + the optional IRAS submission-reference input —
-   the schema HOLDS v1.2.89 with NO rung, the census HOLDS 48/157; the
-   plan: docs/REMEDIATION_PLAN_2026-12-20_P272.md; the P271's 4628 at
-   v1.2.89 is superseded; the
+   the **P273** upstream brief (see the refresh summary) moves the target
+   to **4637 / 1361 / 86** at **v1.2.89** (the coverage declaration's
+   UI-arm vocabulary honesty — the write seam's affordance close: the
+   coverage position read's `return` block gains the ADDITIVE `status`
+   member [the filed-period pre-disclosure — the declaration form
+   gates on the immutable family FILED/AMENDED/EXPIRED the POST
+   refuses with `coverage_period_filed` before the operator types],
+   and the web CoverageDialog's declaration form gains the POST's own
+   full vocabulary — the direction/document-type/supply-type selects,
+   the exclusion reason required when OUT_OF_SCOPE, the GST input
+   disabled for non-standard supplies, the period-bounded date input,
+   and the counterparty honest fallback [empty sends null]; the POST's
+   own contract is UNCHANGED — every refusal family stands exactly as
+   before — the schema HOLDS v1.2.89 with NO rung, the census HOLDS
+   48/157; the plan: docs/REMEDIATION_PLAN_2026-12-20_P273.md; the
+   P272's 4635 at v1.2.89 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
    gates).
    Your target is always the manifest's number *at run time*; a
@@ -215,7 +215,7 @@ missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
 above its test file). Expected shape: `Test Files 165 passed`,
-`Tests 1351 passed` (counts per manifest at run time).
+`Tests 1359 passed` (counts per manifest at run time).
 
 ## 7. E2E leg (playwright via the runner, expect manifest `e2e` passed)
 

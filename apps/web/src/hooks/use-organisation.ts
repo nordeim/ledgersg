@@ -83,6 +83,11 @@ export interface OrganisationSettingsPatch {
 export interface CoveragePosition {
   return: {
     id: string;
+    /** P273: the return's own status — the declaration form gates on
+     * the immutable family (FILED/AMENDED/EXPIRED) the POST refuses
+     * with coverage_period_filed, disclosed BEFORE the operator
+     * types. */
+    status: string;
     period_start: string;
     period_end: string;
     filing_due_date: string;

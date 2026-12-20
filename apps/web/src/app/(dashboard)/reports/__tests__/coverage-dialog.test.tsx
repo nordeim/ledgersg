@@ -52,6 +52,7 @@ vi.mock("@/components/ui/dialog", () => ({
 const POSITION = {
   return: {
     id: "ret-1",
+    status: "DRAFT",
     period_start: "2026-01-01",
     period_end: "2026-03-31",
     filing_due_date: "2026-04-30",
@@ -457,5 +458,234 @@ describe("P272 CoverageDialog — the declaration form's evidence honesty (the w
     await waitFor(() => {
       expect(button).toBeEnabled();
     });
+  });
+});
+
+describe("P273 CoverageDialog — the declaration form's full vocabulary (the write seam's affordance close)", () => {
+  // The P272 form is honest but carries 1/3 of the POST's own
+  // documented vocabulary: supply_type/direction/document_type were
+  // HARDCODED (STANDARD_RATED/INWARD/INVOICE), so the honest EXCLUSION
+  // (OUT_OF_SCOPE + reason), the EXEMPT/ZERO_RATED purchases, the
+  // CREDIT_NOTE/DEBIT_NOTE purchases, and the OUTWARD non-Peppol
+  // evidence were UNDECLARABLE from the only UI write path — while
+  // the dialog's own gap callout instructed "Declare their evidence
+  // or the honest exclusion below" (validated live at source this
+  // wave: the scratch reproduction's five arms, captured then
+  // deleted). The date input also ignored the period the dialog
+  // holds, and the filed-period pre-disclosure was absent (the
+  // return's status never rode the position read).
+
+  it("v1: declares the honest exclusion — OUT_OF_SCOPE carries the reason, GST zero", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-EXCL-273");
+    await user.type(screen.getByLabelText(/Counterparty/i), "Excluded Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-12");
+    await user.selectOptions(
+      screen.getByLabelText(/Supply type/i),
+      "OUT_OF_SCOPE"
+    );
+    await user.type(
+      screen.getByLabelText(/Exclusion reason/i),
+      "Imported under an approved GST scheme (IMS); no InvoiceNow obligation."
+    );
+    await user.type(screen.getByLabelText(/Net amount/i), "100");
+    await user.type(screen.getByLabelText(/GST amount/i), "7");
+    await user.click(screen.getByRole("button", { name: /Declare document/i }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.supply_type).toBe("OUT_OF_SCOPE");
+    expect(payload.exclusion_reason).toBe(
+      "Imported under an approved GST scheme (IMS); no InvoiceNow obligation."
+    );
+    // the A06 rule held client-side: a non-standard supply carries no
+    // GST (the coverage_gst_not_allowed refusal's own vocabulary)
+    expect(payload.gst_amount).toBe("0");
+  });
+
+  it("v2: the OUT_OF_SCOPE exclusion gates on its reason — the A06 invariant's client-side mirror", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-EXCL-NOREASON");
+    await user.type(screen.getByLabelText(/Counterparty/i), "No Reason Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-12");
+    await user.selectOptions(
+      screen.getByLabelText(/Supply type/i),
+      "OUT_OF_SCOPE"
+    );
+    await user.type(screen.getByLabelText(/Net amount/i), "100");
+
+    // the reason empty — the button stays disabled (the P264/A06
+    // invariant "an exclusion without a reason never lands", held at
+    // the client instead of answered by the typed refusal)
+    const button = screen.getByRole("button", { name: /Declare document/i });
+    expect(button).toBeDisabled();
+
+    // the reason typed — the button enables
+    await user.type(
+      screen.getByLabelText(/Exclusion reason/i),
+      "Out of scope: no GST obligation."
+    );
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+  });
+
+  it("v3: declares the OUTWARD non-Peppol evidence — the POST's documented second use case", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "INV-OUT-273");
+    await user.type(screen.getByLabelText(/Counterparty/i), "Customer Co Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-14");
+    await user.selectOptions(screen.getByLabelText(/Direction/i), "OUTWARD");
+    await user.type(
+      screen.getByLabelText(/IRAS submission reference/i),
+      "IRAS-SUB-OUT-273"
+    );
+    await user.type(screen.getByLabelText(/Net amount/i), "200");
+    await user.type(screen.getByLabelText(/GST amount/i), "18");
+    await user.click(screen.getByRole("button", { name: /Declare document/i }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.direction).toBe("OUTWARD");
+    expect(payload.evidence_ref).toBe("IRAS-SUB-OUT-273");
+  });
+
+  it("v4: declares a CREDIT_NOTE purchase — the document-type select", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-CN-273");
+    await user.type(screen.getByLabelText(/Counterparty/i), "Credit Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-15");
+    await user.selectOptions(
+      screen.getByLabelText(/Document type/i),
+      "CREDIT_NOTE"
+    );
+    await user.type(screen.getByLabelText(/Net amount/i), "-50");
+    await user.type(screen.getByLabelText(/GST amount/i), "-3.50");
+    await user.click(screen.getByRole("button", { name: /Declare document/i }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.document_type).toBe("CREDIT_NOTE");
+  });
+
+  it("v5: the date input carries the period's own bounds — the dialog's return block, used", () => {
+    renderDialog();
+
+    const dateInput = screen.getByLabelText(/Document date/i) as HTMLInputElement;
+    // the bounds from the position's own return block (the P256
+    // period-membership rule's client-side mirror — the operator
+    // cannot pick an out-of-period date the browser can enforce)
+    expect(dateInput).toHaveAttribute("min", "2026-01-01");
+    expect(dateInput).toHaveAttribute("max", "2026-03-31");
+    // the hint NAMES the actual period, never "the return's period" alone
+    expect(screen.getByText(/2026-01-01 to 2026-03-31/)).toBeInTheDocument();
+  });
+
+  it("v6: a non-standard supply disables the GST input and sends zero", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-ZR-273");
+    await user.type(screen.getByLabelText(/Counterparty/i), "Zero Rated Supply Pte Ltd");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-16");
+    await user.selectOptions(
+      screen.getByLabelText(/Supply type/i),
+      "ZERO_RATED"
+    );
+    await user.type(screen.getByLabelText(/Net amount/i), "300");
+
+    // the GST input is disabled — a zero-rated supply carries no GST
+    expect(screen.getByLabelText(/GST amount/i)).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /Declare document/i }));
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.gst_amount).toBe("0");
+  });
+
+  it("v7: the filed period presents the honest note, never the unactionable form", () => {
+    __useCoveragePosition.mockReturnValue({
+      data: {
+        ...POSITION,
+        return: { ...POSITION.return, status: "FILED" },
+      },
+      isLoading: false,
+    });
+    renderDialog();
+
+    // the form is GONE — the POST's own refusal vocabulary disclosed
+    // BEFORE the operator types (the P256/M02 doctrine: the coverage
+    // ledger for a filed period is the filed evidence, never
+    // rewritten)
+    expect(screen.queryByLabelText(/Document reference/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Declare document/i })).toBeNull();
+    expect(
+      screen.getByText(/already filed — the coverage ledger for a filed period is the filed evidence/)
+    ).toBeInTheDocument();
+  });
+
+  it("v8: the empty counterparty sends null — the honest fallback, never a blocked form", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    __useDeclareCoverageDocument.mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    });
+    renderDialog();
+
+    // everything BUT the counterparty — a cash-purchase receipt the
+    // operator genuinely cannot attribute (the backend's own
+    // "Unknown counterparty" fallback, pinned by the P272
+    // null-honesty module's arm (e))
+    await user.type(screen.getByLabelText(/Document reference/i), "SUP-BILL-UNKNOWN-CP");
+    await user.type(screen.getByLabelText(/Document date/i), "2026-02-17");
+    await user.type(screen.getByLabelText(/Net amount/i), "25");
+    await user.type(screen.getByLabelText(/GST amount/i), "1.75");
+
+    const button = screen.getByRole("button", { name: /Declare document/i });
+    expect(button).toBeEnabled();
+
+    await user.click(button);
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.counterparty_name ?? null).toBeNull();
   });
 });

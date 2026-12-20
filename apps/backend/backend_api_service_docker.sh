@@ -9,7 +9,26 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.32.0 (P272 — the coverage declaration write seam's
+# Version : 2.33.0 (P273 — the coverage declaration's UI-arm vocabulary
+#            honesty, the write seam's affordance close: the coverage
+#            position read's return block gains the ADDITIVE `status`
+#            member — the return's own lifecycle status, the
+#            filed-period pre-disclosure (the web declaration form
+#            gates on the immutable family FILED/AMENDED/EXPIRED the
+#            POST refuses with coverage_period_filed before the
+#            operator types); the web CoverageDialog's declaration
+#            form gains the POST's own full vocabulary — the
+#            direction/document-type/supply-type selects, the
+#            exclusion reason required when OUT_OF_SCOPE, the GST
+#            input disabled for non-standard supplies (the payload
+#            sends 0), the period-bounded date input (min/max from
+#            the position's own return block), and the counterparty
+#            honest fallback (empty sends null — "Unknown
+#            counterparty"); the POST's own contract UNCHANGED —
+#            every refusal family stands exactly as before; a
+#            read-key/web-side change, the compose contract
+#            UNCHANGED).
+#            2.32.0 was P272 — the coverage declaration write seam's
 #            evidence honesty: a JSON null in any of the declaration
 #            POST's five optional string fields (document_ref,
 #            counterparty_name, counterparty_uen, evidence_ref,
