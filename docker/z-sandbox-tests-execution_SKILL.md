@@ -37,8 +37,8 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-19, P262 at
-   `82f5c378`, fresh volumes at schema v1.2.87): **4489 / 1343 / 86**;
+   the corpus gate. Latest mirror-verified run (2026-12-20, P273 at
+   `2e803f7e`, fresh volumes at schema v1.2.89): **4637 / 1361 / 86**;
    the **P273** upstream brief (see the refresh summary) moves the target
    to **4637 / 1361 / 86** at **v1.2.89** (the coverage declaration's
    UI-arm vocabulary honesty — the write seam's affordance close: the
@@ -557,6 +557,31 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P273 mirror refresh EXECUTED (2026-12-20): system prune first
+(39.57MB — the prior post-prune had cleared the reclaimable set;
+disk holds 91%), volumes WIPED by instruction — fresh initdb at
+schema v1.2.89 (two rungs above the prior mirror load v1.2.87:
+P264 v1.2.88 PR1+PR-2/PR3 merge, P265 v1.2.89 standing-register
+closure; the census HOLDS 48/157 both DBs; the schema file's
+bytes moved +245/−9 lines, so the runner's ledger stamp re-armed
+to the new live sha256 `be64d755…`) — images rebuilt from HEAD
+`2e803f7e` (P264–P273 waves; backend 4489 → 4637, web 1343 →
+1361). Run 1 read backend 4636/1-failed (web 1361, e2e 86
+green): the P266 boot-object-set gate shells out to `rg` — the
+api image lacked ripgrep; fixed in the mirror Dockerfile
+(`ripgrep` added to the apt-get list; rebuilt image: `/usr/bin/rg`
+ripgrep 14.1.1). Run 2 read backend 4637 + e2e 86 (8.4m) with
+one web flake: `auth-provider-completion.test.tsx > reads the
+current role's flags` asserted `can_file_gst` true after waiting
+only for `"authed"` (`/auth/me/` renders before
+`/organisations/` populates `currentRole`); the wait now targets
+`"authed|Org A"` — a test-only source fix that passed in run 1
+and in run 3. Run 3 (final, canonical): ALL SELECTED SUITES GREEN
+— backend 4637 (743s) / web 1361 (165 files) / e2e 86 (8.0m).
+Post-load: census 48/157 both DBs, stamp `1.2.89|manual|<live
+hash>`, vocab intact, demo login OK. External phase: seven knobs
+(BUILD_SHA=2e803f7e, fresh token), all probes green, browser
+login + reload-survives verified. Launched detached (setsid).
 P262 mirror refresh EXECUTED (2026-12-19): system prune first
 (39.57MB — the prior post-prune had cleared the reclaimable set;
 disk holds 91%), volumes WIPED by instruction — fresh initdb at

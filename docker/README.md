@@ -22,30 +22,37 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P262 tree at
-> `82f5c378`, 2026-12-19): a system prune up front (39.57MB —
+> suites were run green inside it — latest refresh (P273 tree at
+> `2e803f7e`, 2026-12-20): a system prune up front (39.57MB —
 > the prior post-prune had cleared the reclaimable set; disk
 > holds 91%), volumes WIPED (by instruction) and re-initdb'd at
-> schema **v1.2.87** (the version HOLDS from the prior mirror
-> load; the file's bytes moved in the P255–P262 waves — the
-> P258 composite-FK constraint swap + the P259/P260
-> extraction-fence block relocations — so the runner's ledger
-> stamp re-arms to the new live hash; census HOLDS **48/157**
-> both databases), api+web images rebuilt from HEAD (the
-> P255–P263 waves; backend 4431 → 4534 — incl. the P255
-> validation of the P254 refresh's in-step fixes and the P262
-> per-org sweep isolation). FULL run green FIRST PASS — no
-> in-step defects (the P254 runner arming — p244 psql shim +
-> ledger stamp — carried clean): backend **4613 passed**
-> (670s), web **1343 passed (165 files)**, e2e **86 passed**
-> (8.4m) — ALL SELECTED SUITES GREEN. Post-load probes: census
-> 48/157 both DBs, the ledger stamp `1.2.87|manual|<live hash>`
-> both DBs, `chk_event_log_action` words intact. External
-> phase: the seven knobs re-applied (`BUILD_SHA` = HEAD
-> `82f5c378`, fresh health token, hint-domain closure intact) —
-> CORS refusal, health + `build_sha`, `rpId`, CSP, browser
-> login + reload-survives all re-verified live.
-> Prior refreshes: P254 (`18d84a70`, volumes wiped at v1.2.87,
+> schema **v1.2.89** (two rungs above the prior mirror load
+> v1.2.87: P264 v1.2.88 + P265 v1.2.89; the census HOLDS
+> **48/157** both databases; the schema file's bytes moved,
+> +245/−9 lines, so the runner's ledger stamp re-armed to the
+> new live sha256 `be64d755…`), api+web images rebuilt from HEAD
+> (the P264–P273 waves; backend 4489 → 4637 — incl. the P273
+> coverage-declaration UI-arm vocabulary honesty). Run 1 read
+> backend 4636/1-failed (the P266 boot-object-set gate shells out
+> to `rg`; the api image lacked ripgrep —
+> `docker/z-sandbox-backend.Dockerfile` now installs ripgrep
+> 14.1.1). Run 2 read backend 4637 + e2e 86 with one web flake
+> (`auth-provider-completion.test.tsx` asserted a role flag after
+> waiting only for `"authed"` — `/auth/me/` lands before
+> `/organisations/` populates `currentRole`; the wait now targets
+> `"authed|Org A"` — a test-only fix). Run 3 (final): ALL
+> SELECTED SUITES GREEN — backend **4637 passed** (743s), web
+> **1361 passed (165 files)**, e2e **86 passed** (8.0m). Post-load
+> probes: census 48/157 both DBs, the ledger stamp
+> `1.2.89|manual|be64d755…` both DBs, `chk_event_log_action`
+> words intact, demo login OK. External phase: the seven knobs
+> re-applied (`BUILD_SHA` = HEAD `2e803f7e`, fresh health token,
+> hint-domain closure intact) — CORS refusal, health +
+> `build_sha`, `rpId`, CSP, browser login + reload-survives all
+> re-verified live.
+> Prior refreshes: P262 (`82f5c378`, volumes wiped at v1.2.87,
+> full matrix 4489/1343/86 first pass, ledger stamp re-armed to
+> the P255–P262 file's new hash), P254 (`18d84a70`, volumes wiped at v1.2.87,
 > full matrix 4431/1343/86 after six at-source mypy fixes incl.
 > the coverage_service property-call runtime bug + the p244
 > psql-shim/ledger-stamp runner arming), P242 (`b6a59f9e`, volumes wiped at v1.2.81

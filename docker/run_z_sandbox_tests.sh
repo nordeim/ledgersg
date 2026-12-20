@@ -36,7 +36,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P262 matrix — the session_530 form at the manifest counts):
+# EXPECTED (P273 matrix — the session_552 form at the manifest counts):
 #   backend pytest 4637 passed · vitest 1361 passed · e2e 86 passed
 #
 # USAGE

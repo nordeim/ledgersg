@@ -18,7 +18,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DEBIAN_FRONTEND=noninteractive
 
 # python3-venv/pip (the venv leg) + libpq + weasyprint's native stack +
-# curl (the healthcheck fallback)
+# curl (the healthcheck fallback) + ripgrep (the tree's security gates
+# shell out to `rg`, present on CI's runners — P273 refresh find)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3-venv \
         python3-pip \
@@ -31,6 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libjpeg-dev \
         libopenjp2-7-dev \
         curl \
+        ripgrep \
         ca-certificates \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*

@@ -242,8 +242,11 @@ describe("hasPermission (the role gate)", () => {
         <HolderProbe />
       </AuthProvider>
     );
+    // P273 mirror refresh: wait for the org-bearing state — "authed"
+    // renders as soon as /auth/me/ lands, before the organisations read
+    // populates currentRole (the role flags read below).
     await waitFor(() =>
-      expect(screen.getByTestId("probe")).toHaveTextContent("authed")
+      expect(screen.getByTestId("probe")).toHaveTextContent("authed|Org A")
     );
     expect((holder.hasPermission as (p: string) => boolean)("can_file_gst")).toBe(
       true
