@@ -403,6 +403,29 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P278 Addendum — the retention hardening + the rebuild measurement (2026-12-21, session 562)
+
+**The consumer-visible changes this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P278.md`):
+
+1. **The statutory evidence chain refuses cascade deletion (report 2's
+   LSG26-M05, schema rung v1.2.92).** Ten FKs flip `ON DELETE CASCADE` →
+   `ON DELETE RESTRICT` on the statutory families (the return, the
+   document, the transmission log, the retained assets, the settlement
+   allocations, the coverage documents). An organisation with live
+   statutory records now REFUSES deletion at the engine level — the
+   IRAS five-year retention doctrine. **The API surface is unchanged**
+   (no endpoint offered org deletion with statutory records anyway);
+   the hardening closes the owner-level cascade risk the report
+   named. Cessation keeps its honest path: the archived organisation
+   (`is_active=False`), whose records stay readable.
+
+2. **The coverage rebuild's scale is now measured, not reasoned
+   (report 1's OPS-01).** The 1,000-document period's full
+   `build_coverage_ledger` walk lands at **0.31s (3,232 docs/s)** in
+   the benchmark suite (`tests/perf/test_coverage_rebuild_scale_p278.py`).
+   No API change; the assurance floor is the measurement itself.
+
 ## P277 Addendum — the full-family lane + the rolling-sales display (2026-12-21, session 560)
 
 **The consumer-visible changes this wave** (the plan:

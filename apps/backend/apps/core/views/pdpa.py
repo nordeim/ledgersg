@@ -258,6 +258,13 @@ class ContactEraseView(APIView):
             if blocked.reason == "payment_allocations":
                 payload["blocked_reason"] = "payment_allocations"
                 payload["allocation_count"] = blocked.allocation_count
+            elif blocked.reason == "statutory_evidence":
+                # P278 (the v1.2.92 retention rung): the statutory-
+                # evidence hazard — the transmission log rows that block
+                # the delete (the delivery evidence IS the record, the
+                # row-11 doctrine enforced at the DDL).
+                payload["blocked_reason"] = "statutory_evidence"
+                payload["transmission_log_count"] = blocked.transmission_log_count
             elif blocked.reason == "payments":
                 # P130/audit-1 F-04: the payment-FK hazard — the same
                 # typed 409, with the blocking payments' count + dates +

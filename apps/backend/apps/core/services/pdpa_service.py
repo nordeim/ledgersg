@@ -424,6 +424,7 @@ class RetentionFloorBlockedError(Exception):
         allocation_count: int = 0,
         payment_count: int = 0,
         payment_dates: Sequence[str] = (),
+        transmission_log_count: int = 0,
     ) -> None:
         self.retention_until = retention_until
         self.blocked_by = blocked_by
@@ -434,6 +435,10 @@ class RetentionFloorBlockedError(Exception):
         # contact (the DPO sees exactly the blockers).
         self.payment_count = payment_count
         self.payment_dates = list(payment_dates)
+        # P278: the statutory-evidence hazard's own payload — the
+        # transmission log rows that block the delete (the delivery
+        # evidence IS the record, the row-11 doctrine enforced).
+        self.transmission_log_count = transmission_log_count
         super().__init__(f"hard erase blocked: {reason}")
 
 
@@ -570,6 +575,24 @@ class ErasureService:
                 allocation_count=alloc_count,
             )
 
+        # P278 (report 2's LSG26-M05, the v1.2.92 retention rung): the
+        # statutory-evidence hazard. The transmission log's document FK
+        # is ON DELETE RESTRICT at the DDL now — the matrix's row-11
+        # doctrine (the delivery evidence IS the record) is ENFORCED,
+        # not assumed. A document with a live transmission log blocks
+        # the hard delete with the same typed 409: the statutory
+        # evidence family is the retention floor's own extension.
+        from apps.peppol.models import PeppolTransmissionLog
+
+        log_count = PeppolTransmissionLog.objects.filter(
+            org_id=contact.org_id, document_id__in=[d.id for d in docs]
+        ).count()
+        if log_count:
+            raise RetentionFloorBlockedError(
+                retention_until, [], reason="statutory_evidence",
+                transmission_log_count=log_count,
+            )
+
         # the IRAS floor: every blocking document, named
         # P119 (audit L-01): the Singapore date — the retention floor
         # must not lapse eight hours early (the UTC date is yesterday
@@ -645,8 +668,10 @@ class ErasureService:
             # their plain source_id UUID (NO FK by design — the
             # immutability doctrine: the GL truth outlives the document
             # row, the reference dangles by design); the transmission
-            # log rows survive (raw document_id, no FK — matrix row 11:
-            # the delivery evidence IS the record)
+            # log rows never reach this path (the statutory-evidence
+            # gate above refused the delete when any log row references
+            # the documents — matrix row 11 enforced by the v1.2.92
+            # RESTRICT rung, P278)
             contact.delete()
 
 

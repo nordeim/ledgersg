@@ -299,16 +299,15 @@ class TestPastFloorHardDelete:
         assert JournalEntry.objects.filter(id=entry.id).exists()
         assert not InvoiceDocument.objects.filter(id=doc.id).exists()
 
-    def test_hard_delete_cascades_the_transmission_log_row(self) -> None:
-        """The DB-level truth (validated this sprint): the transmission
-        log's document FK is ON DELETE CASCADE in the raw SQL schema
-        (the Django field is a plain UUIDField that hides it). The hard
-        delete therefore takes the delivery-evidence rows with the
-        document — the P114 plan's "survives" premise was WRONG at the
-        DB level and this pin records the honest behavior. The DELETE
-        audit row's old_data carries the deleted document numbers —
-        THAT is the surviving evidence trail (append-only, outlives
-        the rows)."""
+    def test_hard_delete_is_blocked_by_the_statutory_evidence(self) -> None:
+        """P278 (the v1.2.92 retention rung, report 2's LSG26-M05): the
+        transmission log's document FK is ON DELETE RESTRICT at the DDL
+        now — the matrix's row-11 doctrine (the delivery evidence IS
+        the record) is ENFORCED, not assumed. The hard delete with a
+        live transmission log answers the TYPED 409
+        (blocked_reason=statutory_evidence) — never the opaque 500 the
+        raw cascade refusal would raise — and the statutory rows all
+        SURVIVE (the log, the document, the contact)."""
         from apps.peppol.models import PeppolTransmissionLog
 
         org = _org()
@@ -327,21 +326,16 @@ class TestPastFloorHardDelete:
             {"mode": "delete"},
             format="json",
         )
-        assert r.status_code == status.HTTP_200_OK
-        # the CASCADE takes the log row with the document — the DB's
-        # own semantics, pinned honestly
-        assert not PeppolTransmissionLog.objects.filter(id=log.id).exists()
-        # the surviving evidence: the append-only DELETE audit row
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT old_data FROM audit.event_log "
-                "WHERE action = 'DELETE' AND entity_table = 'contact' "
-                "AND entity_id = %s",
-                [str(contact.id)],
-            )
-            row = cursor.fetchone()
-        assert row is not None
-        assert doc.document_number in row[0]
+        # the typed statutory-evidence refusal, never the opaque 500
+        assert r.status_code == status.HTTP_409_CONFLICT
+        assert r.json()["blocked_reason"] == "statutory_evidence"
+        assert r.json()["transmission_log_count"] == 1
+        assert r.json()["alternative"] == "anonymise"
+        # the statutory rows ALL survive (the delivery evidence IS the
+        # record — the row-11 doctrine, enforced at the DDL)
+        assert PeppolTransmissionLog.objects.filter(id=log.id).exists()
+        doc.refresh_from_db()
+        contact.refresh_from_db()
 
     def test_hard_delete_writes_the_data_delete_audit_row(self) -> None:
         org = _org()

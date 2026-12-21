@@ -34,7 +34,7 @@ from uuid import UUID
 import psycopg
 import pytest
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.utils import InternalError, ProgrammingError
 from django.test import TransactionTestCase
 
@@ -266,19 +266,26 @@ class TestFiledReturnDBImmutabilityP119:
         assert not GSTReturn.objects.filter(id=draft.id).exists()
 
     @pytest.mark.django_db
-    def test_org_cascade_still_deletes_filed_return(
+    def test_org_delete_with_filed_return_is_refused(
         self,
         test_organisation: Organisation,
         filed_return: GSTReturn,
     ) -> None:
-        """The org-level FK cascade (test/GC cleanup) is NOT a direct
-        statement — it must keep working (pg_trigger_depth() ≥ 2)."""
-        _raw(
-            "DELETE FROM core.organisation WHERE id = %s",
-            [str(test_organisation.id)],
-        )
-        assert not GSTReturn.objects.filter(id=filed_return.id).exists()
-        assert not Organisation.objects.filter(id=test_organisation.id).exists()
+        """P278 (the v1.2.92 retention rung, report 2's LSG26-M05): the
+        org-level FK cascade is now ON DELETE RESTRICT — the org with a
+        FILED return REFUSES deletion (the IRAS five-year retention
+        doctrine; the archived-org path is the honest cessation). The
+        pre-P278 cascade deleted the filed return with the org — that
+        doctrine is superseded."""
+        with pytest.raises(IntegrityError):
+            _raw(
+                "DELETE FROM core.organisation WHERE id = %s",
+                [str(test_organisation.id)],
+            )
+        # the filed return SURVIVES the refused attempt — the statutory
+        # evidence never rides an org-level cascade
+        assert GSTReturn.objects.filter(id=filed_return.id).exists()
+        assert Organisation.objects.filter(id=test_organisation.id).exists()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

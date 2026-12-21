@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.91                                                      ║
+-- ║   Version:    1.2.92                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -788,7 +788,7 @@ COMMENT ON COLUMN gst.tax_code.f5_tax_box
 
 CREATE TABLE gst.return (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
     return_type         VARCHAR(5) NOT NULL DEFAULT 'F5'
         CHECK (return_type IN ('F5', 'F7', 'F8')),
     period_start        DATE NOT NULL,
@@ -1279,7 +1279,7 @@ CREATE TYPE invoicing.doc_status AS ENUM (
 
 CREATE TABLE invoicing.document (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
     document_type       invoicing.doc_type NOT NULL,
     document_number     VARCHAR(30) NOT NULL,
     document_date       DATE NOT NULL,
@@ -1528,8 +1528,8 @@ COMMENT ON TABLE invoicing.document_attachment
 
 CREATE TABLE gst.peppol_transmission_log (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
-    document_id         UUID NOT NULL REFERENCES invoicing.document(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
+    document_id         UUID NOT NULL REFERENCES invoicing.document(id) ON DELETE RESTRICT,
     attempt_number      SMALLINT NOT NULL DEFAULT 1,
     status              VARCHAR(20) NOT NULL
         CHECK (status IN ('PENDING', 'TRANSMITTING', 'DELIVERED', 'FAILED', 'REJECTED')),
@@ -8371,8 +8371,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON gst.reminder_delivery TO ledgersg_app;
 
 CREATE TABLE IF NOT EXISTS gst.retained_asset (
     id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id                UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
-    return_id             UUID NOT NULL REFERENCES gst."return"(id) ON DELETE CASCADE,
+    org_id                UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
+    return_id             UUID NOT NULL REFERENCES gst."return"(id) ON DELETE RESTRICT,
     description           VARCHAR(200) NOT NULL,
     open_market_value     NUMERIC(19,4) NOT NULL CHECK (open_market_value >= 0),
     input_tax_claimed     BOOLEAN NOT NULL,
@@ -9629,8 +9629,8 @@ ALTER TABLE audit.event_log
 
 CREATE TABLE IF NOT EXISTS gst.settlement_allocation (
     id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id                UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
-    return_id             UUID NOT NULL REFERENCES gst."return"(id) ON DELETE CASCADE,
+    org_id                UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
+    return_id             UUID NOT NULL REFERENCES gst."return"(id) ON DELETE RESTRICT,
     idempotency_key       VARCHAR(120) NOT NULL,
     allocation_type       VARCHAR(12) NOT NULL CHECK (allocation_type IN ('PAYMENT', 'REFUND')),
     amount                NUMERIC(19,4) NOT NULL CHECK (amount > 0),
@@ -10587,6 +10587,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.92 (2026-12-21) — the P278 retention rung (the statutory evidence chain's hardening, report 2's LSG26-M05: TEN FKs flip ON DELETE CASCADE → ON DELETE RESTRICT — gst."return"(org_id), invoicing.document(org_id), gst.peppol_transmission_log(org_id, document_id), gst.retained_asset(org_id, return_id), gst.settlement_allocation(org_id, return_id), gst.invoicenow_coverage_document(org_id, gst_return_id) — an org with live statutory records refuses deletion, the IRAS five-year retention doctrine; the archived-org path is the honest cessation). The census HOLDS 48 objects / 157 policies (a constraint DROP/ADD moves no table, no policy).
 -- v1.2.91 (2026-12-20) — the P275 BUILD-side rung (the registered two-way model's landing: the coverage row's persisted content_checksum + build_version columns + the manual-evidence ONE-SHOT upgrade carve-out in the guard trigger). The census HOLDS 48 objects / 157 policies.
 -- v1.2.90 (2026-12-20) — the P274 attribution-freeze rung (the eight independent audit reports' DB-01/M01 family: the allocation trigger's linked_at/linked_by tuple is immutable once ANY linked_* FK is attached) + the ordered audit default-org resolution. The census HOLDS 48 objects / 157 policies.
 -- v1.2.89 (2026-12-20) — the P265 standing-register rung (the
@@ -12507,8 +12508,8 @@ ALTER TABLE audit.event_log
 
 CREATE TABLE IF NOT EXISTS gst.invoicenow_coverage_document (
     id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
-    gst_return_id       UUID NOT NULL REFERENCES gst.return(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
+    gst_return_id       UUID NOT NULL REFERENCES gst.return(id) ON DELETE RESTRICT,
     direction           VARCHAR(8) NOT NULL
                          CHECK (direction IN ('OUTWARD', 'INWARD')),
     channel             VARCHAR(12) NOT NULL
@@ -12727,6 +12728,89 @@ ON CONFLICT (version) DO NOTHING;
 -- field except evidence_ref on each F5 recompute).
 ALTER TABLE gst.invoicenow_coverage_document
     ADD COLUMN IF NOT EXISTS is_manual BOOLEAN NOT NULL DEFAULT FALSE;
+
+
+-- ============================================================================
+-- §P278a — the retention rung's standalone block (P278, report 2's
+-- LSG26-M05): the statutory evidence chain's ten FKs flip
+-- ON DELETE CASCADE → ON DELETE RESTRICT. An org with live statutory
+-- records REFUSES deletion (the IRAS five-year retention doctrine);
+-- the archived-org path (is_active=False) is the honest cessation.
+-- The ledger families stay CASCADE (their retention is the register's
+-- separate design row). A constraint DROP/ADD moves no table, no
+-- policy — the census HOLDS 48/157. The held-volume apply path:
+-- scripts/apply_p278_rung.py (the pre-flight + the stamp); this
+-- block is the fresh-load + psql -f form (IF EXISTS — re-run safe).
+-- ============================================================================
+ALTER TABLE gst."return"
+    DROP CONSTRAINT IF EXISTS return_org_id_fkey;
+ALTER TABLE gst."return"
+    ADD CONSTRAINT return_org_id_fkey
+    FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE invoicing.document
+    DROP CONSTRAINT IF EXISTS document_org_id_fkey;
+ALTER TABLE invoicing.document
+    ADD CONSTRAINT document_org_id_fkey
+    FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.peppol_transmission_log
+    DROP CONSTRAINT IF EXISTS peppol_transmission_log_org_id_fkey;
+ALTER TABLE gst.peppol_transmission_log
+    ADD CONSTRAINT peppol_transmission_log_org_id_fkey
+    FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.peppol_transmission_log
+    DROP CONSTRAINT IF EXISTS peppol_transmission_log_document_id_fkey;
+ALTER TABLE gst.peppol_transmission_log
+    ADD CONSTRAINT peppol_transmission_log_document_id_fkey
+    FOREIGN KEY (document_id) REFERENCES invoicing.document(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.retained_asset
+    DROP CONSTRAINT IF EXISTS retained_asset_org_id_fkey;
+ALTER TABLE gst.retained_asset
+    ADD CONSTRAINT retained_asset_org_id_fkey
+    FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.retained_asset
+    DROP CONSTRAINT IF EXISTS retained_asset_return_id_fkey;
+ALTER TABLE gst.retained_asset
+    ADD CONSTRAINT retained_asset_return_id_fkey
+    FOREIGN KEY (return_id) REFERENCES gst."return"(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_org_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_org_id_fkey
+    FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.settlement_allocation
+    DROP CONSTRAINT IF EXISTS settlement_allocation_return_id_fkey;
+ALTER TABLE gst.settlement_allocation
+    ADD CONSTRAINT settlement_allocation_return_id_fkey
+    FOREIGN KEY (return_id) REFERENCES gst."return"(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.invoicenow_coverage_document
+    DROP CONSTRAINT IF EXISTS invoicenow_coverage_document_org_id_fkey;
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD CONSTRAINT invoicenow_coverage_document_org_id_fkey
+    FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE gst.invoicenow_coverage_document
+    DROP CONSTRAINT IF EXISTS invoicenow_coverage_document_gst_return_id_fkey;
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD CONSTRAINT invoicenow_coverage_document_gst_return_id_fkey
+    FOREIGN KEY (gst_return_id) REFERENCES gst."return"(id)
+    ON DELETE RESTRICT;
 
 -- v1.2.91 (P275 Wave A — the two-way model's BUILD side): the
 -- persisted content identity. content_checksum: a stable 16-hex
@@ -13157,7 +13241,12 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.91', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.92 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.92', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.91 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.92 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

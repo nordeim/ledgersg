@@ -540,15 +540,24 @@ class DeclarationRaceP264(TransactionTestCase):
         from django.db import connection
 
         with connection.cursor() as cursor:
+            # P278 (the v1.2.92 retention rung): the org's ON DELETE
+            # CASCADE is now RESTRICT on the statutory families — the
+            # return row must drop FIRST (replica mode: the trigger
+            # family is bypassed for the committed-world cleanup, the
+            # P179 idiom), then the org goes through plain delete.
+            cursor.execute("SET session_replication_role = replica")
             # the coverage table only: nothing references it, and its
             # manual rows refuse plain DELETEs (the append-only trigger)
             cursor.execute("TRUNCATE gst.invoicenow_coverage_document")
-            # the org row then drops through its own ON DELETE CASCADE
-            # (the race test's return row goes with it; no coverage
-            # rows remain for the guard trigger to refuse)
+            cursor.execute(
+                'DELETE FROM gst."return" WHERE org_id IN '
+                "(SELECT id FROM core.organisation "
+                "WHERE name = 'P264 Race Org')"
+            )
             cursor.execute(
                 "DELETE FROM core.organisation WHERE name = 'P264 Race Org'"
             )
+            cursor.execute("SET session_replication_role = DEFAULT")
         super().tearDown()
 
     def test_concurrent_duplicate_yields_one_row_one_typed_error(self) -> None:
