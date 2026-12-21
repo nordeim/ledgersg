@@ -461,10 +461,21 @@ def build_coverage_ledger(
         # build itself owns (the None-valued ones).
         preserved_evidence = existing.evidence_ref if existing and existing.evidence_ref else None
         evidence_ref: str | None
+        # P276 Wave B (the timeliness basis): the evidence-bearing row
+        # carries its timestamp too — a DELIVERED transmission's
+        # transmitted_at IS the submission time (the source row's
+        # submitted_at was never stamped pre-P276, so every source
+        # row would have read TIMING_UNKNOWN under the new
+        # vocabulary; the timestamp rides the SAME ownership doctrine
+        # as the evidence itself: the build stamps only rows it owns,
+        # a preserved evidence's timestamp is preserved with it).
+        submitted_stamp: datetime | None = existing.submitted_at if existing else None
         if preserved_evidence is not None:
             evidence_ref = preserved_evidence
         elif transmission is not None:
             evidence_ref = transmission.iras_submission_id
+            if submitted_stamp is None:
+                submitted_stamp = transmission.transmitted_at
         else:
             evidence_ref = None
 
@@ -488,6 +499,7 @@ def build_coverage_ledger(
             # never overwritten by the build (the preserved_evidence
             # branch above)
             "evidence_ref": evidence_ref,
+            "submitted_at": submitted_stamp,
             # P274: the automatic OUT_OF_SCOPE row carries its
             # statutory exclusion basis — the CHECK's own demand,
             # never a fabricated blank (the OS/OP F5-500 family)
@@ -1154,6 +1166,23 @@ def _row_status(
     if row.exclusion_reason:
         return "EXCLUDED"
     if row.evidence_ref:
+        # P276 Wave B (report 7's LSG27-M04): the timeliness
+        # dimensions — the evidence's PRESENCE and its TIMELINESS are
+        # independent facts. No timestamp → TIMING_UNKNOWN (the honest
+        # unknown, never a fabricated "now"); a timestamp on a civil
+        # date past the deadline → LATE_SUBMITTED (the pre-P276 shape
+        # read every evidence-bearing row SUBMITTED — the finding's
+        # own exhibit). The comparison basis is the projected
+        # effective deadline (the P274 doctrine) + the civil-date
+        # idiom (localdate, never the UTC .date() trap). A disclosure
+        # member, never a gate: the F5 filing gate reads the
+        # evidence's PRESENCE (the P273 doctrine), never its
+        # timeliness — IRAS assesses the penalties; the ledger
+        # discloses the facts.
+        if row.submitted_at is None:
+            return "TIMING_UNKNOWN"
+        if deadline is not None and _tz.localdate(row.submitted_at) > deadline:
+            return "LATE_SUBMITTED"
         return "SUBMITTED"
     if row.submitted_at:
         return "DECLARED"

@@ -163,13 +163,20 @@ def test_r1b_the_peppol_channel_carries_the_iras_evidence(
         test_org, test_contact, doc_type="SALES_INVOICE", number="INV-P001",
         issue=date(2026, 2, 10), due=date(2026, 6, 12),  # after the filing date
     )
-    PeppolTransmissionLog.objects.create(
+    log_row = PeppolTransmissionLog.objects.create(
         org=test_org,
         document_id=peppol_doc.id,
         attempt_number=1,
         status="DELIVERED",
-        transmitted_at=timezone.make_aware(datetime(2026, 2, 11, 9, 0)),
         iras_submission_id="IRAS-SUB-001",
+    )
+    # P276 Wave B in-step re-aim: transmitted_at is auto_now_add — the
+    # create stamps "now" (genuinely after the 2026-04-30 deadline),
+    # and the timeliness read would honestly disclose LATE_SUBMITTED.
+    # This test's own doctrine is the TIMELY transmitted document; the
+    # .update() backdate is the house idiom for auto_now fields.
+    PeppolTransmissionLog.objects.filter(id=log_row.id).update(
+        transmitted_at=timezone.make_aware(datetime(2026, 2, 11, 9, 0))
     )
 
     build_coverage_ledger(test_org, gst_return)

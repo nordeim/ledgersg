@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-20, P273 at
    `2e803f7e`, fresh volumes at schema v1.2.89): **4637 / 1361 / 86**;
-   the **P275** upstream brief (see the refresh summary) moves the target
-   to **4702 / 1366 / 86** at **v1.2.91** (the eight independent audits'
+   the **P276** upstream brief (see the refresh summary) moves the target
+   to **4717 / 1372 / 86** at **v1.2.91** (the eight independent audits'
    convergence wave: the OS/OP automatic exclusion_reason closing the
    F5-compute HTTP 500, the NA/ME code-family dispatch, the Singapore
    civil-date deadline + the manual-row projected `effective_deadline`,

@@ -731,6 +731,10 @@ export const endpoints = {
       `/api/v1/${orgId}/peppol/invoice-now-coverage/${
         returnId ? `?return_id=${returnId}` : ""
       }`,
+    // P276 Wave A: the manual-evidence UPGRADE seam (the P275
+    // backend's one-shot evidence fill — POST-only)
+    invoiceNowCoverageEvidence: () =>
+      `/api/v1/${orgId}/peppol/invoice-now-coverage/evidence/`,
   }),
 };
 

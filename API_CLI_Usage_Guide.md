@@ -403,6 +403,38 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P276 Addendum — the evidence lifecycle's completion (2026-12-21, session 558)
+
+**The consumer-visible changes this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P276.md`):
+
+1. **The evidence upgrade endpoint now has a UI twin.** The coverage
+   dialog's DECLARED rows carry the inline **Add evidence**
+   disclosure (the same payload contract the P275 Addendum's `POST
+   /api/v1/{org_id}/peppol/invoice-now-coverage/evidence/` defines —
+   the `submitted_at` is OPTIONAL in the UI: an omitted timestamp
+   honestly reads `TIMING_UNKNOWN`, never a fabricated "now").
+
+2. **The coverage position's computed status gains two members (the
+   timeliness dimensions, report 7's LSG27-M04).** The `rows[].submission_status`
+   member can now read:
+   - **`LATE_SUBMITTED`** — the evidence reference exists AND the
+     submitted-at timestamp falls on a civil date AFTER the row's
+     projected effective deadline (the Singapore civil-date basis);
+   - **`TIMING_UNKNOWN`** — the evidence reference exists but no
+     submitted-at timestamp was recorded (the honest unknown).
+   A disclosure vocabulary, never a gate: the F5 filing gate reads
+   the evidence's PRESENCE, never its timeliness. The prior states
+   (`SUBMITTED`, `DECLARED`, `PENDING`, `OVERDUE_NEVER_SUBMITTED`,
+   `EXCLUDED`) are unchanged.
+
+3. **The app-role pytest lane (test-infrastructure, no API change).**
+   The suite now sweeps the pre-auth RLS fence matrix as
+   `ledgersg_app` (the RLS-subject role the deployment actually
+   serves under) — the cross-tenant invisibility of the RLS-critical
+   families, the tenant window, and the §15 grant boundaries. The
+   consumer contract is unchanged; the assurance floor is higher.
+
 ## P275 Addendum — the two-way reconciliation model's BUILD side (2026-12-20, session 556)
 
 **The consumer-visible changes this wave** (the plan:

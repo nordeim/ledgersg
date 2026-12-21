@@ -290,6 +290,29 @@ export function useDeclareCoverageDocument(orgId: string, returnId?: string) {
   });
 }
 
+/** POST /{org_id}/peppol/invoice-now-coverage/evidence/ — P276 Wave A:
+ * the manual-evidence UPGRADE seam's web arm (the P275 backend's
+ * one-shot fill: a DECLARED row gains its IRAS submission evidence
+ * exactly once; the typed 400 refusals surface through the ApiError
+ * family). */
+export function useSubmitCoverageEvidence(orgId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      return api.post(
+        endpoints.peppol(orgId).invoiceNowCoverageEvidence(),
+        payload
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [orgId, "peppol", "invoice-now-coverage"],
+      });
+    },
+  });
+}
+
 export function useOrganisation(orgId: string | null | undefined) {
   return useQuery({
     queryKey: [orgId, "organisation"],

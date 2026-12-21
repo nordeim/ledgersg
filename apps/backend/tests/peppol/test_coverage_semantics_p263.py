@@ -406,7 +406,12 @@ class TestSubmissionStatusP263:
         row = _build(test_organisation, ret)[0]
         row.evidence_ref = "IRAS-REF-1"
         row.submitted_at = None
-        assert _row_status(row, today=date(2026, 12, 1)) == "SUBMITTED"
+        # P276 Wave B in-step re-aim (report 7's LSG27-M04): the
+        # evidence WITHOUT a timestamp reads TIMING_UNKNOWN — the
+        # honest vocabulary member for exactly this shape (the
+        # timeliness cannot be judged, never a fabricated "now" or a
+        # blanket SUBMITTED).
+        assert _row_status(row, today=date(2026, 12, 1)) == "TIMING_UNKNOWN"
 
     def test_b3c_both_stamps_read_submitted(
         self, test_organisation: Organisation

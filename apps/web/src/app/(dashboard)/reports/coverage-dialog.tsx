@@ -17,6 +17,7 @@
  */
 
 import { useState } from "react";
+import { useSubmitCoverageEvidence } from "@/hooks/use-organisation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +42,13 @@ const STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-amber-500/10 text-amber-600",
   OVERDUE_NEVER_SUBMITTED: "bg-red-500/10 text-red-600",
   EXCLUDED: "bg-muted text-muted-foreground",
+  // P276 Wave B (report 7's LSG27-M04): the timeliness dimensions —
+  // LATE_SUBMITTED rides the amber family (the warning tier, beside
+  // the OVERDUE amber — the disclosure, never a gate); TIMING_UNKNOWN
+  // rides the slate family (the information tier — an honest
+  // unknown, never a red alarm).
+  LATE_SUBMITTED: "bg-amber-500/15 text-amber-700",
+  TIMING_UNKNOWN: "bg-slate-500/10 text-slate-600",
 };
 
 const BADGES: Array<{ key: keyof CoveragePosition["totals"]; label: string }> = [
@@ -50,6 +58,109 @@ const BADGES: Array<{ key: keyof CoveragePosition["totals"]; label: string }> = 
   { key: "overdue", label: "OVERDUE" },
   { key: "excluded", label: "EXCLUDED" },
 ];
+
+/** P276 Wave A — the manual-evidence UPGRADE affordance: a DECLARED
+ * row (declared without its IRAS reference) gains its evidence
+ * exactly once — the P275 backend's one-shot seam, surfaced at the
+ * row it belongs to. The affordance is ABSENT on SUBMITTED rows (an
+ * evidenced row never re-points) and on EXCLUDED rows (no evidence
+ * lifetime at all). The submitted-at input is OPTIONAL: an omitted
+ * timestamp reads TIMING_UNKNOWN on the honest position (never a
+ * fabricated "now"). */
+function EvidenceUpgradeCell({
+  orgId,
+  row,
+}: {
+  orgId: string;
+  row: {
+    direction: string;
+    document_type: string;
+    document_ref: string;
+  };
+}) {
+  const submitEvidence = useSubmitCoverageEvidence(orgId);
+  const [open, setOpen] = useState(false);
+  const [ref, setRef] = useState("");
+  const [submittedAt, setSubmittedAt] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="rounded border border-input px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent"
+        onClick={() => {
+          setOpen(true);
+          setError(null);
+        }}
+      >
+        Add evidence
+      </button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <Input
+        placeholder="IRAS submission reference"
+        value={ref}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+          setRef(e.target.value);
+          setError(null);
+        }}
+        className="h-7 w-44"
+      />
+      <Input
+        type="datetime-local"
+        aria-label="Submitted at (optional)"
+        value={submittedAt}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          setSubmittedAt(e.target.value)
+        }
+        className="h-7 w-44"
+      />
+      <div className="flex gap-1">
+        <Button
+          type="button"
+          size="sm"
+          disabled={!ref.trim() || submitEvidence.isPending}
+          onClick={async () => {
+            setError(null);
+            try {
+              await submitEvidence.mutateAsync({
+                direction: row.direction,
+                document_type: row.document_type,
+                document_ref: row.document_ref,
+                evidence_ref: ref.trim(),
+                ...(submittedAt ? { submitted_at: submittedAt } : {}),
+              });
+              setOpen(false);
+            } catch (err) {
+              const message =
+                err instanceof Error ? err.message : "The upgrade failed.";
+              setError(message);
+            }
+          }}
+        >
+          Submit evidence
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setOpen(false);
+            setError(null);
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+      {error ? (
+        <div className="text-xs text-red-600">{error}</div>
+      ) : null}
+    </div>
+  );
+}
 
 export function CoverageDialog({
   open,
@@ -330,7 +441,18 @@ export function CoverageDialog({
                           </span>
                         </td>
                         <td className="py-1 pr-2">
-                          {row.evidence_ref ?? "—"}
+                          {row.evidence_ref ?? (
+                            row.submission_status === "DECLARED" ? (
+                              // P276 Wave A: the one-shot upgrade
+                              // affordance on the DECLARED row only
+                              <EvidenceUpgradeCell
+                                orgId={orgId}
+                                row={row}
+                              />
+                            ) : (
+                              "—"
+                            )
+                          )}
                         </td>
                       </tr>
                     ))}

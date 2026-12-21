@@ -20,16 +20,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoverageDialog } from "../coverage-dialog";
 import { ApiError } from "@/lib/api-client";
 
-const { __useCoveragePosition, __useDeclareCoverageDocument } = vi.hoisted(
-  () => ({
+const { __useCoveragePosition, __useDeclareCoverageDocument, __useSubmitCoverageEvidence } =
+  vi.hoisted(() => ({
     __useCoveragePosition: vi.fn(),
     __useDeclareCoverageDocument: vi.fn(),
+    // P276 Wave A: the dialog's evidence-upgrade affordance hook (the
+    // module mock must carry every hook the component imports)
+    __useSubmitCoverageEvidence: vi.fn(),
   })
 );
 
 vi.mock("@/hooks/use-organisation", () => ({
   useCoveragePosition: __useCoveragePosition,
   useDeclareCoverageDocument: __useDeclareCoverageDocument,
+  useSubmitCoverageEvidence: __useSubmitCoverageEvidence,
 }));
 
 vi.mock("@/components/ui/dialog", () => ({
@@ -156,6 +160,10 @@ function renderDialog(props: Partial<Parameters<typeof CoverageDialog>[0]> = {})
 
 beforeEach(() => {
   __useCoveragePosition.mockReturnValue({ data: POSITION, isLoading: false });
+  __useSubmitCoverageEvidence.mockReturnValue({
+    mutateAsync: vi.fn().mockResolvedValue({}),
+    isPending: false,
+  });
   __useDeclareCoverageDocument.mockReturnValue({
     mutateAsync: vi.fn(),
     isPending: false,
