@@ -403,6 +403,10 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P284 Addendum — the archive's completeness (2026-12-21, session 574)
+
+The archive now serializes EVERY FK child of the purged return — the coverage documents, the settlement allocations, the retained assets, AND the filing-reminder delivery rows (`reminder_deliveries`: the milestone day, the recipient, the claim-lease pair, the sent-at evidence stamp). The purge's children-first delete is exhaustive by construction; the FK census drift-gate holds the doctrine (every FK into `gst."return"` is archived, RESTRICT, or the amendment lineage). The `--archive-dir` help documents the stale-archive recovery: if the purge's transaction rolls back after the file write, the retry's never-overwritten refusal names the recovery (remove the stale file, re-run).
+
 ## P283 Addendum — the export-before-purge guarantee (2026-12-21, session 572)
 
 The purge now requires `--archive-dir <dir>` (STRUCTURAL — no archive, no purge): the evidence is serialized to `return_<id>.json` in the named directory BEFORE the deletes — the canonical JSON (the PDPA export convention) + the SHA-256 digest recorded in the CRITICAL audit row (the receiver re-derives the digest by stripping the `archived_at`/`archived_by` envelope keys from the file's JSON and hashing the canonical remainder). The dir must exist (the purge never creates trees); a prior file at the target path is never overwritten. The full form: `python manage.py retention_purge_admin --purge --return <uuid> --archive-dir <dir> --as-user <op> --commit`.

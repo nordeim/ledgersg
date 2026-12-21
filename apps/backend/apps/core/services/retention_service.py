@@ -141,10 +141,13 @@ def archive_return(
     ret: GSTReturn, *, as_user: AppUser | None
 ) -> dict[str, Any]:
     """The purged evidence's warm-storage document: the return + its
-    return-bound statutory children, read from the LIVE rows BEFORE
-    any delete (never a post-hoc reconstruction), in a
-    self-describing envelope. The pure serialization seam — no I/O
-    (the file write is the purge's own step)."""
+    return-bound children, read from the LIVE rows BEFORE any delete
+    (never a post-hoc reconstruction), in a self-describing envelope.
+    The pure serialization seam — no I/O (the file write is the
+    purge's own step). The children list is EXHAUSTIVE by the FK
+    census (the P284 doctrine: every FK into the statutory record
+    rides the archive or is RESTRICT — the census test holds it)."""
+    from apps.core.models.reminder_delivery import ReminderDelivery
     from apps.core.models.retained_asset import RetainedAsset
     from apps.core.models.settlement_allocation import (
         GSTSettlementAllocation,
@@ -199,6 +202,21 @@ def archive_return(
             "id"
         )
     ]
+    reminders = [
+        {
+            "id": str(row.id),
+            "milestone_day": row.milestone_day,
+            "recipient_email": row.recipient_email,
+            "claimed_at": row.claimed_at.isoformat(),
+            "claim_expires_at": row.claim_expires_at.isoformat(),
+            "sent_at": (
+                row.sent_at.isoformat() if row.sent_at else None
+            ),
+        }
+        for row in ReminderDelivery.objects.filter(
+            return_obj=ret
+        ).order_by("milestone_day", "recipient_email")
+    ]
     return {
         "kind": "retention_archive",
         "archive_version": _ARCHIVE_VERSION,
@@ -216,6 +234,7 @@ def archive_return(
         "coverage_documents": coverage,
         "settlement_allocations": allocations,
         "retained_assets": assets,
+        "reminder_deliveries": reminders,
     }
 
 
@@ -317,6 +336,7 @@ def purge_return(
     archive path + the digest ride it — the tamper evidence)."""
     from pathlib import Path
 
+    from apps.core.models.reminder_delivery import ReminderDelivery
     from apps.core.models.retained_asset import RetainedAsset
     from apps.core.models.settlement_allocation import (
         GSTSettlementAllocation,
@@ -367,10 +387,16 @@ def purge_return(
         cursor.execute("SET LOCAL app.retention_purge = 'authorised'")
 
     # the children-first order (the PROTECT mirror: a parent with
-    # live children refuses the delete)
+    # live children refuses the delete) — EXHAUSTIVE by the FK
+    # census (the P284 doctrine): every FK child is deleted
+    # explicitly after being archived, so the raw return delete
+    # below never relies on a silent DB cascade (the reminder
+    # family's own FK is CASCADE — the operational split; the
+    # census test holds the doctrine against future FK additions)
     InvoiceNowCoverageDocument.objects.filter(gst_return=ret).delete()
     GSTSettlementAllocation.objects.filter(gst_return=ret).delete()
     RetainedAsset.objects.filter(return_obj=ret).delete()
+    ReminderDelivery.objects.filter(return_obj=ret).delete()
 
     # the return itself (the statutory guard's purge arm — the same
     # live setting; the engine's refusal aborts the whole

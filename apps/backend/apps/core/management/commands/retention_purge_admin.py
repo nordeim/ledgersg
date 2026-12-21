@@ -82,8 +82,19 @@ class Command(BaseCommand):
             help=(
                 "the archive destination (REQUIRED for --purge "
                 "--commit): the export-before-purge guarantee — the "
-                "evidence is serialized to return_<id>.json before "
-                "the delete; no archive, no purge"
+                "evidence (the return + every FK child: the "
+                "coverage, the allocations, the retained assets, "
+                "the reminder deliveries) is serialized to "
+                "return_<id>.json before the delete; no archive, no "
+                "purge. RECOVERY NOTE: if the purge's transaction "
+                "rolls back AFTER the file write (a guard refusal, "
+                "a crash), the stale archive of a return that was "
+                "never purged remains — a faithful snapshot of live "
+                "evidence (harmless), and the retry's "
+                "never-overwritten refusal names the recovery: "
+                "remove the stale file, re-run (the safe direction "
+                "is deliberate — an archive without a purge beats a "
+                "purge without an archive)."
             ),
         )
         parser.add_argument("--as-user", type=str, default="")
