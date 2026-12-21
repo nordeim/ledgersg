@@ -37,8 +37,8 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. Latest mirror-verified run (2026-12-20, P273 at
-   `2e803f7e`, fresh volumes at schema v1.2.89): **4637 / 1361 / 86**;
+   the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
+   `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
    the **P284** upstream brief (see the refresh summary) moves the target
    to **4807 / 1381 / 86** at **v1.2.96** (the eight independent audits'
    convergence wave: the OS/OP automatic exclusion_reason closing the
@@ -556,6 +556,30 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P284 mirror refresh EXECUTED (2026-12-21): system prune first
+(0B — the prior post-prune had cleared the reclaimable set;
+disk holds 91%/14G free), volumes WIPED by instruction — fresh
+initdb at schema v1.2.96 (seven rungs above the prior mirror
+load v1.2.89: P274 v1.2.90, P275 v1.2.91, P278 v1.2.92, P279
+v1.2.93, P280 v1.2.94, P281 v1.2.95, P282 v1.2.96; P283/P284
+held the rung; the census HOLDS 48/157 both DBs; the schema
+file's bytes moved +618/−33 lines, so the runner's ledger stamp
+re-armed to the new live sha256 `b7519e66…`) — images rebuilt
+from HEAD `68cd9402` (P274–P284 waves; backend 4637 → 4807, web
+1361 → 1381). Run 1 read backend 4805/2-failed (web 1381, e2e 86
+green): both failures the p235 mypy slice over ONE error —
+P274's precision check at `coverage_service.py:1051` negated
+`Decimal.as_tuple().exponent` (3429 > pin 3428); narrowed with
+an `isinstance(exponent, int)` guard (behavior-identical — the
+finite guard above refuses the str-exponent shapes); the
+targeted slice re-ran 2/2 green and the owner committed the fix
+as `d3312859` "z-sandbox fix patch" mid-run. Run 2 (final,
+canonical): ALL SELECTED SUITES GREEN — backend 4807 (720s) /
+web 1381 (168 files) / e2e 86 (8.4m). Post-load: census 48/157
+both DBs, stamp `1.2.96|manual|<live hash>`, vocab intact, demo
+login OK. External phase: seven knobs (BUILD_SHA=d3312859,
+fresh token), all probes green, browser login + reload-survives
+verified. Launched detached (setsid).
 P273 mirror refresh EXECUTED (2026-12-20): system prune first
 (39.57MB — the prior post-prune had cleared the reclaimable set;
 disk holds 91%), volumes WIPED by instruction — fresh initdb at

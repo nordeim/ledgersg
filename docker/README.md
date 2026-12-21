@@ -22,35 +22,40 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P273 tree at
-> `2e803f7e`, 2026-12-20): a system prune up front (39.57MB —
-> the prior post-prune had cleared the reclaimable set; disk
-> holds 91%), volumes WIPED (by instruction) and re-initdb'd at
-> schema **v1.2.89** (two rungs above the prior mirror load
-> v1.2.87: P264 v1.2.88 + P265 v1.2.89; the census HOLDS
+> suites were run green inside it — latest refresh (P284 tree at
+> `68cd9402` + fix `d3312859`, 2026-12-21): a system prune up
+> front (0B — the prior post-prune had cleared the reclaimable
+> set; disk holds 91%/14G free), volumes WIPED (by instruction)
+> and re-initdb'd at schema **v1.2.96** (seven rungs above the
+> prior mirror load v1.2.89: P274 v1.2.90, P275 v1.2.91, P278
+> v1.2.92, P279 v1.2.93, P280 v1.2.94, P281 v1.2.95, P282
+> v1.2.96 — P283/P284 added no rung; the census HOLDS
 > **48/157** both databases; the schema file's bytes moved,
-> +245/−9 lines, so the runner's ledger stamp re-armed to the
-> new live sha256 `be64d755…`), api+web images rebuilt from HEAD
-> (the P264–P273 waves; backend 4489 → 4637 — incl. the P273
-> coverage-declaration UI-arm vocabulary honesty). Run 1 read
-> backend 4636/1-failed (the P266 boot-object-set gate shells out
-> to `rg`; the api image lacked ripgrep —
-> `docker/z-sandbox-backend.Dockerfile` now installs ripgrep
-> 14.1.1). Run 2 read backend 4637 + e2e 86 with one web flake
-> (`auth-provider-completion.test.tsx` asserted a role flag after
-> waiting only for `"authed"` — `/auth/me/` lands before
-> `/organisations/` populates `currentRole`; the wait now targets
-> `"authed|Org A"` — a test-only fix). Run 3 (final): ALL
-> SELECTED SUITES GREEN — backend **4637 passed** (743s), web
-> **1361 passed (165 files)**, e2e **86 passed** (8.0m). Post-load
-> probes: census 48/157 both DBs, the ledger stamp
-> `1.2.89|manual|be64d755…` both DBs, `chk_event_log_action`
-> words intact, demo login OK. External phase: the seven knobs
-> re-applied (`BUILD_SHA` = HEAD `2e803f7e`, fresh health token,
-> hint-domain closure intact) — CORS refusal, health +
-> `build_sha`, `rpId`, CSP, browser login + reload-survives all
-> re-verified live.
-> Prior refreshes: P262 (`82f5c378`, volumes wiped at v1.2.87,
+> +618/−33 lines, so the runner's ledger stamp re-armed to the
+> new live sha256 `b7519e66…`), api+web images rebuilt from HEAD
+> (the P274–P284 waves; backend 4637 → 4807, web 1361 → 1381 —
+> incl. the P274 eight-audits convergence through the P284
+> archive-completeness FK census). Run 1 read backend
+> 4805/2-failed with web 1381 + e2e 86 green: both failures were
+> the p235 mypy slice over ONE error — P274's precision check at
+> `coverage_service.py:1051` negated `Decimal.as_tuple().exponent`
+> (typed `Literal['n','N','F'] | int`; 3429 > pin 3428) —
+> narrowed with an `isinstance(exponent, int)` guard
+> (behavior-identical: the finite guard above already refuses the
+> str-exponent shapes; the targeted slice re-ran 2/2 green and
+> the owner committed it as `d3312859` "z-sandbox fix patch"
+> mid-run). Run 2 (final): ALL SELECTED SUITES GREEN — backend
+> **4807 passed** (720s), web **1381 passed (168 files)**, e2e
+> **86 passed** (8.4m). Post-load probes: census 48/157 both
+> DBs, the ledger stamp `1.2.96|manual|b7519e66…` both DBs,
+> `chk_event_log_action` words intact, demo login OK. External
+> phase: the seven knobs re-applied (`BUILD_SHA` = HEAD
+> `d3312859`, fresh health token, hint-domain closure intact) —
+> CORS refusal, health + `build_sha`, `rpId`, CSP, browser
+> login + reload-survives all re-verified live.
+> Prior refreshes: P273 (`2e803f7e`, volumes wiped at v1.2.89,
+> full matrix 4637/1361/86 run 3 after the ripgrep Dockerfile
+> fix + the web auth-provider wait fix), P262 (`82f5c378`, volumes wiped at v1.2.87,
 > full matrix 4489/1343/86 first pass, ledger stamp re-armed to
 > the P255–P262 file's new hash), P254 (`18d84a70`, volumes wiped at v1.2.87,
 > full matrix 4431/1343/86 after six at-source mypy fixes incl.
