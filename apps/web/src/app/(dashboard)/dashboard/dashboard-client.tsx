@@ -222,6 +222,23 @@ export function DashboardClient() {
               </span>
               <span className="text-sm text-text-secondary">SGD</span>
             </div>
+            {/* P286/E1 (report 5's L-03): the UNFILED liability sibling —
+            the card's own value is the CURRENT period's Box 8 (the
+            subtitle's basis); this line answers the audit's exhibit
+            (a dashboard reading 0.00 while a computed, overdue return
+            carried 117.00). The raw 4dp value is parsed (the P11/M-7
+            NaN lesson — never parseFloat the display string). */}
+            {parseFloat(data.unfiled_gst_liability ?? "0") > 0 ? (
+              <p
+                className="mt-2 text-xs text-amber-600 dark:text-amber-400"
+                data-testid="unfiled-gst-liability"
+              >
+                Unfiled returns owed:{" "}
+                <span className="font-semibold">
+                  {data.unfiled_gst_liability_display}
+                </span>
+              </p>
+            ) : null}
             {/* GST F5 Breakdown Chart */}
             <div className="mt-6 pt-6 border-t border-border">
               <div className="flex items-center justify-between mb-4">

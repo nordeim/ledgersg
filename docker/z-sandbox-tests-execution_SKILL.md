@@ -39,21 +39,22 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P285** upstream brief (see the refresh summary) moves the target
-   to **4850 / 1384 / 86** at **v1.2.97** (the six-report convergence wave:
-   the release-gate build fix + the review banner + the effective
-   deadline + the settings round-trip + the totals vocabulary + the
-   BCRS deposit skip + the correction race + the ACTIVE filter + the
-   replay family revocation + the deactivated-org reach + the default
-   demotion + the archive's field census + the v1.2.97 RLS purge rung +
-   the migration machinery; the census MOVES 48/157 → 48/158; the plan:
-   docs/REMEDIATION_PLAN_2026-12-22_P285.md; the P284's 4807 at
-   v1.2.96 is superseded; the
+   the **P286** upstream brief (see the refresh summary) moves the target
+   to **4875 / 1388 / 86** at **v1.2.98** (the ratchet's own teeth — the
+   self-audit wave: the org-creation GUC restore + the serving-role
+   flip + the replay revocation's audit-outage availability + the
+   stamper's live fresh-boot detector + the p253 provenance tail + the
+   registered rung v1.2.98 (the six auth-table REVOKEs + the
+   one-default index + the journal.entry RESTRICT) + the unfiled
+   liability line + the coverage boundary serializers + the audit
+   register; the census HOLDS 48/158; the plan:
+   docs/REMEDIATION_PLAN_2026-12-22_P286.md; the P285's 4850 at
+   v1.2.97 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
-   gates). The mirror has NOT yet been re-verified at P285 (the
+   gates). The mirror has NOT yet been re-verified at P286 (the
    z-mirror rebuild is the owner's standing deferral) — the first
    mirror run at this commit must upgrade the volumes with
-   `scripts/apply_p285_rung.py` (v1.2.96 → v1.2.97, both databases)
+   `scripts/apply_p286_rung.py` (v1.2.97 → v1.2.98, both databases)
    and expect the manifest counts above.
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
@@ -136,7 +137,8 @@ for db in ledgersg_dev test_ledgersg_dev; do
   sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)"
 done
-# expect: 42 141   (both databases)
+# expect: 48 158   (both databases — P285 in-step: 157 → 158, the RLS
+# purge rung's DELETE policy; the census HOLDS at P286's v1.2.98)
 ```
 
 Use exactly this framework-excluding `pg_class` query (the initdb

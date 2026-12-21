@@ -403,6 +403,15 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P286 Addendum — the ratchet's own teeth (2026-12-22, session 577)
+
+The registered-rung wave's API-consumer-visible changes:
+
+- **The coverage POST boundaries are strict** (the declare / manual-evidence / supersede family): an UNKNOWN KEY in the JSON body now refuses with the typed 400 `{"code": "coverage_unknown_field", ...}` (previously a typo — `documentdate` for `document_date` — was silently dropped and the DEFAULT applied, creating wrong evidence with a 201); a non-scalar value in any field refuses with `{"code": "coverage_invalid_field_type", ...}` (previously a dict reached the service's `str()` coercion and was STORED as its literal repr). The declared vocabulary: `direction`, `channel`, `document_type`, `document_ref`, `document_date`, `counterparty_name`, `counterparty_uen`, `supply_type`, `net_amount`, `gst_amount`, `evidence_ref`, `submitted_at`, `exclusion_reason` (+ `supersession_reason` on the supersede route; the evidence route takes the five-key subset). Every existing valid payload is unaffected.
+- **`GET /api/v1/{orgId}/reports/dashboard/metrics/`** gains two additive members: `unfiled_gst_liability` (4dp) + `unfiled_gst_liability_display` (2dp) — the sum of Box 18 over the org's unfiled-computed returns (status `COMPUTED`/`REVIEWED`); the filed family, drafts and F7 tombstones contribute nothing. The card's own `gst_payable` semantics (the CURRENT period's Box 8) are unchanged — the sibling line answers "what is owed on returns not yet filed".
+- **`POST /api/v1/auth/set-default-org/`** refuses an inactive target organisation with the typed 403 `{"code": "organisation_inactive", ...}` (the C2 chokepoint's last bypass — the default is the audit-attribution org), and the flip now actually LANDS under the serving role (the pre-P286 org-scoped RLS policies silently no-op'd both the demotion and the promotion on this non-org-scoped route).
+- **Refresh-token replay revocation survives an audit-writer outage** — the replayed lineage dies (the typed 401 + the fence row + the sweep) even when the audit row cannot be written; the outage is CRITICAL-logged, never a 500.
+
 ## P285 Addendum — the evidence's own honesty (2026-12-22, session 576)
 
 The six-report convergence wave's API-consumer-visible changes:

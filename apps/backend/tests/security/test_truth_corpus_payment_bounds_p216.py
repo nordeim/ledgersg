@@ -103,7 +103,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the census HOLDS 48/157).
         # P285 in-step: the RLS purge rung re-pin (the census MOVES 48/157 -> 48/158).
-        self.assertIn("v1.2.97", sentence, msg=sentence)
+        # P286 in-step: the registered-rung wave (v1.2.98)
+        self.assertIn("v1.2.98", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -125,7 +126,10 @@ class TestTruthCorpusSurfaces(TestCase):
         self.assertIn("**Stack**: Django 6.0.11", text)
         # P240 in-step: 42 -> 44 domain objects (the census counts BOTH
         #   the P239 settlement table and the P240 uen_claim table now)
-        self.assertIn("**45 domain objects**", text)
+        # P286 in-step: 45 -> 48 domain objects (the live per-schema census
+        #   re-measured: 47 tables + 1 view — the stale 45-objects row was
+        #   a pre-P249 census rung)
+        self.assertIn("**48 domain objects**", text)
         # the header block of the PAD copy carries the same status sentence
         head = "\n".join(text.splitlines()[:20])
         # P236 in-step: v1.2.76 -> v1.2.77
@@ -147,7 +151,10 @@ class TestTruthCorpusSurfaces(TestCase):
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census MOVES 47/154 → 48/157).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the census HOLDS 48/157).
         # P285 in-step: the RLS purge rung re-pin (the census MOVES 48/157 -> 48/158).
-        self.assertIn("v1.2.97", head)
+        # P286 in-step: the registered-rung wave re-pin (v1.2.98 — the
+        # six auth-table REVOKEs + the one-default index + the RESTRICT
+        # FK; the census HOLDS 48/158).
+        self.assertIn("v1.2.98", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()

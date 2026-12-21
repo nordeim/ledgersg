@@ -20,6 +20,7 @@
  */
 
 import * as React from "react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -372,9 +373,20 @@ export function SettlementDialog({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
+            {/* P286/E3 (report 3's M02): the typed refusal stays, and
+            the copy now points at the NEXT STEP — the pre-filing state
+            reads as "file first" (the GST F5 tab's own File F5 flow),
+            never a dead-end error. */}
             No settlement position — the return is not FILED (the
             reconciliation is evidence against the FILED statutory
-            record).
+            record). File the return first: the{" "}
+            <Link
+              href="/reports"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              File F5
+            </Link>{" "}
+            action sits on the GST F5 returns list.
           </p>
         )}
       </DialogContent>

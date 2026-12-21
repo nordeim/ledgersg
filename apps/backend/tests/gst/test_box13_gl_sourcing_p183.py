@@ -515,4 +515,4 @@ class TestTheTwinAndTheDdl:
         # P265 in-step: the standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157) — P274
         # re-aims the header pin at v1.2.96 (the BUILD-side rung).
-        assert "1.2.97" in header  # P285 in-step (the RLS purge rung)
+        assert "1.2.98" in header  # P285 in-step (the RLS purge rung)

@@ -90,3 +90,100 @@ class PeppolAckSerializer(serializers.Serializer[dict[str, Any]]):
                 code="ack_reference_conflict",
             )
         return attrs
+
+
+def _coverage_boundary_guard(
+    data: Any, known: frozenset[str]
+) -> dict[str, Any]:
+    """P286/F1 (reports 4's F-L02 / 6's L01): the coverage POST
+    boundary's own honesty. The pre-P286 raw-dict paths let an UNKNOWN
+    KEY pass silently (a typo — ``documentdate`` for ``document_date``
+    — was dropped on the floor and the DEFAULT applied, creating wrong
+    statutory evidence with a 201) and let a non-scalar value reach the
+    service's ``str()`` coercion (``counterparty_name`` as a dict was
+    STORED as the literal ``"{'nested': 'dict'}"``). The guard refuses
+    both, typed; the SERVICE keeps every domain rule (the single
+    source of truth — §3 decision 6 of the P286 plan).
+    """
+    from common.exceptions import ValidationError
+
+    if not isinstance(data, dict):
+        raise ValidationError(
+            "The coverage payload must be a JSON object.",
+            code="coverage_invalid_payload",
+        )
+    unknown = sorted(set(data) - known)
+    if unknown:
+        raise ValidationError(
+            "Unknown coverage field(s): "
+            f"{', '.join(unknown)} — the vocabulary is fixed.",
+            code="coverage_unknown_field",
+        )
+    for key, value in data.items():
+        if value is not None and not isinstance(
+            value, (str, int, float, bool)
+        ):
+            raise ValidationError(
+                f"The {key} must be a scalar value (a string, number, "
+                "or boolean) — objects and arrays are refused.",
+                code="coverage_invalid_field_type",
+            )
+    return dict(data)
+
+
+class _CoverageBoundarySerializer(serializers.Serializer[dict[str, Any]]):
+    """The boundary-guard base: the vocabulary rides the class
+    attribute; ``to_internal_value`` is the guard + the pass-through
+    (the service's domain validation stays the only domain owner)."""
+
+    VOCABULARY: frozenset[str] = frozenset()
+
+    def to_internal_value(self, data: Any) -> dict[str, Any]:
+        return _coverage_boundary_guard(data, self.VOCABULARY)
+
+
+class CoverageDeclarationBoundarySerializer(_CoverageBoundarySerializer):
+    """The manual declaration POST's boundary (the
+    ``declare_document`` service vocabulary, verbatim)."""
+
+    VOCABULARY = frozenset(
+        {
+            "direction",
+            "channel",
+            "document_type",
+            "document_ref",
+            "document_date",
+            "counterparty_name",
+            "counterparty_uen",
+            "supply_type",
+            "net_amount",
+            "gst_amount",
+            "evidence_ref",
+            "submitted_at",
+            "exclusion_reason",
+        }
+    )
+
+
+class CoverageEvidenceBoundarySerializer(_CoverageBoundarySerializer):
+    """The manual-evidence UPGRADE POST's boundary (the one-shot
+    evidence fill's narrower vocabulary)."""
+
+    VOCABULARY = frozenset(
+        {
+            "direction",
+            "document_type",
+            "document_ref",
+            "evidence_ref",
+            "submitted_at",
+        }
+    )
+
+
+class CoverageSupersedeBoundarySerializer(_CoverageBoundarySerializer):
+    """The controlled-correction POST's boundary (the declaration
+    vocabulary + the correction's own reason key)."""
+
+    VOCABULARY = CoverageDeclarationBoundarySerializer.VOCABULARY | {
+        "supersession_reason"
+    }

@@ -152,9 +152,9 @@ class TestTheEngineAndRelationsRows:
         lifecycle rung's core.uen_claim); the pin re-aims in-step."""
         for doc in (AGENTS, PAD):
             text = doc.read_text()
-            assert "**45 domain objects** (44 tables + 1 view" in text, (
-                f"{doc.name}'s relations row must say 45 domain objects "
-                "(44 tables + 1 view) — the §4-verified census"
+            assert "**48 domain objects** (47 tables + 1 view" in text, (
+                f"{doc.name}'s relations row must say 48 domain objects "
+                "(47 tables + 1 view) — the §4-verified census"
             )
             assert "**30 relations**" not in text, (
                 f"{doc.name}: the stale '30 relations' row must go"

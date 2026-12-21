@@ -383,22 +383,21 @@ def _assign_owner_role(org: Organisation, user: AppUser) -> None:
         },
     )
 
-    # Create user-organisation membership
-    UserOrganisation.objects.create(
-        user=user,
-        org=org,
-        role=role,
-        is_default=True,
-        accepted_at=timezone.now(),
-    )
-
-    # P285/C3 (reports 4 F-M01 / 6 M05): the demotion — the user's
-    # prior default memberships step down inside the same transaction
-    # (one default, always). The pre-P285 shape minted another
-    # is_default=True on every creation: a user with two orgs held
-    # TWO default rows, and the unordered claim read picked
-    # arbitrarily (the login token's default_org_id, the append_event
-    # org derivation — the P274 determinism arm's own exhibit).
+    # P286/A1 (the self-audit of P285/C3): the demotion runs FIRST —
+    # demote-then-create, never create-then-demote. Two reasons, both
+    # load-bearing:
+    # (a) the P285 shape left the GUC at the LAST prior org after the
+    #     loop, so every later query in create_organisation's atomic
+    #     (the tax-code seed at the call site's next line, and anything
+    #     after) ran under the WRONG org's RLS context — the serving
+    #     role's tax-code INSERTs were refused (rls_insert_tax_code
+    #     checks org_id = core.current_org_id()) and the whole creation
+    #     rolled back; the pytest lane's superuser connection made RLS
+    #     inert and never saw it.
+    # (b) the v1.2.98 one-default partial unique index
+    #     (uq_user_organisation_one_default) cannot tolerate the
+    #     create-then-demote order — the new default would collide with
+    #     the undemoted prior inside the same transaction.
     # The prior rows belong to OTHER orgs, so each row's UPDATE rides
     # that org's own RLS context (the accept_invitation precedent:
     # set_config is transaction-local and re-settable per row inside
@@ -416,6 +415,26 @@ def _assign_owner_role(org: Organisation, user: AppUser) -> None:
             )
         membership.is_default = False
         membership.save(update_fields=["is_default", "updated_at"])
+
+    # P286/A1: the GUC RESTORE — the demotion loop re-pointed the
+    # context at the prior orgs; the membership INSERT (and everything
+    # after this call in create_organisation's atomic) must ride the
+    # NEW org's own context.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT set_config('app.current_org_id', %s, true)",
+            [str(org.id)],
+        )
+
+    # Create user-organisation membership (AFTER the demotion — the
+    # one-default invariant holds at every statement boundary now)
+    UserOrganisation.objects.create(
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        accepted_at=timezone.now(),
+    )
 
     # P150/H-01: the bootstrap grandfather — a brand-new Owner is
     # factor-less by construction (the enrolment journey needs a live

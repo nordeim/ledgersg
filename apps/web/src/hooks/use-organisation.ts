@@ -106,6 +106,13 @@ export interface CoveragePosition {
      * (a row whose classification is under review never counts toward
      * the compliant/overdue denominators until resolved). */
     review_required: number;
+    /** P285/B2 (surfaced P286/E2): the additive disclosure counters —
+     * LATE_SUBMITTED/TIMING_UNKNOWN rows count inside `submitted`
+     * (an evidenced submission is a submission); these counters are
+     * the honesty layer the dialog renders as a muted line, never
+     * hidden buckets. */
+    late_submitted?: number;
+    timing_unknown?: number;
   };
   activation: {
     ap_configured: boolean;

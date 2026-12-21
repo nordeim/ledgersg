@@ -9,7 +9,24 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.36.0 (P285 — the six-report convergence wave, the
+# Version : 2.37.0 (P286 — the ratchet's own teeth: the registered
+#            rung family lands as schema v1.2.98 — the six auth-table
+#            DELETE REVOKEs (totp_device, totp_recovery_code,
+#            webauthn_credential, webauthn_challenge,
+#            password_reset_token, email_verification_token — the
+#            least-privilege answer, no code path deletes them), the
+#            one-default partial unique index
+#            uq_user_organisation_one_default (the P285/C3 demotion
+#            made structural), journal.entry's org FK CASCADE →
+#            RESTRICT (the immutable GL never reads as
+#            org-delete-cascadable); the coverage POST boundaries ride
+#            strict serializers (unknown keys + non-scalars refuse
+#            typed); the dashboard gains the unfiled GST liability
+#            line; the replay revocation survives an audit-writer
+#            outage. The compose contract UNCHANGED — the schema rides
+#            the initdb mount + apply_p286_rung.py on held volumes;
+#            the census HOLDS 48/158.)
+#            2.36.0 was P285 — the six-report convergence wave, the
 #            evidence's own honesty: the Peppol settings GET returns
 #            the non-secret AP pair (the reload-then-unrelated-save
 #            round-trip no longer wipes the stored AP credentials);

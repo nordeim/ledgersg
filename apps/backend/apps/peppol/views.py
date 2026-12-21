@@ -437,7 +437,15 @@ class InvoiceNowCoverageView(APIView):
 
         org = self._get_org(org_id)
         gst_return = self._get_return(request, org_id)
-        payload = request.data if isinstance(request.data, dict) else {}
+        # P286/F1 (reports 4's F-L02 / 6's L01): the strict boundary —
+        # unknown keys and non-scalar values refuse typed BEFORE the
+        # service's own domain validation (which stays the single
+        # source of truth for the domain rules)
+        from apps.peppol.serializers import CoverageDeclarationBoundarySerializer
+
+        boundary = CoverageDeclarationBoundarySerializer(data=request.data)
+        boundary.is_valid(raise_exception=True)
+        payload = boundary.validated_data
 
         try:
             row = declare_document(
@@ -563,12 +571,20 @@ class InvoiceNowCoverageSupersedeView(APIView):
         try:
             from apps.core.services import mfa_service
 
+            # P286/F1: the controlled-correction seam carries the same
+            # strict boundary (the declaration vocabulary + the
+            # correction's own reason key)
+            from apps.peppol.serializers import (
+                CoverageSupersedeBoundarySerializer,
+            )
+
+            boundary = CoverageSupersedeBoundarySerializer(data=request.data)
+            boundary.is_valid(raise_exception=True)
+
             successor = supersede_declaration(
                 org=InvoiceNowCoverageView()._get_org(org_id),
                 declaration_id=declaration_id,
-                payload=request.data
-                if isinstance(request.data, dict)
-                else {},
+                payload=boundary.validated_data,
                 user=request.user if isinstance(request.user, AppUser) else None,
                 sid=mfa_service.actor_sid(request),
             )
@@ -629,7 +645,13 @@ class InvoiceNowCoverageEvidenceView(APIView):
 
         org = InvoiceNowCoverageView()._get_org(org_id)
         gst_return = InvoiceNowCoverageView()._get_return(request, org_id)
-        payload = request.data if isinstance(request.data, dict) else {}
+        # P286/F1: the evidence-upgrade seam carries the same strict
+        # boundary (unknown keys / non-scalars refuse typed)
+        from apps.peppol.serializers import CoverageEvidenceBoundarySerializer
+
+        boundary = CoverageEvidenceBoundarySerializer(data=request.data)
+        boundary.is_valid(raise_exception=True)
+        payload = boundary.validated_data
 
         submitted_raw = payload.get("submitted_at")
         submitted_at: datetime | None = None

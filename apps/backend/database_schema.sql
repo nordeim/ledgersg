@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.97                                                      ║
+-- ║   Version:    1.2.98                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1110,7 +1110,7 @@ COMMENT ON TABLE gst.threshold_snapshot
 
 CREATE TABLE journal.entry (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
     entry_number        BIGINT NOT NULL,                   -- Sequential per org (gap-free)
     entry_date          DATE NOT NULL,
 
@@ -4148,6 +4148,13 @@ END $$;
 -- ── Core ──
 CREATE INDEX idx_user_org_user ON core.user_organisation(user_id);
 CREATE INDEX idx_user_org_org ON core.user_organisation(org_id);
+-- P286/D2 (report 4's F-M01 schema half): the one-default invariant,
+-- STRUCTURAL — at most ONE is_default membership per user (the
+-- P285/C3 demotion made it behavioural; the index makes it a database
+-- fact; the _assign_owner_role demote-then-create order is the index's
+-- own precondition).
+CREATE UNIQUE INDEX uq_user_organisation_one_default
+    ON core.user_organisation (user_id) WHERE is_default;
 CREATE INDEX idx_fiscal_year_org ON core.fiscal_year(org_id, start_date);
 CREATE INDEX idx_fiscal_period_org ON core.fiscal_period(org_id, start_date, end_date);
 CREATE INDEX idx_exchange_rate_lookup ON core.exchange_rate(org_id, currency_code, rate_date DESC);
@@ -5215,6 +5222,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA core, coa, gst, journal, invoicing, banking, 
 -- fail-closed in the application layer).
 REVOKE DELETE ON gst.return FROM ledgersg_app;
 REVOKE DELETE ON journal.entry FROM ledgersg_app;
+
+-- P286/D1 (report 5's H-04 extension): the six auth-table DELETE
+-- REVOKEs (totp_device, totp_recovery_code, webauthn_credential,
+-- webauthn_challenge, password_reset_token,
+-- email_verification_token) live in the §P286 RUNG section at the
+-- FILE END — the auth tables are created later than this §15 block
+-- (the grants-before-objects ordering the P285 wave's own footer
+-- blocks learned).
 
 -- ============================================================================
 -- SCHEMA VERIFICATION
@@ -10724,6 +10739,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.98 (2026-12-22) — the P286 registered-rung wave (per docs/REMEDIATION_PLAN_2026-12-22_P286.md: the six auth-table DELETE REVOKEs — totp_device, totp_recovery_code, webauthn_credential, webauthn_challenge, password_reset_token, email_verification_token — closing report 5's H-04 extension as a least-privilege REVOKE, no code path deletes them; the one-default partial unique index uq_user_organisation_one_default (user_id) WHERE is_default — report 4's F-M01 schema half, the P285/C3 demotion made structural; journal.entry's org FK CASCADE → RESTRICT — report 5's registered L-01, the immutable GL never reads as org-delete-cascadable, the no-delete trigger stays belt-and-braces). The census HOLDS 48 objects / 158 policies (a REVOKE, an index, and an FK action move no pg_policies rows).
 -- v1.2.97 (2026-12-22) — the P285 RLS purge rung (reports 5's M-01/M-02 + 6's H03, per docs/REMEDIATION_PLAN_2026-12-22_P285.md: the coverage DELETE policy rls_delete_invoicenow_coverage — the app role's rebuild sweep becomes REAL under FORCE RLS while a manual declaration stays append-only to the serving role; the three AUTHORISED-PURGE guards gain the ledgersg_retention role gate alongside the app.retention_purge GUC + the floor/hold checks on every child guard + the SGT civil date basis, never now()::date; the ledgersg_retention operator role is provisioned with narrow DELETE grants on the retention families). The census MOVES 48 objects / 157 → 158 policies (ONE DELETE policy).
 -- v1.2.96 (2026-12-21) — the P282 retention-floor rung (report 2's LSG26-M05, the ledger families' own retention policy: gst."return" gains retention_until DATE (DERIVED by trg_return_retention_floor — period_end + 5 years, never writable) + legal_hold BOOLEAN NOT NULL DEFAULT FALSE (the owner's hold); the floor trigger refuses a raw DELETE of the FILED statutory record — the pre-filing lifecycle (DRAFT/COMPUTED/REVIEWED) is the app's own, the carve-out (app.retention_purge = 'authorised') is the authorised purge's path, the legal hold blocks even a past-floor purge). The census HOLDS 48 objects / 157 policies (two columns + a trigger move no table, no policy).
 -- v1.2.95 (2026-12-21) — the P281 component-composition rung (report 2's LSG26-M03 FIRST fix shape: the coverage document gains the eight per-family amount columns component_{sr,zr,es,os}_{net,gst} NUMERIC(19,4) NULL — the composition preserved for the operator's resolution; the unified identity scan writes them through the build's own desired/diff machinery). The census HOLDS 48 objects / 157 policies (eight columns on an existing table add no table, no policy).
@@ -13619,8 +13635,101 @@ CREATE POLICY rls_delete_invoicenow_coverage ON gst.invoicenow_coverage_document
         )
     );
 
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.98 (2026-12-22, P286 — the registered rung family).               ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                 ║
+-- ╚════════════════════════════════════════════════════════════════════════════╝
+-- The three registered arms (docs/REMEDIATION_PLAN_2026-12-22_P286.md
+-- §1 Wave D): (a) the six auth-table DELETE REVOKEs (§15's canonical
+-- block above carries them for fresh loads; this section re-applies
+-- for held volumes — report 5's H-04 extension, the least-privilege
+-- answer, no code path deletes these rows); (b) the one-default
+-- partial unique index — the duplicate ADJUDICATION first (demote
+-- all-but-newest per user: a pre-P285 held volume can carry legacy
+-- multi-default rows), then the index (report 4's F-M01 schema half);
+-- (c) journal.entry's org FK CASCADE → RESTRICT (report 5's L-01 —
+-- the immutable GL never reads as org-delete-cascadable; the
+-- no-delete trigger stays belt-and-braces; the retention path is
+-- untouched: per-row, its own role + guards).
+
+-- (a) the six REVOKEs (idempotent — a REVOKE of a privilege the role
+-- lacks is a no-op)
+REVOKE DELETE ON core.totp_device FROM ledgersg_app;
+REVOKE DELETE ON core.totp_recovery_code FROM ledgersg_app;
+REVOKE DELETE ON core.webauthn_credential FROM ledgersg_app;
+REVOKE DELETE ON core.webauthn_challenge FROM ledgersg_app;
+REVOKE DELETE ON core.password_reset_token FROM ledgersg_app;
+REVOKE DELETE ON core.email_verification_token FROM ledgersg_app;
+
+-- (b1) the duplicate adjudication — keep exactly ONE default per user
+-- (the newest by accepted_at, then created_at, then id — the
+-- deterministic keeper; every other default row demotes). Idempotent:
+-- a compliant volume demotes nothing.
+UPDATE core.user_organisation m
+SET is_default = FALSE, updated_at = now()
+WHERE m.is_default
+  AND m.id <> (
+      SELECT k.id FROM core.user_organisation k
+      WHERE k.user_id = m.user_id AND k.is_default
+      ORDER BY COALESCE(k.accepted_at, k.created_at) DESC,
+               k.created_at DESC, k.id DESC
+      LIMIT 1
+  );
+
+-- (b2) the one-default partial unique index
+CREATE UNIQUE INDEX IF NOT EXISTS uq_user_organisation_one_default
+    ON core.user_organisation (user_id) WHERE is_default;
+
+-- (c) the journal.entry org FK swap — drop whatever org FK the volume
+-- carries (the fresh load's inline RESTRICT included — idempotent),
+-- re-add as RESTRICT. A dirty volume (orphaned entries — the test
+-- DB's committed-outside-the-test-transaction rows) falls back to
+-- NOT VALID: the forward protection holds (every VALID reference
+-- RESTRICTS the org delete), and NO statutory record is ever deleted
+-- to make a constraint land.
+DO $$
+DECLARE
+    fk_name TEXT;
+    orphan_count BIGINT;
+BEGIN
+    FOR fk_name IN
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'journal.entry'::regclass
+          AND contype = 'f'
+          AND confrelid = 'core.organisation'::regclass
+          AND conkey = ARRAY[
+              (SELECT attnum FROM pg_attribute
+               WHERE attrelid = 'journal.entry'::regclass
+                 AND attname = 'org_id')
+          ]::smallint[]
+    LOOP
+        EXECUTE format('ALTER TABLE journal.entry DROP CONSTRAINT %I', fk_name);
+    END LOOP;
+    BEGIN
+        ALTER TABLE journal.entry ADD CONSTRAINT journal_entry_org_id_fkey
+            FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+            ON DELETE RESTRICT;
+    EXCEPTION WHEN foreign_key_violation THEN
+        SELECT count(*) INTO orphan_count FROM journal.entry e
+        WHERE NOT EXISTS (
+            SELECT 1 FROM core.organisation o WHERE o.id = e.org_id
+        );
+        RAISE NOTICE
+            'P286/D3: % orphaned journal.entry rows — the FK lands NOT VALID (forward-enforced; validate after the cleanup)',
+            orphan_count;
+        ALTER TABLE journal.entry ADD CONSTRAINT journal_entry_org_id_fkey
+            FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+            ON DELETE RESTRICT NOT VALID;
+    END;
+END $$;
+
+-- the v1.2.98 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.98', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.97 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.98 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

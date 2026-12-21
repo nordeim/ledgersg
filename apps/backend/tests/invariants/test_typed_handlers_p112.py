@@ -301,7 +301,14 @@ class TestTreeGateP112:
         # never-break-the-read class as the dashboard's P79 pair
         # (examined, deliberate, the disclosure returns "NONE" on any
         # failure of the position read).
-        assert len(annotated) <= 64, (
-            "the annotated broad-except set grew beyond the post-P266 freeze "
+        # P286 in-step: 64 -> 65 — the replay-revocation availability
+        # catch (B1, the audit-writer outage arm): the sweep commits in
+        # its own atomic; the CRITICAL audit row lands AFTER it in its
+        # own, whose failure is caught, CRITICAL-logged, and never
+        # traded for the revocation (the documented, seam-scoped
+        # deviation from the P126 same-transaction doctrine — the
+        # fence row the sweep committed is itself durable evidence).
+        assert len(annotated) <= 65, (
+            "the annotated broad-except set grew beyond the post-P286 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

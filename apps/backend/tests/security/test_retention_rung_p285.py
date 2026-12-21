@@ -82,12 +82,14 @@ class TestTheRungScriptP285:
         )
 
     def test_e1b_the_schema_file_carries_the_rung(self) -> None:
-        """The schema file's own forms: the header version, the
-        policy, the role provisioning, and the fresh-boot seed."""
+        """The schema file's own forms: the header version (P286: the
+        v1.2.98 registered-rung wave moved the header — the pin rides
+        the current rung family), the policy, the role provisioning,
+        and the fresh-boot seed."""
         schema = (
             REPO / "apps" / "backend" / "database_schema.sql"
         ).read_text(encoding="utf-8")
-        assert "Version:    1.2.97" in schema
+        assert "Version:    1.2.98" in schema
         assert "rls_delete_invoicenow_coverage" in schema
         assert "CREATE ROLE ledgersg_retention NOLOGIN" in schema
         assert "VALUES ('1.2.97', 'FRESH-BOOT', 'fresh-boot')" in schema

@@ -69,6 +69,18 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
     SQLSTATE 42P01 (undefined table) case stays the ONLY
     pass-through: a DB with no ledger yet is the fresh-boot path.
 
+    P286/C1 (the self-audit of F3): psql at DEFAULT VERBOSITY prints
+    NO SQLSTATE — the P285 ``42P01`` match could never fire, so the
+    documented fresh-boot path was dead (a genuinely ledger-less DB
+    was refused). The gate now runs under ``-v VERBOSITY=verbose``
+    (the SQLSTATE rides the message) AND matches the
+    relation-missing text as the belt-and-braces. The undefined-
+    relation error alone cannot distinguish the GENUINE fresh boot
+    (a database with no core schema at all) from a DAMAGED held
+    volume (the core schema present, the ledger dropped — the P285
+    f3b exhibit): a second probe decides — only a database with NO
+    core namespace takes the fresh-boot path.
+
     Returns one of: "proceed", "refused", "refused-earlier",
     "fresh-boot" (P285/F3: "refused-earlier" is the documented
     already-ahead no-op the callers treat as a warning via the
@@ -78,22 +90,83 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
         "SELECT version FROM core.schema_rung_history "
         "ORDER BY applied_at"
     )
+    # P286/C1: VERBOSITY=verbose makes psql print the SQLSTATE —
+    # at the default verbosity the "42P01" match below could never
+    # fire (the documented fresh-boot path was dead)
     proc = subprocess.run(
-        args + ["-d", db, "-tA", "-c", gate_sql],
+        args + ["-v", "VERBOSITY=verbose", "-d", db, "-tA", "-c", gate_sql],
         capture_output=True, text=True, env=env, check=False,
     )
     if proc.returncode != 0:
-        # P285/F3: the typed refusal — the ONLY pass-through is the
-        # SQLSTATE 42P01 fresh-boot case (a DB with no ledger yet);
-        # every other read failure (permissions, a dropped ledger,
-        # connectivity) REFUSES the stamp (fail-closed, never
-        # permission-to-continue)
-        if "42P01" in (proc.stderr or ""):
-            print(
-                f"[_stamp_schema_rung] {db}: no ledger yet (42P01) — "
-                "the fresh-boot path, the stamp proceeds"
+        # P285/F3 + P286/C1: the typed refusal — the ONLY pass-through
+        # is the undefined-relation fresh-boot case (a DB with no core
+        # schema at all), decided by the NAMESPACE PROBE below; every
+        # other read failure (permissions, a DAMAGED ledger — the core
+        # schema present but the ledger dropped, connectivity) REFUSES
+        # the stamp (fail-closed, never permission-to-continue)
+        stderr = proc.stderr or ""
+        is_undefined_relation = (
+            "42P01" in stderr
+            or ("does not exist" in stderr and "relation" in stderr)
+        )
+        if is_undefined_relation:
+            # the discriminator (P286/C1): no core namespace at all =
+            # the genuine fresh boot (a just-created database); the
+            # core schema present with the ledger missing = a damaged
+            # held volume (the P285 f3b exhibit) and REFUSES
+            probe = subprocess.run(
+                args + ["-v", "VERBOSITY=verbose", "-d", db, "-tA",
+                        "-c",
+                        "SELECT count(*) FROM pg_namespace "
+                        "WHERE nspname = 'core'"],
+                capture_output=True, text=True, env=env, check=False,
             )
-            return "fresh-boot"
+            core_schema_absent = (
+                probe.returncode == 0 and probe.stdout.strip() == "0"
+            )
+            if core_schema_absent:
+                # P286/C1: the fresh-boot path BOOTSTRAPS the ledger —
+                # the pre-P286 shape "proceeded" to a stamp INSERT that
+                # then failed on the very same missing table (the path
+                # was never coherent end-to-end). The bootstrap mirrors
+                # the schema file's own ledger DDL (§13, byte-for-byte
+                # shape).
+                bootstrap = subprocess.run(
+                    args + ["-d", db],
+                    input=(
+                        "CREATE SCHEMA IF NOT EXISTS core;\n"
+                        "CREATE TABLE IF NOT EXISTS core.schema_rung_history (\n"
+                        "    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n"
+                        "    version     VARCHAR(20)  NOT NULL,\n"
+                        "    applied_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),\n"
+                        "    checksum    VARCHAR(64)  NOT NULL,\n"
+                        "    applied_by  VARCHAR(100) NOT NULL DEFAULT 'fresh-boot',\n"
+                        "    CONSTRAINT uq_schema_rung_version UNIQUE (version)\n"
+                        ");\n"
+                    ),
+                    capture_output=True, text=True, env=env, check=False,
+                )
+                if bootstrap.returncode != 0:
+                    print(
+                        f"[_stamp_schema_rung] REFUSED on {db}: the "
+                        f"fresh-boot ledger bootstrap failed "
+                        f"({(bootstrap.stderr or '')[:300]})"
+                    )
+                    return "refused"
+                print(
+                    f"[_stamp_schema_rung] {db}: no core schema yet "
+                    "(the undefined-relation + namespace-probe pair) "
+                    "— the fresh-boot path: the ledger bootstrapped, "
+                    "the stamp proceeds"
+                )
+                return "fresh-boot"
+            print(
+                f"[_stamp_schema_rung] REFUSED on {db}: the ledger is "
+                "missing but the core schema EXISTS (a damaged held "
+                "volume, never a fresh boot) — the stamp is refused "
+                "(fail-closed)"
+            )
+            return "refused"
         print(
             f"[_stamp_schema_rung] REFUSED on {db}: the history read "
             f"failed ({(proc.stderr or proc.stdout)[:300]}) — the "

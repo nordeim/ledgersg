@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4850/0F/0S — the P285 count; the corpus re-aims with
-every wave), web vitest (1384/1384), the Playwright e2e
+backend pytest (4875/0F/0S — the P286 count; the corpus re-aims with
+every wave), web vitest (1388/1388), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions

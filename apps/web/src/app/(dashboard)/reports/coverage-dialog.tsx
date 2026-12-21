@@ -331,6 +331,24 @@ export function CoverageDialog({
               ))}
             </div>
 
+            {/* P286/E2 (the P285/B2 counters reach the operator): the
+            additive disclosure — LATE_SUBMITTED/TIMING_UNKNOWN rows
+            count inside SUBMITTED (an evidenced submission is a
+            submission); this muted line is the honesty layer, never a
+            hidden bucket. */}
+            {(totals?.late_submitted ?? 0) > 0 ||
+            (totals?.timing_unknown ?? 0) > 0 ? (
+              <p
+                className="mt-2 text-xs text-muted-foreground"
+                data-testid="late-timing-disclosure"
+              >
+                {`${totals?.late_submitted ?? 0} late`}
+                {" · "}
+                {`${totals?.timing_unknown ?? 0} timing unknown`}
+                {" — counted in SUBMITTED (the disclosure, never a hidden bucket)"}
+              </p>
+            ) : null}
+
             {/* the never-submitted gap callout — the audit's own
                 disclosure. P271: the UNEVIDENCED populations both fire
                 it — never-attempted AND declared-but-unevidenced (a

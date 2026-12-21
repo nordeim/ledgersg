@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.core.models import AppUser
+from apps.core.models import AppUser, Organisation
 from apps.core.permissions import IsAuthenticatedOrOptions
 from apps.core.serializers.auth import (
     ChangePasswordSerializer,
@@ -449,12 +449,62 @@ def set_default_org_view(request: Request) -> Response:
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    # Clear existing default
-    UserOrganisation.objects.filter(user=caller, is_default=True).update(is_default=False)
+    # P286/A2a (report 5's L-arm tail + the C2 chokepoint's last
+    # bypass): an INACTIVE organisation can never become the default —
+    # the default is the audit-attribution org (the token claim, the
+    # append_event derivation); the C2 middleware seam refuses
+    # org-scoped mutations on inactive orgs, and this non-org-scoped
+    # route refuses the one mutation it owns. The read rides the
+    # membership arm of rls_select_organisation (the middleware set
+    # app.current_user_id before the view).
+    target_org = Organisation.objects.filter(id=org_id).first()
+    if target_org is None or not target_org.is_active:
+        return Response(
+            {
+                "error": {
+                    "code": "organisation_inactive",
+                    "message": (
+                        "This organisation is deactivated and cannot "
+                        "be set as the default"
+                    ),
+                }
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
-    # Set new default
+    # P286/A2b (the serving-role flip): this route is NOT org-scoped,
+    # so the middleware sets only app.current_user_id — the org-scoped
+    # rls_update_user_organisation policy would no-op BOTH the
+    # demotion and the promotion under the serving role (the
+    # pre-P286 shape's bulk .update() silently cleared nothing, and
+    # the promotion save rode whatever ambient org context happened
+    # to be on the connection). The demotion loop's own precedent:
+    # each row's UPDATE rides that row's org context, transaction-
+    # local and re-settable per row (the _assign_owner_role shape).
+    from django.db import connection
+
+    current_defaults = list(
+        UserOrganisation.objects.filter(user=caller, is_default=True)
+        .exclude(pk=user_org.pk)
+        .select_related("org")
+    )
+    for membership in current_defaults:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('app.current_org_id', %s, true)",
+                [str(membership.org_id)],
+            )
+        membership.is_default = False
+        membership.save(update_fields=["is_default", "updated_at"])
+
+    # Set new default (under the target org's own context)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT set_config('app.current_org_id', %s, true)",
+            [str(user_org.org_id)],
+        )
     user_org.is_default = True
-    user_org.save(update_fields=["is_default"])
+    user_org.save(update_fields=["is_default", "updated_at"])
 
     return Response(
         {

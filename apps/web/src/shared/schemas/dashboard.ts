@@ -40,6 +40,13 @@ export const dashboardMetricsSchema = z.object({
   // Financial Metrics
   gst_payable: z.string(), // 4dp internal
   gst_payable_display: z.string(), // 2dp display
+  // P286/E1 (report 5's L-03): the UNFILED liability sibling — the sum
+  // of box18 over COMPUTED/REVIEWED returns (the current-period Box 8
+  // stays the card's own value; this line answers the audit's exhibit:
+  // a dashboard reading 0.00 while an unfiled computed return accrues
+  // penalties)
+  unfiled_gst_liability: z.string(), // 4dp internal
+  unfiled_gst_liability_display: z.string(), // 2dp display
   outstanding_receivables: z.string(),
   outstanding_payables: z.string(),
   revenue_mtd: z.string(),

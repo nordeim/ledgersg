@@ -14,11 +14,13 @@ from uuid import UUID
 
 from django.core.cache import cache
 from django.db.models import F, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.core.models import (
     BankAccount,
     FiscalYear,
+    GSTReturn,
     InvoiceDocument,
     Organisation,
     Payment,
@@ -149,9 +151,33 @@ class DashboardService:
 
             gst_payable = gst_result.get("net_gst", Decimal("0.0000"))
 
+            # P286/E1 (report 5's L-03 registered arm): the UNFILED
+            # liability — the sum of box18 over the org's unfiled-
+            # computed returns (COMPUTED/REVIEWED; FILED/AMENDED are
+            # the filed family, DRAFT carries no computation, EXPIRED
+            # is the F7 tombstone). The current-period Box 8 stays
+            # the card's own value; this sibling line answers the
+            # audit's exhibit — a dashboard reading 0.00 while an
+            # unfiled computed return accrues penalties.
+            unfiled_liability = (
+                GSTReturn.objects.filter(
+                    org_id=org_uuid,
+                    status__in=("COMPUTED", "REVIEWED"),
+                ).aggregate(
+                    total=Coalesce(
+                        Sum("box18_net_gst_copy"), Decimal("0.0000")
+                    )
+                )["total"]
+                or Decimal("0.0000")
+            )
+
             return {
                 "gst_payable": str(gst_payable),
                 "gst_payable_display": self._format_display(gst_payable),
+                "unfiled_gst_liability": str(unfiled_liability),
+                "unfiled_gst_liability_display": self._format_display(
+                    unfiled_liability
+                ),
                 "outstanding_receivables": self._format_display(outstanding_receivables),
                 "outstanding_payables": self._format_display(outstanding_payables),
                 "revenue_mtd": self._format_display(revenue_mtd),
@@ -220,6 +246,8 @@ class DashboardService:
         return {
             "gst_payable": "0.0000",
             "gst_payable_display": "SGD 0.00",
+            "unfiled_gst_liability": "0.0000",
+            "unfiled_gst_liability_display": "SGD 0.00",
             "outstanding_receivables": "SGD 0.00",
             "outstanding_payables": "SGD 0.00",
             "revenue_mtd": "SGD 0.00",

@@ -1066,8 +1066,17 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
     is blacklisted, the ``SessionRevoke`` fence row lands (reason
     ``REPLAY`` — the fence at the top of the rotation seam and the
     sessions console refuse every future presentation of the
-    lineage), and a CRITICAL audit row lands with the revocation
-    (a revocation that cannot be audited does not happen).
+    lineage), and a CRITICAL audit row lands with the revocation.
+
+    P286/B1 (the availability arm): the revocation is no longer
+    coupled to audit-writer availability — the sweep commits in its
+    own atomic, the audit row lands AFTER it in its own (a failure is
+    CRITICAL-logged and never rolls back the fence row, the sweep, or
+    the typed refusal). The P126 same-transaction doctrine yields at
+    THIS seam deliberately: SimpleJWT's own blacklist already
+    guarantees the 401 for the presented token; the sweep is the
+    ADDED protection, and the fence row it commits is itself durable
+    evidence of the revocation.
 
     The sid/user_id are decoded from the RAW token without
     verification (the logout seam's own approach): the replay is
@@ -1135,24 +1144,42 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
                 )
                 if created:
                     revoked += 1
-        # (3) the CRITICAL audit row — the emission failure re-raises
-        # into the caller's flow (the refusal stands either way: the
-        # presented token is blacklisted by definition). The app_user
-        # auth shape carries the auth-shape vocabulary only, so the
-        # act is audited as LOGOUT (the replayed lineage is forcibly
-        # logged out); the new_data carries the operation's own name.
-        AuditEventLog.emit(
-            user_id=user_id,
-            action="LOGOUT",
-            entity_schema="core",
-            entity_table="app_user",
-            entity_id=user_id,
-            new_data={
-                "operation": "REFRESH_REPLAY_LINEAGE_REVOKED",
-                "sid": str(sid),
-                "tokens_blacklisted": revoked,
-            },
-            critical=True,
+    # P286/B1 (the P285/C1 self-audit): the emit moves OUT of the
+    # sweep's atomic and into its own — an audit-writer outage (disk
+    # full, the append trigger refusing, a serialization failure) must
+    # roll back the AUDIT ROW only, never the fence row or the sweep.
+    # The pre-P286 shape let the emit's exception escape the caller's
+    # catch (the view answers 500, not the typed 401) and take the
+    # whole revocation with it — the family survived exactly when the
+    # operator could not see why. The app_user auth shape carries the
+    # auth-shape vocabulary only, so the act is audited as LOGOUT (the
+    # replayed lineage is forcibly logged out); the new_data carries
+    # the operation's own name. The failure is CRITICAL-logged (the
+    # operator's reconciliation signal); the fence row the sweep
+    # committed is itself durable evidence of the revocation.
+    try:
+        with transaction.atomic():
+            AuditEventLog.emit(
+                user_id=user_id,
+                action="LOGOUT",
+                entity_schema="core",
+                entity_table="app_user",
+                entity_id=user_id,
+                new_data={
+                    "operation": "REFRESH_REPLAY_LINEAGE_REVOKED",
+                    "sid": str(sid),
+                    "tokens_blacklisted": revoked,
+                },
+                critical=True,
+            )
+    except Exception:  # noqa: BLE001 — the outage is LOGGED, never propagated
+        logger.critical(
+            "P286 replay-revocation audit row FAILED (the sweep held: "
+            "fence + blacklists are committed) user=%s sid=%s tokens=%d",
+            user_id,
+            sid,
+            revoked,
+            exc_info=True,
         )
     logger.warning(
         "P285 replay detected: lineage revoked user=%s sid=%s tokens=%d",

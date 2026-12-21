@@ -7,7 +7,17 @@ carries it from the schema file itself).
 The rung: ADD COLUMN ONLY — ``core.totp_device.skipped_window_start``
 (the ONE-SHOT availability exception's state; the census HOLDS
 48/157 per the P214 app-tier doctrine). Idempotent: a second apply
-is a no-op (IF NOT EXISTS + the seed's ON CONFLICT DO NOTHING).
+is a no-op (IF NOT EXISTS).
+
+P286/C3 (reports 3's M01 / 4's F-M06 — the provenance tail): the
+inline manual history seed is GONE — the stamp rides the shared
+``_stamp_schema_rung.py`` (the ordered-history gate + the typed
+outcomes + the honest ``apply_p253_rung`` provenance). The stamp
+targets BOTH databases per the apply family's portability contract
+(PGDATABASE/PGTESTDATABASE — the DB_NAME override still scopes the
+RUNG DDL itself); the stamper's exit 3 (the already-ahead no-op on
+a ledger carrying something newer) is honored as a warning, never
+fatal.
 
 The environment (the P243 convention): PGHOST/PGUSER/PGPASSWORD and
 optionally PG_BIN, plus DB_NAME (defaults to both ledgersg_dev and
@@ -36,11 +46,7 @@ COMMENT ON COLUMN core.totp_device.skipped_window_start IS
     '(audit report _4 LSG18-L06a).';
 """
 
-SEED_SQL = """
-INSERT INTO core.schema_rung_history (version, checksum, applied_by)
-VALUES ('1.2.87', '{checksum}', 'manual')
-ON CONFLICT (version) DO NOTHING;
-"""
+SEED_SQL = None  # P286/C3: the inline seed is GONE — the shared stamper owns the history write
 
 
 def _psql_args() -> list[str]:
@@ -74,28 +80,46 @@ def _databases() -> list[str]:
 
 
 def main() -> int:
-    import hashlib
-
-    checksum = hashlib.sha256(SCHEMA_FILE.read_bytes()).hexdigest()
     dbs = _databases()
     failures = 0
     for db in dbs:
-        for label, sql in (("rung", RUNG_SQL), ("seed", SEED_SQL.format(checksum=checksum))):
-            cmd = [*_psql_args(), "-d", db, "-c", sql]
-            proc = subprocess.run(cmd, capture_output=True, text=True)
-            if proc.returncode != 0:
-                print(f"[apply_p253_rung] {db}: {label} FAILED: {proc.stderr.strip()[:200]}")
-                # P263 (the audits' DB-02(r15) row): STOP on the first
-                # failure — the pre-P263 shape continued to the seed
-                # after a failed DDL rung (a failed step attempted the
-                # stamp anyway; the process only returned failure at
-                # the end)
-                failures += 1
-                break
-            print(f"[apply_p253_rung] {db}: {label} OK")
-        if failures:
+        cmd = [*_psql_args(), "-d", db, "-c", RUNG_SQL]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            print(f"[apply_p253_rung] {db}: rung FAILED: {proc.stderr.strip()[:200]}")
+            # P263 (the audits' DB-02(r15) row): STOP on the first
+            # failure — a failed step never attempts the stamp
+            failures += 1
             break
+        print(f"[apply_p253_rung] {db}: rung OK")
     if failures:
+        return 1
+
+    # P286/C3: the stamp rides the shared stamper — the ordered-history
+    # gate, the typed per-database outcomes, and the honest
+    # apply_p253_rung provenance (never the inline manual seed). The
+    # stamper targets PGDATABASE/PGTESTDATABASE per the apply family's
+    # portability contract.
+    env = dict(os.environ)
+    stamp = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "_stamp_schema_rung.py"),
+         "--applied-by", "apply_p253_rung", "--rung-version", "1.2.87"],
+        env=env, capture_output=True, text=True,
+    )
+    print(stamp.stdout.strip())
+    if stamp.returncode == 3:
+        # the typed already-ahead outcome (the stamper's exit code 3 —
+        # a ledger carrying something newer; the objects were verified
+        # before the stamp)
+        print(
+            "[apply_p253_rung] the ledger already carries a newer rung "
+            "— the documented already-ahead posture (warning, not fatal)"
+        )
+    elif stamp.returncode != 0:
+        print(
+            f"[apply_p253_rung] STAMP FAILED (fatal): "
+            f"{stamp.stderr[:500] or stamp.stdout[:500]}"
+        )
         return 1
     print("[apply_p253_rung] all databases at v1.2.87")
     return 0

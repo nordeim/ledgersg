@@ -238,7 +238,16 @@ def main() -> None:
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
-    if stamp.returncode != 0:
+    if stamp.returncode == 3:
+        # P286/C2: the typed already-ahead outcome (the stamper's exit
+        # code 3 — never a combined-stdout phrase match) — the same
+        # honored branch as the p279/p281/p282 callers
+        print(
+            "[apply_p285_rung] the ledger already carries a newer "
+            "rung — the documented already-ahead posture (warning, "
+            "not fatal)"
+        )
+    elif stamp.returncode != 0:
         print(
             f"[apply_p285_rung] STAMP FAILED (fatal): "
             f"{stamp.stderr[:500] or stamp.stdout[:500]}"
