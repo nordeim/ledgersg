@@ -189,10 +189,17 @@ def test_refresh_rotation_blacklists_the_cookie_value(api_client, test_user) -> 
     replay = api_client.post(REFRESH_URL, {}, format="json")
     assert replay.status_code == 401, "a replayed rotated cookie must be rejected"
 
-    # The NEW cookie value works (proves the rotation was persisted).
+    # P285/C1 (report 5's M-05 — the reuse-detection doctrine): the
+    # replay of a rotated predecessor proves the lineage's secrecy is
+    # lost, so the NEWEST rotated value is NOT innocent evidence — the
+    # whole family dies with the replay (the pre-P285 shape let the
+    # newest value keep rotating; the audit's exact exhibit).
     api_client.cookies[COOKIE_NAME] = new_cookie
     second = api_client.post(REFRESH_URL, {}, format="json")
-    assert second.status_code == 200
+    assert second.status_code == 401, (
+        "the replay must kill the whole lineage (the newest rotated "
+        "value included — the reuse-detection doctrine)"
+    )
 
 
 @pytest.mark.django_db

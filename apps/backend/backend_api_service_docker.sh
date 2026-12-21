@@ -9,7 +9,29 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.35.0 (P275 — the two-way model's BUILD side (the
+# Version : 2.36.0 (P285 — the six-report convergence wave, the
+#            evidence's own honesty: the Peppol settings GET returns
+#            the non-secret AP pair (the reload-then-unrelated-save
+#            round-trip no longer wipes the stored AP credentials);
+#            the coverage totals count LATE_SUBMITTED/TIMING_UNKNOWN
+#            inside `submitted` with the additive late_submitted +
+#            timing_unknown disclosure counters; _component_amounts
+#            skips BCRS deposit lines (the F5 engine's own GST-exempt
+#            pass-through exclusion); supersede_declaration reads the
+#            original under select_for_update (the concurrent
+#            double-POST becomes the typed refusal) with a CRITICAL
+#            audit row; a replayed refresh token revokes the whole sid
+#            lineage; org-scoped mutations on a deactivated org refuse
+#            the typed organisation_inactive; the retention archive
+#            carries every statutory field (archive_version 2); the
+#            schema rung v1.2.97 — the coverage DELETE policy (the
+#            rebuild sweep becomes real under FORCE RLS; manual rows
+#            stay append-only) + the ledgersg_retention role gate
+#            alongside the app.retention_purge GUC. The compose
+#            contract UNCHANGED — the schema rides the initdb mount +
+#            apply_p285_rung.py on held volumes; the health gate +
+#            the census pin (48/158) updated in-step).
+#            2.35.0 was P275 — the two-way model's BUILD side (the
 #            honesty, the write seam's affordance close: the coverage
 #            position read's return block gains the ADDITIVE `status`
 #            member — the return's own lifecycle status, the

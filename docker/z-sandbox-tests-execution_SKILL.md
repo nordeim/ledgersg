@@ -39,23 +39,22 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P284** upstream brief (see the refresh summary) moves the target
-   to **4807 / 1381 / 86** at **v1.2.96** (the eight independent audits'
-   convergence wave: the OS/OP automatic exclusion_reason closing the
-   F5-compute HTTP 500, the NA/ME code-family dispatch, the Singapore
-   civil-date deadline + the manual-row projected `effective_deadline`,
-   the liability-SIGNED settlement cash figures + the measured-journal
-   doctrine + the link-time guards, the MFA fail-closed
-   `mfa_state_changed`, the dashboard's base-currency aggregation + the
-   overdue HIGH alert + the UNAVAILABLE/degraded web contract, the
-   migration tooling's fail-closed fences [the p243 extractor's DDL
-   fence, the fresh-boot ledger posture], the allocation attribution
-   freeze rung v1.2.90, and the coverage dialog's reconciliation-gated
-   all-clear + the AP onboarding inputs; the census HOLDS 48/157; the
-   plan: docs/REMEDIATION_PLAN_2026-12-20_P274.md; the P273's 4637 at
-   v1.2.89 is superseded; the
+   the **P285** upstream brief (see the refresh summary) moves the target
+   to **4850 / 1384 / 86** at **v1.2.97** (the six-report convergence wave:
+   the release-gate build fix + the review banner + the effective
+   deadline + the settings round-trip + the totals vocabulary + the
+   BCRS deposit skip + the correction race + the ACTIVE filter + the
+   replay family revocation + the deactivated-org reach + the default
+   demotion + the archive's field census + the v1.2.97 RLS purge rung +
+   the migration machinery; the census MOVES 48/157 → 48/158; the plan:
+   docs/REMEDIATION_PLAN_2026-12-22_P285.md; the P284's 4807 at
+   v1.2.96 is superseded; the
    sentence is pinned to the manifest by the p234/p235 corpus-pins
-   gates).
+   gates). The mirror has NOT yet been re-verified at P285 (the
+   z-mirror rebuild is the owner's standing deferral) — the first
+   mirror run at this commit must upgrade the volumes with
+   `scripts/apply_p285_rung.py` (v1.2.96 → v1.2.97, both databases)
+   and expect the manifest counts above.
    Your target is always the manifest's number *at run time*; a
    mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**

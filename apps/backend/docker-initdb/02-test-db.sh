@@ -55,7 +55,9 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # core.filing_break_glass + its THREE §17b policies, NO delete)
 # moves the pair 44/147 -> 45/150 (the register's third object move)
 EXPECTED_DOMAIN_OBJECTS=48
-EXPECTED_POLICIES=157
+# P285 in-step: 157 -> 158 (the RLS purge rung — the invoicenow_coverage
+# DELETE policy; the rebuild sweep becomes real under FORCE RLS)
+EXPECTED_POLICIES=158
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

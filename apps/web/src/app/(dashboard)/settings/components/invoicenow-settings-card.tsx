@@ -284,7 +284,16 @@ function InvoiceNowForm({
           <Button
             type="button"
             onClick={handleSave}
-            disabled={update.isPending || retryInvalid}
+            disabled={
+              update.isPending ||
+              retryInvalid ||
+              // P285/A4 (report 4 F-L01): the invalid AP pair disables
+              // Save too — `handleSave` already guards the click, but a
+              // disabled control is the visible affordance the operator
+              // reads (the input's own red hint names the reason).
+              urlInvalid ||
+              entityIdInvalid
+            }
             className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
           >
             {update.isPending && (

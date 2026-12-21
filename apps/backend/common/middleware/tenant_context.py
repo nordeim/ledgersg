@@ -198,6 +198,40 @@ class TenantContextMiddleware:
                         status=403,
                     )
 
+                # P285/C2 (report 5's M-04): a deactivated organisation
+                # is unreachable for MUTATIONS. The membership check
+                # alone kept every org-scoped write alive on a retired
+                # org (the P263 list filter hid it from the LIST only);
+                # this seam is the one chokepoint every org-scoped route
+                # passes through. Reads stay reachable (the audit trail
+                # — the safe methods proceed below unchanged).
+                if request.method not in _SAFE_METHODS:
+                    from apps.core.models import Organisation
+
+                    if not Organisation.objects.filter(
+                        id=org_id, is_active=True
+                    ).exists():
+                        logger.warning(
+                            "P285 mutation refused on inactive org=%s "
+                            "user=%s method=%s",
+                            org_id,
+                            user.id,
+                            request.method,
+                        )
+                        return JsonResponse(
+                            {
+                                "error": {
+                                    "code": "organisation_inactive",
+                                    "message": (
+                                        "This organisation is deactivated — "
+                                        "mutations are refused (reads stay "
+                                        "reachable for the audit trail)"
+                                    ),
+                                }
+                            },
+                            status=403,
+                        )
+
                 # Get user's role for this org
                 org_role = self._get_org_role(request.user, org_id)
                 logger.debug(f"User role: {org_role}")

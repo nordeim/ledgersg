@@ -456,6 +456,11 @@ function PaymentsTab() {
             aria-label="Receive Payment"
             className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            {/* P285/A5 (reports 4 F-M02 note, 6 L02): the sr-only
+                DialogTitle satisfies Radix's accessible-name contract
+                (the form renders its own visual header inside — the
+                warning is gone, the label stays). */}
+            <DialogTitle className="sr-only">Receive Payment</DialogTitle>
             <ReceivePaymentForm
               orgId={orgId}
               initialContactId={prefill?.contactId}
@@ -486,6 +491,7 @@ function PaymentsTab() {
             aria-label="Make Payment"
             className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            <DialogTitle className="sr-only">Make Payment</DialogTitle>
             <MakePaymentForm
               orgId={orgId}
               onSuccess={() => setShowMakeForm(false)}
@@ -601,6 +607,7 @@ function BankTransactionsTab() {
             aria-label="Import Statement"
             className="max-w-lg max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            <DialogTitle className="sr-only">Import Statement</DialogTitle>
             <ImportTransactionsForm
               orgId={orgId}
               onSuccess={() => setShowImportForm(false)}
@@ -622,6 +629,9 @@ function BankTransactionsTab() {
             aria-label="Reconcile Transaction"
             className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            <DialogTitle className="sr-only">
+              Reconcile Transaction
+            </DialogTitle>
             <ReconcileForm
               transaction={selectedTransaction}
               orgId={orgId}

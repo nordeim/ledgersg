@@ -33,7 +33,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 # the census the P265 tree carries (48 tables / 157 policies over the
 # E101 schema set — the same constants the check pins)
 EXPECTED_TABLES = 48
-EXPECTED_POLICIES = 157
+EXPECTED_POLICIES = 158
 
 
 class _CensusCursor:

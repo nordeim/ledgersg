@@ -847,7 +847,7 @@ def check_schema_rung_ledger(
 # rung was trigger-body-only, the census HOLDS).
 E112_SCHEMAS = ("core", "coa", "gst", "journal", "invoicing", "banking", "audit")
 E112_EXPECTED_TABLES = 48
-E112_EXPECTED_POLICIES = 157
+E112_EXPECTED_POLICIES = 158
 
 
 @_p243_checks.register("compatibility")

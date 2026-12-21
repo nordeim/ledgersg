@@ -114,7 +114,10 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # THREE §17b policies — NO delete: immutable lifecycle evidence)
 # P241 in-step: 147 -> 150 (the sole-filer break-glass record rung's
 # THREE §17b policies — NO delete: immutable emergency evidence)
-EXPECTED_POLICIES = 157
+# P285 in-step: 157 -> 158 (the RLS purge rung — the single
+# invoicenow_coverage DELETE policy: the rebuild's stale-row sweep
+# becomes real; a manual declaration stays append-only)
+EXPECTED_POLICIES = 158
 # P223 (report 6's LSG8-M09 class): the audit-vocabulary word census
 # probe — the count pair above cannot see a merged-word defect (the
 # P221 missing-comma class concatenated two literals into one bogus
@@ -1224,7 +1227,9 @@ class FakeContainer:
             # P244 in-step: the healthy default is the live census (151)
             # P251 in-step: 151 -> 157 (the logout-scoping rung's THREE
             # §17b policies + the P249 coverage rung's THREE)
-            return 0, ((self._policies if self._policies is not None else "157") + "\n").encode()
+            # P285 in-step: 157 -> 158 (the RLS purge rung — the
+            # invoicenow_coverage DELETE policy)
+            return 0, ((self._policies if self._policies is not None else "158") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()

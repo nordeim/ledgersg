@@ -231,7 +231,7 @@ class TestTheClockColumns:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert header and header.group(1) == "1.2.96", (
+        assert header and header.group(1) == "1.2.97", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
@@ -249,7 +249,7 @@ class TestTheClockColumns:
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the changelog's newest-row pin (the v1.2.86 row).
-        assert "v1.2.96" in changelog_head, "the changelog's newest row must be v1.2.79"
+        assert "v1.2.97" in changelog_head, "newest row (P285)"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load
@@ -302,7 +302,7 @@ class TestTheClockColumns:
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
 # 154 → 157 policies — core.session_revoke's THREE §17b policies).
-            assert cursor.fetchone()[0] == 157
+            assert cursor.fetchone()[0] == 158  # P285 in-step (the RLS purge rung)
 
 
 # ---------------------------------------------------------------------------

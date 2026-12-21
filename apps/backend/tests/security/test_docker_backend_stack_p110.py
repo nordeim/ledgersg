@@ -230,9 +230,11 @@ class TestSchemaFreshBootOrderingP110:
                 "expected 48 domain objects (the P251 logout-scoping "
                 f"ledger rung), got {objs.stdout.strip()!r}"
             )
+            # P285 in-step: 157 -> 158 (the RLS purge rung — the
+            # invoicenow_coverage DELETE policy)
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "157", (
-                "expected 157 policies (the P251 logout-scoping rung), "
+            assert pols.stdout.strip() == "158", (
+                "expected 158 policies (the P285 RLS purge rung), "
                 f"got {pols.stdout.strip()!r}"
             )
         finally:
@@ -300,7 +302,7 @@ class TestSchemaFreshBootOrderingP110:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.96" in text, "the header must carry v1.2.75"
+        assert "Version:    1.2.97" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

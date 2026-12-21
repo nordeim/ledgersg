@@ -161,9 +161,12 @@ class TestTheArchiveDocument:
         org = _make_org("E03")
         ret = _make_return(org)
         doc = retention_service.archive_return(ret, as_user=None)
-        assert doc["archive_version"] == 1
+        # P285/D4 (the field-census wave): the envelope self-describes
+        # the contract — archive_version 2 (v1 archives stay readable:
+        # completeness-unknown, never silently relabelled complete)
+        assert doc["archive_version"] == 2
         assert doc["kind"] == "retention_archive"
-        assert doc["schema_version"] == "1.2.96"
+        assert doc["schema_version"] == "1.2.97"  # P285 in-step (the RLS purge rung)
         assert doc["org_id"] == str(org.id)
         assert doc["return_id"] == str(ret.id)
         assert doc["period_start"] == "2019-01-01"

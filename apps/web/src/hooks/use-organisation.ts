@@ -135,6 +135,11 @@ export interface CoveragePosition {
     net_amount: string;
     gst_amount: string;
     deadline: string | null;
+    /** P285/A3 (reports 4 F-M05, 6 M01): the effective deadline —
+     * the date the timeliness assessment actually used (the
+     * early-filing projection the backend returns beside the stored
+     * deadline). Renders in place of `deadline` when present. */
+    effective_deadline?: string | null;
     submitted_at: string | null;
     evidence_ref: string | null;
     exclusion_reason: string | null;

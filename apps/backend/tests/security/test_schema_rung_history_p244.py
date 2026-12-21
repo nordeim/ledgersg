@@ -266,7 +266,9 @@ class TestTheLedgerTableP244:
             # census 47 → 48/157 — core.session_revoke + its THREE §17b
             # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
             # policies; the header/banner 1.2.87).
-            assert q.stdout.strip() == "48|157", q.stdout.strip()
+            # P285 in-step: the v1.2.97 RLS purge rung re-pin (the
+            # census 157 → 158 — the invoicenow_coverage DELETE policy)
+            assert q.stdout.strip() == "48|158", q.stdout.strip()
         finally:
             subprocess.run(
                 [psql, "-h", "127.0.0.1", "-U", "ledgersg", "-d",

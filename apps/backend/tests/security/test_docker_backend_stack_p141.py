@@ -50,9 +50,9 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # P241 in-step: 44/147 -> 46/151 (the sole-filer break-glass record
 # rung — core.filing_break_glass + its THREE policies, v1.2.80)
 P110_OBJECTS_PIN = "48"
-P110_POLICIES_PIN = "157"
+P110_POLICIES_PIN = "158"
 P110_OBJECTS_MESSAGE = "expected 48 domain objects (the P251 logout-scoping "
-P110_POLICIES_MESSAGE = "expected 157 policies (the P251 logout-scoping rung), "
+P110_POLICIES_MESSAGE = "expected 158 policies (the P285 RLS purge rung), "
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -155,7 +155,7 @@ class TestTheContainerCensusCoherence:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.96" in schema_text, (
+        assert "Version:    1.2.97" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -170,4 +170,4 @@ class TestTheContainerCensusCoherence:
         assert 'b"48\\n"' in text, (
             "the self-test's fake db default must answer 46 domain objects"
         )
-        assert '"157"' in text, "the fake policies default must answer 157"
+        assert '"158"' in text, "the fake policies default must answer 158 (P285 in-step)"

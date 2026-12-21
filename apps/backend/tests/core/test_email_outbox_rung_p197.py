@@ -96,7 +96,8 @@ class TestTheSchemaRung:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
 # 154 → 157 policies — core.session_revoke's THREE §17b policies).
-        assert policies == 157, f"141 policies — got {policies}"
+# P285 in-step: the RLS purge rung's census re-pin (157 -> 158).
+        assert policies == 158, f"141 policies — got {policies}"
 
     def test_the_table_exists_with_the_expected_shape(self) -> None:
         """core.email_outbox: the transport columns, the kind/status
@@ -307,6 +308,6 @@ class TestTheSchemaHeaderRung:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.96" in text, (
+        assert "Version:    1.2.97" in text, (
             "the schema header must read 1.2.57"
         )

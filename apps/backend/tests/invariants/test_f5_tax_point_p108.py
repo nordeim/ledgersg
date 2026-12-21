@@ -308,7 +308,7 @@ class TestTheSchemaV1216:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert header and header.group(1) == "1.2.96", (
+        assert header and header.group(1) == "1.2.97", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
@@ -358,7 +358,8 @@ class TestTheSchemaV1216:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
 # 154 → 157 policies — core.session_revoke's THREE §17b policies).
-            assert cursor.fetchone()[0] == 157, "the P186 outbox rung's census (133 policies)"
+            # P285 in-step: the RLS purge rung (157 -> 158 policies).
+            assert cursor.fetchone()[0] == 158, "the P186 outbox rung's census (133 policies)"
 
     def test_the_seed_txe_carries_no_purchase_box(self) -> None:
         """C1: the seed's TX-E row must drop f5_purchase_box (the label's

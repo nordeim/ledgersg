@@ -310,7 +310,11 @@ export function CoverageDialog({
             {/* the honest position badges (P271: the DECLARED member
                 joins the P249-born four — the five disjoint buckets
                 count every row exactly once) */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {/* P285/A4 (report 4 F-L01): six members at the small
+                  tier — grid-cols-5 left the sixth badge orphaned
+                  on its own row; two rows of three hold the
+                  every-member doctrine without overflow. */}
               {BADGES.map(({ key, label }) => (
                 <div
                   key={key}
@@ -380,6 +384,21 @@ export function CoverageDialog({
                 ). Declare their evidence or the honest exclusion
                 below.
               </div>
+            ) : (totals?.review_required ?? 0) > 0 ? (
+              // P285/A2 (reports 4 F-H05, 5 M-08, 6 M01): the review
+              // warning — an unresolved classification is NOT a
+              // compliance all-clear. The violet tier (the P280
+              // vocabulary's own colour doctrine: review is a
+              // classification debt, never a red breach).
+              <div className="rounded-md border border-violet-500/40 bg-violet-500/5 p-3 text-sm text-violet-700">
+                <span className="font-semibold">
+                  {totals?.review_required} covered document(s) need their
+                  tax classification resolved
+                </span>{" "}
+                — resolve the flagged documents&apos; supply types and
+                recompute the period before reading this position as
+                complete.
+              </div>
             ) : (
               <div className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm text-emerald-700">
                 Every covered document carries its submission evidence or
@@ -435,7 +454,14 @@ export function CoverageDialog({
                         <td className="py-1 pr-2">
                           {row.counterparty_name}
                         </td>
-                        <td className="py-1 pr-2">{row.deadline}</td>
+                        <td className="py-1 pr-2">
+                          {/* P285/A3 (reports 4 F-M05, 6 M01): the
+                              effective deadline renders FIRST — the
+                              operator sees the date the timeliness
+                              assessment actually used (the early-filing
+                              projection), never only the stored one. */}
+                          {row.effective_deadline ?? row.deadline}
+                        </td>
                         <td className="py-1 pr-2">
                           <span
                             className={`rounded px-1.5 py-0.5 font-medium ${

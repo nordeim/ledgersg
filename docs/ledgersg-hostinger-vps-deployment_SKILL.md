@@ -35,7 +35,7 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
 demo substrate bootstrapped ·
-pytest **4807/4807**, vitest **1381/1381**, rls_smoke **17/17**, ruff/
+pytest **4850/4850**, vitest **1384/1384**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -519,8 +519,8 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **4807** · vitest **1381**
-(165 files) · e2e **86** · rls_smoke **17/17**.
+Manifest for the validated tree: pytest **4850** · vitest **1384**
+(168 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash
 export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
@@ -559,7 +559,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 4634 passed + this 1 = 4807/4807 (the P245→P272 rows ride in the suite's own count now — the summand re-aims with every wave per the P226 arithmetic-rows doctrine)
+# → 4634 passed + this 1 = 4850/4850 (the P245→P272 rows ride in the suite's own count now — the summand re-aims with every wave per the P226 arithmetic-rows doctrine)
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,

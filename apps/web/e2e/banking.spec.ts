@@ -224,8 +224,12 @@ test("record payment settles an invoice end to end (P9/B-3, B-3b)", async ({ pag
   await page.getByRole("button", { name: /record payment/i }).click();
   await expect(page).toHaveURL(/\/banking\/?\?receive=1/, { timeout: 20000 });
 
+  // P285/A5: the dialog now carries the sr-only DialogTitle beside the
+  // form's own visible h3 — two headings match the name, so the dialog
+  // is pinned by its ACCESSIBLE NAME instead (the stronger a11y form:
+  // the sr-only title is exactly what names it).
   await expect(
-    page.getByRole("heading", { name: /receive payment/i })
+    page.getByRole("dialog", { name: /receive payment/i })
   ).toBeVisible({ timeout: 15000 });
 
   // The allocation row carries the outstanding amount — read it.

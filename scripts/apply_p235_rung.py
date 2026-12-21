@@ -46,10 +46,14 @@ BEGIN
             -- (past the five-year retention floor, not on legal
             -- hold, the purge command's session setting; the audit
             -- row rides the command).
+            -- P285/E3 (v1.2.97): the GUC's own gate + the SGT civil
+            -- date (code-identical to the schema's bodies — the p235
+            -- paired-body doctrine)
             IF current_setting('app.retention_purge', true) = 'authorised'
+               AND pg_has_role(session_user, 'ledgersg_retention', 'member')
                AND OLD.legal_hold = FALSE
                AND OLD.retention_until IS NOT NULL
-               AND OLD.retention_until <= now()::date
+               AND OLD.retention_until <= (now() AT TIME ZONE 'Asia/Singapore')::date
             THEN
                 RETURN OLD;
             END IF;

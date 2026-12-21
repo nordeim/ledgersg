@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
 # the build version stamp — re-aimed with every schema rung (the
 # version-drift disclosure: "materialised at vX, the schema is vY").
-SCHEMA_BUILD_VERSION = "1.2.96"
+SCHEMA_BUILD_VERSION = "1.2.97"
 
 
 def _norm_digest_value(value: Any) -> str:
@@ -224,6 +224,14 @@ def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
     components: dict[str, tuple[Decimal, Decimal]] = {}
     lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
     for line in lines:
+        # P285/B3 (reports 4 F-H06, 6 M02): a BCRS deposit line is a
+        # GST-exempt statutory pass-through (the Beverage Container
+        # Recovery Scheme — the F5 engine's own exclusion at
+        # calculation_service seams) — it contributes NO component
+        # family, so an ordinary SR invoice with a deposit line
+        # classifies STANDARD_RATED, never MIXED_REVIEW_REQUIRED.
+        if getattr(line, "is_bcrs_deposit", False):
+            continue
         tax_code = getattr(line, "tax_code", None)
         if tax_code is None:
             continue  # a line with no code: no family evidence
@@ -313,6 +321,18 @@ def _supply_type(doc: Any) -> str:
         return "OUT_OF_SCOPE"
     # lines exist but none carried a tax code: absent evidence
     # (falls through to the UNKNOWN verdict below)
+
+    # P285/B3: a deposit-only document — every line a BCRS deposit
+    # pass-through, no component family at all — is the statutory
+    # OUT_OF_SCOPE shape (the F5 engine's own exemption; never a
+    # confident supply label, never the unknown-review marker over
+    # a statutory exemption).
+    if hasattr(doc, "lines"):
+        lines = list(doc.lines.all())
+        if lines and all(
+            getattr(line, "is_bcrs_deposit", False) for line in lines
+        ):
+            return "OUT_OF_SCOPE"
 
     # the supply_class OVR quartet (the IDENTITY family — never
     # inference, never UNKNOWN)
@@ -680,6 +700,13 @@ def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTRetu
     # cross-type false-clean) and an OUTWARD manual declaration
     # satisfied a missing INWARD purchase (the cross-direction arm).
     # The read audits the SAME identity the build materialises.
+    #
+    # P285/B5 (reports 4 F-M04 / 6 M04): the membership set counts
+    # ACTIVE declarations only — a SUPERSEDED row no longer satisfies
+    # a source document (the constructible exhibit: the re-pointed
+    # correction chain leaves the mis-pointed identity with only a
+    # dead row; the pre-fix read let the dead row satisfy the source
+    # — the false-clean over an uncovered document).
     documents = InvoiceDocument.objects.filter(
         period_basis,
         org=org,
@@ -687,7 +714,11 @@ def count_unmaterialised_source_documents(org: Organisation, gst_return: GSTRetu
         status__in=_COVERED_STATUSES,
     ).values_list("document_type", "document_number")
     existing_identities = set(
-        InvoiceNowCoverageDocument.objects.filter(org=org, gst_return=gst_return).values_list(
+        InvoiceNowCoverageDocument.objects.filter(
+            org=org,
+            gst_return=gst_return,
+            declaration_status="ACTIVE",
+        ).values_list(
             "direction", "document_type", "document_ref"
         )
     )
@@ -1271,35 +1302,24 @@ def supersede_declaration(
     the deliberate statutory acts — ``require_step_up`` with the
     coverage correction's OWN scope (a fresh, sid-bound window; the
     typed ``MfaStepUpRequired`` 403 on a stale or absent one).
+
+    P285/B4 (reports 4 F-M03 / 6 M03): the correction race. The
+    original is now read INSIDE the transaction under a FOR UPDATE
+    row lock (the P231 locked-read doctrine): two
+    concurrent corrections of the same declaration used to both
+    read ACTIVE OUTSIDE the transaction, both attempt the terminal
+    flip, and the loser surfaced the guard trigger's RAISE as an
+    HTTP 500 instead of the typed one-shot refusal. The row lock
+    serialises the competitors — the loser re-reads SUPERSEDED under
+    the lock and refuses typed. The correction's audit row also
+    lands at the critical tier (the P279 doctrine): a correction
+    that cannot be audited does not happen.
     """
     if user is not None:
         from apps.core.services import mfa_service
 
         mfa_service.require_step_up(
             user.id, scope="coverage_correction", sid=sid
-        )
-    try:
-        original = InvoiceNowCoverageDocument.objects.get(
-            org=org, id=declaration_id
-        )
-    except InvoiceNowCoverageDocument.DoesNotExist as exc:
-        raise CoverageError(
-            "The declaration was not found.",
-            code="coverage_declaration_not_found",
-        ) from exc
-    if not original.is_manual:
-        raise CoverageError(
-            "Only a manual declaration can be superseded — the "
-            "source-linked rows are the build's own materialisation "
-            "(correct the source document, then rebuild).",
-            code="coverage_not_a_manual_declaration",
-        )
-    if original.declaration_status == "SUPERSEDED":
-        raise CoverageError(
-            "The declaration is already superseded — the chain is "
-            "terminal (the five-year evidence); a further correction "
-            "supersedes the SUCCESSOR, never the original.",
-            code="coverage_already_superseded",
         )
     reason = str(payload.get("supersession_reason", "") or "").strip()
     if not reason:
@@ -1308,15 +1328,49 @@ def supersede_declaration(
             "accountability trail).",
             code="coverage_supersession_reason_required",
         )
-    if original.gst_return.status in {"FILED", "AMENDED", "EXPIRED"}:
-        raise CoverageError(
-            "The period's return is already filed — the coverage "
-            "ledger is the filed record (correct through the "
-            "amendment workflow, not the declaration seam).",
-            code="coverage_filed_period",
-        )
 
     with transaction.atomic():
+        # (0) P285/B4: the LOCKED read — inside the transaction, under
+        # select_for_update. The pre-P285 shape read the original
+        # BEFORE the transaction opened with no lock, so a concurrent
+        # correction could pass every check on a row its competitor
+        # had already flipped (the guard trigger's RAISE surfaced as
+        # an HTTP 500, never the typed refusal). The lock serialises
+        # the competitors; the loser re-reads SUPERSEDED here and
+        # refuses typed below.
+        try:
+            original = (
+                InvoiceNowCoverageDocument.objects.select_for_update()
+                .get(
+                    org=org, id=declaration_id
+                )
+            )
+        except InvoiceNowCoverageDocument.DoesNotExist as exc:
+            raise CoverageError(
+                "The declaration was not found.",
+                code="coverage_declaration_not_found",
+            ) from exc
+        if not original.is_manual:
+            raise CoverageError(
+                "Only a manual declaration can be superseded — the "
+                "source-linked rows are the build's own materialisation "
+                "(correct the source document, then rebuild).",
+                code="coverage_not_a_manual_declaration",
+            )
+        if original.declaration_status == "SUPERSEDED":
+            raise CoverageError(
+                "The declaration is already superseded — the chain is "
+                "terminal (the five-year evidence); a further correction "
+                "supersedes the SUCCESSOR, never the original.",
+                code="coverage_already_superseded",
+            )
+        if original.gst_return.status in {"FILED", "AMENDED", "EXPIRED"}:
+            raise CoverageError(
+                "The period's return is already filed — the coverage "
+                "ledger is the filed record (correct through the "
+                "amendment workflow, not the declaration seam).",
+                code="coverage_filed_period",
+            )
         # (1) the original's terminal flip — the guard trigger's
         # one-shot carve (the raw UPDATE rides the same transaction;
         # a refused flip rolls the whole correction back)
@@ -1345,12 +1399,17 @@ def supersede_declaration(
         )
         # (3) the audit-critical correction row (the VOID word —
         # the vocabulary's own; the old_data carries the original's
-        # identity + content, the new_data the reason + the successor)
+        # identity + content, the new_data the reason + the successor).
+        # P285/B4: ``critical=True`` — the correction is a deliberate
+        # statutory act; an emission that cannot land rolls the whole
+        # correction back (a correction that cannot be audited does
+        # not happen).
         from apps.core.models import AuditEventLog
 
         AuditEventLog.emit(
             user_id=user.id if user is not None else None,
             action="VOID",
+            critical=True,
             entity_schema="gst",
             entity_table="invoicenow_coverage_document",
             entity_id=original.id,
@@ -1398,7 +1457,18 @@ def submit_manual_evidence(
     gst.coverage_guard_manual_evidence permits a manual row's
     evidence_ref/submitted_at fill from NULL exactly once, every
     other column frozen (defense in depth, the allocation trigger's
-    own pattern)."""
+    own pattern).
+
+    P285/B5 (reports 4 F-M04 / 6 M04): the ACTIVE filter. The row
+    selection used to be an unordered ``.first()`` across the WHOLE
+    correction chain — a corrected declaration (original SUPERSEDED,
+    successor ACTIVE) could land its evidence on the dead original,
+    never the chain's live head. The selection now filters
+    ``declaration_status="ACTIVE"`` and orders by creation (the
+    chain's live head — at most one ACTIVE row per identity exists,
+    the partial unique key's own guarantee): the evidence lands on
+    the row the position read actually counts.
+    """
     direction = str(direction or "").strip().upper()
     if direction not in {"OUTWARD", "INWARD"}:
         raise CoverageError(
@@ -1441,6 +1511,12 @@ def submit_manual_evidence(
             "for a filed period is the filed evidence, never rewritten.",
             code="coverage_period_filed",
         )
+    # P285/B5: the chain's LIVE head — ACTIVE rows only, ordered by
+    # creation (an unordered .first() across the whole chain could
+    # return the dead SUPERSEDED original: the evidence landed on a
+    # row no read ever counts; the partial unique key guarantees at
+    # most ONE ACTIVE row per identity, the order is determinism
+    # belt-and-braces)
     row = (
         InvoiceNowCoverageDocument.objects.filter(
             org=org,
@@ -1448,7 +1524,10 @@ def submit_manual_evidence(
             direction=direction,
             document_type=document_type,
             document_ref=document_ref,
-        ).first()
+            declaration_status="ACTIVE",
+        )
+        .order_by("-created_at")
+        .first()
     )
     if row is None:
         raise CoverageError(
@@ -1507,6 +1586,14 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         "overdue": 0,
         "excluded": 0,
         "never_submitted": 0,
+        # P285/B2 (reports 2 GST-03, 4 F-H04, 6 H08): the evidenced
+        # timeliness DISCLOSURE counters — LATE and TIMING_UNKNOWN
+        # ride `submitted` (an evidenced submission is a submission;
+        # the all-zero-totals-over-evidenced-rows exhibit was the
+        # finding), and these two counters keep the honesty beside
+        # it (the row badges already carry the distinction).
+        "late_submitted": 0,
+        "timing_unknown": 0,
         # P280 (R2's LSG26-M03): the review rows' OWN bucket — a row
         # whose classification is under review never counts toward
         # the compliant/overdue denominators until resolved
@@ -1549,8 +1636,18 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
             totals["review_required"] += 1
         else:
             status = _row_status(row, today, effective)
-            if status == "SUBMITTED":
+            if status in {"SUBMITTED", "LATE_SUBMITTED", "TIMING_UNKNOWN"}:
+                # P285/B2: every EVIDENCED row counts as submitted —
+                # LATE_SUBMITTED and TIMING_UNKNOWN used to fall into
+                # NO bucket (two evidenced declarations read an
+                # all-zero totals dict; the dialog rendered
+                # "SUBMITTED 0" over them). The additive disclosure
+                # counters keep the timeliness honesty beside it.
                 totals["submitted"] += 1
+                if status == "LATE_SUBMITTED":
+                    totals["late_submitted"] += 1
+                elif status == "TIMING_UNKNOWN":
+                    totals["timing_unknown"] += 1
             elif status == "DECLARED":
             # P271 (the totals-grain arm of the P249→P270 read
             # family): the P263 split gave the status vocabulary its

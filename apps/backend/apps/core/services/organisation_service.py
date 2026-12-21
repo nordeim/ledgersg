@@ -392,6 +392,31 @@ def _assign_owner_role(org: Organisation, user: AppUser) -> None:
         accepted_at=timezone.now(),
     )
 
+    # P285/C3 (reports 4 F-M01 / 6 M05): the demotion — the user's
+    # prior default memberships step down inside the same transaction
+    # (one default, always). The pre-P285 shape minted another
+    # is_default=True on every creation: a user with two orgs held
+    # TWO default rows, and the unordered claim read picked
+    # arbitrarily (the login token's default_org_id, the append_event
+    # org derivation — the P274 determinism arm's own exhibit).
+    # The prior rows belong to OTHER orgs, so each row's UPDATE rides
+    # that org's own RLS context (the accept_invitation precedent:
+    # set_config is transaction-local and re-settable per row inside
+    # the caller's atomic block).
+    prior_defaults = list(
+        UserOrganisation.objects.filter(user=user, is_default=True)
+        .exclude(org=org)
+        .select_related("org")
+    )
+    for membership in prior_defaults:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('app.current_org_id', %s, true)",
+                [str(membership.org_id)],
+            )
+        membership.is_default = False
+        membership.save(update_fields=["is_default", "updated_at"])
+
     # P150/H-01: the bootstrap grandfather — a brand-new Owner is
     # factor-less by construction (the enrolment journey needs a live
     # session first); the 14-day enrolment deadline is the countdown

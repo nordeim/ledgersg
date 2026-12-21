@@ -408,10 +408,12 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
   await page.goto(
     `/banking/?receive=1&contact=${quoteDetail.contact.id}&document=${quoteId}&amount=10.90`
   );
-  const receiveDialog = page.getByRole("dialog");
-  await expect(
-    receiveDialog.getByRole("heading", { name: /receive payment/i })
-  ).toBeVisible({ timeout: 15000 });
+  // P285/A5: the dialog carries the sr-only DialogTitle beside the
+  // form's own visible h3 — pinned by the dialog's accessible name.
+  const receiveDialog = page.getByRole("dialog", {
+    name: /receive payment/i,
+  });
+  await expect(receiveDialog).toBeVisible({ timeout: 15000 });
 
   // the open-documents list carries ONLY invoices — the quote row is the
   // pre-fix invisibility itself (asserted so the guard's substrate is

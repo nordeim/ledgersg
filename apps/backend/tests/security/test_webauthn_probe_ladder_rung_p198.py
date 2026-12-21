@@ -75,7 +75,8 @@ class TestTheSchemaRung:
 # break-glass rung — core.filing_break_glass + its THREE §17b
 # policies + its trg_audit trigger; header v1.2.79 -> v1.2.80).
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
-        assert policies == 157, f"the P251 census reads 157 policies — got {policies}"
+# P285 in-step: the RLS purge rung's census re-pin (157 -> 158).
+        assert policies == 158, f"the P251 census reads 157 policies — got {policies}"
 
     def test_the_three_ladder_columns_exist(self) -> None:
         """failed_attempts / locked_until / lock_count on
@@ -144,7 +145,7 @@ class TestTheSchemaRung:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.96" in text, (
+        assert "Version:    1.2.97" in text, (
             "the schema header carries the new rung pin"
         )
         assert "v1.2.67 (2026-12-15)" in text, (

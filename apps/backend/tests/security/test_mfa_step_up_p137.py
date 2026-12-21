@@ -207,7 +207,7 @@ class TestSchemaRung:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.96" in text, "the header version is stale"
+        assert "Version:    1.2.97" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -277,7 +277,7 @@ class TestSchemaRung:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
 # 154 → 157 policies — core.session_revoke's THREE §17b policies).
-        assert policies == 157, f"policies moved: {policies}"
+        assert policies == 158, f"policies moved: {policies} (P285 in-step: the RLS purge rung)"
 # P239 in-step: 42/141/37 -> 43/144/38 (the settlement-allocation
 # ledger rung — gst.settlement_allocation + its THREE §17b policies
 # + its trg_audit trigger; header v1.2.77 -> v1.2.78).

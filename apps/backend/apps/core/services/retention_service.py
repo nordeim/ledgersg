@@ -47,8 +47,8 @@ _STATUTORY_STATUSES = ("FILED", "AMENDED")
 # the archival's tamper-evidence anchor (the PDPA export
 # convention — pdpa_service.py's own _INTEGRITY_ALGORITHM)
 _ARCHIVE_INTEGRITY_ALGORITHM = "sha256"
-_ARCHIVE_VERSION = 1
-_ARCHIVE_SCHEMA_VERSION = "1.2.96"
+_ARCHIVE_VERSION = 2
+_ARCHIVE_SCHEMA_VERSION = "1.2.97"
 
 
 def _canonical_json(doc: object) -> str:
@@ -109,11 +109,24 @@ def _audit(
 
 
 def _serialize_return(ret: GSTReturn) -> dict[str, Any]:
-    """The return's own evidence — the boxes, the period, the
-    filing trail (the explicit field map, never model_to_dict's
-    lazy-translation quirks)."""
+    """The return's own evidence — P285/D1 (report 1's LSG31-C01 /
+    report 6's C02, the critical): EVERY concrete field the model
+    carries rides the archive (the P284 FK-census doctrine extended
+    to the field grain — a future field addition FAILS the census
+    test until it appears here). The explicit field map, never
+    model_to_dict's lazy-translation quirks: Boxes 1-21 + the filing
+    declaration snapshot + the retained-asset declaration + the
+    amendment lineage (source_return) + the review/file/pay stamps
+    + the IRAS confirmation."""
+    def _fk(value: Any) -> str | None:
+        return str(value.id) if value is not None else None
+
+    def _dt(value: Any) -> str | None:
+        return value.isoformat() if value is not None else None
+
     return {
         "id": str(ret.id),
+        "org": _fk(ret.org),
         "return_type": ret.return_type,
         "status": ret.status,
         "period_start": str(ret.period_start),
@@ -129,11 +142,65 @@ def _serialize_return(ret: GSTReturn) -> dict[str, Any]:
         "box6_output_tax": str(ret.box6_output_tax),
         "box7_input_tax_claimable": str(ret.box7_input_tax_claimable),
         "box8_net_gst": str(ret.box8_net_gst),
+        "box9_imports_under_schemes": str(
+            ret.box9_imports_under_schemes
+        ),
+        "box10_tourist_refund": str(ret.box10_tourist_refund),
+        "box11_bad_debt_relief": str(ret.box11_bad_debt_relief),
+        "box12_pre_reg_input_tax": str(ret.box12_pre_reg_input_tax),
+        "box13_total_revenue": str(ret.box13_total_revenue),
+        "box14_reverse_charge_supplies": str(
+            ret.box14_reverse_charge_supplies
+        ),
+        "box15_electronic_marketplace": str(
+            ret.box15_electronic_marketplace
+        ),
+        "box16_lvg_marketplace": str(ret.box16_lvg_marketplace),
+        "box17_lvg_own_supply": str(ret.box17_lvg_own_supply),
         "box18_net_gst_copy": str(ret.box18_net_gst_copy),
+        "box19_deferred_import_gst": str(
+            ret.box19_deferred_import_gst
+        ),
         "box20_total_tax": str(ret.box20_total_tax),
+        "box21_imports_under_scheme": str(
+            ret.box21_imports_under_scheme
+        ),
+        "filing_declaration": ret.filing_declaration,
+        "retained_asset_declaration": ret.retained_asset_declaration,
+        "residual_input_tax": str(ret.residual_input_tax),
+        "apportionment_rate": ret.apportionment_rate,
+        "apportioned_input_tax": str(ret.apportioned_input_tax),
+        "legacy_fallback_rows": ret.legacy_fallback_rows,
+        "box13_document_basis": str(ret.box13_document_basis),
+        "box13_gl_variance": str(ret.box13_gl_variance),
+        "box13_out_of_scope": str(ret.box13_out_of_scope),
+        "de_minimis_satisfied": bool(ret.de_minimis_satisfied),
+        "exempt_reg33_supplies": str(ret.exempt_reg33_supplies),
+        "exempt_incidental_supplies": str(
+            ret.exempt_incidental_supplies
+        ),
+        "reg35_test_satisfied": bool(ret.reg35_test_satisfied),
+        "computed_at": _dt(ret.computed_at),
+        "reviewed_at": _dt(ret.reviewed_at),
+        "reviewed_by": _fk(ret.reviewed_by),
+        "filed_at": _dt(ret.filed_at),
+        "filed_by": _fk(ret.filed_by),
+        "paid_at": _dt(ret.paid_at),
+        "payment_amount": (
+            str(ret.payment_amount)
+            if ret.payment_amount is not None
+            else None
+        ),
+        "payment_reference": ret.payment_reference,
+        "iras_confirmation": ret.iras_confirmation,
+        "notes": ret.notes,
         "retention_until": str(ret.retention_until),
         "legal_hold": bool(ret.legal_hold),
-        "notes": ret.notes,
+        "source_return": _fk(ret.source_return),
+        "requested_at": _dt(ret.requested_at),
+        "revision_no": ret.revision_no,
+        "created_at": _dt(ret.created_at),
+        "updated_at": _dt(ret.updated_at),
     }
 
 
@@ -156,18 +223,93 @@ def archive_return(
 
     coverage = [
         {
+            # P285/D2 (reports 1 LSG31-C01 / 6 C02): the coverage
+            # child map carries EVERY concrete field the model carries
+            # (the field census) — the operator can reconstruct WHICH
+            # documents carried WHICH evidence: the evidence quartet
+            # (submitted_at/evidence_ref/declaration_status), the
+            # supersession chain, the exclusion reason, the
+            # counterparty UEN, the component octet (the nested
+            # `components` view) and the build attribution pair.
             "id": str(row.id),
-            "document_ref": row.document_ref,
+            "org": str(row.org_id),
+            "gst_return": str(row.gst_return_id),
             "direction": row.direction,
             "channel": row.channel,
             "document_type": row.document_type,
+            "document_ref": row.document_ref,
             "document_date": str(row.document_date),
             "counterparty_name": row.counterparty_name,
+            "counterparty_uen": row.counterparty_uen,
+            "component_sr_net": str(row.component_sr_net),
+            "component_sr_gst": str(row.component_sr_gst),
+            "component_zr_net": str(row.component_zr_net),
+            "component_zr_gst": str(row.component_zr_gst),
+            "component_es_net": str(row.component_es_net),
+            "component_es_gst": str(row.component_es_gst),
+            "component_os_net": str(row.component_os_net),
+            "component_os_gst": str(row.component_os_gst),
+            "components": {
+                "sr_net": str(row.component_sr_net),
+                "sr_gst": str(row.component_sr_gst),
+                "zr_net": str(row.component_zr_net),
+                "zr_gst": str(row.component_zr_gst),
+                "es_net": str(row.component_es_net),
+                "es_gst": str(row.component_es_gst),
+                "os_net": str(row.component_os_net),
+                "os_gst": str(row.component_os_gst),
+            },
             "supply_type": row.supply_type,
             "net_amount": str(row.net_amount),
             "gst_amount": str(row.gst_amount),
             "deadline": str(row.deadline),
+            "submitted_at": (
+                row.submitted_at.isoformat()
+                if row.submitted_at is not None
+                else None
+            ),
+            "evidence_ref": row.evidence_ref,
+            "exclusion_reason": row.exclusion_reason,
+            "source_document": (
+                str(row.source_document_id)
+                if row.source_document_id is not None
+                else None
+            ),
             "is_manual": bool(row.is_manual),
+            "declaration_status": row.declaration_status,
+            "supersedes_declaration": (
+                str(row.supersedes_declaration_id)
+                if row.supersedes_declaration_id is not None
+                else None
+            ),
+            "supersession_reason": row.supersession_reason,
+            "superseded_at": (
+                row.superseded_at.isoformat()
+                if row.superseded_at is not None
+                else None
+            ),
+            "superseded_by": (
+                str(row.superseded_by_id)
+                if row.superseded_by_id is not None
+                else None
+            ),
+            "content_checksum": row.content_checksum,
+            "build_version": row.build_version,
+            "created_by": (
+                str(row.created_by_id)
+                if row.created_by_id is not None
+                else None
+            ),
+            "created_at": (
+                row.created_at.isoformat()
+                if row.created_at is not None
+                else None
+            ),
+            "updated_at": (
+                row.updated_at.isoformat()
+                if row.updated_at is not None
+                else None
+            ),
         }
         for row in InvoiceNowCoverageDocument.objects.filter(
             gst_return=ret
@@ -175,12 +317,66 @@ def archive_return(
     ]
     allocations = [
         {
+            # P285/D3: the allocation child map carries EVERY concrete
+            # field — the reversal state (reverses_allocation), the
+            # evidence links (the request hash, the linked payment),
+            # the status vocabulary, the org/return anchors.
             "id": str(row.id),
+            "org": str(row.org_id),
+            "gst_return": str(row.gst_return_id),
             "idempotency_key": row.idempotency_key,
             "allocation_type": row.allocation_type,
             "amount": str(row.amount),
             "payment_date": str(row.payment_date),
             "payment_reference": row.payment_reference,
+            "status": row.status,
+            "reverses_allocation": (
+                str(row.reverses_allocation_id)
+                if row.reverses_allocation_id is not None
+                else None
+            ),
+            "request_hash": row.request_hash,
+            "linked_payment": (
+                str(row.linked_payment_id)
+                if row.linked_payment_id is not None
+                else None
+            ),
+            "linked_bank_transaction": (
+                str(row.linked_bank_transaction_id)
+                if row.linked_bank_transaction_id is not None
+                else None
+            ),
+            "linked_journal_entry": (
+                str(row.linked_journal_entry_id)
+                if row.linked_journal_entry_id is not None
+                else None
+            ),
+            "linked_at": (
+                row.linked_at.isoformat()
+                if row.linked_at is not None
+                else None
+            ),
+            "linked_by": row.linked_by,
+            "recorded_by": (
+                str(row.recorded_by_id)
+                if row.recorded_by_id is not None
+                else None
+            ),
+            "recorded_at": (
+                row.recorded_at.isoformat()
+                if row.recorded_at is not None
+                else None
+            ),
+            "created_at": (
+                row.created_at.isoformat()
+                if row.created_at is not None
+                else None
+            ),
+            "updated_at": (
+                row.updated_at.isoformat()
+                if row.updated_at is not None
+                else None
+            ),
         }
         for row in GSTSettlementAllocation.objects.filter(
             gst_return=ret

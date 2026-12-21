@@ -433,7 +433,7 @@ class TestTheDeliveryEvidence:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.96" in s, "the schema header moves to v1.2.76"
+        assert "Version:    1.2.97" in s, "the schema header moves to v1.2.76"
 
 
 # ---------------------------------------------------------------------------
@@ -488,7 +488,8 @@ class TestTheSchemaRung:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
 # 154 → 157 policies — core.session_revoke's THREE §17b policies).
-        assert policies == 157, f"141 policies — got {policies}"
+# P285 in-step: the RLS purge rung's census re-pin (157 -> 158).
+        assert policies == 158, f"141 policies — got {policies}"
 
     def test_the_unique_triple_refuses_a_live_duplicate(self) -> None:
         """The dedup's own DDL: a second (return, milestone, recipient)

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.96                                                      ║
+-- ║   Version:    1.2.97                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3627,10 +3627,14 @@ BEGIN
             -- through the separately authorised purge command's own
             -- session setting (the audit row rides the command; the
             -- raw path stays refused at ANY grant level).
+            -- P285/E3 (v1.2.97): the GUC's own gate + the SGT civil
+            -- date (code-identical to the latest rung's re-application
+            -- body — the p228/p235 paired-body doctrine)
             IF current_setting('app.retention_purge', true) = 'authorised'
+               AND pg_has_role(session_user, 'ledgersg_retention', 'member')
                AND OLD.legal_hold = FALSE
                AND OLD.retention_until IS NOT NULL
-               AND OLD.retention_until <= now()::date
+               AND OLD.retention_until <= (now() AT TIME ZONE 'Asia/Singapore')::date
             THEN
                 RETURN OLD;
             END IF;
@@ -5211,7 +5215,6 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA core, coa, gst, journal, invoicing, banking, 
 -- fail-closed in the application layer).
 REVOKE DELETE ON gst.return FROM ledgersg_app;
 REVOKE DELETE ON journal.entry FROM ledgersg_app;
-
 
 -- ============================================================================
 -- SCHEMA VERIFICATION
@@ -10452,10 +10455,19 @@ BEGIN
             -- (past the five-year retention floor, not on legal
             -- hold, the purge command's session setting; the audit
             -- row rides the command).
+            -- P285/E3 (v1.2.97): the GUC's own gate — the carve-out
+            -- now requires the RETENTION ROLE alongside the setting
+            -- (the GUC is settable by any session; only the
+            -- provisioned operator role holds the grant), and the
+            -- floor comparison rides the Singapore civil date
+            -- ((now() AT TIME ZONE 'Asia/Singapore')::date — the
+            -- app.sgt_date() shape), never the DB timezone's
+            -- now()::date.
             IF current_setting('app.retention_purge', true) = 'authorised'
+               AND pg_has_role(session_user, 'ledgersg_retention', 'member')
                AND OLD.legal_hold = FALSE
                AND OLD.retention_until IS NOT NULL
-               AND OLD.retention_until <= now()::date
+               AND OLD.retention_until <= (now() AT TIME ZONE 'Asia/Singapore')::date
             THEN
                 RETURN OLD;
             END IF;
@@ -10712,6 +10724,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.97 (2026-12-22) — the P285 RLS purge rung (reports 5's M-01/M-02 + 6's H03, per docs/REMEDIATION_PLAN_2026-12-22_P285.md: the coverage DELETE policy rls_delete_invoicenow_coverage — the app role's rebuild sweep becomes REAL under FORCE RLS while a manual declaration stays append-only to the serving role; the three AUTHORISED-PURGE guards gain the ledgersg_retention role gate alongside the app.retention_purge GUC + the floor/hold checks on every child guard + the SGT civil date basis, never now()::date; the ledgersg_retention operator role is provisioned with narrow DELETE grants on the retention families). The census MOVES 48 objects / 157 → 158 policies (ONE DELETE policy).
 -- v1.2.96 (2026-12-21) — the P282 retention-floor rung (report 2's LSG26-M05, the ledger families' own retention policy: gst."return" gains retention_until DATE (DERIVED by trg_return_retention_floor — period_end + 5 years, never writable) + legal_hold BOOLEAN NOT NULL DEFAULT FALSE (the owner's hold); the floor trigger refuses a raw DELETE of the FILED statutory record — the pre-filing lifecycle (DRAFT/COMPUTED/REVIEWED) is the app's own, the carve-out (app.retention_purge = 'authorised') is the authorised purge's path, the legal hold blocks even a past-floor purge). The census HOLDS 48 objects / 157 policies (two columns + a trigger move no table, no policy).
 -- v1.2.95 (2026-12-21) — the P281 component-composition rung (report 2's LSG26-M03 FIRST fix shape: the coverage document gains the eight per-family amount columns component_{sr,zr,es,os}_{net,gst} NUMERIC(19,4) NULL — the composition preserved for the operator's resolution; the unified identity scan writes them through the build's own desired/diff machinery). The census HOLDS 48 objects / 157 policies (eight columns on an existing table add no table, no policy).
 -- v1.2.94 (2026-12-21) — the P280 review-marker rung (the classification honesty, report 2's LSG26-M03: the supply_type CHECK widens to the six-value vocabulary — the four real classes + MIXED_REVIEW_REQUIRED + UNKNOWN_REVIEW_REQUIRED; ck_coverage_gst_only_standard admits MIXED_REVIEW_REQUIRED as a GST-carrying class — the mixed document's SR component is real GST). The census HOLDS 48 objects / 157 policies (two CHECK replacements move no table, no policy).
@@ -12743,6 +12756,16 @@ $$;
 DROP POLICY IF EXISTS rls_select_invoicenow_coverage ON gst.invoicenow_coverage_document;
 DROP POLICY IF EXISTS rls_insert_invoicenow_coverage ON gst.invoicenow_coverage_document;
 DROP POLICY IF EXISTS rls_update_invoicenow_coverage ON gst.invoicenow_coverage_document;
+-- P285/E2 (v1.2.97): the rebuild's DELETE — the app role's stale-row
+-- sweep becomes REAL under FORCE RLS (the pre-P285 shape carried the
+-- §3 blanket DELETE grant but NO DELETE policy: every rebuild
+-- delete silently deleted 0 rows — the stale source-linked rows
+-- lived forever). The P279 doctrine holds: a MANUAL declaration
+-- stays append-only to the serving role (the retention operator
+-- alone may name a manual row — the purge path; the guard function
+-- is the belt under the policy).
+-- (the DELETE policy itself lands at the file's END — the fresh
+-- load's is_manual ALTER comes later in this file)
 
 CREATE POLICY rls_select_invoicenow_coverage ON gst.invoicenow_coverage_document
     FOR SELECT USING (org_id = core.current_org_id());
@@ -13036,7 +13059,24 @@ BEGIN
         -- five-year retention floor the separately authorised purge
         -- (the command's session setting, the audit row riding it)
         -- is the sole deletion path.
-        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+        -- P285/E3 (v1.2.97): the GUC's own gate — the carve-out
+        -- requires the RETENTION ROLE alongside the setting (the GUC
+        -- is settable by any session; only the provisioned operator
+        -- role holds the grant), and the floor/hold checks ride the
+        -- child guard too (the parent return must be past its floor
+        -- and off hold — the Singapore civil date, never the DB
+        -- timezone's now()::date).
+        IF current_setting('app.retention_purge', true) = 'authorised'
+           AND pg_has_role(session_user, 'ledgersg_retention', 'member')
+           AND EXISTS (
+               SELECT 1 FROM gst."return" r
+               WHERE r.id = OLD.gst_return_id
+                 AND r.retention_until IS NOT NULL
+                 AND r.retention_until
+                     <= (now() AT TIME ZONE 'Asia/Singapore')::date
+                 AND r.legal_hold = FALSE
+           )
+        THEN
             RETURN OLD;
         END IF;
         IF OLD.is_manual THEN
@@ -13285,7 +13325,24 @@ BEGIN
         -- P282 (v1.2.96): the AUTHORISED PURGE carve-out — the sole
         -- deletion path (past the five-year retention floor, the
         -- separately authorised purge command's session setting)
-        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+        -- P285/E3 (v1.2.97): the GUC's own gate — the carve-out
+        -- requires the RETENTION ROLE alongside the setting (the GUC
+        -- is settable by any session; only the provisioned operator
+        -- role holds the grant), and the floor/hold checks ride the
+        -- child guard too (the parent return must be past its floor
+        -- and off hold — the Singapore civil date, never the DB
+        -- timezone's now()::date).
+        IF current_setting('app.retention_purge', true) = 'authorised'
+           AND pg_has_role(session_user, 'ledgersg_retention', 'member')
+           AND EXISTS (
+               SELECT 1 FROM gst."return" r
+               WHERE r.id = OLD.return_id
+                 AND r.retention_until IS NOT NULL
+                 AND r.retention_until
+                     <= (now() AT TIME ZONE 'Asia/Singapore')::date
+                 AND r.legal_hold = FALSE
+           )
+        THEN
             RETURN OLD;
         END IF;
         RAISE EXCEPTION
@@ -13358,9 +13415,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- the v1.2.90 fresh-boot seed (the ledger family's convention).
+-- the 1.2.90 seed (P285/F4, report 6's M09): this is the RUNG STANDALONE block's own seed — the documented standalone-upgrade apply (psql -f on this section) stamps STANDALONE-UPGRADE provenance, never FRESH-BOOT (a held volume's upgrade is not a fresh boot; the checksum sentinel stays FRESH-BOOT — the apply script's stamp overwrites the row with the live hash).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
-VALUES ('1.2.90', 'FRESH-BOOT', 'fresh-boot')
+VALUES ('1.2.90', 'FRESH-BOOT', 'STANDALONE-UPGRADE')
 ON CONFLICT (version) DO NOTHING;
 
 
@@ -13398,7 +13455,24 @@ BEGIN
         -- five-year retention floor the separately authorised purge
         -- (the command's session setting, the audit row riding it)
         -- is the sole deletion path.
-        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+        -- P285/E3 (v1.2.97): the GUC's own gate — the carve-out
+        -- requires the RETENTION ROLE alongside the setting (the GUC
+        -- is settable by any session; only the provisioned operator
+        -- role holds the grant), and the floor/hold checks ride the
+        -- child guard too (the parent return must be past its floor
+        -- and off hold — the Singapore civil date, never the DB
+        -- timezone's now()::date).
+        IF current_setting('app.retention_purge', true) = 'authorised'
+           AND pg_has_role(session_user, 'ledgersg_retention', 'member')
+           AND EXISTS (
+               SELECT 1 FROM gst."return" r
+               WHERE r.id = OLD.gst_return_id
+                 AND r.retention_until IS NOT NULL
+                 AND r.retention_until
+                     <= (now() AT TIME ZONE 'Asia/Singapore')::date
+                 AND r.legal_hold = FALSE
+           )
+        THEN
             RETURN OLD;
         END IF;
         IF OLD.is_manual THEN
@@ -13463,9 +13537,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- the v1.2.91 fresh-boot seed (the ledger family's convention).
+-- the 1.2.91 seed (P285/F4, report 6's M09): this is the RUNG STANDALONE block's own seed — the documented standalone-upgrade apply (psql -f on this section) stamps STANDALONE-UPGRADE provenance, never FRESH-BOOT (a held volume's upgrade is not a fresh boot; the checksum sentinel stays FRESH-BOOT — the apply script's stamp overwrites the row with the live hash).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
-VALUES ('1.2.91', 'FRESH-BOOT', 'fresh-boot')
+VALUES ('1.2.91', 'FRESH-BOOT', 'STANDALONE-UPGRADE')
 ON CONFLICT (version) DO NOTHING;
 
 -- the v1.2.92 fresh-boot seed (the ledger family's convention).
@@ -13493,7 +13567,60 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.96', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.97 fresh-boot seed (P285 — the RLS purge rung: the
+-- coverage DELETE policy (the rebuild's stale-row sweep becomes
+-- real; a manual declaration stays append-only), the retention
+-- guards' role gate (pg_has_role alongside the GUC; the floor/hold
+-- checks ride every child guard; the SGT civil date basis), the
+-- ledgersg_retention operator role with narrow DELETE grants. The
+-- census MOVES 48/157 → 48/158 (one DELETE policy).)
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.97', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- P285/E3 (v1.2.97) — the retention operator role: the AUTHORISED-
+-- PURGE guards require pg_has_role(session_user, 'ledgersg_retention',
+-- 'member') ALONGSIDE the app.retention_purge setting (the GUC is
+-- settable by any session; the role is the operator's own). NOLOGIN;
+-- narrow DELETE grants on the retention families only. The dev/test
+-- role keeps its posture (the membership grant below is guarded by
+-- the role's existence — the sandbox demo posture per the owner's
+-- instruction); ledgersg_app NEVER holds it — the one-line tamper
+-- switch dies for the serving role in production.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ledgersg_retention') THEN
+        CREATE ROLE ledgersg_retention NOLOGIN;
+    END IF;
+END $$;
+GRANT DELETE ON gst."return" TO ledgersg_retention;
+GRANT DELETE ON gst.invoicenow_coverage_document TO ledgersg_retention;
+GRANT DELETE ON gst.settlement_allocation TO ledgersg_retention;
+GRANT DELETE ON gst.retained_asset TO ledgersg_retention;
+GRANT DELETE ON gst.reminder_delivery TO ledgersg_retention;
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'ledgersg') THEN
+        GRANT ledgersg_retention TO ledgersg;
+    END IF;
+END $$;
+
+-- P285/E2 (v1.2.97): the coverage DELETE policy — placed at the
+-- file's END because the fresh load's is_manual ALTER lands later
+-- than the base policy block above (the held-volume rung applies
+-- it directly)
+DROP POLICY IF EXISTS rls_delete_invoicenow_coverage ON gst.invoicenow_coverage_document;
+CREATE POLICY rls_delete_invoicenow_coverage ON gst.invoicenow_coverage_document
+    FOR DELETE USING (
+        org_id = core.current_org_id()
+        AND (
+            NOT is_manual
+            OR pg_has_role(session_user, 'ledgersg_retention', 'member')
+        )
+    );
+
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.96 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.97 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

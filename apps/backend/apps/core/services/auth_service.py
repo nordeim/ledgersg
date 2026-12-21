@@ -430,13 +430,34 @@ def generate_tokens(user: AppUser) -> dict[str, Any]:
     )
 
     # Add default_org_id claim to token
-    user_org = UserOrganisation.objects.filter(user=user, is_default=True).first()
+    # P285/C2 (report 5's M-04): the claim never embeds an INACTIVE
+    # org — the default read filters org__is_active (a deactivated
+    # default org is skipped: the pre-P285 shape kept embedding the
+    # retired org, so every org-scoped call defaulted into it). The
+    # newest-default ordering is the P274 determinism arm (one default
+    # row exists per the P285/C3 demotion; the order is belt-and-
+    # braces for any legacy multi-default rows).
+    user_org = (
+        UserOrganisation.objects.filter(
+            user=user, is_default=True, org__is_active=True
+        )
+        .order_by("-accepted_at", "-created_at")
+        .first()
+    )
     if user_org:
         refresh["default_org_id"] = str(user_org.org_id)
         refresh["default_org_name"] = user_org.org.name
     else:
-        # Fallback to first accepted org
-        user_org = UserOrganisation.objects.filter(user=user, accepted_at__isnull=False).first()
+        # Fallback to first accepted org (P285/C2: active orgs only —
+        # a user whose every org is retired mints a token with NO
+        # default-org claim at all)
+        user_org = (
+            UserOrganisation.objects.filter(
+                user=user, accepted_at__isnull=False, org__is_active=True
+            )
+            .order_by("-accepted_at", "-created_at")
+            .first()
+        )
         if user_org:
             refresh["default_org_id"] = str(user_org.org_id)
             refresh["default_org_name"] = user_org.org.name
@@ -499,6 +520,11 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         # other token error answers the fixed generic message. The raw
         # library text never reaches the response in either branch.
         if "blacklisted" in str(e).lower():
+            # P285/C1: the blacklisted-token presentation is a REPLAY —
+            # revoke the whole sid lineage BEFORE the refusal (the
+            # pre-P285 shape refused the replayed token but its family
+            # survived: the newest rotated successor still authenticated)
+            _revoke_replayed_lineage(refresh_token)
             logger.warning("refresh rejected (token blacklisted)")
             raise ValidationError("Refresh token has been revoked.") from e
         logger.warning("refresh rejected (token error): %s", e)
@@ -572,11 +598,20 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
             )
             raise ValidationError("Refresh token has been revoked.", code="refresh_revoked")
 
-    # Reject already-blacklisted tokens (logout / password change / reuse)
+    # Reject already-blacklisted tokens (logout / password change / reuse).
+    # P285/C1 (report 5's M-05): a blacklisted token's presentation is a
+    # REPLAY — a rotated predecessor came back. The pre-P285 seam refused
+    # the replayed token but its FAMILY survived: the newest rotated
+    # successor still authenticated. The replay now revokes the WHOLE sid
+    # lineage first (every outstanding token of the lineage blacklisted +
+    # the SessionRevoke fence row — reason REPLAY), then refuses; a
+    # CRITICAL audit row lands with the revocation (a revocation that
+    # cannot be audited does not happen).
     try:
         from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
         if BlacklistedToken.objects.filter(token__jti=refresh["jti"]).exists():
+            _revoke_replayed_lineage(refresh_token)
             raise ValidationError("Refresh token has been revoked.")
     except ValidationError:
         raise
@@ -1021,6 +1056,111 @@ def logout_user(refresh_token: str) -> None:
             sid=str(sid),
             defaults={"reason": "LOGOUT", "revoked_at": timezone.now()},
         )
+
+
+def _revoke_replayed_lineage(refresh_token: str) -> int:
+    """P285/C1 (report 5's M-05): the replayed token's WHOLE lineage
+    dies with the refusal. The replay of a rotated predecessor proves
+    the lineage's secrecy is lost — the newest successor is NOT
+    innocent evidence. Every outstanding token of the ``sid`` lineage
+    is blacklisted, the ``SessionRevoke`` fence row lands (reason
+    ``REPLAY`` — the fence at the top of the rotation seam and the
+    sessions console refuse every future presentation of the
+    lineage), and a CRITICAL audit row lands with the revocation
+    (a revocation that cannot be audited does not happen).
+
+    The sid/user_id are decoded from the RAW token without
+    verification (the logout seam's own approach): the replay is
+    refused before the claims are trusted, so the revocation must
+    not depend on the verified-token object. A decode failure or a
+    missing ``sid`` claim (the stock simplejwt shape) has no lineage
+    to revoke: the refusal itself stands, nothing else happens.
+    Returns the number of refresh tokens the sweep blacklisted.
+    """
+    from django.db import connection
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.state import token_backend
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken,
+        OutstandingToken,
+    )
+
+    from apps.core.models import AuditEventLog, SessionRevoke
+
+    try:
+        payload: dict[str, Any] = token_backend.decode(
+            cast("Token", refresh_token), verify=False
+        )
+    except TokenError:
+        return 0
+    sid = payload.get("sid")
+    user_id = payload.get("user_id")
+    if not sid or not user_id:
+        return 0
+
+    revoked = 0
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                [str(user_id)],
+            )
+        # (1) the fence row — the cross-artifact kill (get_or_create on
+        # (user, sid): a concurrent replay of the same lineage writes
+        # nothing twice, the logout seam's own idempotency shape)
+        SessionRevoke.objects.get_or_create(
+            user_id=user_id,
+            sid=str(sid),
+            defaults={"reason": "REPLAY", "revoked_at": timezone.now()},
+        )
+        # (2) the outstanding sweep — every not-yet-blacklisted token of
+        # THIS lineage gets blacklisted (the newest rotated successor
+        # included; a decode failure skips the row — the presented
+        # artifact is already refused at the rotation, never a sweep
+        # crash)
+        for outstanding in (
+            OutstandingToken.objects.filter(user_id=user_id).exclude(
+                blacklistedtoken__isnull=False
+            )
+        ):
+            try:
+                payload = token_backend.decode(
+                    cast("Token", outstanding.token), verify=False
+                )
+            except TokenError:
+                continue
+            if payload.get("sid") == sid:
+                _, created = BlacklistedToken.objects.get_or_create(
+                    token=outstanding
+                )
+                if created:
+                    revoked += 1
+        # (3) the CRITICAL audit row — the emission failure re-raises
+        # into the caller's flow (the refusal stands either way: the
+        # presented token is blacklisted by definition). The app_user
+        # auth shape carries the auth-shape vocabulary only, so the
+        # act is audited as LOGOUT (the replayed lineage is forcibly
+        # logged out); the new_data carries the operation's own name.
+        AuditEventLog.emit(
+            user_id=user_id,
+            action="LOGOUT",
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user_id,
+            new_data={
+                "operation": "REFRESH_REPLAY_LINEAGE_REVOKED",
+                "sid": str(sid),
+                "tokens_blacklisted": revoked,
+            },
+            critical=True,
+        )
+    logger.warning(
+        "P285 replay detected: lineage revoked user=%s sid=%s tokens=%d",
+        user_id,
+        sid,
+        revoked,
+    )
+    return revoked
 
 
 def blacklist_all_user_tokens(user: AppUser) -> int:

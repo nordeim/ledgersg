@@ -143,10 +143,19 @@ function renderDialog() {
   });
   render(
     <QueryClientProvider client={client}>
+      {/*
+       * P285/A1 (reports 4 F-C02, 5 H-02, 6 H04): the P281 authoring
+       * passed `organisationId` (a prop the component never had) and
+       * omitted the required `onClose` — `tsc --noEmit` and
+       * `next build` failed at this line (TS2322) on every clean
+       * checkout; vitest never noticed (it does not type-check).
+       * The real props: `orgId: string` + `onClose: () => void`.
+       */}
       <CoverageDialog
         open
-        organisationId="org-1"
+        orgId="org-1"
         returnId="ret-1"
+        onClose={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -211,5 +220,90 @@ describe("P281 — the review row's web rendering", () => {
     expect(
       screen.queryByPlaceholderText(/iras reference/i)
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("P285 — the banner's own honesty (reports 4 F-H05, 5 M-08, 6 M01)", () => {
+  it("renders the review warning (never the green all-clear) when review_required > 0 and every other bucket is zero", () => {
+    // the exact shape the audits flagged: a clean ledger, no gaps,
+    // two unresolved review rows — the old gap condition fell
+    // through to "Every covered document carries its submission
+    // evidence or an honest exclusion" over them.
+    __useCoveragePosition.mockReturnValue({
+      data: {
+        ...POSITION,
+        totals: {
+          submitted: 0,
+          declared: 0,
+          pending: 0,
+          overdue: 0,
+          excluded: 0,
+          never_submitted: 0,
+          review_required: 2,
+        },
+      },
+      isLoading: false,
+      error: null,
+    });
+    renderDialog();
+    // the violet review warning renders…
+    expect(
+      screen.getByText(/need their tax classification resolved/i)
+    ).toBeInTheDocument();
+    // …and the green all-clear does NOT (the false-compliance
+    // banner over unresolved review rows is the finding)
+    expect(
+      screen.queryByText(/every covered document carries its submission evidence/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the green all-clear when every bucket is honestly zero (the no-regression arm)", () => {
+    __useCoveragePosition.mockReturnValue({
+      data: {
+        ...POSITION,
+        totals: {
+          submitted: 3,
+          declared: 0,
+          pending: 0,
+          overdue: 0,
+          excluded: 0,
+          never_submitted: 0,
+          review_required: 0,
+        },
+      },
+      isLoading: false,
+      error: null,
+    });
+    renderDialog();
+    expect(
+      screen.getByText(/every covered document carries its submission evidence/i)
+    ).toBeInTheDocument();
+  });
+});
+
+describe("P285 — the effective deadline renders (reports 4 F-M05, 5 M-08, 6 M01)", () => {
+  it("renders the row's effective_deadline when the early-filing projection moved it earlier than the stored deadline", () => {
+    // the stored deadline is 2026-04-30; the early-filing
+    // projection (the backend already returns effective_deadline)
+    // moved it to 2026-02-28 — the operator must see the date the
+    // timeliness assessment actually used. The date is chosen to
+    // collide with NO row's stored deadline (the honest assertion).
+    __useCoveragePosition.mockReturnValue({
+      data: {
+        ...POSITION,
+        rows: POSITION.rows.map((row) =>
+          row.id === "row-ok"
+            ? { ...row, effective_deadline: "2026-02-28" }
+            : row
+        ),
+      },
+      isLoading: false,
+      error: null,
+    });
+    renderDialog();
+    // the effective date renders for the moved row…
+    expect(screen.getAllByText("2026-02-28").length).toBeGreaterThan(0);
+    // …and the unmoved rows keep their stored deadlines
+    expect(screen.getAllByText("2026-04-30").length).toBeGreaterThan(0);
   });
 });

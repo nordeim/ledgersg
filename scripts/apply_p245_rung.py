@@ -111,19 +111,21 @@ def main() -> None:
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
-    if stamp.returncode != 0:
-        if "ordered-history gate" in stamp.stdout:
-            print(
-                "[apply_p245] the ledger already carries a newer rung "
-                "— the 1.2.84 stamp is the documented already-ahead "
-                "posture (the objects were verified above; warning, "
-                "not fatal)"
-            )
-        else:
-            print(
-                f"[apply_p245] STAMP FAILED (fatal): {stamp.stderr[:500]}"
-            )
-            raise SystemExit(1)
+    if stamp.returncode == 3:
+        # P285/F3: the typed already-ahead outcome (the stamper's
+        # exit code 3 — never a combined-stdout phrase match)
+        print(
+            "[apply_p245] the ledger already carries a newer rung "
+            "— the 1.2.84 stamp is the documented already-ahead "
+            "posture (the objects were verified above; warning, "
+            "not fatal)"
+        )
+    elif stamp.returncode != 0:
+        print(
+            f"[apply_p245] STAMP FAILED (fatal): "
+            f"{stamp.stderr[:500] or stamp.stdout[:500]}"
+        )
+        raise SystemExit(1)
     print("[apply_p245] done — both databases carry v1.2.84")
 
 

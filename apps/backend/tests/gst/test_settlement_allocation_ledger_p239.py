@@ -378,7 +378,7 @@ class TestTheRungP239:
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the census
 # 47/154 → 48/157 — core.session_revoke + its THREE §17b policies).
-        assert (objects, policies) == (48, 157), (
+        assert (objects, policies) == (48, 158), (  # P285 in-step (the RLS purge rung)
             f"the census at the v1.2.79 rung reads 44/147 — "
             f"got {objects}/{policies}"
         )

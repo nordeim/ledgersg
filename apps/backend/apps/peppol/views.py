@@ -159,6 +159,22 @@ class PeppolSettingsView(APIView):
                     "participant_id": org.peppol_participant_id,
                     "is_configured": settings.is_configured if settings else False,
                     "access_point_provider": settings.access_point_provider if settings else None,
+                    # P285/B1 (reports 4 F-H03, 5 M-03, 6 H07): the
+                    # non-secret AP pair rides the GET — the settings
+                    # card prefills from this response and PATCHes
+                    # both fields on every save; omitting them meant
+                    # any unrelated save (auto_transmit, retry) wiped
+                    # the stored URL/LEI with the '' fallbacks and
+                    # flipped is_configured false. The WRITE-ONLY pair
+                    # (api_key, client_id) still never renders.
+                    "access_point_url": (
+                        settings.access_point_api_url if settings else None
+                    ),
+                    "access_point_legal_entity_id": (
+                        settings.access_point_legal_entity_id
+                        if settings
+                        else None
+                    ),
                     "auto_transmit": settings.auto_transmit if settings else False,
                     "retry_attempts": settings.transmission_retry_attempts if settings else 3,
                     "status": "configured"

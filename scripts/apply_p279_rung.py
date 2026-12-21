@@ -199,11 +199,39 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
             "already-applied posture reads as the documented no-op only "
             "if the verification below passes"
         )
-    # (b) the DDL (idempotent forms — IF NOT EXISTS / IF EXISTS)
-    ddl = subprocess.run(
-        args + ["-c", _RUNG_DDL + _TRIGGER_DDL],
+    # (b) the DDL (idempotent forms — IF NOT EXISTS / IF EXISTS).
+    # P285/F2 (report 6's H04): the clobber preflight — the historical
+    # _TRIGGER_DDL is a PRE-v1.2.96 body; installing it unconditionally
+    # on a volume that already carries the v1.2.96 purge vocabulary (or
+    # the v1.2.97 role gate) REGRESSES the guard (strips the
+    # AUTHORISED-PURGE carve-out). When the installed body already
+    # carries the newer vocabulary the historical body is SKIPPED
+    # (never reinstall an older body over a newer one).
+    trigger_probe = subprocess.run(
+        args + ["-tAc",
+                 "SELECT CASE WHEN pg_get_functiondef("
+                 "oid) LIKE '%retention_purge%' "
+                 "THEN 'modern' ELSE 'legacy' END "
+                 "FROM pg_proc WHERE proname = "
+                 "'coverage_guard_manual_evidence'"],
         env=env, capture_output=True, text=True,
     )
+    installed = (trigger_probe.stdout or "").strip()
+    if installed == "modern":
+        print(
+            f"[apply_p279_rung] {db}: the installed guard already "
+            "carries the v1.2.96+ purge vocabulary — the historical "
+            "_TRIGGER_DDL is SKIPPED (never reinstall an older body)"
+        )
+        ddl = subprocess.run(
+            args + ["-c", _RUNG_DDL],
+            env=env, capture_output=True, text=True,
+        )
+    else:
+        ddl = subprocess.run(
+            args + ["-c", _RUNG_DDL + _TRIGGER_DDL],
+            env=env, capture_output=True, text=True,
+        )
     if ddl.returncode != 0:
         print(
             f"[apply_p279_rung] {db}: the rung DDL FAILED (fatal): "
@@ -250,18 +278,19 @@ def main() -> None:
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
-    if stamp.returncode != 0:
-        if "ordered-history gate" in stamp.stdout:
-            print(
+    if stamp.returncode == 3:
+        # P285/F3: the typed already-ahead outcome (the stamper's
+        # exit code 3 — never a combined-stdout phrase match)
+        print(
                 "[apply_p279_rung] the ledger already carries a newer "
                 "rung — the documented already-ahead posture (warning, "
                 "not fatal)"
-            )
-        else:
-            print(
-                f"[apply_p279_rung] STAMP FAILED (fatal): {stamp.stderr[:500]}"
-            )
-            raise SystemExit(1)
+        )
+    elif stamp.returncode != 0:
+        print(
+            f"[apply_p279_rung] STAMP FAILED (fatal): {stamp.stderr[:500] or stamp.stdout[:500]}"
+        )
+        raise SystemExit(1)
     print(
         "[apply_p279_rung] done — both databases carry the v1.2.93 "
         "declaration supersession rung"
