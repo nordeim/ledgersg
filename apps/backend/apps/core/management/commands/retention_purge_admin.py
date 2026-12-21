@@ -10,10 +10,14 @@ The actions (one per invocation, all dry-run by default):
 - ``--list`` — the purge-eligible inventory: the FILED/AMENDED
   returns PAST their five-year retention floor and NOT on legal
   hold;
-- ``--purge --return <uuid> --as-user <op> [--commit]`` — the
-  single-return authorised purge (the checks — the floor, the
-  hold, the status; the children-first ordered delete; the
-  CRITICAL audit row on every committed action);
+- ``--purge --return <uuid> --archive-dir <dir> --as-user <op>
+  [--commit]`` — the single-return authorised purge (the checks —
+  the floor, the hold, the status; the ARCHIVE — the
+  export-before-purge guarantee, P283: the evidence is serialized
+  to ``return_<id>.json`` in the named directory BEFORE any
+  delete, no archive no purge; the children-first ordered delete;
+  the CRITICAL audit row on every committed action — the archive
+  path + the SHA-256 digest ride it);
 - ``--hold --return <uuid> [--release] --as-user <op> [--commit]``
   — the legal hold's own toggle (the owner's administrative
   action: a held return is never purgeable until released; the
@@ -71,6 +75,17 @@ class Command(BaseCommand):
             action="store_true",
             help="with --hold: release the hold (default: set it)",
         )
+        parser.add_argument(
+            "--archive-dir",
+            type=str,
+            default="",
+            help=(
+                "the archive destination (REQUIRED for --purge "
+                "--commit): the export-before-purge guarantee — the "
+                "evidence is serialized to return_<id>.json before "
+                "the delete; no archive, no purge"
+            ),
+        )
         parser.add_argument("--as-user", type=str, default="")
         parser.add_argument(
             "--commit",
@@ -121,10 +136,20 @@ class Command(BaseCommand):
 
         if options["purge"]:
             if options["commit"]:
+                if not options["archive_dir"]:
+                    raise CommandError(
+                        "--archive-dir is REQUIRED for --purge "
+                        "--commit — the export-before-purge guarantee "
+                        "is structural: the evidence is serialized "
+                        "to return_<id>.json in the named directory "
+                        "before the delete (no archive, no purge)."
+                    )
                 user = self._resolve_user(options["as_user"])
                 try:
                     retention_service.purge_return(
-                        options["return"], as_user=user
+                        options["return"],
+                        as_user=user,
+                        archive_dir=options["archive_dir"],
                     )
                 except LedgerSGException as exc:
                     # the service's own typed refusals carry the
@@ -134,16 +159,21 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(
                         f"RETENTION_PURGE_APPLIED: the return "
-                        f"{options['return']} is purged (the CRITICAL "
-                        "audit row landed)"
+                        f"{options['return']} is purged (the archive "
+                        "landed in "
+                        f"{options['archive_dir']}/return_"
+                        f"{options['return']}.json; the CRITICAL "
+                        "audit row carries the path + the SHA-256 "
+                        "digest)"
                     )
                 )
                 return
             self.stdout.write(
                 f"DRY RUN: the purge of {options['return']} would "
                 "run the checks (the floor, the hold, the status), "
-                "the children-first delete and the CRITICAL audit "
-                "row — pass --commit to apply."
+                "write the archive to the --archive-dir, the "
+                "children-first delete and the CRITICAL audit row "
+                "— pass --commit to apply."
             )
             return
 

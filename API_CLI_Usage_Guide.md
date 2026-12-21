@@ -403,6 +403,10 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P283 Addendum — the export-before-purge guarantee (2026-12-21, session 572)
+
+The purge now requires `--archive-dir <dir>` (STRUCTURAL — no archive, no purge): the evidence is serialized to `return_<id>.json` in the named directory BEFORE the deletes — the canonical JSON (the PDPA export convention) + the SHA-256 digest recorded in the CRITICAL audit row (the receiver re-derives the digest by stripping the `archived_at`/`archived_by` envelope keys from the file's JSON and hashing the canonical remainder). The dir must exist (the purge never creates trees); a prior file at the target path is never overwritten. The full form: `python manage.py retention_purge_admin --purge --return <uuid> --archive-dir <dir> --as-user <op> --commit`.
+
 ## P282 Addendum — the retention policy's completion (2026-12-21, session 570)
 
 The retention surfaces are operator-shell only (NO HTTP surface — the break-glass family's doctrine): `python manage.py retention_purge_admin --list` inventories the purge-eligible returns (FILED/AMENDED, past the five-year floor, not on legal hold); `--purge --return <uuid> --as-user <op> --commit` performs the single-return authorised purge (children-first, the CRITICAL audit row); `--hold [--release] --return <uuid> --as-user <op> --commit` toggles the legal hold. Every return row now carries the derived `retention_until` (period_end + 5 years — the IRAS record-keeping doctrine; the GET surfaces expose it read-only) and the `legal_hold` flag; a FILED/AMENDED return's hard deletion is refused at the engine level outside the authorised path — the ORM's `PROTECT` mirror (Wave A) makes `org.delete()`/`ret.delete()` raise `ProtectedError` while statutory children live.

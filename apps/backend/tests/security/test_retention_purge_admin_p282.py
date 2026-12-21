@@ -93,7 +93,7 @@ class TestThePurgePath:
         assert GSTReturn.objects.filter(id=ret.id).exists()
 
     def test_c2_the_committed_purge_is_complete_and_audited(
-        self, test_user: Any
+        self, test_user: Any, tmp_path: Any
     ) -> None:
         from apps.core.models.retained_asset import RetainedAsset
         from apps.core.models.settlement_allocation import (
@@ -138,6 +138,8 @@ class TestThePurgePath:
             "--purge",
             "--return",
             str(ret.id),
+            "--archive-dir",
+            str(tmp_path),
             "--as-user",
             test_user.email,
             "--commit",
@@ -159,7 +161,9 @@ class TestThePurgePath:
             entity_id=org.id,
         ).exists()
 
-    def test_c3_the_inside_floor_refusal(self, test_user: Any) -> None:
+    def test_c3_the_inside_floor_refusal(
+        self, test_user: Any, tmp_path: Any
+    ) -> None:
         org = _make_org("F03")
         ret = _make_return(
             org, start=date(2026, 1, 1), end=date(2026, 1, 31)
@@ -168,6 +172,8 @@ class TestThePurgePath:
             "--purge",
             "--return",
             str(ret.id),
+            "--archive-dir",
+            str(tmp_path),
             "--as-user",
             test_user.email,
             "--commit",
@@ -175,7 +181,9 @@ class TestThePurgePath:
         assert "RETENTION-PURGE-FLOOR" in msg
         assert GSTReturn.objects.filter(id=ret.id).exists()
 
-    def test_c4_the_held_refusal(self, test_user: Any) -> None:
+    def test_c4_the_held_refusal(
+        self, test_user: Any, tmp_path: Any
+    ) -> None:
         org = _make_org("H04")
         ret = _make_return(org)
         GSTReturn.objects.filter(id=ret.id).update(legal_hold=True)
@@ -183,6 +191,8 @@ class TestThePurgePath:
             "--purge",
             "--return",
             str(ret.id),
+            "--archive-dir",
+            str(tmp_path),
             "--as-user",
             test_user.email,
             "--commit",
@@ -190,7 +200,9 @@ class TestThePurgePath:
         assert "RETENTION-PURGE-HOLD" in msg
         assert GSTReturn.objects.filter(id=ret.id).exists()
 
-    def test_c5_the_draft_refusal(self, test_user: Any) -> None:
+    def test_c5_the_draft_refusal(
+        self, test_user: Any, tmp_path: Any
+    ) -> None:
         org = _make_org("S05")
         ret = _make_return(
             org, start=date(2026, 1, 1), end=date(2026, 1, 31),
@@ -200,6 +212,8 @@ class TestThePurgePath:
             "--purge",
             "--return",
             str(ret.id),
+            "--archive-dir",
+            str(tmp_path),
             "--as-user",
             test_user.email,
             "--commit",
@@ -254,21 +268,34 @@ class TestTheHoldToggleAndTheGuards:
         )
         assert "RETENTION-HOLD-NOOP" in msg
 
-    def test_c7_the_unknown_return_refusal(self, test_user: Any) -> None:
+    def test_c7_the_unknown_return_refusal(
+        self, test_user: Any, tmp_path: Any
+    ) -> None:
         msg = _fail(
             "--purge",
             "--return",
             str(uuid4()),
+            "--archive-dir",
+            str(tmp_path),
             "--as-user",
             test_user.email,
             "--commit",
         )
         assert "RETENTION-PURGE-UNKNOWN" in msg
 
-    def test_c8_the_operator_identity_is_required(self) -> None:
+    def test_c8_the_operator_identity_is_required(
+        self, tmp_path: Any
+    ) -> None:
         org = _make_org("I08")
         ret = _make_return(org)
-        msg = _fail("--purge", "--return", str(ret.id), "--commit")
+        msg = _fail(
+            "--purge",
+            "--return",
+            str(ret.id),
+            "--archive-dir",
+            str(tmp_path),
+            "--commit",
+        )
         assert "--as-user" in msg
         assert GSTReturn.objects.filter(id=ret.id).exists()
 
