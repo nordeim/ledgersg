@@ -1048,7 +1048,8 @@ def declare_document(
                 "NUMERIC(19,4) magnitude bound).",
                 code="coverage_invalid_amount",
             )
-        if -value.as_tuple().exponent > 4:
+        exponent = value.as_tuple().exponent
+        if isinstance(exponent, int) and -exponent > 4:
             raise CoverageError(
                 f"The {field} must carry at most 4 decimal places (the "
                 "ledger's own NUMERIC(19,4) precision).",
