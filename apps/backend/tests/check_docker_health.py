@@ -283,12 +283,12 @@ P244_LEDGER_ROW_SQL = (
 # z-sandbox runner's own documented step). A volume whose stamp
 # never armed leaves the container-run pytest suite's p244 a3 gate
 # red on the environment, not the code.
-# P275: the version follows the schema header (the v1.2.95 BUILD-side
+# P275: the version follows the schema header (the v1.2.96 BUILD-side
 # rung) — the initdb chain's arming block derives it dynamically; the
 # probe pins the SAME value the schema banner carries.
 P263_APPLY_PATH_STAMP_SQL = (
     "SELECT count(*) FROM core.schema_rung_history "
-    "WHERE version='1.2.95' AND applied_by <> 'fresh-boot' "
+    "WHERE version='1.2.96' AND applied_by <> 'fresh-boot' "
     "AND checksum <> 'FRESH-BOOT'"
 )
 # P274 (the six reports' convergent DB-01/M01 family): the allocation
@@ -304,7 +304,7 @@ P274_ATTRIBUTION_FREEZE_SQL = (
     "             in p.prosrc) > 0"
 )
 # P275 (the BUILD-side rung): the coverage row's persisted content
-# identity — the columns exist on a fresh volume (the v1.2.95 rung's
+# identity — the columns exist on a fresh volume (the v1.2.96 rung's
 # ADD COLUMN IF NOT EXISTS pair).
 P275_CONTENT_IDENTITY_SQL = (
     "SELECT count(*) FROM information_schema.columns "
@@ -1010,11 +1010,11 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
         ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
         ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
-        ("the armed apply-path stamp (v1.2.95)",
+        ("the armed apply-path stamp (v1.2.96)",
          P263_APPLY_PATH_STAMP_SQL, "1"),
         ("the allocation attribution freeze (v1.2.90)",
          P274_ATTRIBUTION_FREEZE_SQL, "1"),
-        ("the coverage content identity (v1.2.95)",
+        ("the coverage content identity (v1.2.96)",
          P275_CONTENT_IDENTITY_SQL, "2"),
         ("the session_revoke table (v1.2.86)", P256_SESSION_REVOKE_SQL, "1"),
         ("the revoke-row RLS policy", P256_REVOKE_POLICY_SQL, "1"),

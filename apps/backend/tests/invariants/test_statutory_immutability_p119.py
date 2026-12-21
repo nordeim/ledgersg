@@ -271,7 +271,7 @@ class TestFiledReturnDBImmutabilityP119:
         test_organisation: Organisation,
         filed_return: GSTReturn,
     ) -> None:
-        """P278 (the v1.2.95 retention rung, report 2's LSG26-M05): the
+        """P278 (the v1.2.96 retention rung, report 2's LSG26-M05): the
         org-level FK cascade is now ON DELETE RESTRICT — the org with a
         FILED return REFUSES deletion (the IRAS five-year retention
         doctrine; the archived-org path is the honest cessation). The

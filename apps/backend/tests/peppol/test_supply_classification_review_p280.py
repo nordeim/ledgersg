@@ -284,7 +284,7 @@ class TestThePureFamiliesHold:
 
 
 class TestTheRungAdmitsTheMarkers:
-    """A6 — the v1.2.95 rung: the DB CHECK admits the two review
+    """A6 — the v1.2.96 rung: the DB CHECK admits the two review
     markers (the coverage document stores them)."""
 
     def test_a6_the_check_admits_the_review_markers(

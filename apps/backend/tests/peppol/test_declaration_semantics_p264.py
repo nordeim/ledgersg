@@ -540,7 +540,7 @@ class DeclarationRaceP264(TransactionTestCase):
         from django.db import connection
 
         with connection.cursor() as cursor:
-            # P278 (the v1.2.95 retention rung): the org's ON DELETE
+            # P278 (the v1.2.96 retention rung): the org's ON DELETE
             # CASCADE is now RESTRICT on the statutory families — the
             # return row must drop FIRST (replica mode: the trigger
             # family is bypassed for the committed-world cleanup, the

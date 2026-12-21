@@ -12,6 +12,21 @@ from common.models import TenantModel
 class GSTReturn(TenantModel):
     """GST Return (F5/F7/F8) model for IRAS filing."""
 
+    # P282 (the ORM RESTRICT mirror): the P278 v1.2.92 rung flipped
+    # this FK to ON DELETE RESTRICT at the DB level, but the ORM
+    # declaration still cascaded — Django's collector deletes the
+    # children first, in Python, so the DB guard never fired on any
+    # Django-driven delete (LSG26-M05's privileged-erase scenario,
+    # alive on the ORM path). The override mirrors the DB: an org
+    # with live statutory records refuses deletion.
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+        editable=False,
+        related_name="%(class)s_set",
+    )
+
     RETURN_TYPES = [
         ("F5", "GST F5 (Standard)"),
         ("F7", "GST F7 (Correction)"),
@@ -38,6 +53,16 @@ class GSTReturn(TenantModel):
     )
     period_start = models.DateField(db_column="period_start")
     period_end = models.DateField(db_column="period_end")
+    # P282 (the retention floor, v1.2.96): the DERIVED statutory
+    # stamp (period_end + 5 years — the DB trigger owns it, never a
+    # writable value) + the owner's legal hold (blocks even a
+    # past-floor purge until released).
+    retention_until = models.DateField(
+        db_column="retention_until", null=True, editable=False
+    )
+    legal_hold = models.BooleanField(
+        db_column="legal_hold", default=False, editable=False
+    )
     filing_due_date = models.DateField(db_column="filing_due_date")
 
     # F5 Boxes 1-10

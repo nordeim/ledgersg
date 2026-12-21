@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
 # the build version stamp — re-aimed with every schema rung (the
 # version-drift disclosure: "materialised at vX, the schema is vY").
-SCHEMA_BUILD_VERSION = "1.2.95"
+SCHEMA_BUILD_VERSION = "1.2.96"
 
 
 def _norm_digest_value(value: Any) -> str:

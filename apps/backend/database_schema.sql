@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.95                                                      ║
+-- ║   Version:    1.2.96                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -904,6 +904,14 @@ CREATE TABLE gst.return (
     paid_at             TIMESTAMPTZ,
     payment_amount      NUMERIC(19,4),
     payment_reference   VARCHAR(100),
+    -- P282 (v1.2.96): the statutory retention floor (LSG26-M05's
+    -- ledger-families arm) — retention_until is DERIVED by the
+    -- trg_return_retention_floor trigger (period_end + 5 years, the
+    -- IRAS record-keeping doctrine; never a writable value);
+    -- legal_hold is the owner's hold (blocks even a past-floor
+    -- purge until released).
+    retention_until     DATE,
+    legal_hold          BOOLEAN NOT NULL DEFAULT FALSE,
     notes               TEXT,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -962,6 +970,27 @@ CREATE TABLE gst.return (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_gst_return_f5_f8_period
     ON gst."return" (org_id, return_type, period_start, period_end)
     WHERE return_type IN ('F5', 'F8');
+-- P282 (v1.2.96): the retention STAMP's own home — retention_until
+-- is DERIVED on every INSERT/UPDATE (period_end + 5 years, the IRAS
+-- five-year record-keeping doctrine; never a writable value, never
+-- an app-side stamp a raw insert could skip). The DELETION policy
+-- (the floor + the hold + the authorised-purge carve-out) lives in
+-- gst.prevent_filed_return_mutation — the guard's own doctrine
+-- home (the P282 carve-out arm there).
+CREATE OR REPLACE FUNCTION gst.return_retention_stamp()
+RETURNS trigger AS $$
+BEGIN
+    NEW.retention_until := NEW.period_end + INTERVAL '5 years';
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_return_retention_floor ON gst."return";
+DROP TRIGGER IF EXISTS trg_return_retention_stamp ON gst."return";
+CREATE TRIGGER trg_return_retention_stamp
+    BEFORE INSERT OR UPDATE ON gst."return"
+    FOR EACH ROW EXECUTE FUNCTION gst.return_retention_stamp();
+
 CREATE UNIQUE INDEX IF NOT EXISTS uq_gst_return_f7_active
     ON gst."return" (org_id, period_start, period_end)
     WHERE return_type = 'F7' AND status IN ('DRAFT', 'COMPUTED', 'REVIEWED');
@@ -1869,7 +1898,12 @@ CREATE TABLE audit.event_log (
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -3587,8 +3621,21 @@ BEGIN
                 'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it cannot be deleted — the tombstone preserves the revision history (the successor F7 is the live request for the period).';
         END IF;
         IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            -- P282 (v1.2.96): the AUTHORISED PURGE — the sole
+            -- deletion path past the statutory record's permanence:
+            -- past the five-year retention floor, not on legal hold,
+            -- through the separately authorised purge command's own
+            -- session setting (the audit row rides the command; the
+            -- raw path stays refused at ANY grant level).
+            IF current_setting('app.retention_purge', true) = 'authorised'
+               AND OLD.legal_hold = FALSE
+               AND OLD.retention_until IS NOT NULL
+               AND OLD.retention_until <= now()::date
+            THEN
+                RETURN OLD;
+            END IF;
             RAISE EXCEPTION
-                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow; the sole exception is the authorised post-floor purge — P282).', OLD.status;
         END IF;
         RETURN OLD;
     END IF;
@@ -3612,6 +3659,18 @@ BEGIN
     -- row-minus-(status, notes, updated_at) comparison is robust to
     -- future column additions (no column list to drift).
     IF OLD.status IN ('FILED', 'AMENDED') THEN
+        -- P282 (v1.2.96): the retention METADATA arm — the derived
+        -- stamp + the legal hold are NEVER statutory evidence (the
+        -- stamp is computed; the hold is the owner's administrative
+        -- flag). An UPDATE that changes only these (+ updated_at)
+        -- passes before the evidence comparisons below: the hold's
+        -- own toggle path + the rung's own back-fill.
+        IF (to_jsonb(OLD) - 'retention_until' - 'legal_hold' - 'updated_at')
+            IS NOT DISTINCT FROM
+           (to_jsonb(NEW) - 'retention_until' - 'legal_hold' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
         IF OLD.status = 'FILED'
            AND NEW.status = 'AMENDED'
            -- P151/M-02 (v1.2.40): the declaration's amendments array is
@@ -6744,7 +6803,12 @@ ALTER TABLE audit.event_log
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 
 -- ============================================================================
@@ -7352,7 +7416,12 @@ ALTER TABLE audit.event_log
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7642,7 +7711,12 @@ ALTER TABLE audit.event_log
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7905,7 +7979,12 @@ ALTER TABLE audit.event_log
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 
 -- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
@@ -7947,7 +8026,12 @@ ALTER TABLE audit.event_log
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -9273,7 +9357,12 @@ ALTER TABLE audit.event_log
         -- vocabulary — the explicit act, the filing that rode it,
         -- the independent review, the cancellation.
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 
 -- (d cont.) the append_event whitelist: the §19 source above carries
@@ -9571,7 +9660,12 @@ ALTER TABLE audit.event_log
         -- vocabulary — the explicit act, the filing that rode it,
         -- the independent review, the cancellation.
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 
 -- (e cont.) the append_event whitelist: the §19 source above carries
@@ -9667,6 +9761,13 @@ DECLARE
     v_target_return   UUID;
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        -- P282 (v1.2.96): the AUTHORISED PURGE carve-out — the sole
+        -- deletion path (past the five-year retention floor, the
+        -- separately authorised purge command's session setting; the
+        -- audit row rides the command)
+        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION
             'gst.settlement_allocation % is append-only — settlement evidence is immutable (P239): DELETE never applies; a mistaken allocation is REVERSED by a correction row (reverses_allocation_id), never erased.',
             OLD.id;
@@ -10346,8 +10447,20 @@ BEGIN
                 'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it cannot be deleted — the tombstone preserves the revision history (the successor F7 is the live request for the period).';
         END IF;
         IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            -- P282 (v1.2.96): the AUTHORISED PURGE — the sole
+            -- deletion path past the statutory record's permanence
+            -- (past the five-year retention floor, not on legal
+            -- hold, the purge command's session setting; the audit
+            -- row rides the command).
+            IF current_setting('app.retention_purge', true) = 'authorised'
+               AND OLD.legal_hold = FALSE
+               AND OLD.retention_until IS NOT NULL
+               AND OLD.retention_until <= now()::date
+            THEN
+                RETURN OLD;
+            END IF;
             RAISE EXCEPTION
-                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow; the sole exception is the authorised post-floor purge — P282).', OLD.status;
         END IF;
         RETURN OLD;
     END IF;
@@ -10358,6 +10471,18 @@ BEGIN
     END IF;
 
     IF OLD.status IN ('FILED', 'AMENDED') THEN
+        -- P282 (v1.2.96): the retention METADATA arm — the derived
+        -- stamp + the legal hold are NEVER statutory evidence (the
+        -- stamp is computed; the hold is the owner's administrative
+        -- flag). An UPDATE that changes only these (+ updated_at)
+        -- passes before the evidence comparisons below: the hold's
+        -- own toggle path + the rung's own back-fill.
+        IF (to_jsonb(OLD) - 'retention_until' - 'legal_hold' - 'updated_at')
+            IS NOT DISTINCT FROM
+           (to_jsonb(NEW) - 'retention_until' - 'legal_hold' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
         IF OLD.status = 'FILED'
            AND NEW.status = 'AMENDED'
            AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
@@ -10587,6 +10712,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.96 (2026-12-21) — the P282 retention-floor rung (report 2's LSG26-M05, the ledger families' own retention policy: gst."return" gains retention_until DATE (DERIVED by trg_return_retention_floor — period_end + 5 years, never writable) + legal_hold BOOLEAN NOT NULL DEFAULT FALSE (the owner's hold); the floor trigger refuses a raw DELETE of the FILED statutory record — the pre-filing lifecycle (DRAFT/COMPUTED/REVIEWED) is the app's own, the carve-out (app.retention_purge = 'authorised') is the authorised purge's path, the legal hold blocks even a past-floor purge). The census HOLDS 48 objects / 157 policies (two columns + a trigger move no table, no policy).
 -- v1.2.95 (2026-12-21) — the P281 component-composition rung (report 2's LSG26-M03 FIRST fix shape: the coverage document gains the eight per-family amount columns component_{sr,zr,es,os}_{net,gst} NUMERIC(19,4) NULL — the composition preserved for the operator's resolution; the unified identity scan writes them through the build's own desired/diff machinery). The census HOLDS 48 objects / 157 policies (eight columns on an existing table add no table, no policy).
 -- v1.2.94 (2026-12-21) — the P280 review-marker rung (the classification honesty, report 2's LSG26-M03: the supply_type CHECK widens to the six-value vocabulary — the four real classes + MIXED_REVIEW_REQUIRED + UNKNOWN_REVIEW_REQUIRED; ck_coverage_gst_only_standard admits MIXED_REVIEW_REQUIRED as a GST-carrying class — the mixed document's SR component is real GST). The census HOLDS 48 objects / 157 policies (two CHECK replacements move no table, no policy).
 -- v1.2.93 (2026-12-21) — the P279 supersession rung (the manual declaration's controlled correction, report 2's LSG26-H06: the coverage document gains declaration_status ACTIVE|SUPERSEDED + the supersedes_declaration_id chain + the reason/at/by columns; the P264 unique key narrows to ACTIVE rows; the manual-evidence guard's THIRD carve-out — the one-shot supersession flip, every other column frozen). The census HOLDS 48 objects / 157 policies (columns + a constraint replacement + a trigger-body swap move no table, no policy).
@@ -11256,7 +11382,12 @@ ALTER TABLE audit.event_log
         -- the independent review, the cancellation (every
         -- action-CHECK site identical).
         'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
-        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED'
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED'
     ));
 
 -- v1.2.62 (2026-12-14) — the P207 MFA-policy resolver rung (FUNCTION
@@ -12900,6 +13031,14 @@ BEGIN
         -- row is the build's materialisation (not evidence) and the
         -- build's own deletion policy owns it (the ledger mirrors
         -- the return at build time).
+        -- P282 (v1.2.96): the AUTHORISED PURGE carve-out — the
+        -- manual declaration is statutory evidence too; past the
+        -- five-year retention floor the separately authorised purge
+        -- (the command's session setting, the audit row riding it)
+        -- is the sole deletion path.
+        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+            RETURN OLD;
+        END IF;
         IF OLD.is_manual THEN
             RAISE EXCEPTION
                 'gst.invoicenow_coverage_document % is manual evidence — append-only (P264): DELETE never applies (org=%, ref=%).',
@@ -13143,6 +13282,12 @@ DECLARE
     v_target_return   UUID;
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        -- P282 (v1.2.96): the AUTHORISED PURGE carve-out — the sole
+        -- deletion path (past the five-year retention floor, the
+        -- separately authorised purge command's session setting)
+        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION
             'gst.settlement_allocation % is append-only — settlement evidence is immutable (P239): DELETE never applies; a mistaken allocation is REVERSED by a correction row (reverses_allocation_id), never erased.',
             OLD.id;
@@ -13248,6 +13393,14 @@ BEGIN
         -- row is the build's materialisation (not evidence) and the
         -- build's own deletion policy owns it (the ledger mirrors
         -- the return at build time).
+        -- P282 (v1.2.96): the AUTHORISED PURGE carve-out — the
+        -- manual declaration is statutory evidence too; past the
+        -- five-year retention floor the separately authorised purge
+        -- (the command's session setting, the audit row riding it)
+        -- is the sole deletion path.
+        IF current_setting('app.retention_purge', true) = 'authorised' THEN
+            RETURN OLD;
+        END IF;
         IF OLD.is_manual THEN
             RAISE EXCEPTION
                 'gst.invoicenow_coverage_document % is manual evidence — append-only (P264): DELETE never applies (org=%, ref=%).',
@@ -13335,7 +13488,12 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.95', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.96 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.96', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.95 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.96 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

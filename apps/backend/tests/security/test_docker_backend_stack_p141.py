@@ -155,7 +155,7 @@ class TestTheContainerCensusCoherence:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.95" in schema_text, (
+        assert "Version:    1.2.96" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 

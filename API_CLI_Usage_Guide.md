@@ -403,6 +403,10 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P282 Addendum — the retention policy's completion (2026-12-21, session 570)
+
+The retention surfaces are operator-shell only (NO HTTP surface — the break-glass family's doctrine): `python manage.py retention_purge_admin --list` inventories the purge-eligible returns (FILED/AMENDED, past the five-year floor, not on legal hold); `--purge --return <uuid> --as-user <op> --commit` performs the single-return authorised purge (children-first, the CRITICAL audit row); `--hold [--release] --return <uuid> --as-user <op> --commit` toggles the legal hold. Every return row now carries the derived `retention_until` (period_end + 5 years — the IRAS record-keeping doctrine; the GET surfaces expose it read-only) and the `legal_hold` flag; a FILED/AMENDED return's hard deletion is refused at the engine level outside the authorised path — the ORM's `PROTECT` mirror (Wave A) makes `org.delete()`/`ret.delete()` raise `ProtectedError` while statutory children live.
+
 ## P281 Addendum — the component composition (2026-12-21, session 568)
 
 The P280 review markers now carry their evidence: `GET invoice-now-coverage/`'s rows gain the **`components`** member — the per-family composition list (`[{"family": "SR", "net": "100.0000", "gst": "9.0000"}, {"family": "ZR", ...}]`), derived from the document's own line evidence (the same identity-driven scan that classifies the document; the aggregate GST is the SR component's own evidence when no line carries it). A `MIXED_REVIEW_REQUIRED` row carries two or more components; an `UNKNOWN_REVIEW_REQUIRED` row carries an empty list (no evidence — that IS the verdict); a manual declaration row carries an empty list too (the composition is a build artifact, never declared). The member is additive — older clients that ignore it are unaffected, and the web's coverage dialog renders it on review rows (the operator's own resolution evidence).

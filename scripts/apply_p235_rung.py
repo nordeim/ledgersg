@@ -41,8 +41,20 @@ BEGIN
                 'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it cannot be deleted — the tombstone preserves the revision history (the successor F7 is the live request for the period).';
         END IF;
         IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            -- P282 (v1.2.96): the AUTHORISED PURGE — the sole
+            -- deletion path past the statutory record's permanence
+            -- (past the five-year retention floor, not on legal
+            -- hold, the purge command's session setting; the audit
+            -- row rides the command).
+            IF current_setting('app.retention_purge', true) = 'authorised'
+               AND OLD.legal_hold = FALSE
+               AND OLD.retention_until IS NOT NULL
+               AND OLD.retention_until <= now()::date
+            THEN
+                RETURN OLD;
+            END IF;
             RAISE EXCEPTION
-                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow; the sole exception is the authorised post-floor purge — P282).', OLD.status;
         END IF;
         RETURN OLD;
     END IF;
@@ -53,6 +65,18 @@ BEGIN
     END IF;
 
     IF OLD.status IN ('FILED', 'AMENDED') THEN
+        -- P282 (v1.2.96): the retention METADATA arm — the derived
+        -- stamp + the legal hold are NEVER statutory evidence (the
+        -- stamp is computed; the hold is the owner's administrative
+        -- flag). An UPDATE that changes only these (+ updated_at)
+        -- passes before the evidence comparisons below: the hold's
+        -- own toggle path + the rung's own back-fill.
+        IF (to_jsonb(OLD) - 'retention_until' - 'legal_hold' - 'updated_at')
+            IS NOT DISTINCT FROM
+           (to_jsonb(NEW) - 'retention_until' - 'legal_hold' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
         IF OLD.status = 'FILED'
            AND NEW.status = 'AMENDED'
            AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')

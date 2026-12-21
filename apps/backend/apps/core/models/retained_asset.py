@@ -59,14 +59,16 @@ class RetainedAsset(models.Model):
     )
     org = models.ForeignKey(
         "Organisation",
-        on_delete=models.CASCADE,
+        # P282 (the ORM RESTRICT mirror)
+        on_delete=models.PROTECT,
         db_column="org_id",
         editable=False,
         related_name="retained_assets",
     )
     return_obj = models.ForeignKey(
         "GSTReturn",
-        on_delete=models.CASCADE,
+        # P282 (the ORM RESTRICT mirror)
+        on_delete=models.PROTECT,
         db_column="return_id",
         editable=False,
         related_name="retained_assets",

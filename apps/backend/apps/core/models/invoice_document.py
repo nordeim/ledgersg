@@ -11,6 +11,18 @@ from common.models import TenantModel
 
 class InvoiceDocument(TenantModel):
     """Invoice document model."""
+    # P282 (the ORM RESTRICT mirror): the invoicing document's own
+    # org FK mirrors the P278 v1.2.92 DB RESTRICT — an org with live
+    # documents refuses the ORM deletion (the cascade bypass is
+    # closed; the TenantModel base stays CASCADE for the
+    # non-statutory families).
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+        editable=False,
+        related_name="%(class)s_set",
+    )
 
     # SQL ENUM: invoicing.doc_type
     DOCUMENT_TYPES = [

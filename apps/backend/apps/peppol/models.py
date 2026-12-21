@@ -22,7 +22,13 @@ class PeppolTransmissionLog(models.Model):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="id")
-    org = models.ForeignKey("core.Organisation", on_delete=models.CASCADE, db_column="org_id")
+    # P282 (the ORM RESTRICT mirror): the P278 DB rung's own FK —
+    # the ORM declaration now mirrors it (the cascade bypass closed)
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+    )
 
     STATUS_CHOICES = [
         ("PENDING", "Pending"),
@@ -163,6 +169,9 @@ class OrganisationPeppolSettings(models.Model):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="id")
+    # P282 note: the settings' own org FK stays CASCADE — the exact
+    # P278 mirror (the rung flipped the ten STATUTORY FKs only; the
+    # org's own Peppol configuration follows the org's lifecycle)
     org = models.ForeignKey("core.Organisation", on_delete=models.CASCADE, db_column="org_id")
 
     # Access Point Configuration
@@ -325,9 +334,16 @@ class InvoiceNowCoverageDocument(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="id")
-    org = models.ForeignKey("core.Organisation", on_delete=models.CASCADE, db_column="org_id")
+    # P282 (the ORM RESTRICT mirror): the P278 DB rung's own FK —
+    # the ORM declaration now mirrors it (the cascade bypass closed)
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+    )
     gst_return = models.ForeignKey(
-        "core.GSTReturn", on_delete=models.CASCADE, db_column="gst_return_id"
+        # P282 (the ORM RESTRICT mirror): mirrors the DB RESTRICT
+        "core.GSTReturn", on_delete=models.PROTECT, db_column="gst_return_id"
     )
     direction = models.CharField(max_length=8, choices=DIRECTIONS, db_column="direction")
     channel = models.CharField(max_length=12, choices=CHANNELS, db_column="channel")

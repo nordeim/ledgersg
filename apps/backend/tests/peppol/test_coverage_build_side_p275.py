@@ -43,7 +43,7 @@ from tests.peppol.test_coverage_stale_read_p270 import (
 
 pytestmark = pytest.mark.django_db
 
-P275_BUILD_VERSION = "1.2.95"
+P275_BUILD_VERSION = "1.2.96"
 
 
 def _month(start: date) -> tuple[date, date]:
