@@ -263,7 +263,7 @@ def test_the_version_header_is_v11213(schema_sql):
     # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
     # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
     # linkage re-pointing guard; the census HOLDS 48/157).
-    assert header and header.group(1) == "1.2.93", (
+    assert header and header.group(1) == "1.2.94", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -288,5 +288,5 @@ def test_the_version_header_is_v11213(schema_sql):
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
     # P251 in-step: the changelog's newest-row pin (the v1.2.86 row).
-    assert "v1.2.93" in changelog_head, "the changelog's newest row must be v1.2.80"
+    assert "v1.2.94" in changelog_head, "the changelog's newest row must be v1.2.80"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

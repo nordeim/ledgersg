@@ -545,6 +545,8 @@ class InvoiceNowCoverageSupersedeView(APIView):
         )
 
         try:
+            from apps.core.services import mfa_service
+
             successor = supersede_declaration(
                 org=InvoiceNowCoverageView()._get_org(org_id),
                 declaration_id=declaration_id,
@@ -552,6 +554,7 @@ class InvoiceNowCoverageSupersedeView(APIView):
                 if isinstance(request.data, dict)
                 else {},
                 user=request.user if isinstance(request.user, AppUser) else None,
+                sid=mfa_service.actor_sid(request),
             )
         except CoverageError as exc:
             # the tenant-isolation 404 (a cross-org declaration reads

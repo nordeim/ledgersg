@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+# ruff: noqa: E501 — the rung DDL block mirrors the schema file's own §P280a block byte-for-byte
+"""P280 — the v1.2.94 rung's apply script (the classification
+honesty, report 2's LSG26-M03).
+
+The P280 wave added the rung's block to
+`apps/backend/database_schema.sql` itself; this script applies the
+same rung to HELD volumes (the apply family's own portability
+contract — an upgraded database must never reach the 1.2.94 label
+without the object):
+
+  §P280a — the review markers: the coverage document's supply_type
+  column widens VARCHAR(16) → VARCHAR(24) (the markers are 21/23
+  chars); the supply_type CHECK widens to the six-value vocabulary (the four real classes +
+  MIXED_REVIEW_REQUIRED + UNKNOWN_REVIEW_REQUIRED — the build's
+  honest verdict for 2+ component families / absent evidence); the
+  ck_coverage_gst_only_standard CHECK admits MIXED_REVIEW_REQUIRED
+  as a GST-carrying class (the mixed document's SR component is
+  real GST — the marker never erases the charged tax).
+
+CENSUS-NEUTRAL: two CHECK replacements move no table, no policy, no
+audit-covered object — the census HOLDS 48/157.
+
+Usage:
+    python3 scripts/apply_p280_rung.py
+
+Environment (the apply family's own portability contract):
+    PG_BIN (the sandbox rootless path, then shutil.which('psql'))
+    PGHOST (127.0.0.1)   PGUSER (ledgersg)
+    PGDATABASE (ledgersg_dev)   PGTESTDATABASE (test_ledgersg_dev)
+    PGPASSWORD — REQUIRED
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
+
+_RUNG_DDL = """
+-- the column widens first: the review markers are 21/23 chars (the
+-- P263-era column was VARCHAR(16))
+ALTER TABLE gst.invoicenow_coverage_document
+    ALTER COLUMN supply_type TYPE VARCHAR(24);
+
+-- the six-value supply vocabulary (the review markers admitted)
+ALTER TABLE gst.invoicenow_coverage_document
+    DROP CONSTRAINT IF EXISTS invoicenow_coverage_document_supply_type_check;
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD CONSTRAINT invoicenow_coverage_document_supply_type_check
+    CHECK (supply_type IN (
+        'STANDARD_RATED', 'ZERO_RATED', 'EXEMPT', 'OUT_OF_SCOPE',
+        'MIXED_REVIEW_REQUIRED', 'UNKNOWN_REVIEW_REQUIRED'
+    ));
+
+-- the GST-bearing classes widen: a MIXED document's SR component is
+-- real GST — the marker never erases the charged tax
+ALTER TABLE gst.invoicenow_coverage_document
+    DROP CONSTRAINT IF EXISTS ck_coverage_gst_only_standard;
+ALTER TABLE gst.invoicenow_coverage_document
+    ADD CONSTRAINT ck_coverage_gst_only_standard
+    CHECK (supply_type IN ('STANDARD_RATED', 'MIXED_REVIEW_REQUIRED')
+           OR gst_amount = 0);
+"""
+
+_VERIFY = (
+    "SELECT (SELECT count(*) FROM pg_constraint WHERE conrelid = "
+    "'gst.invoicenow_coverage_document'::regclass "
+    "AND conname = 'invoicenow_coverage_document_supply_type_check' "
+    "AND pg_get_constraintdef(oid) LIKE '%MIXED_REVIEW_REQUIRED%'), "
+    "(SELECT count(*) FROM pg_constraint WHERE conrelid = "
+    "'gst.invoicenow_coverage_document'::regclass "
+    "AND conname = 'ck_coverage_gst_only_standard' "
+    "AND pg_get_constraintdef(oid) LIKE '%MIXED_REVIEW_REQUIRED%')"
+)
+
+
+def _psql() -> str:
+    for candidate in (
+        os.environ.get("PG_BIN", ""),
+        shutil.which("psql") or "",
+    ):
+        if candidate and Path(candidate).exists():
+            return candidate
+    print("[apply_p280_rung] psql not found (PG_BIN / PATH)")
+    raise SystemExit(2)
+
+
+def apply(db: str, psql: str, env: dict[str, str]) -> None:
+    args = [psql, "-v", "ON_ERROR_STOP=1", "-h",
+            os.environ.get("PGHOST", "127.0.0.1"),
+            "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db]
+    ddl = subprocess.run(
+        args + ["-c", _RUNG_DDL],
+        env=env, capture_output=True, text=True,
+    )
+    if ddl.returncode != 0:
+        print(
+            f"[apply_p280_rung] {db}: the rung DDL FAILED (fatal): "
+            f"{ddl.stderr[:500]}"
+        )
+        raise SystemExit(1)
+    verify = subprocess.run(
+        args + ["-tAc", _VERIFY],
+        env=env, capture_output=True, text=True,
+    )
+    if verify.returncode != 0 or verify.stdout.strip() != "1|1":
+        print(
+            f"[apply_p280_rung] {db}: verification FAILED "
+            f"({verify.stdout.strip()}) — investigate before any stamp"
+        )
+        raise SystemExit(1)
+    print(
+        f"[apply_p280_rung] {db}: the six-value vocabulary + the "
+        "GST-bearing MIXED class in place"
+    )
+
+
+def main() -> None:
+    env = dict(os.environ)
+    if not env.get("PGPASSWORD"):
+        print("[apply_p280_rung] PGPASSWORD required")
+        raise SystemExit(2)
+    psql = _psql()
+    for db in [
+        os.environ.get("PGDATABASE", "ledgersg_dev"),
+        os.environ.get("PGTESTDATABASE", "test_ledgersg_dev"),
+    ]:
+        apply(db, psql, env)
+    stamp = subprocess.run(
+        [sys.executable, str(STAMP), "--applied-by", "apply_p280_rung",
+         "--rung-version", "1.2.94"],
+        env=env, capture_output=True, text=True,
+    )
+    print(stamp.stdout.strip())
+    if stamp.returncode != 0:
+        if "ordered-history gate" in stamp.stdout:
+            print(
+                "[apply_p280_rung] the ledger already carries a newer "
+                "rung — the documented already-ahead posture (warning, "
+                "not fatal)"
+            )
+        else:
+            print(
+                f"[apply_p280_rung] STAMP FAILED (fatal): {stamp.stderr[:500]}"
+            )
+            raise SystemExit(1)
+    print(
+        "[apply_p280_rung] done — both databases carry the v1.2.94 "
+        "review-marker rung"
+    )
+
+
+if __name__ == "__main__":
+    main()

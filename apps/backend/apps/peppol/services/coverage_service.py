@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
 # the build version stamp — re-aimed with every schema rung (the
 # version-drift disclosure: "materialised at vX, the schema is vY").
-SCHEMA_BUILD_VERSION = "1.2.93"
+SCHEMA_BUILD_VERSION = "1.2.94"
 
 
 def _norm_digest_value(value: Any) -> str:
@@ -221,27 +221,37 @@ def _supply_type(doc: Any) -> str:
       the ZERO_RATED component; the ``ES`` family
       (``ES``/``ES33``/``ESN33``/``EP``, not charged, rate 0) → the
       EXEMPT component; ``OS``/``OP`` → the OUT_OF_SCOPE component;
-    - the strongest reportable component wins the document-level
-      label (SR > ZR > ES > OS) — a mixed zero-tax document carries
-      its strongest reporting obligation, never an invented label;
+    - P280 (R2's LSG26-M03): the classification never invents
+      certainty — 2+ distinct component families read
+      ``MIXED_REVIEW_REQUIRED`` (the composition is preserved AS a
+      review verdict, the operator resolves the ambiguity); ONE
+      family carries its own label (the pure documents);
     - the supply_class OVR family (IMPORTED_SERVICE / IMPORTED_LVG /
       REMOTE_SERVICE / LVG) → ``ZERO_RATED`` (the IRAS
       out-of-scope-but-reported family);
-    - the honest fallback (zero tax, no line evidence, the STANDARD
-      class) → ``ZERO_RATED`` — never an invented classification.
+    - absent evidence (zero tax, no usable line codes, no identity
+      class) → ``UNKNOWN_REVIEW_REQUIRED`` — never a confident
+      zero-rated assertion (the position excludes the review rows
+      from the compliant/overdue denominators until resolved).
     """
     net_gst = doc.gst_total or Decimal("0")
-    if net_gst and net_gst > 0:
-        return "STANDARD_RATED"
+    # P280 (R2's LSG26-M03): the aggregate GST is the SR COMPONENT's
+    # own evidence — it counts toward the family set, never pre-empts
+    # the composition count (a mixed SR+ZR document with positive GST
+    # reads MIXED_REVIEW_REQUIRED, not one confident STANDARD_RATED)
+    has_aggregate_sr = bool(net_gst and net_gst > 0)
 
     # the lines' tax-code evidence, classified by the code's OWN
     # identity (the P263 dispatch — never amount inference)
     lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    # P280: the family flags initialise OUTSIDE the lines block (the
+    # family count below runs for a line-less document too — the
+    # aggregate GST is its own SR evidence)
+    has_sr = False
+    has_zr = False
+    has_es = False
+    has_os = False
     if lines:
-        has_sr = False
-        has_zr = False
-        has_es = False
-        has_os = False
         # P274 (R1-MED-02, the eight reports' code-family arm): the
         # code's OWN identity dispatches BEFORE the rate/charged
         # inference — NA (not applicable) is the OUT_OF_SCOPE family
@@ -284,8 +294,25 @@ def _supply_type(doc: Any) -> str:
                 # a non-charged zero-rate code outside the named
                 # families: the exempt shape
                 has_es = True
-        # the strongest reportable component wins (SR > ZR > ES >
-        # OS) — never an invented mixed label
+        # lines exist but none carried a tax code: absent evidence
+        # (falls through to the UNKNOWN verdict below)
+
+    # P280 (R2's LSG26-M03): the classification never invents
+    # certainty — the family count runs OUTSIDE the lines block (the
+    # aggregate GST is its own SR evidence: a charged document with
+    # no line evidence still reads STANDARD_RATED, never UNKNOWN).
+    # 2+ distinct component families → the review marker (the
+    # composition loss ends: the operator sees the ambiguity, the
+    # position excludes it from the compliant/overdue denominators
+    # until resolved)
+    if has_aggregate_sr:
+        has_sr = True
+    _families = sum(
+        1 for _flag in (has_sr, has_zr, has_es, has_os) if _flag
+    )
+    if _families > 1:
+        return "MIXED_REVIEW_REQUIRED"
+    if _families == 1:
         if has_sr:
             return "STANDARD_RATED"
         if has_zr:
@@ -294,15 +321,17 @@ def _supply_type(doc: Any) -> str:
             return "EXEMPT"
         if has_os:
             return "OUT_OF_SCOPE"
-        # lines exist but none carried a tax code: the honest fallback
 
-    # the supply_class OVR quartet
+    # the supply_class OVR quartet (the IDENTITY family — never
+    # inference, never UNKNOWN)
     supply_class = getattr(doc, "supply_class", "STANDARD") or "STANDARD"
     if supply_class in {"IMPORTED_SERVICE", "IMPORTED_LVG", "REMOTE_SERVICE", "LVG"}:
         return "ZERO_RATED"
 
-    # the honest fallback (zero tax, no line evidence)
-    return "ZERO_RATED"
+    # P280: absent evidence → the explicit unknown (never a confident
+    # zero-rated assertion — the report's "use UNKNOWN_REVIEW_REQUIRED
+    # for absent evidence")
+    return "UNKNOWN_REVIEW_REQUIRED"
 
 
 def _automatic_exclusion_reason(doc: Any) -> str | None:
@@ -1212,6 +1241,7 @@ def supersede_declaration(
     declaration_id: UUID,
     payload: dict[str, Any],
     user: Any = None,
+    sid: str | None = None,
 ) -> InvoiceNowCoverageDocument:
     """P279 (report 2's LSG26-H06, the v1.2.93 rung): the manual
     declaration's CONTROLLED CORRECTION — the audited answer to the
@@ -1229,7 +1259,18 @@ def supersede_declaration(
     OWN path (the same typed refusals, the same bounded fields — no
     second basis), so a correction can never smuggle content the
     create seam would refuse.
+
+    P280 (the P279 register's step-up rider): the correction joins
+    the deliberate statutory acts — ``require_step_up`` with the
+    coverage correction's OWN scope (a fresh, sid-bound window; the
+    typed ``MfaStepUpRequired`` 403 on a stale or absent one).
     """
+    if user is not None:
+        from apps.core.services import mfa_service
+
+        mfa_service.require_step_up(
+            user.id, scope="coverage_correction", sid=sid
+        )
     try:
         original = InvoiceNowCoverageDocument.objects.get(
             org=org, id=declaration_id
@@ -1459,6 +1500,10 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         "overdue": 0,
         "excluded": 0,
         "never_submitted": 0,
+        # P280 (R2's LSG26-M03): the review rows' OWN bucket — a row
+        # whose classification is under review never counts toward
+        # the compliant/overdue denominators until resolved
+        "review_required": 0,
     }
 
     # P279: only the EFFECTIVE rows — the superseded chain never
@@ -1484,10 +1529,22 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
             if row.is_manual
             else row.deadline
         )
-        status = _row_status(row, today, effective)
-        if status == "SUBMITTED":
-            totals["submitted"] += 1
-        elif status == "DECLARED":
+        # P280 (R2's LSG26-M03): the classification review verdict
+        # pre-empts the submission status — a row whose supply class
+        # is under review reads REVIEW_REQUIRED (visible, never
+        # silently green, never counted overdue), and the position's
+        # compliant/overdue denominators exclude it until the source
+        # evidence is resolved (the rebuild re-classifies)
+        if row.supply_type in {
+            "MIXED_REVIEW_REQUIRED", "UNKNOWN_REVIEW_REQUIRED"
+        }:
+            status = "REVIEW_REQUIRED"
+            totals["review_required"] += 1
+        else:
+            status = _row_status(row, today, effective)
+            if status == "SUBMITTED":
+                totals["submitted"] += 1
+            elif status == "DECLARED":
             # P271 (the totals-grain arm of the P249→P270 read
             # family): the P263 split gave the status vocabulary its
             # fifth member — a submitted_at WITHOUT evidence_ref, the
@@ -1500,15 +1557,15 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
             # member counts it; never_submitted keeps the P249 r5
             # never-ATTEMPTED doctrine (PENDING + OVERDUE only — a
             # declaration IS an attempt assertion).
-            totals["declared"] += 1
-        elif status == "PENDING":
-            totals["pending"] += 1
-        elif status == "OVERDUE_NEVER_SUBMITTED":
-            totals["overdue"] += 1
-        elif status == "EXCLUDED":
-            totals["excluded"] += 1
-        if status in {"PENDING", "OVERDUE_NEVER_SUBMITTED"}:
-            totals["never_submitted"] += 1
+                totals["declared"] += 1
+            elif status == "PENDING":
+                totals["pending"] += 1
+            elif status == "OVERDUE_NEVER_SUBMITTED":
+                totals["overdue"] += 1
+            elif status == "EXCLUDED":
+                totals["excluded"] += 1
+            if status in {"PENDING", "OVERDUE_NEVER_SUBMITTED"}:
+                totals["never_submitted"] += 1
 
         rows.append(
             {

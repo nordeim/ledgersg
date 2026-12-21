@@ -334,7 +334,7 @@ class TestSchemaP109:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        assert header and header.group(1) == "1.2.93", (
+        assert header and header.group(1) == "1.2.94", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 

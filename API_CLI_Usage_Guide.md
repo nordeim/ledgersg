@@ -403,6 +403,17 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P280 Addendum — the classification honesty + the correction's step-up (2026-12-21, session 566)
+
+Two consumer-visible changes this wave (the plan: `docs/REMEDIATION_PLAN_2026-12-20_P280.md`; report 2's LSG26-M03 + the P279 register's rider):
+
+**1. The coverage position's review markers.** The document-level supply classification no longer invents certainty. A document whose lines carry **two or more component families** (e.g. a standard-rated line beside a zero-rated export line — even when the aggregate GST is positive) reads `MIXED_REVIEW_REQUIRED`; a document with **no usable line evidence** (and no identity class) reads `UNKNOWN_REVIEW_REQUIRED` — never a confident `ZERO_RATED` assertion. In `GET invoice-now-coverage/`:
+
+- the rows' `submission_status` reads `REVIEW_REQUIRED` for both markers;
+- the totals carry the dedicated `review_required` counter — the review rows are **excluded from the compliant/overdue denominators** (`submitted`/`pending`/`overdue`/`never_submitted`) until the source document's line evidence is corrected (the rebuild re-classifies on the next build; the manual-declaration vocabulary keeps its four real classes — the markers are the build's verdict, never declared).
+
+**2. The supersede route's step-up.** `POST invoice-now-coverage/{id}/supersede/` now demands a fresh, sid-bound step-up window stamped for its own **`coverage_correction`** scope (the deliberate statutory acts' family — the same class as filing/amendment). A stale, absent or foreign-scope window answers the typed `MfaStepUpRequired` 403 (the details carry the TTL + the scope + the factor — the client renders the TOTP prompt or the passkey ceremony on it); a fresh window lets the correction transaction land (the successor + the audited terminal flip + the VOID audit row, all-or-nothing). The scope joined BOTH registry frozensets — the P218 equality gate holds.
+
 ## P279 Addendum — the manual declaration's controlled supersession (2026-12-21, session 564)
 
 **The consumer-visible change this wave** (the plan:

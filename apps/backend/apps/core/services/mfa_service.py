@@ -1198,6 +1198,7 @@ STEP_UP_SCOPES: frozenset[str] = frozenset(
         "org_deactivation",
         "gst_registration",
         "gst_settings",
+        "coverage_correction",
         "bank_details",
     }
 )
@@ -1223,6 +1224,7 @@ STEP_UP_STAMPED_SCOPES: frozenset[str] = frozenset(
         "org_deactivation",
         "gst_registration",
         "gst_settings",
+        "coverage_correction",
         "bank_details",
     }
 )

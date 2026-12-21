@@ -232,8 +232,14 @@ class TestSupplyTypeClassificationP257:
         row = InvoiceNowCoverageDocument.objects.get(
             gst_return=ret, document_ref="C4-NOLINE"
         )
-        assert row.supply_type == "ZERO_RATED", (
-            f"P257 c4: a zero-tax document with NO line tax-code "
-            f"evidence keeps the honest ZERO_RATED fallback (never an "
-            f"invented label); got {row.supply_type}"
+        # P280 (R2's LSG26-M03) re-aim: the audit found the P257-era
+        # ZERO_RATED fallback WAS the invented label — absent evidence
+        # now reads the explicit UNKNOWN_REVIEW_REQUIRED marker (the
+        # position excludes it from the compliant/overdue
+        # denominators until the evidence is resolved)
+        assert row.supply_type == "UNKNOWN_REVIEW_REQUIRED", (
+            f"P257 c4 (re-aimed at P280): a zero-tax document with NO "
+            f"line tax-code evidence carries the explicit unknown "
+            f"(never an invented zero-rated assertion); "
+            f"got {row.supply_type}"
         )

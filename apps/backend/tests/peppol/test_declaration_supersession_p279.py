@@ -6,7 +6,7 @@ The finding: the P264 trigger refuses every UPDATE/DELETE on a
 manual row and no supersede/reverse/withdraw route exists — a wrong
 date, counterparty, amount, channel or evidence reference remains
 permanently operative in the coverage position. The honest fix (the
-schema rung v1.2.93 + the service + the read paths): the immutable
+schema rung v1.2.94 + the service + the read paths): the immutable
 original keeps its evidence, the terminal SUPERSEDED state + the
 supersession columns ride the one-shot carve-out, the successor row
 carries the corrected content (``supersedes_declaration_id``), and

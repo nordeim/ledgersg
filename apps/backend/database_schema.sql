@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.93                                                      ║
+-- ║   Version:    1.2.94                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10587,6 +10587,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.94 (2026-12-21) — the P280 review-marker rung (the classification honesty, report 2's LSG26-M03: the supply_type CHECK widens to the six-value vocabulary — the four real classes + MIXED_REVIEW_REQUIRED + UNKNOWN_REVIEW_REQUIRED; ck_coverage_gst_only_standard admits MIXED_REVIEW_REQUIRED as a GST-carrying class — the mixed document's SR component is real GST). The census HOLDS 48 objects / 157 policies (two CHECK replacements move no table, no policy).
 -- v1.2.93 (2026-12-21) — the P279 supersession rung (the manual declaration's controlled correction, report 2's LSG26-H06: the coverage document gains declaration_status ACTIVE|SUPERSEDED + the supersedes_declaration_id chain + the reason/at/by columns; the P264 unique key narrows to ACTIVE rows; the manual-evidence guard's THIRD carve-out — the one-shot supersession flip, every other column frozen). The census HOLDS 48 objects / 157 policies (columns + a constraint replacement + a trigger-body swap move no table, no policy).
 -- v1.2.92 (2026-12-21) — the P278 retention rung (the statutory evidence chain's hardening, report 2's LSG26-M05: TEN FKs flip ON DELETE CASCADE → ON DELETE RESTRICT — gst."return"(org_id), invoicing.document(org_id), gst.peppol_transmission_log(org_id, document_id), gst.retained_asset(org_id, return_id), gst.settlement_allocation(org_id, return_id), gst.invoicenow_coverage_document(org_id, gst_return_id) — an org with live statutory records refuses deletion, the IRAS five-year retention doctrine; the archived-org path is the honest cessation). The census HOLDS 48 objects / 157 policies (a constraint DROP/ADD moves no table, no policy).
 -- v1.2.91 (2026-12-20) — the P275 BUILD-side rung (the registered two-way model's landing: the coverage row's persisted content_checksum + build_version columns + the manual-evidence ONE-SHOT upgrade carve-out in the guard trigger). The census HOLDS 48 objects / 157 policies.
@@ -12521,8 +12522,8 @@ CREATE TABLE IF NOT EXISTS gst.invoicenow_coverage_document (
     document_date       DATE NOT NULL,
     counterparty_name   VARCHAR(200) NOT NULL,
     counterparty_uen   VARCHAR(20),
-    supply_type         VARCHAR(16) NOT NULL
-                         CHECK (supply_type IN ('STANDARD_RATED', 'ZERO_RATED', 'EXEMPT', 'OUT_OF_SCOPE')),
+    supply_type         VARCHAR(24) NOT NULL
+                         CHECK (supply_type IN ('STANDARD_RATED', 'ZERO_RATED', 'EXEMPT', 'OUT_OF_SCOPE', 'MIXED_REVIEW_REQUIRED', 'UNKNOWN_REVIEW_REQUIRED')),
     net_amount          NUMERIC(19,4) NOT NULL DEFAULT 0,
     gst_amount          NUMERIC(19,4) NOT NULL DEFAULT 0,
     deadline            DATE NOT NULL,
@@ -12870,8 +12871,7 @@ ALTER TABLE gst.invoicenow_coverage_document
            OR (exclusion_reason IS NOT NULL AND btrim(exclusion_reason) <> ''));
 
 ALTER TABLE gst.invoicenow_coverage_document
-    ADD CONSTRAINT ck_coverage_gst_only_standard
-    CHECK (supply_type = 'STANDARD_RATED' OR gst_amount = 0);
+    ADD CONSTRAINT ck_coverage_gst_only_standard CHECK (supply_type IN ('STANDARD_RATED', 'MIXED_REVIEW_REQUIRED') OR gst_amount = 0);
 
 -- (c) the manual-evidence immutability trigger (the
 -- enforce_allocation_append_only idiom): a manual declaration's
@@ -13315,7 +13315,12 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.93', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.94 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.94', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.93 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.94 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

@@ -327,7 +327,7 @@ class InvoiceNowCoverageDocument(models.Model):
     direction = models.CharField(max_length=8, choices=DIRECTIONS, db_column="direction")
     channel = models.CharField(max_length=12, choices=CHANNELS, db_column="channel")
     document_type = models.CharField(
-        max_length=16, choices=DOCUMENT_TYPES, db_column="document_type"
+        max_length=24, choices=DOCUMENT_TYPES, db_column="document_type"
     )
     document_ref = models.CharField(max_length=50, db_column="document_ref")
     document_date = models.DateField(db_column="document_date")
