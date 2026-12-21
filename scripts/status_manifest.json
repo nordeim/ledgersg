@@ -1,13 +1,13 @@
 {
- "backend": 4758,
- "web_unit": 1377,
+ "backend": 4766,
+ "web_unit": 1381,
  "e2e": 86,
  "e2e_always": 15,
  "e2e_gated": 71,
- "badge_total": 6221,
+ "badge_total": 6233,
  "generated_at": "2026-12-21",
- "note": "P280 (session 566, the classification honesty + the correction seam's step-up, docs/REMEDIATION_PLAN_2026-12-20_P280.md \u2014 report 2's LSG26-M03, the register's stored-mixed-supply-classification row): (Wave A) schema rung v1.2.93 \u2192 v1.2.94 (scripts/apply_p280_rung.py): the coverage supply_type column widens VARCHAR(16) \u2192 VARCHAR(24) and its CHECK admits MIXED_REVIEW_REQUIRED + UNKNOWN_REVIEW_REQUIRED (the build's honest verdict: 2+ component families \u2192 MIXED, absent evidence \u2192 UNKNOWN \u2014 never an invented certainty); ck_coverage_gst_only_standard admits MIXED as a GST-carrying class (the mixed document's SR component is real GST); _supply_type restructured \u2014 the aggregate GST counts as the SR component (never pre-empts the composition count), the family flags initialise outside the lines block (a charged line-less document reads STANDARD_RATED, never UNKNOWN). (Wave B) the coverage position's review rows read REVIEW_REQUIRED + count ONLY in the dedicated review_required bucket \u2014 excluded from the compliant/overdue denominators until the source evidence resolves (the rebuild re-classifies). (Wave C) the P279 register's step-up rider: supersede_declaration joins the deliberate statutory acts \u2014 require_step_up with the coverage_correction scope (registered in BOTH frozensets, the P218 equality gate); the typed MfaStepUpRequired 403 on a stale/absent/foreign-scope window. The P257 c4 pin re-aimed (the audit found the ZERO_RATED fallback WAS the invented label). Backend 4743 + 15 (the review lane); web HOLDS 1377 (no web change); e2e holds 86; schema v1.2.93 \u2192 v1.2.94; the census HOLDS 48/157 (a column widening + two CHECK replacements move no table, no policy).",
+ "note": "P281 (session 568, the component composition + the review row's web rendering, docs/REMEDIATION_PLAN_2026-12-20_P281.md \u2014 report 2's LSG26-M03 FIRST fix shape, the P280 register's deeper rung): (Wave A) schema rung v1.2.94 \u2192 v1.2.95 (scripts/apply_p281_rung.py): the coverage document gains the eight per-family component columns component_{sr,zr,es,os}_{net,gst} NUMERIC(19,4) NULL \u2014 the composition preserved (a MIXED row carries its full evidence for the operator's resolution); the unified identity scan (_component_amounts) derives both the amounts AND _supply_type's verdict (one scan, both consumers); the build's desired/diff/bulk machinery writes them; the position's rows expose the components list. The P280 latent find repaired: the model's field-widen hit document_type instead of supply_type (Django's bulk_update truncates at the model's max_length \u2014 the 16-char MIXED_REVIEW_REQ CHECK violation exposed it); supply_type now max_length=24, document_type reverted to 16, the SUPPLY_TYPES choices grown with the markers. (Wave B \u2014 this wave's own re-audit of the P279/P280 changes) the web's coverage dialog: the REVIEW badge (the P271 every-totals-member doctrine), the REVIEW_REQUIRED violet tier (never blank, never red), the composition disclosure on review rows (the per-family amounts line), the CoveragePosition type grown (totals.review_required + the row's components). Backend 4758 + 8 (the composition lane); web 1377 + 4 (the review-rendering lane, 168 files); e2e holds 86; schema v1.2.94 \u2192 v1.2.95; the census HOLDS 48/157 (eight columns on an existing table add no table, no policy); the numeric-column census 65 \u2192 73 (the eight new columns).",
  "mypy_tests": 3428,
- "wave": "P280",
- "session_log": "session_566"
+ "wave": "P281",
+ "session_log": "session_568"
 }

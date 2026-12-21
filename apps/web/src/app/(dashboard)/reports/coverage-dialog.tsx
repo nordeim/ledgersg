@@ -49,6 +49,9 @@ const STATUS_STYLES: Record<string, string> = {
   // unknown, never a red alarm).
   LATE_SUBMITTED: "bg-amber-500/15 text-amber-700",
   TIMING_UNKNOWN: "bg-slate-500/10 text-slate-600",
+  // P281: the review tier — violet (the operator's own resolution,
+  // never a red overdue alarm and never a silently green row)
+  REVIEW_REQUIRED: "bg-violet-500/10 text-violet-600",
 };
 
 const BADGES: Array<{ key: keyof CoveragePosition["totals"]; label: string }> = [
@@ -57,6 +60,9 @@ const BADGES: Array<{ key: keyof CoveragePosition["totals"]; label: string }> = 
   { key: "pending", label: "PENDING" },
   { key: "overdue", label: "OVERDUE" },
   { key: "excluded", label: "EXCLUDED" },
+  // P281: the review bucket — visible beside its peers (the P271
+  // every-totals-member doctrine)
+  { key: "review_required", label: "REVIEW" },
 ];
 
 /** P276 Wave A — the manual-evidence UPGRADE affordance: a DECLARED
@@ -439,6 +445,21 @@ export function CoverageDialog({
                           >
                             {row.submission_status}
                           </span>
+                          {/* P281: the composition disclosure — the
+                              review row's own resolution evidence
+                              (the per-family amounts, one line, the
+                              operator's own context) */}
+                          {row.submission_status === "REVIEW_REQUIRED" &&
+                          (row.components?.length ?? 0) > 0 ? (
+                            <div className="mt-1 text-[11px] leading-tight text-muted-foreground">
+                              {row.components
+                                .map(
+                                  (c) =>
+                                    `${c.family} ${Number(c.net).toFixed(2)} (GST ${Number(c.gst).toFixed(2)})`
+                                )
+                                .join(" · ")}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="py-1 pr-2">
                           {row.evidence_ref ?? (

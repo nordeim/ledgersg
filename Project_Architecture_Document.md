@@ -1,11 +1,11 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.102.0
+> **Version**: 3.103.0
 > **Last Updated**: 2026-12-17
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.
-> At P280: pytest 4758 · vitest 1377 (167 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 196 · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 6221 · schema v1.2.94 · census 48/157.
+> At P281: pytest 4766 · vitest 1381 (168 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 196 · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 6233 · schema v1.2.95 · census 48/157.
 > **P144 note**: the read-only-transaction doctrine for safe-method
 > requests (audit 1's F-05 deeper half — the PDF route's named closure;
 > CODE-ONLY, the schema rung v1.2.35 HOLDS, the census UNCHANGED at
@@ -563,7 +563,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **6,221 Tests Passing** | 4758 Backend + 1377 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **6,233 Tests Passing** | 4766 Backend + 1381 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 46 domain objects (45 tables + 1 view — the §4 verification census; P236-corrected from the stale pre-P91 "33 Tables" row), Row-Level Security Enforced (150 policies) |
@@ -581,10 +581,10 @@ suite and the standing p84 corpus gate.
 ### Test Breakdown (corrected 2026-12-11, P159 — the pre-P159 block carried the P57-era 2,026: 779 web / 1199 backend / 48 e2e)
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 1377 (167 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 4758 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Frontend Unit** | 1381 (168 files) | 100% | Vitest + RTL | ✅ Passing |
+| **Backend (pytest)** | 4766 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **6,221** | — | Mixed | ✅ Verified |
+| **Total Passing** | **6,233** | — | Mixed | ✅ Verified |
 
 ---
 

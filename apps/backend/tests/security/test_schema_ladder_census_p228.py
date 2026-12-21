@@ -58,8 +58,8 @@ ALLOWED_FUNCTION_MULTI_DEFS = {
     # BEFORE the original arms; the later definition in file order
     # wins at fresh load — the sweeper-pair precedent)
     "gst.enforce_allocation_append_only",
-    # P275 (v1.2.94): the manual-evidence guard's rung re-application —
-    # the §P264b canonical body + the v1.2.94 rung's upgrade-path
+    # P275 (v1.2.95): the manual-evidence guard's rung re-application —
+    # the §P264b canonical body + the v1.2.95 rung's upgrade-path
     # CREATE OR REPLACE (the ONE-SHOT evidence fill carve-out + the
     # DELETE arm narrowed to MANUAL rows; a live host re-applies the
     # trigger without a reload — the enforce_allocation_append_only

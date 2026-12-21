@@ -102,6 +102,10 @@ export interface CoveragePosition {
     overdue: number;
     excluded: number;
     never_submitted: number;
+    /** P281: the review rows' OWN bucket — the P280 marker's counter
+     * (a row whose classification is under review never counts toward
+     * the compliant/overdue denominators until resolved). */
+    review_required: number;
   };
   activation: {
     ap_configured: boolean;
@@ -134,6 +138,13 @@ export interface CoveragePosition {
     submitted_at: string | null;
     evidence_ref: string | null;
     exclusion_reason: string | null;
+    /** P281: the component composition (the review row's own
+     * resolution evidence — the per-family amounts list). */
+    components: Array<{
+      family: string;
+      net: string;
+      gst: string;
+    }>;
     submission_status: string;
   }>;
 }

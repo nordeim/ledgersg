@@ -300,7 +300,7 @@ class TestPastFloorHardDelete:
         assert not InvoiceDocument.objects.filter(id=doc.id).exists()
 
     def test_hard_delete_is_blocked_by_the_statutory_evidence(self) -> None:
-        """P278 (the v1.2.94 retention rung, report 2's LSG26-M05): the
+        """P278 (the v1.2.95 retention rung, report 2's LSG26-M05): the
         transmission log's document FK is ON DELETE RESTRICT at the DDL
         now — the matrix's row-11 doctrine (the delivery evidence IS
         the record) is ENFORCED, not assumed. The hard delete with a

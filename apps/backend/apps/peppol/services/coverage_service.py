@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
 # the build version stamp — re-aimed with every schema rung (the
 # version-drift disclosure: "materialised at vX, the schema is vY").
-SCHEMA_BUILD_VERSION = "1.2.94"
+SCHEMA_BUILD_VERSION = "1.2.95"
 
 
 def _norm_digest_value(value: Any) -> str:
@@ -202,6 +202,67 @@ def _counterparty_name(contact: Any) -> str:
     return "Unknown counterparty"
 
 
+def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
+    """P281 (report 2's LSG26-M03 FIRST fix shape): the per-family
+    component sums, derived by the SAME identity-driven scan
+    ``_supply_type`` dispatches on — the composition is preserved
+    (a MIXED row carries its full evidence for the operator's
+    resolution; the P280 marker's own disclosure basis).
+
+    The mapping (the coverage vocabulary's own families):
+    ``ZR``/``ZP``/``ME`` (or any GST-charged code at rate 0) → the
+    ZERO_RATED component; the ``ES`` family → the EXEMPT component;
+    ``OS``/``OP``/``NA`` → the OUT_OF_SCOPE component; a taxed code
+    (rate > 0, the line's own rate SNAPSHOT) → the STANDARD_RATED
+    component. The aggregate GST (positive, no SR line evidence) is
+    the SR component's own evidence (the P280 doctrine — the
+    composition agrees with the verdict by construction); a document
+    whose lines disagree with its own totals keeps the LINE evidence
+    (the scan's own truth — the invoicing family's own consistency
+    guards the totals elsewhere).
+    """
+    components: dict[str, tuple[Decimal, Decimal]] = {}
+    lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    for line in lines:
+        tax_code = getattr(line, "tax_code", None)
+        if tax_code is None:
+            continue  # a line with no code: no family evidence
+        code = str(getattr(tax_code, "code", "") or "").strip().upper()
+        # P264/N-07: the line's own rate SNAPSHOT wins over the
+        # code's CURRENT rate (the versioned-code hazard).
+        snapshot_rate = getattr(line, "tax_rate", None)
+        rate = (
+            snapshot_rate
+            if snapshot_rate is not None
+            else (getattr(tax_code, "rate", None) or Decimal("0"))
+        )
+        charged = bool(getattr(tax_code, "is_gst_charged", True))
+        if code in {"OS", "OP", "NA"}:
+            family = "OS"
+        elif code in {"ZR", "ZP", "ME"}:
+            family = "ZR"
+        elif code in {"ES", "ES33", "ESN33", "EP"}:
+            family = "ES"
+        elif rate and rate > 0:
+            family = "SR"
+        elif charged:
+            family = "ZR"
+        else:
+            family = "ES"
+        net, gst = components.get(family, (Decimal("0"), Decimal("0")))
+        components[family] = (
+            net + (getattr(line, "line_amount", None) or Decimal("0")),
+            gst + (getattr(line, "gst_amount", None) or Decimal("0")),
+        )
+    net_gst = doc.gst_total or Decimal("0")
+    if net_gst and net_gst > 0 and "SR" not in components:
+        # the charged GST is the SR component's own evidence
+        components["SR"] = (
+            getattr(doc, "total_excl", None) or Decimal("0"), net_gst
+        )
+    return components
+
+
 def _supply_type(doc: Any) -> str:
     """P263 (the audits' GST-02/AUDIT-H02/GST-03(r15) family): the
     DOCUMENT-level classification dispatched on the tax code's OWN
@@ -234,93 +295,24 @@ def _supply_type(doc: Any) -> str:
       zero-rated assertion (the position excludes the review rows
       from the compliant/overdue denominators until resolved).
     """
-    net_gst = doc.gst_total or Decimal("0")
-    # P280 (R2's LSG26-M03): the aggregate GST is the SR COMPONENT's
-    # own evidence — it counts toward the family set, never pre-empts
-    # the composition count (a mixed SR+ZR document with positive GST
-    # reads MIXED_REVIEW_REQUIRED, not one confident STANDARD_RATED)
-    has_aggregate_sr = bool(net_gst and net_gst > 0)
-
-    # the lines' tax-code evidence, classified by the code's OWN
-    # identity (the P263 dispatch — never amount inference)
-    lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
-    # P280: the family flags initialise OUTSIDE the lines block (the
-    # family count below runs for a line-less document too — the
-    # aggregate GST is its own SR evidence)
-    has_sr = False
-    has_zr = False
-    has_es = False
-    has_os = False
-    if lines:
-        # P274 (R1-MED-02, the eight reports' code-family arm): the
-        # code's OWN identity dispatches BEFORE the rate/charged
-        # inference — NA (not applicable) is the OUT_OF_SCOPE family
-        # (the pre-P274 inference read it EXEMPT via the not-charged
-        # else arm) and ME (the Major Exporter Scheme import) is the
-        # ZERO_RATED family (never the charged-flag accident).
-        os_codes = {"OS", "OP", "NA"}
-        zr_codes = {"ZR", "ZP", "ME"}
-        es_codes = {"ES", "ES33", "ESN33", "EP"}
-        for line in lines:
-            tax_code = getattr(line, "tax_code", None)
-            if tax_code is None:
-                continue  # a line with no code: no family evidence
-            code = str(getattr(tax_code, "code", "") or "").strip().upper()
-            # P264/N-07: the line's own rate SNAPSHOT wins over the
-            # code's CURRENT rate — gst.tax_code is versioned by
-            # effective_from, so a re-rated code must never reclassify
-            # a historical document (a 2023 line charged 8% under a
-            # code that now reads 9% — or 0% — reports its own rate).
-            snapshot_rate = getattr(line, "tax_rate", None)
-            rate = (
-                snapshot_rate
-                if snapshot_rate is not None
-                else (getattr(tax_code, "rate", None) or Decimal("0"))
-            )
-            charged = bool(getattr(tax_code, "is_gst_charged", True))
-            if code in os_codes:
-                has_os = True
-            elif code in zr_codes:
-                has_zr = True
-            elif code in es_codes:
-                has_es = True
-            elif rate and rate > 0:
-                has_sr = True
-            elif charged:
-                # a GST-charged code at a zero rate outside the named
-                # families: the ZR family's own shape
-                has_zr = True
-            else:
-                # a non-charged zero-rate code outside the named
-                # families: the exempt shape
-                has_es = True
-        # lines exist but none carried a tax code: absent evidence
-        # (falls through to the UNKNOWN verdict below)
-
-    # P280 (R2's LSG26-M03): the classification never invents
-    # certainty — the family count runs OUTSIDE the lines block (the
-    # aggregate GST is its own SR evidence: a charged document with
-    # no line evidence still reads STANDARD_RATED, never UNKNOWN).
-    # 2+ distinct component families → the review marker (the
-    # composition loss ends: the operator sees the ambiguity, the
-    # position excludes it from the compliant/overdue denominators
-    # until resolved)
-    if has_aggregate_sr:
-        has_sr = True
-    _families = sum(
-        1 for _flag in (has_sr, has_zr, has_es, has_os) if _flag
-    )
-    if _families > 1:
+    # P281 (the unification): ONE scan, both consumers — the verdict
+    # derives from the same per-family component set the composition
+    # preserves (the P280 doctrine unchanged: 2+ families → the
+    # MIXED_REVIEW_REQUIRED marker; the aggregate GST is the SR
+    # component's own evidence inside _component_amounts)
+    families = set(_component_amounts(doc))
+    if len(families) > 1:
         return "MIXED_REVIEW_REQUIRED"
-    if _families == 1:
-        if has_sr:
-            return "STANDARD_RATED"
-        if has_zr:
-            return "ZERO_RATED"
-        if has_es:
-            return "EXEMPT"
-        if has_os:
-            return "OUT_OF_SCOPE"
+    if "SR" in families:
+        return "STANDARD_RATED"
+    if "ZR" in families:
+        return "ZERO_RATED"
+    if "ES" in families:
+        return "EXEMPT"
+    if "OS" in families:
+        return "OUT_OF_SCOPE"
+    # lines exist but none carried a tax code: absent evidence
+    # (falls through to the UNKNOWN verdict below)
 
     # the supply_class OVR quartet (the IDENTITY family — never
     # inference, never UNKNOWN)
@@ -518,6 +510,11 @@ def build_coverage_ledger(
         # persisted content identity (the digest over the P270
         # comparison basis + the build version stamp).
         supply_type = _supply_type(doc)
+        # P281: the component composition rides the same desired/diff
+        # machinery — the per-family sums the scan already computed
+        # (the manual rows never reach here — the P264/A04 guard
+        # skips them above)
+        components = _component_amounts(doc)
         desired = {
             "document_date": doc.issue_date,
             "counterparty_name": _counterparty_name(doc.contact),
@@ -556,6 +553,15 @@ def build_coverage_ledger(
                 deadline=_coverage_deadline(gst_return, doc.due_date),
             ),
             "build_version": SCHEMA_BUILD_VERSION,
+            # P281: the composition (NULL = the family absent)
+            "component_sr_net": components.get("SR", (None, None))[0],
+            "component_sr_gst": components.get("SR", (None, None))[1],
+            "component_zr_net": components.get("ZR", (None, None))[0],
+            "component_zr_gst": components.get("ZR", (None, None))[1],
+            "component_es_net": components.get("ES", (None, None))[0],
+            "component_es_gst": components.get("ES", (None, None))[1],
+            "component_os_net": components.get("OS", (None, None))[0],
+            "component_os_gst": components.get("OS", (None, None))[1],
         }
         if existing is None:
             row = InvoiceNowCoverageDocument(
@@ -1578,6 +1584,27 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
                 "counterparty_name": row.counterparty_name,
                 "counterparty_uen": row.counterparty_uen,
                 "supply_type": row.supply_type,
+                # P281: the composition disclosure (the review row's
+                # own resolution evidence — the per-family list)
+                "components": [
+                    {
+                        "family": _family,
+                        "net": str(
+                            getattr(
+                                row, f"component_{_family.lower()}_net"
+                            )
+                        ),
+                        "gst": str(
+                            getattr(
+                                row, f"component_{_family.lower()}_gst"
+                            )
+                        ),
+                    }
+                    for _family in ("SR", "ZR", "ES", "OS")
+                    if getattr(
+                        row, f"component_{_family.lower()}_net"
+                    ) is not None
+                ],
                 "net_amount": str(row.net_amount),
                 "gst_amount": str(row.gst_amount),
                 "deadline": row.deadline.isoformat() if row.deadline else None,

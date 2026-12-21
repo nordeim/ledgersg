@@ -6,7 +6,7 @@ The finding: the statutory families carry ``ON DELETE CASCADE`` FKs
 while IRAS requires the records to survive at least five years
 (including after cessation) — a single ``DELETE FROM
 core.organisation`` (or a parent row's deletion) erases the entire
-evidence chain. The honest hardening (schema rung v1.2.94): the
+evidence chain. The honest hardening (schema rung v1.2.95): the
 statutory families' org/parent FKs flip CASCADE → RESTRICT — an org
 with live statutory records refuses deletion; the archived-org path
 (``is_active=False``) is the existing, honest cessation handling.

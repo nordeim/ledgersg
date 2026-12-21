@@ -317,6 +317,11 @@ class InvoiceNowCoverageDocument(models.Model):
         ("ZERO_RATED", "Zero-rated"),
         ("EXEMPT", "Exempt"),
         ("OUT_OF_SCOPE", "Out of scope (excluded)"),
+        # P280: the review markers — the BUILD's honest verdict (never
+        # declarable through the manual path; the DB's six-value CHECK
+        # admits them, the position reads them as REVIEW_REQUIRED)
+        ("MIXED_REVIEW_REQUIRED", "Mixed — review required"),
+        ("UNKNOWN_REVIEW_REQUIRED", "Unknown — review required"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="id")
@@ -327,7 +332,7 @@ class InvoiceNowCoverageDocument(models.Model):
     direction = models.CharField(max_length=8, choices=DIRECTIONS, db_column="direction")
     channel = models.CharField(max_length=12, choices=CHANNELS, db_column="channel")
     document_type = models.CharField(
-        max_length=24, choices=DOCUMENT_TYPES, db_column="document_type"
+        max_length=16, choices=DOCUMENT_TYPES, db_column="document_type"
     )
     document_ref = models.CharField(max_length=50, db_column="document_ref")
     document_date = models.DateField(db_column="document_date")
@@ -335,8 +340,37 @@ class InvoiceNowCoverageDocument(models.Model):
     counterparty_uen = models.CharField(
         max_length=20, null=True, blank=True, db_column="counterparty_uen"
     )
+    # P281 (report 2's LSG26-M03 first fix shape): the component
+    # composition — the per-family (net, gst) sums, NULL = the family
+    # absent from the document's evidence. A MIXED_REVIEW_REQUIRED
+    # row carries its full composition for the operator's
+    # resolution; the build's own desired/diff machinery writes them.
+    component_sr_net = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_sr_gst = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_zr_net = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_zr_gst = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_es_net = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_es_gst = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_os_net = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
+    component_os_gst = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, blank=True
+    )
     supply_type = models.CharField(
-        max_length=16, choices=SUPPLY_TYPES, db_column="supply_type"
+        max_length=24, choices=SUPPLY_TYPES, db_column="supply_type"
     )
     net_amount = models.DecimalField(
         max_digits=19, decimal_places=4, default=0, db_column="net_amount"

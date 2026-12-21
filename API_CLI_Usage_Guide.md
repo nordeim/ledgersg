@@ -403,6 +403,10 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P281 Addendum — the component composition (2026-12-21, session 568)
+
+The P280 review markers now carry their evidence: `GET invoice-now-coverage/`'s rows gain the **`components`** member — the per-family composition list (`[{"family": "SR", "net": "100.0000", "gst": "9.0000"}, {"family": "ZR", ...}]`), derived from the document's own line evidence (the same identity-driven scan that classifies the document; the aggregate GST is the SR component's own evidence when no line carries it). A `MIXED_REVIEW_REQUIRED` row carries two or more components; an `UNKNOWN_REVIEW_REQUIRED` row carries an empty list (no evidence — that IS the verdict); a manual declaration row carries an empty list too (the composition is a build artifact, never declared). The member is additive — older clients that ignore it are unaffected, and the web's coverage dialog renders it on review rows (the operator's own resolution evidence).
+
 ## P280 Addendum — the classification honesty + the correction's step-up (2026-12-21, session 566)
 
 Two consumer-visible changes this wave (the plan: `docs/REMEDIATION_PLAN_2026-12-20_P280.md`; report 2's LSG26-M03 + the P279 register's rider):
