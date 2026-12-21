@@ -297,11 +297,15 @@ export function DashboardClient() {
           </CardContent>
         </Card>
 
-        {/* GST Threshold */}
+        {/* Rolling 12-month sales (P277 Wave B, report 7's LSG27-M09
+            display arm): the card names its own basis — a NON-statutory
+            rolling-sales view, never the statutory-sounding "GST
+            Threshold" (IRAS uses the calendar-year taxable-turnover
+            test); the SAFE member renders the information tone. */}
         <Card className="border-border bg-carbon rounded-sm">
           <CardHeader className="pb-3">
             <CardTitle className="font-display text-sm text-text-secondary">
-              GST Threshold
+              Rolling 12-month sales
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -331,7 +335,7 @@ export function DashboardClient() {
                       ? "bg-alert"
                       : data.gst_threshold_status === "WARNING"
                       ? "bg-warning"
-                      : "bg-accent-primary"
+                      : "bg-slate-500"
                   )}
                   style={{ width: `${Math.min(data.gst_threshold_utilization, 100)}%` }}
                 />
@@ -339,6 +343,14 @@ export function DashboardClient() {
               <p className="text-xs text-text-muted mt-2">
                 {data.current_turnover} / {data.gst_threshold_limit}
               </p>
+              {data.gst_threshold_basis ===
+              "rolling_sales_non_statutory" ? (
+                <p className="text-[10px] text-text-muted mt-1">
+                  A non-statutory rolling sales view — IRAS uses the
+                  calendar-year taxable-turnover test for the
+                  registration decision.
+                </p>
+              ) : null}
             </div>
           </CardContent>
         </Card>

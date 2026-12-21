@@ -403,6 +403,28 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P277 Addendum — the full-family lane + the rolling-sales display (2026-12-21, session 560)
+
+**The consumer-visible changes this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P277.md`):
+
+1. **The dashboard's threshold card is renamed and disclosed** (report
+   7's LSG27-M09 display arm). The card formerly labelled "GST
+   Threshold" now names itself **"Rolling 12-month sales"** and carries
+   the basis callout: a non-statutory rolling-sales view — IRAS uses
+   the calendar-year taxable-turnover test for the registration
+   decision. The `SAFE` member renders the information tone. **The
+   API surface is unchanged** (the P209 `gst_threshold_basis` key
+   already discloses the basis; this wave is the display's own
+   honesty).
+
+2. **The app-role pytest lane's full-family sweep (test infrastructure,
+   no API change).** The suite now pins the 41-table FORCE RLS census
+   (a new tenant table without its policy refuses the gate), the
+   SELECT-scope policy + grant + GUC-keyed shape matrix, and the
+   seeded four more audit-critical families probed as `ledgersg_app`.
+   The consumer contract is unchanged; the assurance floor is higher.
+
 ## P276 Addendum — the evidence lifecycle's completion (2026-12-21, session 558)
 
 **The consumer-visible changes this wave** (the plan:
