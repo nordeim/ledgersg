@@ -1135,6 +1135,31 @@ symptom, skip straight to the fix.
     wipe-installed file, and belongs in the wipe sequence
     between the framework placement fix and the service start.
     Census this wave: 48/157 dev, 50/157 test.
+36. **The P284 instance: three env completions, one growing
+    patch family, one upstream build defect.** (a) The battery
+    invocation must also export `PGHOST` (the socket dir): the
+    rung-apply scripts default their probe host to
+    `127.0.0.1`, and the p263 probes drive them — without it
+    the suite fails exactly those rows on a refused loopback
+    connect that looks like a rung bug. (b) Newer boot-check
+    tests shell out to `rg`; the cage ships none — install the
+    static ripgrep binary into `~/bin` once (environment
+    completion, not a patch). (c) The host-patch set grew a
+    seventh file (`test_migration_runner_p263.py`: sandbox
+    psql path + `-h 127.0.0.1` subprocess sites, same class as
+    p244) — grep-discover every wave, patch whole, exclude the
+    p215 gate. (d) An upstream web test shipped rendering a
+    dialog with a renamed-away prop and a missing required
+    callback: the production build's type check fails on it
+    anywhere (`tsc` included), so the VPS carries a one-line
+    test-only fix (left applied, documented in the status
+    addendum) — the shipped code was never touched. Also
+    re-learned: `reset_substrate.py` run directly against the
+    ORM needs the socket DB env exported, and a post-battery
+    reset GC can refuse on the rls_smoke scratch org's
+    PROTECT children — the demo book stays canonical; the
+    residue clears at the next wipe. Census holds: 48/157
+    dev, 50/157 test.
 
 ---
 

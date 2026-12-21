@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-18 (P255 wipe-and-redeploy, Addenda 9–15)
-- **Current status:** see the latest Addendum (Addendum 15 — P255 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-21 (P284 wipe-and-redeploy, Addenda 9–16)
+- **Current status:** see the latest Addendum (Addendum 16 — P284 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`) — **a P205-era header record**: the live commit at any moment is the Addendum chain's latest entry (Addendum 15 = the P255 wipe at `d7f7a25d`); read the addendum chain, never this header line, for the current deployed commit
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -998,3 +998,83 @@ Local pending (uncommitted): this addendum + SKILL lesson 35.
 Open upstream candidate unchanged: CR-5 (env seams) — now
 covering the localhost DSNs, the sandbox psql path, and the
 `127.0.0.1` subprocess hosts in one seam family.
+
+---
+
+## Addendum 16 (2026-12-21) — P284 wipe-and-redeploy executed (fresh v1.2.96 load, census 48/157); battery green after PGHOST + ripgrep env completion, one upstream test defect patched VPS-locally
+
+**Purge first (as ordered).** `~/backups/pre-wipe-20261218T210827`
+deleted; fresh pre-wipe dump pair taken
+(`~/backups/pre-wipe-20261221T111104/`, TOC-verified 1134/1135)
+— purgeable on acceptance.
+
+**Wipe + fresh load.** VPS pulled to `85a9340a` (P284 +
+z-sandbox mirror commits). Delta from P255 was the full class:
+schema v1.2.87 → v1.2.96, 29 `apps/web/src` files,
+`pyproject.toml` + `package-lock.json` changed. Anchored stop
+(watchdog first, bracket form), both DBs dropped/recreated,
+v1.2.96 loaded fresh (rc=0, zero ERROR lines), census 48/157
+both. Migrate both + framework placement: **dev 48/157
+(all framework tables in `public`), test 50/157**
+(`core.auth_group` + `core.auth_group_permissions` kept), the
+permission FK re-added on BOTH DBs against
+`public.auth_permission` (dev: pair moved core→public first).
+**Ledger stamp:** `scripts/_stamp_schema_rung.py
+--applied-by wipe-fresh-load` stamped v1.2.96 into both DBs.
+Deps reinstalled (`pip install -e ".[dev]"` rc=0 —
+django-stubs bump only; `npm install` rc=0, 0 vulns). **Web
+rebuilt** (`CIRCLE_NODE_TOTAL=3 npx next build --webpack`
+under taskset, static copied) — after fixing one upstream
+test defect VPS-locally (below). Redis flushed (both DBs).
+
+**Upstream defect found (build-blocking):** at HEAD,
+`apps/web/src/app/(dashboard)/reports/__tests__/coverage-dialog-review.test.tsx`
+renders `<CoverageDialog organisationId=…>` with no `onClose`,
+while the component requires `orgId` + `onClose` — `next build`
+type-check AND standalone `tsc --noEmit` fail on it locally at
+HEAD (verified both sides). VPS-local fix applied (prop rename
++ `onClose={() => {}}`, test-file only, shipped code untouched)
+and LEFT APPLIED on the VPS — the one intentional dirty file;
+upstream fix recommended (trivial).
+
+**Services + substrate.** Watchdog converged 7/7; the
+pidfile-vs-actual race hit on first start (profile-ensure had
+respawned the pair during the build) — clean anchored restart,
+pidfile == actual for watchdog + guard. Bootstrap minted demo
+org `be758b0d-730b-4b01-9dd4-e13366a40e0c`; **RESET OK**
+(canonical 12, aged 1417.00) — the reset needs
+`DB_HOST=$HOME/pgrun` (+ DB_USER/DB_PASSWORD) exported or it
+dials dead loopback.
+
+**Battery.** ruff x3 clean, tsc 0 (with the test fix), eslint
+0. pytest run 1: 4804/3 — the p263 rung probes' apply script
+defaults its probe host to `127.0.0.1` (env `PGHOST` unset in
+the invocation) and the p266 boot-check shells out to `rg`,
+absent on this cage. Fixes were environmental, zero code
+patches: export `PGHOST=$HOME/pgrun`, install the static
+ripgrep binary into `~/bin` (14.1.1). Subset 3/3, then the
+**full re-run: 4807 passed / 0 failed / 0 skipped**; backend
+test tree restored clean afterward (host-patch set this wave:
+the P255 six files + `test_migration_runner_p263.py` — sandbox
+psql path + `-h 127.0.0.1` sites; p215 gate excluded as
+always). rls_smoke 17/17. vitest 1381/1381 (168 files). e2e
+mobile-nav-ci: 11/4, the unchanged cage `pthread_create`
+signature. A post-battery `reset_substrate.py` re-run fails in
+the GC (`ProtectedError` — the rls_smoke scratch org carries
+PROTECT children); the demo book is untouched and canonical
+(verified externally below) — scratch residue clears at the
+next wipe.
+
+**External.** Root 200 (307 curl), login 200, health 200,
+unauth 401; demo login 200; org list = the one demo org
+`be758b0d`; settings 200 (`igds_verification: none`,
+`igds_approved: false`); filing-break-glass `NONE`, uen-claim
+`PENDING`, GST returns 200 (F5 COMPUTED). Poller healthy
+(up=7, watchdog/guard 1/1).
+
+**Current state:** VPS at `85a9340a` (P284), 7/7 UP; tree
+clean except the one documented VPS-local web-test fix.
+Retained rollback `~/backups/pre-wipe-20261221T111104/`
+(purgeable on acceptance). Open upstream items: CR-5 (now
+also covering the p263 probes); the coverage-dialog review
+test prop defect (build-blocking upstream).

@@ -5,10 +5,12 @@
 > canonical records — when a command or figure here disagrees with them, fix this
 > file from them, not the reverse.
 >
-> **State as of 2026-12-19:** local repo HEAD **P256** (`d0564123`); VPS deployed at
-> **P255** (`d7f7a25d`, clean tree, 7/7 UP). P256 is **backend + tests + docs only**
-> (0 `apps/web/src` files, 0 schema changes, 0 dependency changes), so the next VPS
-> refresh is a restart-only class — or a wipe with the web rebuild skipped.
+> **State as of 2026-12-21:** local repo HEAD and VPS both at `85a9340a`
+> (P284 + z-sandbox mirror commits), deployed and verified this wave
+> (status Addendum 16). The P284 delta from the P255 deployment was the
+> full class: schema v1.2.87 → v1.2.96, web `src/` changed (rebuild
+> mandatory), backend + web deps changed. See §11 for the walk's
+> remaining doc-drift notes.
 >
 > **Canonical sources**
 > - `docs/ledgersg-hostinger-vps-deployment_SKILL.md` — full install/operations
@@ -36,13 +38,13 @@ come from the schema header plus the load-time probes). Read it first on every r
 python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(d)"
 ```
 
-| Figure | P255 (VPS now) | P256 (local HEAD, next deploy) |
+| Figure | P255 (prior deploy) | P284 (current, `85a9340a`) |
 |---|---|---|
-| Backend pytest | 4434 | **4457** |
-| Frontend vitest | 1343 (165 files) | 1343 (165 files) |
+| Backend pytest | 4434 | **4807** |
+| Frontend vitest | 1343 (165 files) | **1381 (168 files)** |
 | e2e | 86 (15 always + 71 gated) | 86 |
-| Badge total | 5863 | **5886** |
-| Schema version | v1.2.87 | v1.2.87 (holds) |
+| Badge total | 5863 | **6274** |
+| Schema version | v1.2.87 | **v1.2.96** |
 | Census — dev | 48 objects / 157 policies | 48 / 157 |
 | Census — test | 50 / 157 (+2 framework) | 50 / 157 |
 
@@ -169,9 +171,9 @@ git diff --name-only HEAD..origin/main | sed -n '1,120p'
 | `database_schema.sql` changed | schema work mandatory — full wipe is the operator doctrine since P235 |
 | `pyproject.toml` / `package-lock.json` changed | reinstall venv/npm deps before restart |
 
-**Current P255→P256 delta:** backend + tests + docs only — no schema, no web `src/`,
-no dependency change. Either path is valid; under the wipe doctrine the web rebuild
-(step 10) is skipped and the census/stamp still apply.
+**Current P255→P284 delta (executed):** schema + web `src/` + deps all changed —
+full wipe with web rebuild + reinstalls. The classification rule stands for the
+next wave: check those three answers first.
 
 ---
 
@@ -332,7 +334,7 @@ $SSH 'cd ~/ledgersg
 
 ### Step 10 — Web rebuild (only if `apps/web/src` changed)
 
-Skip when the delta touches no `apps/web/src` (true for P256). When required:
+Skip when the delta touches no `apps/web/src`. When required:
 
 ```bash
 $SSH 'set -e; export PATH="$HOME/bin:$HOME/node24/bin:$PATH"
@@ -438,8 +440,8 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
-Expected counts come from the manifest at the deployed commit (§0). P256 targets:
-pytest **4457**, vitest **1343**, rls_smoke **17/17**.
+Expected counts come from the manifest at the deployed commit (§0). P284 targets:
+pytest **4807**, vitest **1381**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
@@ -447,6 +449,7 @@ $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
   export TEST_PG_HOST="$HOME/pgrun"
   export PGBIN_PSQL="$HOME/pgsql/usr/pgsql-17/bin/psql"
   export DB_HOST="$HOME/pgrun" DB_USER=ledgersg
+  export PGHOST="$HOME/pgrun"   # rung-apply scripts probe PGHOST (default 127.0.0.1 is dead here)
 
   # 1) lint / type gates
   cd ~/ledgersg/apps/backend
@@ -523,7 +526,7 @@ grep -rn -- "-h[[:space:]]*127.0.0.1" apps/backend/tests/
 - **Restore after the battery:** `git checkout -- apps/backend/tests/` (also delete
   any generated `__pycache__` strays only if they don't belong).
 
-Current P256 set (six files; re-verify with the greps each wave):
+Current P284 set (seven files; re-verify with the greps each wave):
 
 | File | Sites | Patch |
 |---|---|---|
@@ -533,6 +536,9 @@ Current P256 set (six files; re-verify with the greps each wave):
 | `tests/security/test_journal_db_invariants_p236.py` | 1 | same |
 | `tests/security/test_schema_rung_history_p244.py` | ~10 | sandbox psql path `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin` → `$HOME/pgsql/usr/pgsql-17/bin`; `host=127.0.0.1` DSN and `"-h", "127.0.0.1"` → socket dir |
 | `tests/gst/test_settlement_cash_linkage_p245.py` | 1 | `host=127.0.0.1` DSN → socket dir |
+| `tests/security/test_migration_runner_p263.py` | ~9 | sandbox psql path + `PG_BIN` env values → VPS bin dir; `"-h", "127.0.0.1"` → socket dir |
+
+Plus two battery env completions (not patches): export `PGHOST=$HOME/pgrun` (rung-apply scripts probe it) and ensure an `rg` binary exists in `~/bin` (boot-check tests shell out to it).
 
 **Upstream fix (CR-5, open):** thread the `TEST_PG_HOST` env seam through all three
 spellings (localhost DSNs, sandbox psql path, `127.0.0.1` subprocess/DSN hosts).
