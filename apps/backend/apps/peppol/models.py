@@ -368,6 +368,43 @@ class InvoiceNowCoverageDocument(models.Model):
     # coverage_guard_manual_evidence trigger makes its UPDATE/DELETE
     # refuse (append-only evidence).
     is_manual = models.BooleanField(default=False, db_column="is_manual")
+    # P279 (report 2's LSG26-H06, the v1.2.93 rung): the controlled
+    # supersession. The manual declaration's correction is NEVER an
+    # UPDATE of content and NEVER a DELETE — a NEW sibling row
+    # carries the corrected values and points back at the immutable
+    # original (supersedes_declaration_id); the original only moves
+    # its terminal state (declaration_status ACTIVE → SUPERSEDED,
+    # once) with the reason/actor/timestamp. The position reads use
+    # only the effective successor; the entire chain survives (the
+    # five-year evidence retention the P278 rung enforces).
+    DECLARATION_STATUSES = [("ACTIVE", "Active"), ("SUPERSEDED", "Superseded")]
+    declaration_status = models.CharField(
+        max_length=12,
+        choices=DECLARATION_STATUSES,
+        default="ACTIVE",
+        db_column="declaration_status",
+    )
+    supersedes_declaration = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="supersedes_declaration_id",
+    )
+    supersession_reason = models.TextField(
+        null=True, blank=True, db_column="supersession_reason"
+    )
+    superseded_at = models.DateTimeField(
+        null=True, blank=True, db_column="superseded_at"
+    )
+    superseded_by = models.ForeignKey(
+        "core.AppUser",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="superseded_by_id",
+        related_name="superseded_coverage_declarations",
+    )
     # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
     # the persisted content identity. content_checksum — a stable
     # 16-hex truncated SHA-256 over the row's materialised content
@@ -399,6 +436,9 @@ class InvoiceNowCoverageDocument(models.Model):
             models.UniqueConstraint(
                 fields=["org", "gst_return", "direction", "document_type", "document_ref"],
                 name="uq_invoicenow_coverage_document",
+                # P279: the partial key — one EFFECTIVE declaration per
+                # key; the superseded chain never blocks the successor
+                condition=models.Q(declaration_status="ACTIVE"),
             )
         ]
 

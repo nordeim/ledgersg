@@ -403,6 +403,62 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P279 Addendum — the manual declaration's controlled supersession (2026-12-21, session 564)
+
+**The consumer-visible change this wave** (the plan:
+`docs/REMEDIATION_PLAN_2026-12-20_P279.md`; report 2's LSG26-H06):
+the manual coverage declaration finally has a **controlled correction
+route** — the wrong date/counterparty/amount/evidence no longer sits
+permanently operative.
+
+**The new route:**
+
+```http
+POST /api/v1/{org_id}/peppol/invoice-now-coverage/{declaration_id}/supersede/
+Content-Type: application/json
+
+{
+  "direction": "OUTWARD", "channel": "NON_PEPPOL",
+  "document_type": "INVOICE", "document_ref": "INV-2026-0115",
+  "document_date": "2026-01-15",
+  "counterparty_name": "Corrected Trading Co",
+  "supply_type": "STANDARD_RATED",
+  "net_amount": "100.0000", "gst_amount": "9.0000",
+  "supersession_reason": "wrong counterparty — the IRAS filing was prepared against the corrected name"
+}
+```
+
+The body is the **successor's full corrected content** (the same
+validation as the declare route — the same bounded fields, the same
+typed refusals) plus the mandatory `supersession_reason`. The
+response carries the successor's id, the chain link, and the
+terminal status of the original. The `CanFileGST` permission applies
+(the declare family's own posture).
+
+**The semantics:** the immutable original keeps its evidence (the
+chain survives the five-year retention — the P278 rung's doctrine);
+the successor row carries the correction and owns the identity; the
+original's terminal state moves ACTIVE → SUPERSEDED (once); the
+**VOID audit row** (the original's identity + the reason + the
+successor) lands in the same transaction — a correction that cannot
+be audited does not happen. The coverage position reads use only the
+effective successor; the superseded chain never counts.
+
+**The typed refusals** (`{error:{code,message}}`, the house
+envelope): `coverage_already_superseded` (400 — the chain is
+terminal; supersede the SUCCESSOR instead), `coverage_not_a_manual_declaration`
+(400 — the source-linked rows are the build's own; correct the
+source document, then rebuild), `coverage_supersession_reason_required`
+(400), and a cross-org declaration id answers **404** exactly like a
+miss (the tenant isolation). A successor that fails validation rolls
+the whole correction back — the original stays ACTIVE (no
+half-flip).
+
+**The read side:** `GET invoice-now-coverage/` filters to the
+effective rows (`declaration_status='ACTIVE'`); the superseded chain
+stays queryable for the evidence retention, never counts toward the
+position, and never blocks the successor's key.
+
 ## P278 Addendum — the retention hardening + the rebuild measurement (2026-12-21, session 562)
 
 **The consumer-visible changes this wave** (the plan:

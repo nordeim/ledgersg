@@ -26,20 +26,23 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone as _tz
 
 from apps.core.models import GSTReturn, InvoiceDocument, Organisation
 from apps.peppol.models import InvoiceNowCoverageDocument, PeppolTransmissionLog
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 logger = logging.getLogger(__name__)
 
 # P275 Wave A (the two-way model's BUILD side, schema rung v1.2.91):
 # the build version stamp — re-aimed with every schema rung (the
 # version-drift disclosure: "materialised at vX, the schema is vY").
-SCHEMA_BUILD_VERSION = "1.2.92"
+SCHEMA_BUILD_VERSION = "1.2.93"
 
 
 def _norm_digest_value(value: Any) -> str:
@@ -411,10 +414,12 @@ def build_coverage_ledger(
     # the existing coverage rows in ONE read (the pre-P263 shape
     # ran a per-document lookup inside the loop — the N+1 class the
     # audits' PERF-01 row named)
+    # P279: only the EFFECTIVE rows — a superseded manual row is the
+    # preserved chain, never the position (the successor owns the key)
     existing_rows = {
         (row.direction, row.document_type, row.document_ref): row
         for row in InvoiceNowCoverageDocument.objects.filter(
-            org=org, gst_return=gst_return
+            org=org, gst_return=gst_return, declaration_status="ACTIVE"
         )
     }
 
@@ -848,11 +853,16 @@ def declare_document(
     gst_return: GSTReturn,
     payload: dict[str, Any],
     user: Any = None,
+    supersedes: InvoiceNowCoverageDocument | None = None,
 ) -> InvoiceNowCoverageDocument:
     """Record a manual declaration — an INWARD document received
     outside the app (a supplier's bill), the non-Peppol OUTWARD
     evidence, or the honest exclusion. The typed refusals: the
     duplicate (the unique identity), the filed period.
+
+    P279: ``supersedes`` carries the controlled-correction chain FK
+    (the successor row's own create; the INSERT arm is free — the
+    manual-evidence guard only guards UPDATE/DELETE).
     """
     direction = str(payload.get("direction", "")).strip().upper()
     if direction not in {"OUTWARD", "INWARD"}:
@@ -909,12 +919,16 @@ def declare_document(
             code="coverage_period_filed",
         )
 
+    # P279: only an EFFECTIVE (ACTIVE) row blocks — the partial
+    # unique's own semantics (a superseded chain's key no longer
+    # holds; the successor owns the identity)
     existing = InvoiceNowCoverageDocument.objects.filter(
         org=org,
         gst_return=gst_return,
         direction=direction,
         document_type=document_type,
         document_ref=document_ref,
+        declaration_status="ACTIVE",
     ).first()
     if existing is not None:
         raise CoverageError(
@@ -1077,6 +1091,7 @@ def declare_document(
                 document_type=document_type,
                 document_ref=document_ref,
                 document_date=document_date,
+                supersedes_declaration=supersedes,
                 counterparty_name=(
                     _bounded("counterparty_name", 200) or "Unknown counterparty"
                 ),
@@ -1189,6 +1204,127 @@ def _row_status(
     if deadline and today > deadline:
         return "OVERDUE_NEVER_SUBMITTED"
     return "PENDING"
+
+
+def supersede_declaration(
+    *,
+    org: Organisation,
+    declaration_id: UUID,
+    payload: dict[str, Any],
+    user: Any = None,
+) -> InvoiceNowCoverageDocument:
+    """P279 (report 2's LSG26-H06, the v1.2.93 rung): the manual
+    declaration's CONTROLLED CORRECTION — the audited answer to the
+    "no acceptable correction workflow" finding. The immutable
+    original keeps its evidence (append-only, the chain survives for
+    the five-year retention); the SUCCESSOR row carries the corrected
+    content and points back (``supersedes_declaration_id``); the
+    original only moves its terminal state (ACTIVE → SUPERSEDED,
+    once — the guard trigger's one-shot carve). The audit-critical
+    correction transaction: the flip, the successor and the audit row
+    land ATOMICALLY — a correction that cannot be audited does not
+    happen.
+
+    The successor's fields validate through ``declare_document``'s
+    OWN path (the same typed refusals, the same bounded fields — no
+    second basis), so a correction can never smuggle content the
+    create seam would refuse.
+    """
+    try:
+        original = InvoiceNowCoverageDocument.objects.get(
+            org=org, id=declaration_id
+        )
+    except InvoiceNowCoverageDocument.DoesNotExist as exc:
+        raise CoverageError(
+            "The declaration was not found.",
+            code="coverage_declaration_not_found",
+        ) from exc
+    if not original.is_manual:
+        raise CoverageError(
+            "Only a manual declaration can be superseded — the "
+            "source-linked rows are the build's own materialisation "
+            "(correct the source document, then rebuild).",
+            code="coverage_not_a_manual_declaration",
+        )
+    if original.declaration_status == "SUPERSEDED":
+        raise CoverageError(
+            "The declaration is already superseded — the chain is "
+            "terminal (the five-year evidence); a further correction "
+            "supersedes the SUCCESSOR, never the original.",
+            code="coverage_already_superseded",
+        )
+    reason = str(payload.get("supersession_reason", "") or "").strip()
+    if not reason:
+        raise CoverageError(
+            "A supersession requires a non-empty reason (the "
+            "accountability trail).",
+            code="coverage_supersession_reason_required",
+        )
+    if original.gst_return.status in {"FILED", "AMENDED", "EXPIRED"}:
+        raise CoverageError(
+            "The period's return is already filed — the coverage "
+            "ledger is the filed record (correct through the "
+            "amendment workflow, not the declaration seam).",
+            code="coverage_filed_period",
+        )
+
+    with transaction.atomic():
+        # (1) the original's terminal flip — the guard trigger's
+        # one-shot carve (the raw UPDATE rides the same transaction;
+        # a refused flip rolls the whole correction back)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE gst.invoicenow_coverage_document
+                SET declaration_status = 'SUPERSEDED',
+                    supersession_reason = %s,
+                    superseded_at = now(),
+                    superseded_by_id = %s::uuid
+                WHERE id = %s::uuid
+                """,
+                [reason, str(user.id) if user is not None else None,
+                 str(original.id)],
+            )
+        # (2) the successor — declare_document's OWN validation
+        # (the duplicate gate now finds the original already
+        # SUPERSEDED: the partial unique keys only ACTIVE rows)
+        successor = declare_document(
+            org=org,
+            gst_return=original.gst_return,
+            payload=payload,
+            user=user,
+            supersedes=original,
+        )
+        # (3) the audit-critical correction row (the VOID word —
+        # the vocabulary's own; the old_data carries the original's
+        # identity + content, the new_data the reason + the successor)
+        from apps.core.models import AuditEventLog
+
+        AuditEventLog.emit(
+            user_id=user.id if user is not None else None,
+            action="VOID",
+            entity_schema="gst",
+            entity_table="invoicenow_coverage_document",
+            entity_id=original.id,
+            old_data={
+                "operation": "COVERAGE_DECLARATION_SUPERSEDED",
+                "document_ref": original.document_ref,
+                "counterparty_name": original.counterparty_name,
+                "net_amount": str(original.net_amount),
+                "gst_amount": str(original.gst_amount),
+            },
+            new_data={
+                "supersession_reason": reason,
+                "superseded_by_id": str(user.id) if user else None,
+                "successor_declaration_id": str(successor.id),
+                "successor_document_ref": successor.document_ref,
+            },
+        )
+    logger.info(
+        "P279 coverage supersession: org=%s original=%s successor=%s",
+        org.id, original.id, successor.id,
+    )
+    return successor
 
 
 def submit_manual_evidence(
@@ -1325,7 +1461,12 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         "never_submitted": 0,
     }
 
-    for row in InvoiceNowCoverageDocument.objects.filter(org=org, gst_return=gst_return).order_by(
+    # P279: only the EFFECTIVE rows — the superseded chain never
+    # counts toward the position (the report's "position reads must
+    # use only the effective successor")
+    for row in InvoiceNowCoverageDocument.objects.filter(
+        org=org, gst_return=gst_return, declaration_status="ACTIVE"
+    ).order_by(
         "deadline", "document_ref"
     ):
         # P274 (the read-side projection, the P273 register's own

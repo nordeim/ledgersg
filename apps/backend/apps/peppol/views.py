@@ -523,6 +523,67 @@ class InvoiceNowCoverageView(APIView):
         return obj
 
 
+class InvoiceNowCoverageSupersedeView(APIView):
+    """P279 (report 2's LSG26-H06, the v1.2.93 rung): the manual
+    declaration's controlled correction — POST the corrected content
+    + the reason; the immutable original keeps its evidence (the
+    chain survives), the successor row carries the correction, and
+    the audit row rides the same transaction. The filer's deliberate
+    act (CanFileGST — the declare family's own posture).
+    """
+
+    authentication_classes = [CORSJWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(
+        self, request: Request, org_id: UUID, declaration_id: UUID
+    ) -> Response:
+        from apps.peppol.services.coverage_service import (
+            CoverageError,
+            supersede_declaration,
+        )
+
+        try:
+            successor = supersede_declaration(
+                org=InvoiceNowCoverageView()._get_org(org_id),
+                declaration_id=declaration_id,
+                payload=request.data
+                if isinstance(request.data, dict)
+                else {},
+                user=request.user if isinstance(request.user, AppUser) else None,
+            )
+        except CoverageError as exc:
+            # the tenant-isolation 404 (a cross-org declaration reads
+            # exactly like a missing one); the typed family stays 400
+            return Response(
+                {
+                    "error": {
+                        "code": exc.code,
+                        "message": str(exc),
+                    }
+                },
+                status=(
+                    status.HTTP_404_NOT_FOUND
+                    if exc.code == "coverage_declaration_not_found"
+                    else status.HTTP_400_BAD_REQUEST
+                ),
+            )
+        return Response(
+            {
+                "successor_declaration_id": str(successor.id),
+                "supersedes_declaration_id": str(declaration_id),
+                "document_ref": successor.document_ref,
+                "declaration_status": "ACTIVE",
+                "supersession_reason": (
+                    request.data.get("supersession_reason")
+                    if isinstance(request.data, dict)
+                    else None
+                ),
+            }
+        )
+
+
 class InvoiceNowCoverageEvidenceView(APIView):
     """P275 Wave D (the registered manual-evidence UPGRADE seam's HTTP
     half): POST upgrades a DECLARED manual row with its IRAS

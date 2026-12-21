@@ -1,13 +1,13 @@
 {
- "backend": 4732,
+ "backend": 4743,
  "web_unit": 1377,
  "e2e": 86,
  "e2e_always": 15,
  "e2e_gated": 71,
- "badge_total": 6195,
+ "badge_total": 6206,
  "generated_at": "2026-12-21",
- "note": "P278 (session 562, the retention hardening + the rebuild measurement, docs/REMEDIATION_PLAN_2026-12-20_P278.md): (Wave A, report 2's LSG26-M05 \u2014 the five-year retention vs the cascade-delete design) the statutory evidence chain's retention hardening \u2014 schema rung v1.2.91 \u2192 v1.2.92 (scripts/apply_p278_rung.py): TEN FKs flip ON DELETE CASCADE \u2192 ON DELETE RESTRICT \u2014 gst.\"return\"(org_id), invoicing.document(org_id), gst.peppol_transmission_log(org_id, document_id), gst.retained_asset(org_id, return_id), gst.settlement_allocation(org_id, return_id), gst.invoicenow_coverage_document(org_id, gst_return_id): an org with live statutory records REFUSES deletion (the IRAS five-year retention doctrine; the archived-org path is_active=False is the honest cessation handling; the ledger families stay CASCADE \u2014 their own retention is the register's separate design row) + tests/security/test_retention_restrict_p278.py (8 rows: the org-with-return/coverage/transmission/retained-asset REFUSALS, the statutory-clean org deletes clean, the document/return parents refuse, the archived org keeps its records readable through the RLS window); (Wave B, report 1's OPS-01 measurement arm \u2014 the register's measurement-first row) tests/perf/test_coverage_rebuild_scale_p278.py (1 row): the 1,000-document period's full build_coverage_ledger walk \u2014 MEASURED at 0.31s (3,232 docs/s), pinned under the 60s pathological-class ceiling: the bounded-batch/set-based reconciliation stays REGISTERED (no proven need at this scale \u2014 the measurement IS the answer). Backend 4723 + 9 (8 retention + 1 benchmark); web HOLDS 1377 (no web change); e2e holds 86; schema v1.2.91 \u2192 v1.2.92 (the rung); the census HOLDS 48/157 (a constraint DROP/ADD moves no table, no policy).",
+ "note": "P279 (session 564, the manual declaration's controlled supersession, docs/REMEDIATION_PLAN_2026-12-20_P279.md \u2014 report 2's LSG26-H06, the register's adjustment-posting row): (Wave A) schema rung v1.2.92 \u2192 v1.2.93 (scripts/apply_p279_rung.py): gst.invoicenow_coverage_document gains declaration_status (ACTIVE|SUPERSEDED, the terminal state) + the supersedes_declaration_id self-FK chain + the supersession_reason/at/by columns; the P264 unique key narrows to ACTIVE rows (the partial unique index); the manual-evidence guard's THIRD carve-out \u2014 the one-shot supersession flip (every other column frozen, the immutable original doctrine). (Wave B) the correction transaction: supersede_declaration \u2014 the successor row (declare_document's OWN validation path) + the audited terminal flip + the VOID audit row ATOMICALLY; the API route invoice-now-coverage/{id}/supersede/ (CanFileGST, the declare family's posture) with the typed refusals (already_superseded, not_a_manual_declaration, supersession_reason_required, the cross-org 404). (Wave C) the position reads exclude SUPERSEDED \u2014 the coverage position, the rebuild's existing-rows match and the declare duplicate gate all filter declaration_status='ACTIVE' (only the effective successor counts; the chain survives for the five-year retention). Backend 4732 + 11 (the supersession lane's 6 state-machine rows + 4 service/API rows + 1 position row); web HOLDS 1377 (no web change); e2e holds 86; schema v1.2.92 \u2192 v1.2.93; the census HOLDS 48/157 (columns + a partial-unique index + a trigger-body swap move no table, no policy).",
  "mypy_tests": 3428,
- "wave": "P278",
- "session_log": "session_562"
+ "wave": "P279",
+ "session_log": "session_564"
 }

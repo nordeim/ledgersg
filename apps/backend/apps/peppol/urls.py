@@ -8,6 +8,7 @@ from django.urls import path
 
 from .views import (
     InvoiceNowCoverageEvidenceView,
+    InvoiceNowCoverageSupersedeView,
     InvoiceNowCoverageView,
     PeppolAckIngestView,
     PeppolExceptionQueueView,
@@ -43,5 +44,12 @@ urlpatterns += [
         "invoice-now-coverage/evidence/",
         InvoiceNowCoverageEvidenceView.as_view(),
         name="peppol-invoicenow-coverage-evidence",
+    ),
+    # P279 (report 2's LSG26-H06): the manual declaration's controlled
+    # correction — the successor row + the audited terminal flip
+    path(
+        "invoice-now-coverage/<uuid:declaration_id>/supersede/",
+        InvoiceNowCoverageSupersedeView.as_view(),
+        name="peppol-invoicenow-coverage-supersede",
     ),
 ]

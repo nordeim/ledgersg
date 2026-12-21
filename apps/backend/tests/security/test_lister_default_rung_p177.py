@@ -133,7 +133,7 @@ class TestTheSchemaRungP177:
 # header/banner 1.2.86).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.92" in sql, "the header bump"
+        assert "Version:    1.2.93" in sql, "the header bump"
         assert "v1.2.67 (2026-12-15)" in sql, (
             "the historical changelog ladder keeps its older rows "
             "(the newest is v1.2.89 — this row pins the ladder's "

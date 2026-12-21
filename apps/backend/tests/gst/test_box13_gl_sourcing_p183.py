@@ -514,5 +514,5 @@ class TestTheTwinAndTheDdl:
         # is_manual provenance + the bank-identity indexes).
         # P265 in-step: the standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157) — P274
-        # re-aims the header pin at v1.2.92 (the BUILD-side rung).
-        assert "1.2.92" in header  # superseded by the P264 in-step above
+        # re-aims the header pin at v1.2.93 (the BUILD-side rung).
+        assert "1.2.93" in header  # superseded by the P264 in-step above
