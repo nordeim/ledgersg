@@ -23,7 +23,15 @@ The contract this file pins:
   w2 — the conftest session fixture is the mechanism (STATIC_ROOT
        exists by the time any test runs — on a fresh checkout without
        the fixture this is the RED shape: the middleware warns and the
-       directory is absent).
+       directory is absent);
+  w3 — the tree's own writability (P295/H-1): the testing profile's
+       STATIC_ROOT lives OUTSIDE the repo tree. The z-mirror runs the
+       suite from a READ-ONLY checkout (/repo:ro, the compose mount
+       the family documents) — the session fixture's mkdir must never
+       depend on the checkout being writable. Pre-P295 the value was
+       ``BASE_DIR / "staticfiles"`` (inside the tree): the closure
+       held on the authoring sandbox and would have ERRORED EVERY
+       TEST AT SETUP on the mirror.
 """
 
 from __future__ import annotations
@@ -34,7 +42,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import Client
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[4]  # .../tests/core -> the repo root
 
 
 def test_w2_the_session_fixture_ensures_static_root() -> None:
@@ -64,4 +72,23 @@ def test_w1_the_middleware_loads_without_the_missing_dir_warning() -> None:
     assert not noise, (
         "the whitenoise staticfiles noise is back: "
         f"{[str(w.message) for w in noise]}"
+    )
+
+
+def test_w3_static_root_lives_outside_the_repo_tree() -> None:
+    """P295/H-1 — the read-only-volume contract. The z-mirror's
+    checkout is bind-mounted read-only at /repo; the session
+    fixture's ``mkdir(parents=True, exist_ok=True)`` raises
+    PermissionError/EROFS on that mount when the target directory
+    is absent (an empty dir never rides a git checkout). The
+    testing profile must point STATIC_ROOT somewhere the HOST
+    guarantees writable — outside the tree — so the noise closure
+    holds on every environment, not just the authoring sandbox."""
+    static_root = Path(settings.STATIC_ROOT).resolve()
+    tree = REPO_ROOT.resolve()
+    assert tree not in static_root.parents, (
+        f"the testing profile's STATIC_ROOT lives INSIDE the repo "
+        f"tree ({static_root} under {tree}) — the z-mirror's "
+        "read-only /repo mount would turn the session fixture's "
+        "mkdir into a suite-wide setup error (P295/H-1)"
     )

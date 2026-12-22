@@ -449,7 +449,13 @@ plan: `docs/REMEDIATION_PLAN_2026-12-22_P293.md`):
   characters) writes no fence row — the replay is still refused and
   the logout still blacklists (the honest skip, never the
   ValidationError/DataError traceback). The sid is NEVER truncated:
-  a lineage key is never mangled.
+  a lineage key is never mangled. P295 completes the seam's
+  identity half: `POST /api/v1/auth/logout/` with ANOTHER user's
+  refresh token answers the typed 401 `refresh_not_owned` (the
+  standard `{error: {code, message}}` envelope) BEFORE any write —
+  no fence row, no blacklist, no audit row (a possessor must not
+  DoS the victim's lineage); the caller's OWN token logs out
+  unchanged (200).
 - **The rung tooling's typed refusals complete** (M-A + L-A): a
   dangling `--rung-version` / `--applied-by` (a flag with no value)
   answers the typed refusal naming the flag — never a raw

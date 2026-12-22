@@ -214,6 +214,94 @@ class TestTheRungScriptP294:
             "one canonical rung block in the ladder"
         )
 
+    def test_d2c_the_missing_psql_answers_the_typed_refusal(self) -> None:
+        """P295/L-1 — the applier's own portability contract: a missing
+        psql (PG_BIN pointing nowhere, nothing on PATH) answers the
+        TYPED exit-2 refusal, never an untyped FileNotFoundError
+        traceback on a statutory script. The pre-P295 shape treated
+        PG_BIN as a DIRECTORY (the pre-p278 convention) while the
+        docstring advertised the p286/p288 BINARY-path convention —
+        an operator following the family runbook crashed raw."""
+        import os
+        import subprocess
+        import sys
+
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k.upper() not in ("PG_BIN", "PATH")
+        }
+        env["PGPASSWORD"] = "x"  # past the first gate; _psql() is next
+        env["PG_BIN"] = "/nonexistent/psql-binary"
+        env["PATH"] = "/usr/bin:/bin"  # no psql on this sanitized PATH
+        proc = subprocess.run(
+            [sys.executable, str(RUNG_SCRIPT)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 2, (
+            f"the missing-psql shape must answer the typed exit 2 "
+            f"(got rc={proc.returncode}; "
+            f"stdout={proc.stdout[-400:]!r}; "
+            f"stderr={proc.stderr[-400:]!r})"
+        )
+        assert "psql not found" in proc.stdout, (
+            "the typed refusal names the missing tool"
+        )
+
+    def test_d2d_the_stamper_accepts_the_binary_path_convention(self) -> None:
+        """P295/L-1b — the family's PG_BIN convention split, closed at
+        the seam every applier rides: the shared stamper treated PG_BIN
+        as a DIRECTORY (``Path(PG_BIN)/psql``) while the p286/p288
+        appliers (and apply_p294 since d2c) treat it as the BINARY
+        path — one invocation chain, two conventions: an operator
+        following the family runbook (PG_BIN=<the psql binary>) got
+        the applier working and the STAMP step crashing with an
+        untyped FileNotFoundError. The stamper's resolution becomes
+        dual-tolerant (a file → use it; a directory → PG_BIN/psql;
+        neither → which psql). The safe probe: a refused-earlier
+        stamp (an OLD version against the live ledger) exercises the
+        gate's psql read with NO write, answering the typed exit 3."""
+        import os
+        import subprocess
+        import sys
+
+        psql_bin = os.environ.get("PG_BIN") or (
+            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+        )
+        if not Path(psql_bin).exists():
+            pytest.skip(f"the sandbox rootless psql is absent ({psql_bin})")
+        env = dict(os.environ)
+        env["PGPASSWORD"] = env.get("PGPASSWORD", "ledgersg_secret_to_change")
+        # the BINARY-path convention (the p286/p288 runbook shape)
+        env["PG_BIN"] = psql_bin
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(REPO / "scripts" / "_stamp_schema_rung.py"),
+                "--applied-by", "p295_d2d_probe",
+                "--rung-version", "1.2.1",  # older than every live head:
+                # the ordered-history gate answers refused-earlier —
+                # the typed no-write outcome (exit 3)
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 3, (
+            f"the binary-path PG_BIN must reach the typed "
+            f"refused-earlier outcome (got rc={proc.returncode}; "
+            f"stdout={proc.stdout[-400:]!r}; "
+            f"stderr={proc.stderr[-400:]!r})"
+        )
+        assert "EARLIER than the ledger" in proc.stdout, (
+            "the typed outcome names the ordered-history refusal "
+            f"(got: {proc.stdout[-400:]!r})"
+        )
+
 
 class TestTheApplyTrioRc3P294:
     def test_d3_the_trio_adopts_the_settled_rc3_warning(self) -> None:

@@ -55,6 +55,62 @@ FAMILY_SCOPE = ["tests/core", "tests/gst"]
 GC_NOISE_FILTER = "ignore:<psycopg.Connection object:ResourceWarning"
 
 
+def summary_warning_count(summary: str, stdout: str) -> int:
+    """P295/M-1 — the summary classifier (extracted from run_family so
+    the refusal matrix is pinnable): parse the warning count from a
+    pytest summary line, REFUSING every shape that did not measure
+    the full family set.
+
+    The refusal family (each answers SystemExit — a run that measured
+    nothing, or LESS than the whole set, is never a green gate):
+      - no summary line at all (the empty-set shape);
+      - "no tests ran" in the run's stdout (the explicit empty set);
+      - a summary with NO measured outcome clause (no "N passed"
+        and no "N failed" — the P294 discriminator);
+      - a summary carrying an ERRORS count (the P295/M-1 arm: pytest
+        exits 2 with ``10 passed, 1 error`` when some files collect
+        while one fails collection — the measured denominator
+        silently shrank; the count over a partial set undercounts by
+        construction, so the gate refuses rather than green-light a
+        number the family did not produce).
+    The arm is scoped to the SUMMARY line, never the whole stdout —
+    the P294 repair's own lesson (the collected PATHS carry the
+    substring 'error': tests/core/test_error_envelope_unification_
+    p209.py; a clean run over that family is green).
+    """
+    m = re.search(r"(\d+) warnings?", summary)
+    if re.search(r"\b\d+ errors?\b", summary):
+        print(
+            "RATCHET FAIL — the family set summary carries an errors "
+            "count (a partial collection — part of the family never "
+            "ran); refusing to measure a partial set"
+        )
+        raise SystemExit(1)
+    if not m:
+        # a run with NO summary line measured nothing (the empty-set
+        # shape) — never a green gate. P294 (the zero-count repair):
+        # the branch was never exercisable before the whitenoise
+        # closure (the family never measured 0), and its old
+        # `"error" in stdout.lower()` heuristic false-positives on the
+        # collected PATHS themselves (tests/core/test_error_envelope_
+        # unification_p209.py carries the substring) — a clean
+        # zero-warning run answered "collection error". The honest
+        # discriminator: a run that MEASURED tests (a "N passed/failed"
+        # clause in the summary) counted a legitimate 0; only a run
+        # with no measured outcome refuses.
+        measured = re.search(r"\d+ passed", summary) or re.search(
+            r"\d+ failed", summary
+        )
+        if "no tests ran" in stdout or not measured:
+            print(
+                "RATCHET FAIL — the family set produced no measurable "
+                "summary (collection error?); refusing to count 0"
+            )
+            raise SystemExit(1)
+        return 0
+    return int(m.group(1))
+
+
 def run_family() -> tuple[int, str]:
     """Run pytest over the family set; return (warning_count, summary)."""
     cmd = [
@@ -91,31 +147,10 @@ def run_family() -> tuple[int, str]:
             print(f"stderr:\n{proc.stderr.strip()[:2000]}")
         raise SystemExit(1)
     summary = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ""
-    m = re.search(r"(\d+) warnings?", summary)
-    if not m:
-        # a run with NO summary line measured nothing (the empty-set
-        # shape) — never a green gate. P294 (the zero-count repair):
-        # the branch was never exercisable before the whitenoise
-        # closure (the family never measured 0), and its old
-        # `"error" in stdout.lower()` heuristic false-positives on the
-        # collected PATHS themselves (tests/core/test_error_envelope_
-        # unification_p209.py carries the substring) — a clean
-        # zero-warning run answered "collection error". The honest
-        # discriminator: a run that MEASURED tests (a "N passed/failed"
-        # clause in the summary) counted a legitimate 0; only a run
-        # with no measured outcome refuses.
-        measured = re.search(r"\d+ passed", summary) or re.search(
-            r"\d+ failed", summary
-        )
-        if "no tests ran" in proc.stdout or not measured:
-            print(
-                "RATCHET FAIL — the family set produced no measurable "
-                "summary (collection error?); refusing to count 0"
-            )
-            raise SystemExit(1)
-        count = 0
-    else:
-        count = int(m.group(1))
+    # P295/M-1: the classifier (with the errors arm) lives in its own
+    # pinnable function — this call site is behavior-identical to the
+    # pre-extraction inline shape plus the partial-collection refusal
+    count = summary_warning_count(summary=summary, stdout=proc.stdout)
     # test failures in the family set are NOT this gate's subject, but a
     # failing run's count is still real (warnings emit before failures);
     # report the failures for the caller's attention

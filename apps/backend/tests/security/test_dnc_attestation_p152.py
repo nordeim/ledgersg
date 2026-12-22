@@ -241,8 +241,8 @@ class TestTheRungSourceGatesP152:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert "Version:    1.2.100" in sql, "the header bump (P285 in-step)"
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert "Version:    1.2.101" in sql, "the header bump (P285 in-step)"
 
     def test_the_model_carries_the_field(self) -> None:
         model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")

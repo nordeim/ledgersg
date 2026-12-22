@@ -120,6 +120,18 @@ class TestTheRungsOwnVisibilityP287:
                 "gen_random_uuid(), false, now(), gen_random_uuid(), "
                 "txid_current()); COMMIT;",
             )
+            # P295/F2 in-step: the pre-flight gate reads the LEDGER —
+            # the fresh load's head seed would gate this old rung to
+            # the already-ahead no-op. The TRUE held-volume shape
+            # winds the ledger back to the rung's own era (1.2.97,
+            # the version this v1.2.98 rung followed)
+            _sql(
+                scratch, env,
+                "DELETE FROM core.schema_rung_history; "
+                "INSERT INTO core.schema_rung_history "
+                "(version, checksum, applied_by) "
+                "VALUES ('1.2.97', 'FRESH-BOOT', 'fresh-boot');",
+            )
             run = subprocess.run(
                 [sys.executable, str(P286_RUNG)],
                 env={**env,
@@ -158,6 +170,16 @@ class TestTheRungsOwnVisibilityP287:
             _drop(scratch, env)
             _create(scratch, env)
             _load_schema(scratch, env)
+            # P295/F2 in-step: the held-volume ledger wind-back (the
+            # fresh load's head seed would gate this old rung to the
+            # already-ahead no-op — see b1's note)
+            _sql(
+                scratch, env,
+                "DELETE FROM core.schema_rung_history; "
+                "INSERT INTO core.schema_rung_history "
+                "(version, checksum, applied_by) "
+                "VALUES ('1.2.97', 'FRESH-BOOT', 'fresh-boot');",
+            )
             run = subprocess.run(
                 [sys.executable, str(P286_RUNG)],
                 env={**env,

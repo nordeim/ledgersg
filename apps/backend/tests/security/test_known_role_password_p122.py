@@ -145,9 +145,9 @@ class TestSchemaHardeningP122:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin (the
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
         # banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        assert header and header.group(1) == "1.2.100", (
+        assert header and header.group(1) == "1.2.101", (
             "the header must carry the changelog's latest version "
             "(v1.2.30 — the P134 app-role timeouts rung)"
         )

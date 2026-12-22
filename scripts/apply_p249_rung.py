@@ -30,15 +30,44 @@ import subprocess
 import sys
 from pathlib import Path
 
+# P295/Wave F2 (the register's standing row — the P289/L-2 class
+# closed family-wide): the shared ordered-history pre-flight gate.
+# The loop idiom rides gated_databases; an already-ahead volume is
+# SKIPPED typed (the DDL never moves an object a newer rung governs),
+# a refused volume is fatal, an all-ahead run answers exit 3 before
+# any stamp.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import gated_databases  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
 
 
 def _resolve() -> dict[str, str]:
-    pgbin = os.environ.get("PG_BIN") or str(Path(shutil.which("psql") or "psql").parent)
+    # P295/L-1b (the family's PG_BIN convention split, closed at the
+    # resolution seam): PG_BIN may be the BINARY path (the p286+
+    # runbook convention, the shared stamper's own dual-tolerant
+    # resolution) or the DIRECTORY (the pre-p278 shape this family
+    # carried) — both are honoured; neither set resolves through
+    # which psql. A missing psql answers the typed exit-2 refusal.
+    candidate = os.environ.get("PG_BIN", "")
+    psql_bin = ""
+    if candidate:
+        cand = Path(candidate)
+        if cand.is_file():
+            psql_bin = str(cand)
+        elif cand.is_dir():
+            psql_bin = str(cand / "psql")
+    if not psql_bin:
+        which = shutil.which("psql")
+        if which:
+            psql_bin = which
+    if not psql_bin:
+        print("[apply_p249_rung] psql not found (PG_BIN / PATH)")
+        raise SystemExit(2)
     return {
-        "psql": str(Path(pgbin) / "psql"),
+        "psql": psql_bin,
         "host": os.environ.get("PGHOST", "127.0.0.1"),
         "user": os.environ.get("PGUSER", "ledgersg"),
         "password": os.environ.get("PGPASSWORD", ""),
@@ -94,6 +123,9 @@ def _rung_blocks() -> list[str]:
     return [_rung_sql(), _append_event_block()]
 
 
+RUNG_VERSION = "1.2.85"  # P295/F2: the one source of truth (the stamp and the gate read the same literal)
+
+
 def main() -> None:
     resolve_only = "--resolve-only" in sys.argv
     conf = _resolve()
@@ -119,7 +151,10 @@ def main() -> None:
             print(f"[apply_p249_rung] {refusal}")
             raise SystemExit(1)
 
-    for db in conf["databases"]:
+    for db in gated_databases(
+        conf["databases"], conf["psql"], env,
+        RUNG_VERSION, "apply_p249",
+    ):
         print(f"[apply_p249] applying the v1.2.85 rung to {db} ...")
         for block in _rung_blocks():
             proc = subprocess.run(
@@ -187,7 +222,7 @@ def main() -> None:
     # an operator could not infer completeness from the success line)
     stamp = subprocess.run(
         [sys.executable, str(STAMP), "--applied-by", "apply_p249_rung",
-         "--rung-version", "1.2.85"],
+         "--rung-version", RUNG_VERSION],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())

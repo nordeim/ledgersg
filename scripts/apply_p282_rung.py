@@ -45,6 +45,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+# P295/Wave F2 (the register's standing row — the P289/L-2 class
+# closed family-wide): the shared ordered-history pre-flight gate.
+# The loop idiom rides gated_databases; an already-ahead volume is
+# SKIPPED typed (the DDL never moves an object a newer rung governs),
+# a refused volume is fatal, an all-ahead run answers exit 3 before
+# any stamp.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import gated_databases  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
 
@@ -195,12 +204,19 @@ def apply(db: str, psql: str, env: dict[str, str], ddl: str) -> None:
         args + ["-tAc", _VERIFY_TRG],
         env=env, capture_output=True, text=True,
     )
-    if (
-        verify.returncode != 0
-        or verify.stdout.strip() != "2"
-        or verify_trg.returncode != 0
-        or verify_trg.stdout.strip() != "1"
-    ):
+    if verify.returncode != 0 or verify_trg.returncode != 0:
+        # P295/F3 (the P291/D convention — the probe-failure
+        # honesty split): a FAILED probe (rc != 0) answers its own
+        # copy over an UNOBSERVED state — never the
+        # verification-failure claim (which asserts a measurement)
+        print(
+            f"[apply_p282_rung] {db}: a postcondition probe itself "
+            f"failed (fatal): "
+            f"columns-probe: {verify.stderr[:200] or verify.stdout.strip()[:100]}, "
+            f"trigger-probe: {verify_trg.stderr[:200] or verify_trg.stdout.strip()[:100]}"
+        )
+        raise SystemExit(1)
+    if verify.stdout.strip() != "2" or verify_trg.stdout.strip() != "1":
         print(
             f"[apply_p282_rung] {db}: verification FAILED "
             f"(columns={verify.stdout.strip()}, "
@@ -212,6 +228,9 @@ def apply(db: str, psql: str, env: dict[str, str], ddl: str) -> None:
         f"[apply_p282_rung] {db}: the retention floor in place "
         "(two columns + the stamp trigger + the guard's P282 arms)"
     )
+
+
+RUNG_VERSION = "1.2.96"  # P295/F2: the one source of truth (the stamp and the gate read the same literal)
 
 
 def main() -> None:
@@ -230,14 +249,16 @@ def main() -> None:
         "actions": _extract_actions(schema),
     }
     psql = _psql()
-    for db in [
-        os.environ.get("PGDATABASE", "ledgersg_dev"),
+    for db in gated_databases(
+        [        os.environ.get("PGDATABASE", "ledgersg_dev"),
         os.environ.get("PGTESTDATABASE", "test_ledgersg_dev"),
-    ]:
+    ],
+        psql, env, RUNG_VERSION, "apply_p282",
+    ):
         apply(db, psql, env, ddl)
     stamp = subprocess.run(
         [sys.executable, str(STAMP), "--applied-by", "apply_p282_rung",
-         "--rung-version", "1.2.96"],
+         "--rung-version", RUNG_VERSION],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())

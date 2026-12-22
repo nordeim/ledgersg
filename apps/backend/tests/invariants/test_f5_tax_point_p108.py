@@ -308,8 +308,8 @@ class TestTheSchemaV1216:
 # P251 in-step: the v1.2.86 logout-scoping rung re-pin (the
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert header and header.group(1) == "1.2.100", (
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert header and header.group(1) == "1.2.101", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"

@@ -163,9 +163,9 @@ class TestTheKindRung:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin
         # (banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        assert "Version:    1.2.100" in text, (
+        assert "Version:    1.2.101" in text, (
             "the schema header carries the v1.2.65 pin"
         )
         assert "v1.2.65 (2026-12-14)" in text, (

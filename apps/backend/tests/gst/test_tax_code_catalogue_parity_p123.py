@@ -330,8 +330,8 @@ class TestTheSchemaP123:
         # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert header and header.group(1) == "1.2.100", (
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert header and header.group(1) == "1.2.101", (
             "the header must carry the changelog's latest version "
             "(v1.2.51 — the P158 attributable-RC rung)"
         )

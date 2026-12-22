@@ -117,10 +117,20 @@ _VERIFY_ONE = (
 
 
 def _psql() -> str:
-    pgbin = os.environ.get("PG_BIN") or str(
-        Path(shutil.which("psql") or "psql").parent
-    )
-    return str(Path(pgbin) / "psql")
+    """P295/L-1 — the p286/p288 settled shape: PG_BIN is the BINARY
+    path (the family runbook's convention), then shutil.which; a
+    missing psql answers the TYPED exit-2 refusal, never an untyped
+    FileNotFoundError traceback on a statutory script (the pre-P295
+    shape treated PG_BIN as a directory — the pre-p278 convention
+    the docstring never matched)."""
+    for candidate in (
+        os.environ.get("PG_BIN", ""),
+        shutil.which("psql") or "",
+    ):
+        if candidate and Path(candidate).exists():
+            return candidate
+    print("[apply_p294_rung] psql not found (PG_BIN / PATH)")
+    raise SystemExit(2)
 
 
 def _pre_flight_gate(db: str, psql: str, env: dict[str, str]) -> str:

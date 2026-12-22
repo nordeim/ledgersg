@@ -429,6 +429,63 @@ class TestTheArmsLivenessDoctrine:
         assert "RECOVERED" in first
         assert not staging.exists()
 
+    def test_b5g_the_blind_guard_never_duplicates_the_db_decides(
+        self, test_user: Any, tmp_path: Any
+    ) -> None:
+        """P295/D3 (the v1.2.101 rung's service seam): the TRUE
+        interleave — both racers pass the check-then-emit guard
+        before either commits (the exact window the guard's own
+        docstring documented as the residual since P289). The guard
+        is blinded (monkeypatched False) so the second racer's emit
+        FIRES — the partial unique index uq_event_log_recovery_
+        completes refuses it at the DB layer, and the service seam's
+        IntegrityError catch converts the refusal to the idempotent
+        ok outcome: never an error, never a duplicate, the evidence
+        still publishes."""
+        from apps.core.services import retention_service
+
+        org, ret, final = _purge_one(test_user, tmp_path, "B5G")
+        doc = json.loads(final.read_text(encoding="utf-8"))
+
+        # the first racer: a normal recovery (the emit lands, the
+        # sibling reclaims)
+        staging1 = _stage_sibling_old(tmp_path, ret.id, doc)
+        first = _run("--verify", "--archive-dir", str(tmp_path))
+        assert "RECOVERED" in first
+        assert not staging1.exists()
+        assert len(_recovery_rows(org)) == 1
+
+        # the second racer: the BOTH-CHECKED-FIRST window — the guard
+        # is blind to the landed row (the pre-v1.2.101 residual), so
+        # the emit fires and the DB's partial unique index decides
+        final.unlink()
+        staging2 = _stage_sibling_old(tmp_path, ret.id, doc)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(
+                retention_service,
+                "_recovery_row_claimed",
+                lambda row_id: False,
+            )
+            second = _run("--verify", "--archive-dir", str(tmp_path))
+
+        # the resumable arm PUBLISHES (the final was missing — the
+        # evidence recovery is real, RECOVERED is the honest verdict);
+        # the AUDIT emit is the idempotent half: the DB refused the
+        # duplicate and the seam converted the refusal to the no-op
+        assert "RECOVERED" in second, (
+            "the evidence still publishes (the resumable arm's own "
+            "subject is the missing final)"
+        )
+        assert "could not land" not in second, (
+            "the IntegrityError is NEVER the audit-outage error class"
+        )
+        assert len(_recovery_rows(org)) == 1, (
+            "exactly ONE RETENTION_PURGE_RECOVERED row — the DB "
+            "layer decides (the register's residual closed)"
+        )
+        assert final.exists(), "the evidence still publishes"
+        assert not staging2.exists()
+
 
 class TestTheConflictArmsDoctrine:
     """F-2a/F-7: the typed conflict (a squatted final name) is the

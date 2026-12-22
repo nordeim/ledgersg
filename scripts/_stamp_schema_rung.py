@@ -43,11 +43,37 @@ def _header_version() -> str:
 
 
 def _psql_args() -> list[str]:
-    which = os.environ.get("PG_BIN") or os.path.dirname(
-        subprocess.run(["which", "psql"], capture_output=True, text=True).stdout.strip() or "psql"
-    )
+    """P295/L-1b — the dual-tolerant resolution (the family's PG_BIN
+    convention split, closed at the seam every applier rides): the
+    p286/p288+ appliers treat PG_BIN as the BINARY path; the pre-P295
+    stamper treated it as a DIRECTORY — one invocation chain, two
+    conventions, and the operator following the runbook (the binary
+    path) crashed the STAMP step with an untyped FileNotFoundError/
+    NotADirectoryError. Both shapes are honoured: a file → use it; a
+    directory → PG_BIN/psql; neither set → which psql. No caller's
+    existing invocation changes meaning."""
+    psql = ""
+    candidate = os.environ.get("PG_BIN", "")
+    if candidate:
+        cand_path = Path(candidate)
+        if cand_path.is_file():
+            psql = str(cand_path)
+        elif cand_path.is_dir():
+            psql = str(cand_path / "psql")
+    if not psql:
+        which = subprocess.run(
+            ["which", "psql"], capture_output=True, text=True
+        ).stdout.strip()
+        if which:
+            psql = which
+    if not psql:
+        raise SystemExit(
+            "[_stamp_schema_rung] psql not found (PG_BIN / PATH) — "
+            "the typed refusal (never an unhandled traceback on a "
+            "statutory record)"
+        )
     return [
-        str(Path(which) / "psql"), "-v", "ON_ERROR_STOP=1",
+        psql, "-v", "ON_ERROR_STOP=1",
         "-h", os.environ.get("PGHOST", "127.0.0.1"),
         "-U", os.environ.get("PGUSER", "ledgersg"),
     ]

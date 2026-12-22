@@ -30,7 +30,7 @@ import os
 from typing import TYPE_CHECKING, Any, TypedDict
 from uuid import uuid4
 
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone as dj_tz
 
 from common.exceptions import ResourceNotFound, ValidationError
@@ -1341,6 +1341,18 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                             recovered.append(str(return_id))
                         else:
                             ok.append(str(return_id))
+                    except IntegrityError:
+                        # P295/D3 (the v1.2.101 rung's service seam):
+                        # the DB-level idempotency decided — the
+                        # completion link's partial unique index
+                        # refused THIS racer's emit because a racing
+                        # verify's row already landed (the exact
+                        # both-check-before-either-commit window the
+                        # guard's own docstring documented as the
+                        # residual since P289). The idempotent
+                        # outcome: ok (the row IS claimed — by the
+                        # winner), never an error, never a duplicate
+                        ok.append(str(return_id))
                     except Exception:  # noqa: BLE001 — the compensating
                         # emit's own audit-outage class: the publish
                         # stands, the audit stays owed — the sibling
@@ -1408,13 +1420,29 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                 reached_link = False
                 try:
                     with transaction.atomic():
-                        if not _recovery_row_claimed(row.id):
-                            _emit_recovery_row(
-                                row=row,
-                                target=target,
-                                digest=str(digest),
-                                sibling_name=sibling_match.name,
-                            )
+                        # P295/D3 (the v1.2.101 rung's service seam):
+                        # the DB-level idempotency — the completion
+                        # link's partial unique index decides; the
+                        # emit rides its OWN inner savepoint so a
+                        # losing racer's IntegrityError (a racing
+                        # verify's row already landed — the
+                        # both-check-before-either-commit window)
+                        # never unwinds the publish: the evidence
+                        # still lands, the row is claimed by the
+                        # winner, this racer proceeds
+                        try:
+                            with transaction.atomic():
+                                if not _recovery_row_claimed(row.id):
+                                    _emit_recovery_row(
+                                        row=row,
+                                        target=target,
+                                        digest=str(digest),
+                                        sibling_name=sibling_match.name,
+                                    )
+                        except IntegrityError:
+                            # the already-claimed outcome (the DB
+                            # decided — the idempotent no-op)
+                            pass
                         reached_link = True
                         _publish_archive(
                             sibling_match,

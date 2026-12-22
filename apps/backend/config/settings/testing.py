@@ -8,6 +8,8 @@ Testing settings for LedgerSG API.
 """
 
 import os
+import tempfile
+from pathlib import Path
 
 from decouple import config
 
@@ -42,6 +44,20 @@ WEBAUTHN_ORIGIN = "http://localhost:3000"
 
 # Allow testserver for Django test client
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+
+# P295/H-1 — the tree's own writability. base.py points STATIC_ROOT
+# at BASE_DIR/"staticfiles" (inside the checkout): honest for dev and
+# production (the host owns its tree), but the z-mirror runs the
+# suite from a READ-ONLY checkout (/repo:ro, the compose mount) —
+# the P294 whitenoise-closure session fixture's mkdir would raise
+# PermissionError at setup and error EVERY test on that volume. The
+# testing profile rebinds STATIC_ROOT OUTSIDE the tree, to the
+# host's tempdir — the same layer-ownership contract collectstatic
+# gives production: STATIC_ROOT is where the HOST says it is, never
+# where the tree happens to be. The conftest session fixture stays
+# as the existence guarantee (it now ensures THIS path); pinned by
+# tests/core/test_static_root_noise_p294.py w3.
+STATIC_ROOT = Path(tempfile.gettempdir()) / "ledgersg_test_staticfiles"
 
 # =============================================================================
 # DATABASE (Testing)

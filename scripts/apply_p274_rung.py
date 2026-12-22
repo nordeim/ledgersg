@@ -40,6 +40,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+# P295/Wave F2 (the register's standing row — the P289/L-2 class
+# closed family-wide): the shared ordered-history pre-flight gate.
+# The loop idiom rides gated_databases; an already-ahead volume is
+# SKIPPED typed (the DDL never moves an object a newer rung governs),
+# a refused volume is fatal, an all-ahead run answers exit 3 before
+# any stamp.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import gated_databases  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
 
@@ -141,6 +150,9 @@ def apply(db: str, psql: str, env: dict[str, str], ddl: str) -> None:
     )
 
 
+RUNG_VERSION = "1.2.90"  # P295/F2: the one source of truth (the stamp and the gate read the same literal)
+
+
 def main() -> None:
     env = dict(os.environ)
     if not env.get("PGPASSWORD"):
@@ -154,14 +166,16 @@ def main() -> None:
         for name, marker in _MARKERS.items()
     }
     psql = _psql()
-    for db in [
-        os.environ.get("PGDATABASE", "ledgersg_dev"),
+    for db in gated_databases(
+        [        os.environ.get("PGDATABASE", "ledgersg_dev"),
         os.environ.get("PGTESTDATABASE", "test_ledgersg_dev"),
-    ]:
+    ],
+        psql, env, RUNG_VERSION, "apply_p274",
+    ):
         apply(db, psql, env, ddl)
     stamp = subprocess.run(
         [sys.executable, str(STAMP), "--applied-by", "apply_p274_rung",
-         "--rung-version", "1.2.90"],
+         "--rung-version", RUNG_VERSION],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())

@@ -39,7 +39,29 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P294** upstream brief (see the refresh summary) moves the target
+   the **P295** upstream brief (see the refresh summary) moves the target
+   to **5089 / 1390 / 86** at **v1.2.101** (the tree's own writability —
+   the P294 changeset's standing self-audit found the P294
+   whitenoise-closure session fixture's unconditional mkdir would have
+   ERRORED EVERY TEST AT SETUP on the mirror's read-only /repo mount:
+   the testing profile's STATIC_ROOT rebinds to the host tempdir
+   (w3), so the mirror run this wave family was built to unblock is
+   safe; the warnings ratchet's partial-collection error arm; the
+   shared stamper's PG_BIN convention clash closed dual-tolerant (the
+   mirror's own invocation shape); the v1.2.101 recovery-completion
+   rung — the PARTIAL unique index uq_event_log_recovery_completes on
+   audit.event_log ((new_data ->> 'completes')) WHERE action =
+   'RETENTION_PURGE_RECOVERED', the DB-level idempotency for the
+   retention-purge recovery row; the logout route's own identity gate
+   (logout_user's keyword-only caller_id: a foreign-credential
+   presentation answers the typed refresh_not_owned 401 before any
+   write); the apply family's own alignment — scripts/
+   _rung_pre_flight.py (the shared ordered-history pre-flight gate):
+   the 17 ungated siblings adopt it, so re-running an old rung
+   against a newer volume answers the typed exit-3 no-op with the
+   DDL never running; the census HOLDS 48/158; the rung to apply at
+   the mirror if still below: `scripts/apply_p295_rung.py`
+   (v1.2.100 → v1.2.101, both databases)); the **P294** upstream brief (see the refresh summary) moves the target
    to **5036 / 1390 / 86** at **v1.2.100** (the mirror's own isolation —
    the owner's z-mirror feedback (the post-P293 rebuild: census 48/158
    + health green + substrate seeded, the suites red with 3544

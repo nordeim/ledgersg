@@ -47,6 +47,9 @@ if TYPE_CHECKING:
 # contract ``collectstatic`` gives production); the family count then
 # measures signal, not checkout state. Pinned by
 # tests/core/test_static_root_noise_p294.py.
+# P295/H-1: the target is the TESTING profile's own STATIC_ROOT (the
+# host tempdir, config/settings/testing.py) — never the checkout — so
+# this mkdir also holds on the z-mirror's read-only /repo mount (w3).
 @pytest.fixture(scope="session", autouse=True)
 def _static_root_present() -> None:
     Path(settings.STATIC_ROOT).mkdir(parents=True, exist_ok=True)

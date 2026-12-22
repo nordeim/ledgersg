@@ -251,7 +251,19 @@ def logout_view(request: Request) -> Response:
     ) or get_refresh_cookie(request)
 
     if refresh_token:
-        auth_service.logout_user(refresh_token)
+        # P295/E1+E2 (the register's standing row): the identity gate —
+        # the authenticated caller's id rides the service; a
+        # foreign-credential presentation (another user's refresh
+        # token) answers the typed ``refresh_not_owned`` 401 (the
+        # refresh view's own mapping family), never the RLS 500 the
+        # pre-gate fence write answered under the caller's GUC.
+        try:
+            auth_service.logout_user(refresh_token, caller_id=request.user.pk)
+        except ValidationError as e:
+            return Response(
+                {"error": {"code": e.code, "message": e.message}},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
     # P11/M-8: the logout event lands in the immutable audit trail.
     # (P165: the DRF user union narrowed per the _mfa_caller doctrine —

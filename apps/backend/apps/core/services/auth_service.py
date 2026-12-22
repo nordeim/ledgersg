@@ -1017,7 +1017,9 @@ def get_user_organisations(
     )
 
 
-def logout_user(refresh_token: str) -> None:
+def logout_user(
+    refresh_token: str, *, caller_id: object = None
+) -> None:
     """
     Blacklist refresh token on logout (H-05) + scope the lineage's
     access tokens (P251).
@@ -1039,8 +1041,29 @@ def logout_user(refresh_token: str) -> None:
     ``token_version`` bump would be the logout-everywhere posture — the
     change-password/MFA-event semantics, NOT the per-device sign-out).
 
+    P295/E1 (the register's standing row, present since P291,
+    fail-loud): the keyword-only ``caller_id`` gate — when the VIEW
+    passes the authenticated caller, the refresh payload's ``user_id``
+    must canonicalize to the SAME identity (the existing
+    ``_canonical_uuid`` seam); a mismatch (a foreign-credential
+    presentation) answers the TYPED ``refresh_not_owned`` refusal
+    BEFORE the blacklist AND before the fence write — no side effects
+    (a possessor must not DoS the victim's lineage: blacklisting a
+    foreign token would hand any possessor a session-kill vector; the
+    refusal itself is the report). Pre-P295 the fence write took the
+    PAYLOAD's user_id while the RLS GUC ``app.current_user_id`` rode
+    the ACCESS-TOKEN caller — the cross-user shape hit the
+    ``WITH CHECK (user_id = core.current_user_id())`` policy and
+    answered an unhandled 500 (fail-loud, but a 500 on a statutory
+    auth route is the wrong loud; dev/test run superuser-blind to
+    it). ``caller_id=None`` (the default) keeps the
+    standalone-service shape for the direct test/admin callers.
+
     Args:
         refresh_token: Refresh token string
+        caller_id: the authenticated caller's id (the logout view
+            passes ``request.user.pk``); None disables the identity
+            gate (the standalone-service shape)
     """
     import logging
 
@@ -1061,6 +1084,25 @@ def logout_user(refresh_token: str) -> None:
         payload: dict[str, Any] = token_backend.decode(cast("Token", refresh_token), verify=False)
     except TokenError:
         payload = {}
+
+    # P295/E1: the identity gate — BEFORE the blacklist and the fence
+    # write (a foreign-credential presentation takes NO side effects).
+    # Both sides canonicalize through the existing seam: a non-
+    # canonical payload claim (the "" twin) and a genuine cross-user
+    # pair answer the same typed refusal.
+    if caller_id is not None:
+        token_owner = _canonical_uuid(payload.get("user_id"))
+        caller = _canonical_uuid(caller_id)
+        if token_owner is None or caller is None or token_owner != caller:
+            logger.warning(
+                "logout refused (the presented refresh token is not "
+                "the caller's own credential)"
+            )
+            raise ValidationError(
+                "The presented refresh token does not belong to the "
+                "authenticated caller.",
+                code="refresh_not_owned",
+            )
 
     try:
         # same simplejwt annotation gap (P165) — the runtime takes the str.

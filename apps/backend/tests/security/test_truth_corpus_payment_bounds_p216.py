@@ -104,9 +104,12 @@ class TestTruthCorpusSurfaces(TestCase):
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the census HOLDS 48/157).
         # P285 in-step: the RLS purge rung re-pin (the census MOVES 48/157 -> 48/158).
         # P286 in-step: the registered-rung wave (v1.2.98)
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin (the
-        #   banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        self.assertIn("v1.2.100", sentence, msg=sentence)
+        # P294 in-step: the v1.2.100 payment-retention rung (the
+        #   banking.payment org FK CASCADE → RESTRICT; census HOLDS 48/158).
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
+        #   partial unique index uq_event_log_recovery_completes on
+        #   audit.event_log; the census HOLDS 48/158).
+        self.assertIn("v1.2.101", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -156,9 +159,12 @@ class TestTruthCorpusSurfaces(TestCase):
         # P286 in-step: the registered-rung wave re-pin (v1.2.98 — the
         # six auth-table REVOKEs + the one-default index + the RESTRICT
         # FK; the census HOLDS 48/158).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin (the
-        #   banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        self.assertIn("v1.2.100", head)
+        # P294 in-step: the v1.2.100 payment-retention rung (the
+        #   banking.payment org FK CASCADE → RESTRICT; census HOLDS 48/158).
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
+        #   partial unique index uq_event_log_recovery_completes on
+        #   audit.event_log; the census HOLDS 48/158).
+        self.assertIn("v1.2.101", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -197,9 +203,10 @@ class TestTruthCorpusSurfaces(TestCase):
 #   codified the staleness (the pin and the row drifted together, the
 #   P286 self-audit's doc-drift family); the row now reads the live
 #   v1.2.98 and the P286 census 47 tables + 1 view / 158 policies.
-# P294 in-step: the v1.2.100 payment-retention rung re-pin (the
-#   banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        self.assertIn("v1.2.100", db_row, msg=db_row[:200])
+# P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
+#   partial unique index uq_event_log_recovery_completes on
+#   audit.event_log; the census HOLDS 48/158).
+        self.assertIn("v1.2.101", db_row, msg=db_row[:200])
         self.assertIn("47 domain tables + 1 view", db_row, msg=db_row[:200])
         self.assertIn("158 policies", db_row, msg=db_row[:200])
 

@@ -157,7 +157,9 @@ class TestMigrationRunnerSourceP263:
         rung (the exact fail-open class the family closed for
         p249/p253/_stamp_schema_rung)."""
         source = (REPO / "scripts" / "apply_p245_rung.py").read_text()
-        assert '"--rung-version", "1.2.84"' in source, (
+        # P295/F2 in-step: the literal moved into the RUNG_VERSION
+        # constant (the one source of truth the gate and the stamp read)
+        assert 'RUNG_VERSION = "1.2.84"' in source, (
             "the p245 stamp must name the RUNG's own version (the F2 "
             "doctrine — applying p245 on a volume whose schema file "
             "already carries a newer header must never stamp that "
@@ -196,11 +198,24 @@ class TestApplyP258RungP263:
                      "PG_BIN": "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"},
                 capture_output=True, text=True, timeout=300,
             )
-            assert proc.returncode == 0, (
-                f"the idempotent re-run must succeed:\n"
+            # P295/F2 in-step: the idempotence contract is now the
+            # GATE's typed no-op — the scratch (a fresh schema load,
+            # ledger seeded at the head) is already-ahead of this old
+            # rung, so the DDL never runs and the exit is the
+            # documented 3 (stronger than the pre-P295 shape: the
+            # DDL-as-no-op guard dance is not even attempted)
+            assert proc.returncode == 3, (
+                f"the idempotent re-run must answer the typed no-op:\n"
                 f"{proc.stdout[-800:]}\n{proc.stderr[-400:]}"
             )
-            assert "already hold" in proc.stdout
+            assert "already-ahead" in proc.stdout
+            # the composites are untouched (exactly the 3 the fresh
+            # load carries — the DDL never ran)
+            assert _sql(
+                scratch,
+                "SELECT count(*) FROM pg_constraint WHERE conname LIKE "
+                "'settlement_allocation_linked_%_composite_fkey'",
+            ) == "3"
         finally:
             _drop_scratch(scratch)
 
@@ -240,6 +255,24 @@ ALTER TABLE gst.settlement_allocation
                 "SELECT count(*) FROM pg_constraint WHERE conname LIKE "
                 "'settlement_allocation_linked_%_composite_fkey'",
             ) == "0"
+            # P295/F2 in-step: the pre-flight gate reads the LEDGER,
+            # not the constraints — the scratch's fresh-boot seed
+            # (the head version) would gate this old rung to the
+            # already-ahead no-op. The TRUE held-volume shape winds
+            # the ledger back too (a pre-P258 volume: the rung it
+            # actually rode, 1.2.86)
+            _sql(
+                scratch,
+                "DELETE FROM core.schema_rung_history "
+                "WHERE version NOT IN ('1.2.86', '1.2.85')",
+            )
+            _sql(
+                scratch,
+                "INSERT INTO core.schema_rung_history "
+                "(version, checksum, applied_by) "
+                "VALUES ('1.2.86', 'FRESH-BOOT', 'fresh-boot') "
+                "ON CONFLICT (version) DO NOTHING",
+            )
 
             proc = subprocess.run(
                 ["python3", str(APPLY_P258)],

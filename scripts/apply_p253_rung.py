@@ -31,6 +31,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+# P295/Wave F2 (the register's standing row — the P289/L-2 class
+# closed family-wide): the shared ordered-history pre-flight gate.
+# The loop idiom rides gated_databases; an already-ahead volume is
+# SKIPPED typed (the DDL never moves an object a newer rung governs),
+# a refused volume is fatal, an all-ahead run answers exit 3 before
+# any stamp.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import gated_databases  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 SCHEMA_FILE = REPO / "apps" / "backend" / "database_schema.sql"
 RUNG_SQL = """
@@ -61,7 +70,14 @@ def _psql_args() -> list[str]:
     candidate = os.environ.get("PG_BIN") or str(
         Path.home() / "pg/root/usr/lib/postgresql/17/bin"
     )
-    psql = str(Path(candidate) / "psql")
+    # P295/L-1b (the family's PG_BIN convention split): PG_BIN may be
+    # the BINARY path (the p286+ runbook convention, the shared
+    # stamper's own dual-tolerant resolution) or the DIRECTORY (this
+    # family's own shape) — both are honoured
+    if Path(candidate).is_file():
+        psql = str(candidate)
+    else:
+        psql = str(Path(candidate) / "psql")
     if not Path(psql).exists():
         found = shutil.which("psql")
         if not found:
@@ -81,10 +97,16 @@ def _databases() -> list[str]:
     return ["ledgersg_dev", "test_ledgersg_dev"]
 
 
+RUNG_VERSION = "1.2.87"  # P295/F2: the one source of truth
+
+
 def main() -> int:
     dbs = _databases()
     failures = 0
-    for db in dbs:
+    for db in gated_databases(
+        dbs, _psql_args()[0], dict(os.environ),
+        RUNG_VERSION, "apply_p253",
+    ):
         cmd = [*_psql_args(), "-d", db, "-c", RUNG_SQL]
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0:
@@ -93,7 +115,39 @@ def main() -> int:
             # failure — a failed step never attempts the stamp
             failures += 1
             break
-        print(f"[apply_p253_rung] {db}: rung OK")
+        # P295/F4 (the register's census: p253 had NO postcondition
+        # probe — the DDL's exit code plus the stamper was its whole
+        # verification): the column probe, with the P291/D
+        # probe-failure honesty split — a FAILED probe answers its
+        # own copy over an UNOBSERVED state, never a verification
+        # claim; a probe that MEASURED the wrong count answers the
+        # verification failure. The DB decides (the catalog, never
+        # the DDL's exit code alone).
+        probe = subprocess.run(
+            [*_psql_args(), "-d", db, "-tAc",
+             "SELECT count(*) FROM information_schema.columns "
+             "WHERE table_schema = 'core' "
+             "AND table_name = 'totp_device' "
+             "AND column_name = 'skipped_window_start'"],
+            capture_output=True, text=True,
+        )
+        if probe.returncode != 0:
+            print(
+                f"[apply_p253_rung] {db}: the postcondition probe "
+                f"itself failed (fatal): {probe.stderr[:300]}"
+            )
+            failures += 1
+            break
+        if probe.stdout.strip() != "1":
+            print(
+                f"[apply_p253_rung] {db}: verification FAILED — the "
+                f"skipped_window_start column count read "
+                f"{probe.stdout.strip()!r} (expected 1) — investigate "
+                "before any stamp"
+            )
+            failures += 1
+            break
+        print(f"[apply_p253_rung] {db}: rung OK + the column probe green")
     if failures:
         return 1
 
@@ -105,7 +159,7 @@ def main() -> int:
     env = dict(os.environ)
     stamp = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "_stamp_schema_rung.py"),
-         "--applied-by", "apply_p253_rung", "--rung-version", "1.2.87"],
+         "--applied-by", "apply_p253_rung", "--rung-version", RUNG_VERSION],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())

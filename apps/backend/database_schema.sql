@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.100                                                     ║
+-- ║   Version:    1.2.101                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1948,6 +1948,19 @@ CREATE INDEX idx_audit_org_date ON audit.event_log (org_id, created_at DESC);
 CREATE INDEX idx_audit_entity ON audit.event_log (entity_schema, entity_table, entity_id);
 CREATE INDEX idx_audit_user ON audit.event_log (user_id, created_at DESC);
 CREATE INDEX idx_audit_action ON audit.event_log (action, created_at DESC);
+
+-- P295 (v1.2.101): the recovery-completion idempotency — the partial
+-- unique index on the completion link (docs/REMEDIATION_PLAN_2026-12-23_P295.md
+-- §1 Wave D). The --verify recovery arm (RETENTION_PURGE_RECOVERED)
+-- carried idempotency only at the application layer (the
+-- check-then-emit guard); the DB layer now decides: one recovery row
+-- per completed purge row, ever. Partial on the recovery action alone
+-- (the same link value under any other action word coexists — never
+-- over-blocking the trail); NULL completes (any other recovery-shaped
+-- row without the link) coexist by the NULLs-are-distinct rule.
+CREATE UNIQUE INDEX uq_event_log_recovery_completes
+    ON audit.event_log ((new_data ->> 'completes'))
+    WHERE action = 'RETENTION_PURGE_RECOVERED';
 
 
 -- ──────────────────────────────────────────────
@@ -10767,6 +10780,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.101 (2026-12-23) — the P295 recovery-completion rung (per docs/REMEDIATION_PLAN_2026-12-23_P295.md §1 Wave D: the retention-purge recovery row RETENTION_PURGE_RECOVERED carried idempotency ONLY at the application layer — the _recovery_row_claimed check-then-emit guard whose own docstring names the residual "both racers check before either commits"; the register carried the row since P289 with the note "needs its own rung; the duplicate is benign"); the PARTIAL unique index on the completion link ((new_data ->> completes)) WHERE action = RETENTION_PURGE_RECOVERED closes the residual at the DB layer — the same layer that owns every other immutability guarantee on audit.event_log; the emit side catches the unique violation as the already-claimed idempotent outcome (the losing racer of the documented window); the dirty-volume doctrine applies (the rung counts existing duplicates first — 0 creates the index; more answers the duplicate-evidence NOTICE and skips: never deletes a statutory audit row to land a constraint). The census HOLDS 48 objects / 158 policies (an index moves no table, no policy).
 -- v1.2.100 (2026-12-23) — the P294 payment-retention rung (per docs/REMEDIATION_PLAN_2026-12-23_P294.md §1 Wave D: banking.payment org FK CASCADE → RESTRICT — report 5 L-01 OPEN half, re-validated at HEAD 4da9efce (the journal.entry twin went RESTRICT at v1.2.98/P286-D3, the banking half stayed); the statutory payment record (IRAS: payment records kept at least 5 years) never reads as org-delete-cascadable; NO code path deletes organisations (verified: zero Organisation-delete sites — the lifecycle is soft-deactivate), so the rung closes the dormant risk exactly the way v1.2.98 closed the GL twin; the §13 rung carries the orphan NOT VALID fallback — a dirty volume never deletes a statutory row to land the constraint). The census HOLDS 48 objects / 158 policies (an FK action move adds no table, no policy).
 -- v1.2.99 (2026-12-22) — the P288 recovery-audit rung (per docs/REMEDIATION_PLAN_2026-12-22_P288.md §1 Wave A9: the --verify recovery arm's own action word RETENTION_PURGE_RECOVERED joins chk_event_log_action — the P287 two-phase purge's resumable-publish recovery was an UNAUDITED privileged mutation (ephemeral stdout was its only record — the P126 doctrine violated); every completed recovery now lands its own CRITICAL audit row anchored on the organisation the original purge row carries, with the emit and the filesystem publish riding ONE transaction — an audit outage prevents the publish, a publish failure rolls the emit back). The census HOLDS 48 objects / 158 policies (a CHECK-constraint word moves no table, no policy).
 -- v1.2.98 (2026-12-22) — the P286 registered-rung wave (per docs/REMEDIATION_PLAN_2026-12-22_P286.md: the six auth-table DELETE REVOKEs — totp_device, totp_recovery_code, webauthn_credential, webauthn_challenge, password_reset_token, email_verification_token — closing report 5's H-04 extension as a least-privilege REVOKE, no code path deletes them; the one-default partial unique index uq_user_organisation_one_default (user_id) WHERE is_default — report 4's F-M01 schema half, the P285/C3 demotion made structural; journal.entry's org FK CASCADE → RESTRICT — report 5's registered L-01, the immutable GL never reads as org-delete-cascadable, the no-delete trigger stays belt-and-braces). The census HOLDS 48 objects / 158 policies (a REVOKE, an index, and an FK action move no pg_policies rows).
@@ -13833,6 +13847,11 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.100', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.101 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.101', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.100 (2026-12-23, P294 — the payment's own retention).             ║
 -- ║  The census HOLDS 48 objects / 158 policies.                                 ║
@@ -13889,6 +13908,58 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.101 (2026-12-23, P295 — the recovery's own completion).           ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                 ║
+-- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The one arm (docs/REMEDIATION_PLAN_2026-12-23_P295.md §1 Wave
+-- D1, the P294 register's standing row): the PARTIAL unique index
+-- on the recovery row's completion link — the retention-purge
+-- recovery audit row (RETENTION_PURGE_RECOVERED) carried
+-- idempotency only at the application layer (the check-then-emit
+-- guard; its own docstring names the residual: both racers check
+-- before either commits). The DB layer decides now: ONE recovery
+-- row per completed purge row, ever. The dirty-volume doctrine
+-- applies verbatim (the v1.2.98/v1.2.100 family): audit rows are
+-- immutable and NO-DELETE — the rung counts existing duplicates
+-- FIRST; zero creates the index; more answers the
+-- duplicate-evidence NOTICE and skips. Never deletes a statutory
+-- audit row to land a constraint.
+
+DO $$
+DECLARE
+    duplicate_count BIGINT;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname = 'audit'
+          AND indexname = 'uq_event_log_recovery_completes'
+    ) THEN
+        RAISE NOTICE
+            'P295/D1: uq_event_log_recovery_completes already present — the idempotent no-op';
+        RETURN;
+    END IF;
+    SELECT count(*) INTO duplicate_count
+    FROM (
+        SELECT new_data ->> 'completes' AS link
+        FROM audit.event_log
+        WHERE action = 'RETENTION_PURGE_RECOVERED'
+          AND new_data ->> 'completes' IS NOT NULL
+        GROUP BY new_data ->> 'completes'
+        HAVING count(*) > 1
+    ) d;
+    IF duplicate_count > 0 THEN
+        RAISE NOTICE
+            'P295/D1: % completion links already carry duplicate RETENTION_PURGE_RECOVERED rows — the index is SKIPPED (the duplicate-evidence posture; audit rows are immutable and never deleted to land a constraint); reconcile the duplicates by hand, then re-run',
+            duplicate_count;
+        RETURN;
+    END IF;
+    CREATE UNIQUE INDEX uq_event_log_recovery_completes
+        ON audit.event_log ((new_data ->> 'completes'))
+        WHERE action = 'RETENTION_PURGE_RECOVERED';
+END $$;
+
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.100 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.101 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

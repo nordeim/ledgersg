@@ -67,6 +67,10 @@ startup_log.txt
 # P17: untracked runtime artifact (was committed by an earlier session)
 apps/backend/database_connection_status.txt
 .pytest_cache/
+# P295/I-9: the whitenoise/collectstatic artifact dir (dev servers and
+# any collectstatic mint it inside the tree; the test profile already
+# points STATIC_ROOT at the host tempdir — this guards the dev shape)
+apps/backend/staticfiles/
 
 # P226 (LSG9-L02): the z-sandbox runner’s evidence-log artifacts
 # (docker/logs/<stamp>/*.log — complete teed suite output; never committed)

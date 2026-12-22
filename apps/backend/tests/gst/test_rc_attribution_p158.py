@@ -414,9 +414,9 @@ class TestTheSchemaRungP158:
         # is_manual provenance + the bank-identity indexes; the census HOLDS 48/157).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin
         # (banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        assert header and header.group(1) == "1.2.100", (
+        assert header and header.group(1) == "1.2.101", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 

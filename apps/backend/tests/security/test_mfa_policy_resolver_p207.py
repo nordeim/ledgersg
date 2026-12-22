@@ -483,8 +483,8 @@ class TestTheSourcePins:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert "Version:    1.2.100" in sql, "the schema header rung"
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert "Version:    1.2.101" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",

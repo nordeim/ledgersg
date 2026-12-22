@@ -517,6 +517,6 @@ class TestTwinSourceGatesP148:
         # P264 in-step: the v1.2.88 provenance + bank-identity rung
         # (the is_manual column + the two coverage CHECKs + the guard
         # trigger + the two partial unique bank-identity indexes).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert "Version:    1.2.100" in sql, "the header rung"
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert "Version:    1.2.101" in sql, "the header rung"
         assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"

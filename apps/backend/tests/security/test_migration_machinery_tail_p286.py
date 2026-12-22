@@ -186,12 +186,14 @@ class TestTheAlreadyAheadCallerContractP286:
             # (P288 in-step: the schema file's own fresh-boot seed now
             # carries 1.2.100 — the scratch's future row must clear
             # it; P294 in-step: the seed moved 1.2.99 → 1.2.100, so
-            # the future row rides 1.2.101)
+            # the future row rides 1.2.101; P295 in-step: the
+            # seed moved 1.2.100 → 1.2.101, so the future
+            # row rides 1.2.102)
             _sql(
                 scratch, env,
                 "INSERT INTO core.schema_rung_history "
                 "(version, checksum, applied_by) "
-                "VALUES ('1.2.101', 'x', 'scratch')",
+                "VALUES ('1.2.102', 'x', 'scratch')",
             )
             run = subprocess.run(
                 [sys.executable, str(P285_RUNG)],
@@ -200,12 +202,17 @@ class TestTheAlreadyAheadCallerContractP286:
                      "PGTESTDATABASE": scratch},
                 capture_output=True, text=True, timeout=120,
             )
-            assert run.returncode == 0, (
-                "the already-ahead re-apply is the documented warning "
-                f"posture, never fatal: {run.stdout[-500:]}"
+            # P295/F2 in-step: the already-ahead posture is now the
+            # PRE-FLIGHT GATE's typed exit 3 (the DDL never runs on
+            # an ahead volume — stronger than the pre-P295 stamper
+            # post-hoc branch: exit 0 with a warning after the DDL
+            # ran as a no-op dance)
+            assert run.returncode == 3, (
+                "the already-ahead re-apply is the documented typed "
+                f"no-op (exit 3): {run.stdout[-500:]}"
             )
             assert "already-ahead" in run.stdout, (
-                "the warning must name the already-ahead posture"
+                "the skip copy must name the already-ahead posture"
             )
         finally:
             _drop(scratch, env)

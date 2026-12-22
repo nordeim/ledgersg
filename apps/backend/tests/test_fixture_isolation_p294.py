@@ -135,19 +135,31 @@ class TestThePoisonedVolumeP294:
 
     @pytest.fixture(autouse=True)
     def _cleanup_the_committed_world(self) -> Any:
-        yield
+        """P295/L-2 — the cleanup runs on BOTH sides of the test. The
+        teardown arm keeps a passing run's world clean; the SETUP arm
+        (new) deletes a prior run's crash residue BEFORE the poison
+        insert — a run killed mid-a2 (the mirror's stale-PID class,
+        the very scenario this file reproduces) left the committed
+        legacy-UEN row behind, and the next run's a2 failed with
+        IntegrityError at its own poison insert: the pin was the
+        poison. Crash-residue-idempotent now."""
         from django.db import connection
 
-        with connection.cursor() as cursor:
-            cursor.execute("SET session_replication_role = replica")
-            cursor.execute(
-                "DELETE FROM core.organisation WHERE uen = %s",
-                [_LEGACY_UEN],
-            )
-            cursor.execute(
-                "DELETE FROM core.organisation WHERE name = 'P294 Isolation Org'"
-            )
-            cursor.execute("SET session_replication_role = DEFAULT")
+        def _sweep() -> None:
+            with connection.cursor() as cursor:
+                cursor.execute("SET session_replication_role = replica")
+                cursor.execute(
+                    "DELETE FROM core.organisation WHERE uen = %s",
+                    [_LEGACY_UEN],
+                )
+                cursor.execute(
+                    "DELETE FROM core.organisation WHERE name = 'P294 Isolation Org'"
+                )
+                cursor.execute("SET session_replication_role = DEFAULT")
+
+        _sweep()  # the setup arm: a crashed predecessor's residue
+        yield
+        _sweep()  # the teardown arm: this run's own committed world
 
     def test_a2_a_committed_legacy_uen_never_blocks_the_next_org(
         self, test_user: AppUser

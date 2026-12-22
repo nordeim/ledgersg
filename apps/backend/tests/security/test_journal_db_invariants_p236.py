@@ -550,8 +550,8 @@ class TestTheFileTruthPinsP236:
         # P286 in-step: the v1.2.98 registered-rung wave re-pin (the six
         # auth-table REVOKEs + the one-default index + the RESTRICT FK;
         # the census HOLDS 48/158).
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert "Version:    1.2.100" in text, (
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert "Version:    1.2.101" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
@@ -572,8 +572,8 @@ class TestTheFileTruthPinsP236:
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the END banner moves with the header.
-        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
-        assert "LedgerSG v1.2.100 — PostgreSQL 16+ Database Initialization" in (
+        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
+        assert "LedgerSG v1.2.101 — PostgreSQL 16+ Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

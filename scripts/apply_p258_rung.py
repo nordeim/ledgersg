@@ -42,6 +42,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+# P295/Wave F2 (the register's standing row — the P289/L-2 class
+# closed family-wide): the shared ordered-history pre-flight gate.
+# The loop idiom rides gated_databases; an already-ahead volume is
+# SKIPPED typed (the DDL never moves an object a newer rung governs),
+# a refused volume is fatal, an all-ahead run answers exit 3 before
+# any stamp.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import gated_databases  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
 
@@ -133,7 +142,14 @@ def _psql() -> str:
     candidate = os.environ.get("PG_BIN") or str(
         Path.home() / "pg/root/usr/lib/postgresql/17/bin"
     )
-    exe = str(Path(candidate) / "psql")
+    # P295/L-1b (the family's PG_BIN convention split): PG_BIN may be
+    # the BINARY path (the p286+ runbook convention, the shared
+    # stamper's own dual-tolerant resolution) or the DIRECTORY (this
+    # family's own shape) — both are honoured
+    if Path(candidate).is_file():
+        exe = str(candidate)
+    else:
+        exe = str(Path(candidate) / "psql")
     if not Path(exe).exists():
         found = shutil.which("psql")
         if not found:
@@ -205,6 +221,9 @@ def apply(db: str, psql: str, env: dict) -> None:
     print(f"[apply_p258] {db}: three composite FKs in place, zero single-column FKs")
 
 
+RUNG_VERSION = "1.2.87"  # P295/F2: the one source of truth
+
+
 def main() -> None:
     env = dict(os.environ)
     if not env.get("PGPASSWORD"):
@@ -215,7 +234,9 @@ def main() -> None:
         os.environ.get("PGDATABASE", "ledgersg_dev"),
         os.environ.get("PGTESTDATABASE", "test_ledgersg_dev"),
     ]
-    for db in dbs:
+    for db in gated_databases(
+        dbs, psql, env, RUNG_VERSION, "apply_p258",
+    ):
         apply(db, psql, env)
     # (e) the rung stamp — THIS rung's label (the P263 stamper
     # contract; a failed stamp is fatal, never a warning). ONE
@@ -227,7 +248,7 @@ def main() -> None:
     # BEFORE the stamp ran).
     stamp = subprocess.run(
         [sys.executable, str(STAMP), "--applied-by", "apply_p258_rung",
-         "--rung-version", "1.2.87"],
+         "--rung-version", RUNG_VERSION],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
