@@ -314,7 +314,11 @@ class TestTreeGateP112:
         # in the errors arm (named, nonzero exit) and the walk
         # CONTINUES — never a mid-report crash, never an unaudited
         # publish (the emit's atomic rolled back before the link ran).
-        assert len(annotated) <= 66, (
-            "the annotated broad-except set grew beyond the post-P288 freeze "
+        # P289 in-step: 66 -> 67 — the compensating arm's own
+        # audit-outage catch (the same P286/P288 class: the row lands
+        # in the errors arm, the publish stands, the sibling SURVIVES
+        # for the next --verify — never a mid-report crash)
+        assert len(annotated) <= 67, (
+            "the annotated broad-except set grew beyond the post-P289 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

@@ -1135,6 +1135,14 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
     user_id = payload.get("user_id")
     if not sid or not user_id:
         return 0
+    # P289/C2 (I-1): ONE comparison shape everywhere — the sid is
+    # stringified once (the fence's own convention: get_or_create
+    # sid=str(sid)); the raw claim the token carries may be a
+    # non-string (the seam decodes the token RAW — the claim is
+    # whatever the token says), and the pre-P289 initial loop
+    # compared it RAW while the re-check compared the stringified
+    # form — a str-twin lineage of an int-sid replay slipped both
+    sid_s = str(sid)
 
     revoked = 0
     with transaction.atomic():
@@ -1167,7 +1175,10 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
                 )
             except TokenError:
                 continue
-            if payload.get("sid") == sid:
+            if (
+                payload.get("sid") is not None
+                and str(payload.get("sid")) == sid_s
+            ):
                 _, created = BlacklistedToken.objects.get_or_create(
                     token=outstanding
                 )
@@ -1199,7 +1210,7 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
                         user_id=user_id
                     ).exclude(blacklistedtoken__isnull=False)
                 )
-                if _decode_lineage_sid(outstanding.token) == sid
+                if _decode_lineage_sid(outstanding.token) == sid_s
             ]
             if not late_arrivals:
                 break

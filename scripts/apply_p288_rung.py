@@ -42,6 +42,16 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
+RUNG_VERSION = "1.2.99"
+
+
+def _version_tuple(v: str) -> tuple[int, ...]:
+    """The numeric comparison form (the stamper's own convention,
+    scripts/_stamp_schema_rung.py — report 7's C1 acceptance: "check
+    the ordered version set numerically ... not lexical max(version)"
+    — '1.2.100' > '1.2.99' as (1,2,100) > (1,2,99), the OPPOSITE of
+    what a text max() would answer)."""
+    return tuple(int(part) for part in v.split("."))
 
 _RUNG_DDL = """
 -- P288/A9 (v1.2.99): the recovery-audit vocabulary — the CHECK
@@ -102,10 +112,69 @@ def _psql() -> str:
     raise SystemExit(2)
 
 
-def apply(db: str, psql: str, env: dict[str, str]) -> None:
+def _pre_flight_gate(
+    db: str, psql: str, env: dict[str, str]
+) -> str:
+    """P289/C1 (L-2) — the version gate BEFORE the DDL: the apply
+    family's pre-P289 shape ran the DDL first and only learned at
+    the STAMP that the volume was already ahead — an old rung
+    re-run against a NEWER volume silently dropped and re-added the
+    OLDER word list (narrowing the action vocabulary) and exited 0.
+    The gate reads the ledger first and answers:
+
+      "proceed"       — no newer rung (same-version re-runs stay
+                        idempotent: the DDL re-derives the identical
+                        word set)
+      "fresh-boot"    — no ledger at all (42P01 — the stamper's own
+                        bootstrap path owns it; the DDL must run)
+      "already-ahead" — a NEWER rung is present: the DDL must NOT
+                        run (exit 3 upstream, the typed no-op)
+      "refused"       — the ledger read itself failed (fail-closed:
+                        never permission-to-continue)
+    """
+    proc = subprocess.run(
+        [psql, "-h", os.environ.get("PGHOST", "127.0.0.1"),
+         "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db,
+         "-tA", "-c",
+         "SELECT version FROM core.schema_rung_history"],
+        env=env, capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        stderr = proc.stderr or ""
+        if "42P01" in stderr or (
+            "does not exist" in stderr and "relation" in stderr
+        ):
+            return "fresh-boot"
+        print(
+            f"[apply_p288_rung] {db}: the pre-flight ledger read "
+            f"FAILED (fatal): {stderr[:300]}"
+        )
+        raise SystemExit(1)
+    versions = [
+        line.strip() for line in proc.stdout.splitlines() if line.strip()
+    ]
+    if not versions:
+        return "proceed"  # an empty ledger: nothing is ahead
+    latest = max(versions, key=_version_tuple)
+    if _version_tuple(latest) > _version_tuple(RUNG_VERSION):
+        return "already-ahead"
+    return "proceed"
+
+
+def apply(db: str, psql: str, env: dict[str, str]) -> str:
+    """Returns the gate's verdict so main() can decide the exit
+    (an all-skipped run exits 3 — the typed already-ahead no-op)."""
     args = [psql, "-v", "ON_ERROR_STOP=1", "-h",
             os.environ.get("PGHOST", "127.0.0.1"),
             "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db]
+    verdict = _pre_flight_gate(db, psql, env)
+    if verdict == "already-ahead":
+        print(
+            f"[apply_p288_rung] {db}: SKIPPED — the ledger carries a "
+            "newer rung (the DDL would narrow this volume's action "
+            "vocabulary; the typed already-ahead no-op)"
+        )
+        return "already-ahead"
     run = subprocess.run(
         args + ["-c", _RUNG_DDL],
         env=env, capture_output=True, text=True,
@@ -148,6 +217,7 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
         "(chk_event_log_action admits RETENTION_PURGE_RECOVERED; the "
         "census holds 48 objects / 158 policies)"
     )
+    return verdict
 
 
 def main() -> None:
@@ -156,14 +226,25 @@ def main() -> None:
         print("[apply_p288_rung] PGPASSWORD required")
         raise SystemExit(2)
     psql = _psql()
+    verdicts = []
     for db in [
         os.environ.get("PGDATABASE", "ledgersg_dev"),
         os.environ.get("PGTESTDATABASE", "test_ledgersg_dev"),
     ]:
-        apply(db, psql, env)
+        verdicts.append(apply(db, psql, env))
+    if all(v == "already-ahead" for v in verdicts):
+        # P289/C1: every volume is already ahead — the typed no-op
+        # (exit 3, the stamper's own already-ahead convention); the
+        # DDL never fired on any of them
+        print(
+            "[apply_p288_rung] every volume already carries a newer "
+            "rung — the typed already-ahead no-op (exit 3); the DDL "
+            "was SKIPPED on all of them"
+        )
+        raise SystemExit(3)
     stamp = subprocess.run(
         [sys.executable, str(STAMP), "--applied-by", "apply_p288_rung",
-         "--rung-version", "1.2.99"],
+         "--rung-version", RUNG_VERSION],
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())

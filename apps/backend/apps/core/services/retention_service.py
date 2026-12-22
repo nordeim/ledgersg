@@ -633,12 +633,20 @@ def _write_staged_archive(staging: Path, payload: bytes) -> None:
     _fsync_dir(staging.parent)
 
 
-def _rederive_file_digest(path: Path) -> str:
+def _rederive_file_digest(path: Path, *, strict: bool = False) -> str:
     """The receiver's re-derivation: the digest over the canonical
     JSON of the file's evidence minus the volatile envelope keys
     (archived_at/archived_by — the archive_document_and_digest
     convention). An unreadable or non-JSON file digests to "" (a
-    mismatch, never a crash)."""
+    mismatch, never a crash).
+
+    P289/A4 (L-5): ``strict=True`` re-raises the OSError — the
+    verify walk's FINAL-name reads must distinguish "could not
+    read" (the errors arm — a permissions wall or volume failure)
+    from "read it and the digest differs" (the mismatched arm —
+    tamper or corruption). The suppressing default stays
+    load-bearing for the staging-sibling scan (a not-a-match
+    sibling never crashes the scan)."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
         basis = {
@@ -650,10 +658,14 @@ def _rederive_file_digest(path: Path) -> str:
             _canonical_json(basis).encode("utf-8")
         ).hexdigest()
     except (OSError, ValueError, AttributeError):
+        if strict:
+            raise
         return ""
 
 
-def _publish_archive(staging: Path, final: Path, digest: str) -> None:
+def _publish_archive(
+    staging: Path, final: Path, digest: str, *, defer_reclaim: bool = False
+) -> None:
     """P287/A3 — the resumable publish: os.link is the atomic
     create-if-absent (EEXIST is the TOCTOU-safe never-overwrite the
     reports demanded — the pre-P287 write_bytes could overwrite a
@@ -667,7 +679,15 @@ def _publish_archive(staging: Path, final: Path, digest: str) -> None:
     the final name — a symlink squats the directory entry while
     ``exists()`` and the digest read THROUGH it answer for the
     sibling; the evidence must BE at the final name, never merely
-    reachable through a link someone else owns."""
+    reachable through a link someone else owns.
+
+    P289/A2 (M-2): ``defer_reclaim=True`` moves the staging
+    sibling's unlink OUT of this call — the recovery path runs the
+    link INSIDE the emit's transaction, and a sibling unlinked
+    before the COMMIT is unrecoverable evidence when the commit
+    fails after the link landed (the unaudited-publish window: the
+    next --verify could no longer see the sibling it needs to
+    reconcile the row). The caller reclaims AFTER its commit."""
     try:
         os.link(staging, final)
     except FileExistsError:
@@ -675,7 +695,8 @@ def _publish_archive(staging: Path, final: Path, digest: str) -> None:
             not final.is_symlink()
             and _rederive_file_digest(final) == digest
         ):
-            staging.unlink(missing_ok=True)
+            if not defer_reclaim:
+                staging.unlink(missing_ok=True)
             return
         raise ValidationError(
             f"RETENTION-PURGE-ARCHIVE-CONFLICT: {final} already "
@@ -687,7 +708,59 @@ def _publish_archive(staging: Path, final: Path, digest: str) -> None:
             code="retention_purge_archive_conflict",
         ) from None
     _fsync_dir(final.parent)
-    staging.unlink(missing_ok=True)
+    if not defer_reclaim:
+        staging.unlink(missing_ok=True)
+
+
+def preview_purge(
+    return_id: UUID | str,
+    *,
+    archive_dir: str = "",
+) -> Path | None:
+    """P289/B2 (L-4) — the dry run's faithful rehearsal: the SAME
+    cheap pre-flight validators the commit runs (the archive-dir
+    absolute/is-dir checks, the id parse, the eligibility floor, the
+    occupied/dangling final name), read-only — a green dry run is a
+    faithful rehearsal of the commit's own refusal classes. Returns
+    the resolved final path when --archive-dir was given (None
+    otherwise); raises the same typed ValidationErrors the commit
+    would raise, BEFORE any evidence is touched. The operator
+    identity is NOT required here (the dry run writes no audit row
+    — the commit's own --as-user gate records WHO)."""
+    from pathlib import Path
+
+    ret = _get_return(return_id)
+    check_purge_eligible(ret)
+    if not archive_dir:
+        return None
+    directory = Path(archive_dir)
+    if not directory.is_absolute():
+        raise ValidationError(
+            f"RETENTION-PURGE-ARCHIVE-RELATIVE: {archive_dir} is a "
+            "relative path — the manifest must carry an ABSOLUTE "
+            "path (the statutory record of WHERE the evidence lives; "
+            "a CWD-dependent path is an accident waiting to be "
+            "misread by --verify).",
+            code="retention_purge_archive_relative",
+        )
+    if not directory.is_dir():
+        raise ValidationError(
+            f"RETENTION-PURGE-ARCHIVE-DIR: {archive_dir} does not "
+            "exist or is not a directory — the purge never creates "
+            "trees (prepare the destination first).",
+            code="retention_purge_archive_dir",
+        )
+    final = directory / f"return_{ret.id}.json"
+    if os.path.lexists(final):
+        raise ValidationError(
+            f"RETENTION-PURGE-ARCHIVE-EXISTS: {final} already "
+            "exists (or is symlinked) — a prior archive is never "
+            "overwritten and a squatted name (even a dangling "
+            "symlink) never reaches the destructive phase (the "
+            "append-only doctrine at the file level).",
+            code="retention_purge_archive_exists",
+        )
+    return final
 
 
 def purge_return(
@@ -761,10 +834,17 @@ def purge_return(
     ret = _get_return(return_id)
     check_purge_eligible(ret)
     final = directory / f"return_{ret.id}.json"
-    if final.exists():
+    # P289/B1 (L-3): lexists — a DANGLING symlink answers False to
+    # exists() (which follows links), so the pre-P289 shape passed
+    # the pre-check, committed the destructive delete, and only
+    # then refused at the publish — a squatted name must be the
+    # typed refusal BEFORE any evidence is destroyed
+    if os.path.lexists(final):
         raise ValidationError(
             f"RETENTION-PURGE-ARCHIVE-EXISTS: {final} already "
-            "exists — a prior archive is never overwritten (the "
+            "exists (or is symlinked) — a prior archive is never "
+            "overwritten and a squatted name (even a dangling "
+            "symlink) never reaches the destructive phase (the "
             "append-only doctrine at the file level).",
             code="retention_purge_archive_exists",
         )
@@ -887,23 +967,34 @@ def purge_return(
                 staging.unlink(missing_ok=True)
 
 
-def _recover_archive(
+def _emit_recovery_row(
     *,
     row: Any,
-    sibling: Path,
     target: Path,
     digest: str,
+    sibling_name: str,
 ) -> None:
-    """P288/A4 (SA-M2) — the AUDITED recovery. The pre-P288
-    recovery published the archive with no audit row (the only
-    record of a privileged mutation was ephemeral stdout — the
-    P126 doctrine violated). The emit and the publish ride ONE
-    transaction: an audit outage prevents the publish (an
-    unauditable privileged mutation does not happen) and a publish
-    failure rolls the emit back (no phantom row). The filesystem
-    link is not transactional, but the ordering makes every durable
-    outcome audited — a link-then-crash leaves the emit rolled back
-    and --verify re-reports the row (the staging sibling survives)."""
+    """P288/A4 (SA-M2) + P289/A2 (M-2) — the AUDITED recovery's
+    emit half. The pre-P288 recovery published the archive with no
+    audit row (the only record of a privileged mutation was
+    ephemeral stdout — the P126 doctrine violated). The emit rides
+    the publish's transaction (the caller's atomic): an audit
+    outage prevents the publish (an unauditable privileged
+    mutation does not happen) and a pre-link publish failure rolls
+    the emit back (no phantom row).
+
+    P289/A2 (M-2): the link is not transactional, so a link that
+    LANDS inside the atomic can outlive a failed COMMIT — the
+    deferred reclaim (the sibling survives for the NEXT --verify's
+    compensating arm) plus this emit's idempotency guard
+    (``_recovery_row_claimed``) make every durable publish
+    eventually audited.
+
+    P289/C3 (I-3): the row anchors on the LIVING organisation —
+    the audit trigger probes ``core.organisation`` for the org
+    anchor, so a hard-deleted org is the permanent errors-arm
+    shape (the row lands there named, never a silent skip; the
+    operator hand-links the staging file)."""
     import uuid as _uuid
 
     from apps.core.models import AuditEventLog
@@ -920,12 +1011,43 @@ def _recover_archive(
             "org_id": str(data["org_id"]),
             "archive_path": str(target),
             "archive_sha256": digest,
-            "recovered_from": sibling.name,
+            "recovered_from": sibling_name,
             "completes": row.id,
         },
         critical=True,
     )
-    _publish_archive(sibling, target, digest)
+
+
+def _recovery_row_claimed(row_id: Any) -> bool:
+    """P289/A3 (L-1) — the idempotency guard: a
+    RETENTION_PURGE_RECOVERED row already carrying this
+    ``completes`` id means the audit half landed (a racing verify,
+    or a crash between the recovery's commit and its post-commit
+    reclaim). The filesystem publish still runs (the evidence
+    outranks the row); the emit does not — the practical
+    racing-verify duplicate window collapses. The residual
+    (both racers check before either commits) is documented
+    benign: a duplicate CRITICAL row is provenance noise, never
+    a wrong publish."""
+    from apps.core.models import AuditEventLog
+
+    return AuditEventLog.objects.filter(
+        action="RETENTION_PURGE_RECOVERED", new_data__completes=row_id
+    ).exists()
+
+
+def _scan_staging_sibling(target: Path, digest: str) -> Path | None:
+    """P289/A2 — the digest-gated staging-sibling scan (the one
+    scan both the resumable arm and the compensating arm ride): a
+    sibling of the final name that re-derives to the SAME digest
+    is this row's evidence; a non-matching sibling is not (it is
+    named by the orphan/debris walk, never chased here)."""
+    for sibling in sorted(
+        target.parent.glob(f"{target.name}.*{_ARCHIVE_STAGING_SUFFIX}")
+    ):
+        if _rederive_file_digest(sibling) == digest:
+            return sibling
+    return None
 
 
 def verify_archives(archive_dir: str = "") -> _VerifyReport:
@@ -994,7 +1116,10 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
         if not target.is_absolute():
             malformed.append(row.id)
             continue
-        seen_paths.add(str(target))
+        # P289/B4 (I-2): the orphan comparison normalises BOTH sides
+        # — the operator's --archive-dir spelling (a `..` segment, a
+        # symlinked mount) is not an orphan verdict
+        seen_paths.add(os.path.realpath(target))
         # P288/A2 (SA-H1): the per-row body is resilient — an
         # OSError (unreadable directory, vanished sibling, a
         # permission wall mid-walk) lands the row in the errors arm
@@ -1002,25 +1127,86 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
         # squatted or tampered final name) is the mismatched arm
         try:
             if target.exists():
-                if _rederive_file_digest(target) == digest:
-                    ok.append(str(return_id))
-                else:
+                # P289/A1 (M-1): the ok arm enforces the symlink
+                # doctrine _publish_archive declares — the evidence
+                # must BE at the final name, never merely reachable
+                # through a link someone else owns (a digest-equal
+                # link is still a squattable directory entry)
+                if target.is_symlink():
                     mismatched.append(str(target))
+                    continue
+                # P289/A4 (L-5): a read failure is the errors arm —
+                # never a "tamper or corruption" accusation without
+                # a successful read
+                try:
+                    final_digest = _rederive_file_digest(
+                        target, strict=True
+                    )
+                except OSError:
+                    errors.append(
+                        f"{target} (unreadable — a permissions wall "
+                        "or volume failure; never a tamper claim "
+                        "without a read)"
+                    )
+                    continue
+                if final_digest != digest:
+                    mismatched.append(str(target))
+                    continue
+                # P289/A2 (M-2) — the COMPENSATING arm: a digest-ok
+                # final with its staging sibling still surviving is
+                # the interrupted-recovery shape (a link that landed
+                # inside an atomic whose commit failed — the deferred
+                # reclaim kept the sibling). Complete the audit here
+                # (idempotent) and reclaim: every durable publish is
+                # eventually audited.
+                lingering = _scan_staging_sibling(target, str(digest))
+                if lingering is not None:
+                    if not data.get("org_id"):
+                        # the anchor-less shape keeps the sibling (the
+                        # operator's hand-reconciliation marker — the
+                        # audit row can never land without the anchor)
+                        errors.append(
+                            f"{target} (the manifest row carries "
+                            "no org anchor for the recovery audit "
+                            "row)"
+                        )
+                        continue
+                    try:
+                        if not _recovery_row_claimed(row.id):
+                            with transaction.atomic():
+                                _emit_recovery_row(
+                                    row=row,
+                                    target=target,
+                                    digest=str(digest),
+                                    sibling_name=lingering.name,
+                                )
+                            recovered.append(str(return_id))
+                        else:
+                            ok.append(str(return_id))
+                    except Exception:  # noqa: BLE001 — the compensating
+                        # emit's own audit-outage class: the publish
+                        # stands, the audit stays owed — the sibling
+                        # SURVIVES for the next --verify
+                        errors.append(
+                            f"{target} (the compensating audit row "
+                            "could not land — the publish stands and "
+                            "the sibling survives; re-run --verify)"
+                        )
+                    else:
+                        # the reclaim is best-effort and post-commit:
+                        # an OSError leaves the sibling for the next
+                        # run (never a report-changer)
+                        with contextlib.suppress(OSError):
+                            lingering.unlink(missing_ok=True)
+                    continue
+                ok.append(str(return_id))
                 continue
             # the resumable arm: a staging sibling that digests
             # right — AUDITED (P288/A4) and raced through
             # _publish_archive (P288/A2: EEXIST → digest-compare →
             # idempotent-or-typed, never a bare crash)
             org_id_s = data.get("org_id")
-            sibling_match: Path | None = None
-            for sibling in sorted(
-                target.parent.glob(
-                    f"{target.name}.*{_ARCHIVE_STAGING_SUFFIX}"
-                )
-            ):
-                if _rederive_file_digest(sibling) == digest:
-                    sibling_match = sibling
-                    break
+            sibling_match = _scan_staging_sibling(target, str(digest))
             if sibling_match is None:
                 missing.append(str(target))
             elif not org_id_s:
@@ -1029,38 +1215,82 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     "anchor for the recovery audit row)"
                 )
             else:
-                with transaction.atomic():
-                    _recover_archive(
-                        row=row,
-                        sibling=sibling_match,
-                        target=target,
-                        digest=str(digest),
+                # P289/A2 (M-2) + A3 (L-1): the idempotency guard
+                # (a racing verify's already-landed row never
+                # duplicates) + the DEFERRED RECLAIM (the sibling's
+                # unlink moves past the commit — a link-then-commit-
+                # failure leaves the sibling for the NEXT --verify's
+                # compensating arm) + the honest error copy (the
+                # post-link publish state is UNKNOWN, never "no
+                # publish happened")
+                reached_link = False
+                try:
+                    with transaction.atomic():
+                        if not _recovery_row_claimed(row.id):
+                            _emit_recovery_row(
+                                row=row,
+                                target=target,
+                                digest=str(digest),
+                                sibling_name=sibling_match.name,
+                            )
+                        reached_link = True
+                        _publish_archive(
+                            sibling_match,
+                            target,
+                            str(digest),
+                            defer_reclaim=True,
+                        )
+                except OSError as exc:
+                    errors.append(
+                        f"{target} ({exc.strerror or type(exc).__name__})"
+                        " — the publish state is UNKNOWN: the link may "
+                        "have landed un-audited; the staging sibling "
+                        "survives for the next --verify"
                     )
-                recovered.append(str(return_id))
+                except Exception:  # noqa: BLE001 — the audit-outage
+                    # class (the critical emit re-raises whatever the
+                    # writer raised — an IntegrityError on a dirty
+                    # volume, a RuntimeError in an outage): the row
+                    # lands in the errors arm, the walk continues, the
+                    # exit is nonzero — never a mid-report crash. The
+                    # copy is split by reached_link: pre-link the
+                    # publish truly never happened; post-link (the
+                    # commit failed after the body) the publish state
+                    # is UNKNOWN and the sibling survives (P289/A2)
+                    if reached_link:
+                        errors.append(
+                            f"{target} (the recovery's audit did not "
+                            "commit — the publish state is UNKNOWN; "
+                            "the staging sibling survives for the next "
+                            "--verify)"
+                        )
+                    else:
+                        errors.append(
+                            f"{target} (the recovery could not be "
+                            "audited — no publish happened; re-run "
+                            "--verify after the audit writer recovers)"
+                        )
+                else:
+                    # the post-commit reclaim (P289/A2): best-effort,
+                    # never a report-changer — an OSError leaves the
+                    # sibling for the next --verify's compensating arm
+                    with contextlib.suppress(OSError):
+                        sibling_match.unlink(missing_ok=True)
+                    recovered.append(str(return_id))
         except ValidationError:
             mismatched.append(str(target))
         except OSError as exc:
             errors.append(
                 f"{target} ({exc.strerror or type(exc).__name__})"
             )
-        except Exception:  # noqa: BLE001 — the audit-outage class (the
-            # critical emit re-raises whatever the writer raised —
-            # an IntegrityError on a dirty volume, a RuntimeError in
-            # an outage): the row lands in the errors arm, the walk
-            # continues, the exit is nonzero — never a mid-report
-            # crash and NEVER an unaudited publish (the emit's
-            # atomic rolled back before the link ran)
-            errors.append(
-                f"{target} (the recovery could not be audited — "
-                "no publish happened; re-run --verify after the "
-                "audit writer recovers)"
-            )
 
     orphans: list[str] = []
     debris: list[str] = []
     if directory is not None:
         for candidate in sorted(directory.glob("return_*.json")):
-            if str(candidate) not in seen_paths:
+            # P289/B4 (I-2): the normalised comparison — the same
+            # directory spelled differently is not an orphan
+            if os.path.realpath(candidate) not in seen_paths:
                 orphans.append(candidate.name)
         now = _time.time()
         for leftover in sorted(
@@ -1076,7 +1306,12 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
             try:
                 age = now - leftover.stat().st_mtime
             except OSError:
-                age = _STAGING_IN_FLIGHT_GRACE_SECONDS + 1  # readable-debris
+                # P289/B3 (L-6): an unreadable mtime is an UNKNOWN
+                # age — the conservative bin (a live purge's Phase-1
+                # evidence may be this very file); "reclaim by hand"
+                # was the pre-P289 invitation to destroy possibly-
+                # live evidence
+                age = 0
             if age < _STAGING_IN_FLIGHT_GRACE_SECONDS:
                 in_flight.append(leftover.name)
             else:

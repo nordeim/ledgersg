@@ -117,7 +117,10 @@ class Command(BaseCommand):
                 "audit row (the manifest) vs the archive filesystem — "
                 "an interrupted publish is completed from the staging "
                 "file, a missing/tampered archive is a nonzero CRITICAL, "
-                "orphans and debris are named (never deleted)"
+                "orphans and debris are named (never deleted). NOTE: "
+                "--verify COMPLETES interrupted publishes and lands "
+                "CRITICAL audit rows — a MUTATING reconciliation, "
+                "never a read-only walk (it never deletes)"
             ),
         )
         parser.add_argument(
@@ -223,7 +226,10 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.ERROR(
                         f"MISMATCHED: {path} does not digest to its "
-                        "audit row's SHA-256 (tamper or corruption)"
+                        "audit row's SHA-256 (tamper, corruption, or a "
+                        "squatted symlink — the evidence must BE at "
+                        "the named path, never reachable through a "
+                        "link someone else owns)"
                     )
                 )
             for path in report["missing"]:
@@ -368,6 +374,26 @@ class Command(BaseCommand):
                     )
                 )
                 return
+            # P289/B2 (L-4): the dry run is a FAITHFUL REHEARSAL of
+            # the commit's own refusal classes — the same cheap
+            # pre-flight validators (the id parse, the eligibility
+            # floor, the archive-dir absolute/is-dir checks, the
+            # occupied/dangling final name) run read-only; a green
+            # dry run means the commit's pre-flight would pass too.
+            # The operator identity stays the commit's own gate
+            # (the dry run writes no audit row — the p282 contract)
+            try:
+                would_land = retention_service.preview_purge(
+                    options["return"],
+                    archive_dir=options["archive_dir"] or "",
+                )
+            except LedgerSGException as exc:
+                raise CommandError(str(exc)) from exc
+            if would_land is not None:
+                self.stdout.write(
+                    f"DRY RUN: the archive would land at "
+                    f"{would_land}"
+                )
             self.stdout.write(
                 f"DRY RUN: the purge of {options['return']} would "
                 "run the checks (the floor, the hold, the status), "

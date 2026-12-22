@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4924/0F/0S — the P288 count; the corpus re-aims with
+backend pytest (4943/0F/0S — the P289 count; the corpus re-aims with
 every wave), web vitest (1389/1389), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2738,3 +2738,14 @@ own lessons:
 - **The psycopg second-connection INSERT convention**: `expires_at` needs a tz-aware datetime (the JWT payload's `exp` is an epoch INT — `datetime.fromtimestamp(exp, tz=...)`), and the DSN concatenation form is the a2b precedent (host/port/dbname/user/password from `settings.DATABASES["default"]`).
 - **The mid-run re-pin contamination class**: re-pinning version pins in test files WHILE the full suite is running leaves the running session carrying the OLD imports against the NEW schema — the affected files fail in that run for the wrong reason, and CONCURRENT pytest runs (a second suite while the first runs) contend at the flush (transaction=True teardown timeouts). Never touch test files or run a second DB-hitting process while the full suite runs.
 - **The 53rd consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links) — executed pre-wave, no Tailwind v4 bug.
+
+### P289 session notes (2026-12-22 — the reconciliation's own honesty wave, session 584)
+
+- **NO schema rung this wave** (v1.2.99 holds on both live DBs; the census HOLDS 48/158) — every fix is service/command/script level; the compensating arm reuses the existing RETENTION_PURGE_RECOVERED word. The version-gate sweep is NOT needed (no schema version change).
+- **The drawer-contract probe's mint convention (the 54th mobile-nav proof):** the probe needs a LOGGED-IN session — mint the scratch user via the API (`POST /api/v1/auth/register/` → the verify token from `/tmp/backend.log` → the UI login at 375×812). THE TOKEN EXTRACTION TRAP: the console email backend QUOTED-PRINTABLE-ENCODES the verify link (`=3D` for the `=`, `=\n` soft breaks) — a raw `verify-email?token=...` grep finds a TRUNCATED token and the verify answers 400. The canonical normalisation is `bootstrap_demo_substrate_session40.sh`'s `verify_token()`: replace `=3D` → `=`, strip `=\r\n`/`=\n`, then extract `verify-email\?token=([A-Za-z0-9_-]{20,})` — and the confirm endpoint is `/api/v1/auth/verify-email/confirm/` (the bare `/verify-email/` is the RESEND). The toggle selector: `button[aria-label="Open navigation"]`.
+- **The `Path.stat` monkeypatch shape (the unstat-able sibling test):** making `leftover.stat()` fail while the glob/iterdir still works cannot be done with chmod (a dir without `x` breaks the WHOLE walk; a file's stat needs only the parent's `x`) — wrap `pathlib.Path.stat` with a name-matched `PermissionError` raiser (the a4b monkeypatch convention).
+- **The MultiEdit partial-application trap:** the Edit/MultiEdit tools apply edits SEQUENTIALLY and STOP at the first non-matching old_str — the edits BEFORE the failure are already applied. A re-run with the same edit list DUPLICATES the applied prefix (the sid_s double-definition). After a failed multi-edit, re-read the file before re-applying.
+- **The `make lint-mypy-tests` interpreter trap:** the Makefile target shells `python3` (the sandbox global venv — no mypy) — run the ratchet directly with the backend venv: `.venv/bin/python ../../scripts/mypy_ratchet.py --tests` (and `... ` bare for the product pin).
+- **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
+- **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
+- **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.

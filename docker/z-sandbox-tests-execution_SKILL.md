@@ -39,16 +39,22 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P288** upstream brief (see the refresh summary) moves the target
-   to **4924 / 1389 / 86** at **v1.2.99** (the recovery's own honesty — the
-   audited `--verify` recovery (the RETENTION_PURGE_RECOVERED vocabulary
+   the **P289** upstream brief (see the refresh summary) moves the target
+   to **4943 / 1389 / 86** at **v1.2.99** (the reconciliation's own honesty —
+   the walk's symlink doctrine + the unaudited-publish window's closure
+   (the deferred reclaim + the compensating arm — the NEXT `--verify`
+   completes a crash-interrupted recovery's audit row) + the purge's
+   dangling-symlink pre-flight + the faithful dry run + the rung
+   script's pre-flight version gate + the sid normalization; NO schema
+   rung — v1.2.99 HOLDS, the census HOLDS 48/158; the rung to apply
+   at the mirror if still below: `scripts/apply_p288_rung.py`
+   (v1.2.98 → v1.2.99, both databases — the script now carries its own
+   pre-flight version gate: a newer-rung volume is SKIPPED, exit 3); the **P288**
+   upstream brief before it: the audited `--verify` recovery (the RETENTION_PURGE_RECOVERED vocabulary
    rung) + the post-commit staging survivor + the rowcount-aware promote +
-   S-L2's post-sweep re-check; the census HOLDS 48/158; the rung to apply
-   at the mirror: `scripts/apply_p288_rung.py` (v1.2.98 → v1.2.99, both
-   databases); the P287
-   self-audit wave: the org-creation GUC restore + the serving-role
+   S-L2's post-sweep re-check; the P287 brief: the two-phase purge + the
+   P286 self-audit wave (the org-creation GUC restore + the serving-role
    flip + the replay revocation's audit-outage availability + the
-   stamper's live fresh-boot detector + the p253 provenance tail + the
    registered rung v1.2.98 (the six auth-table REVOKEs + the
    one-default index + the journal.entry RESTRICT) + the unfiled
    liability line + the coverage boundary serializers + the audit
