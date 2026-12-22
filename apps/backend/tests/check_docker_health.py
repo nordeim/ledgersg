@@ -292,26 +292,37 @@ P244_LEDGER_ROW_SQL = (
 # same way, never a hardcode that stales at the next rung (the
 # pre-P290 shape pinned the literal '1.2.96' and would have failed
 # on every fresh volume booted at v1.2.97+).
-def _schema_banner_version() -> str:
+def _schema_banner_version(path: str | None = None) -> str:
     """The schema file's own banner version — the one value the
     initdb arming block stamps (02-test-db.sh's grep, the identical
-    derivation; a missing banner answers 'unknown' the same way the
-    initdb script's own fallback does). The value is STRICTLY
-    validated against the version-triplet shape before any SQL
-    interpolation — an unexpected banner answers 'unknown' and the
-    probe fails loudly (fail-closed, never an injection vector)."""
+    derivation — the WHOLE file, the stamper's own read_text shape;
+    a missing banner answers 'unknown' the same way the initdb
+    script's own fallback does). The value is STRICTLY validated
+    against the version-triplet shape before any SQL interpolation
+    — an unexpected banner answers 'unknown' and the probe fails
+    loudly (fail-closed, never an injection vector).
+
+    P291/E1+E2 (G-3/G-4): the optional ``path`` is the testability
+    seam (the default keeps the computed schema path); the whole-
+    file read closes the 4096-byte-cap divergence (a header past
+    the cap answered 'unknown' — a false-UNHEALTHY on a healthy
+    volume while initdb still armed), and the UnicodeDecodeError
+    arm closes the fail-closed hole (a non-UTF-8 file answered an
+    import-time traceback, never the documented 'unknown')."""
     import re as _re
 
-    schema_path = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "database_schema.sql",
-    )
+    if path is None:
+        path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "database_schema.sql",
+        )
     try:
-        with open(schema_path, encoding="utf-8") as handle:
-            match = _re.search(
-                r"Version:\s+([0-9]+\.[0-9]+\.[0-9]+)", handle.read(4096)
-            )
-    except OSError:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        match = _re.search(
+            r"Version:\s+([0-9]+\.[0-9]+\.[0-9]+)", text
+        )
+    except (OSError, UnicodeDecodeError):
         return "unknown"
     if match is None:
         return "unknown"
@@ -1075,11 +1086,20 @@ def _p243_rung_probes(client: Any) -> CheckResult:
                 text = str(out or "")
             value = text.strip()
             if code != 0 or value != expected:
+                # P291/E3 (G-6): the failure copy names the real
+                # cause — a banner-unparseable schema is never a
+                # "stale volume" misattribution
+                detail = (
+                    "the schema banner version is unparseable — "
+                    "the probe derived 'unknown'"
+                    if value == "unknown"
+                    else "a stale volume — reinit or re-run the schema"
+                )
                 return CheckResult(
                     name,
                     False,
-                    f"{db_name} {label}: expected {expected!r}, got {value!r} "
-                    "(a stale volume — reinit or re-run the schema)",
+                    f"{db_name} {label}: expected {expected!r}, "
+                    f"got {value!r} ({detail})",
                 )
     return CheckResult(name, True, "all five riders present on both databases")
 

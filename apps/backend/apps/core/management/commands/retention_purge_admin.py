@@ -378,18 +378,19 @@ class Command(BaseCommand):
                     )
                 )
                 return
-            # P289/B2 (L-4) + P290/D2 (F-3): the dry run is a
-            # FAITHFUL REHEARSAL of the commit's own refusal classes
-            # — the id parse, the eligibility floor, and (with
-            # --archive-dir given) the SHARED _preflight_paths
-            # destination checks run read-only; a green dry run WITH
-            # --archive-dir means the commit's pre-flight would pass
-            # too. Without --archive-dir the dry run stays green (the
-            # p282 contract) but DISCLOSES the commit's own refusal
-            # below — the rehearsal is honest about what it did not
-            # check. The operator identity stays the commit's own
-            # gate (the dry run writes no audit row — the p282
-            # contract)
+            # P289/B2 (L-4) + P290/D2 (F-3) + P291/E3 (F-5): the
+            # dry run is a FAITHFUL REHEARSAL of the commit's own
+            # refusal classes — the id parse, the eligibility floor,
+            # and (with --archive-dir given) the SHARED
+            # _preflight_paths destination checks run read-only; a
+            # green dry run WITH --archive-dir means the commit's
+            # pre-flight would pass too. Without --archive-dir the
+            # dry run stays green for the dir class (the id parse
+            # and the eligibility floor still refuse — the
+            # rehearsal's own honesty) but DISCLOSES the commit's
+            # own refusal below. The operator identity stays the
+            # commit's own gate (the dry run writes no audit row —
+            # the p282 contract)
             try:
                 would_land = retention_service.preview_purge(
                     options["return"],
@@ -406,9 +407,12 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.NOTICE(
                         "DRY RUN: the commit will refuse without "
-                        "--archive-dir (RETENTION-PURGE-ARCHIVE — the "
-                        "export-before-purge guarantee is structural: "
-                        "no archive, no purge)"
+                        "--archive-dir (the command's own "
+                        "--archive-dir gate fires first; the "
+                        "service's RETENTION-PURGE-ARCHIVE is the "
+                        "layer beneath — the export-before-purge "
+                        "guarantee is structural: no archive, no "
+                        "purge)"
                     )
                 )
             self.stdout.write(

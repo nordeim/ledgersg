@@ -47,8 +47,12 @@ if TYPE_CHECKING:
 # type-checks without ignores). P288/A2/A7: the errors arm (a
 # per-row filesystem failure never aborts the walk — the row is
 # named and the walk continues) + the in_flight arm (a staging
-# sibling younger than the grace window is a live purge's evidence,
-# never "reclaim by hand" debris).
+# sibling younger than the grace window — or of UNKNOWN age, the
+# conservative bin — is possibly a live purge's evidence, never
+# "reclaim by hand" debris).
+# P291/B1+B2: one report, one verdict — a sibling an arm already
+# spoke for (in-flight or an abstention's survivor) never joins the
+# debris list in the SAME report.
 class _VerifyReport(
     TypedDict,
     total=False,
@@ -1055,12 +1059,21 @@ def _sibling_is_possibly_live(sibling: Path) -> bool:
     YOUNGER than the in-flight grace may be a LIVE purge's own
     evidence (its Phase 1 wrote it; Phase 3 has not reclaimed it
     yet) — the verify arms never touch it (the same sentence the
-    debris walk's A7 grace enforces for the orphan/debris split).
-    An UN-STATABLE sibling answers True too: the unknown age is
-    the conservative possibly-live bin (the P289/B3 doctrine —
-    never an invitation to touch what may be running). Only a
-    sibling past the grace window is the crash-left shape the
-    resumable and compensating arms exist to reconcile."""
+    debris walk's A7 grace enforces for the in-flight/debris
+    split). An UN-STATABLE sibling answers True too: the unknown
+    age is the conservative possibly-live bin (the P289/B3
+    doctrine — never an invitation to touch what may be running).
+    Only a sibling past the grace window is the crash-left shape
+    the resumable and compensating arms exist to reconcile.
+
+    P291/B3 (F-2, the doctrine's own honesty): the deferral is
+    UNBOUNDED under mtime refresh — a sibling kept young (a touch,
+    a backup-restore) is never reclaimed and its owed audit row
+    never lands. That is the conservative trade the A7 grace
+    always made (a false destruction of possibly-live evidence is
+    irreversible; a delayed bookkeeping row is honest and
+    self-healing) and the IN-FLIGHT naming keeps the file visible
+    on every run."""
     import time as _time
 
     try:
@@ -1090,8 +1103,15 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
     the ``errors`` arm and the walk CONTINUES (a reconciliation
     tool must never abort mid-report); a relative manifest path is
     the malformed arm (never chased against the CWD); a staging
-    sibling younger than the in-flight grace is named IN-FLIGHT (a
-    purge may be running — do NOT reclaim), never debris."""
+    sibling younger than the in-flight grace — or of UNKNOWN age,
+    the conservative bin — is named IN-FLIGHT (a purge may be
+    running — do NOT reclaim), never debris.
+
+    P291/B: one report, one verdict — a sibling the report already
+    spoke for (in-flight, or an abstaining arm's survivor) is never
+    re-named "reclaim by hand" by the debris walk in the SAME
+    report; the walk's debris arm carries only what NO manifest
+    arm spoke for."""
     import time as _time
     from pathlib import Path
 
@@ -1115,6 +1135,11 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
     malformed: list[int] = []
     errors: list[str] = []
     in_flight: list[str] = []
+    # P291/B1+B2 (F-1/F-1a): one report, one verdict — the sibling
+    # names the manifest arms ALREADY spoke for (in-flight, or an
+    # abstaining arm's survivor) suppress the debris walk's
+    # "reclaim by hand" line for the SAME file in the SAME report
+    spoken_for: set[str] = set()
     seen_paths: set[str] = set()
 
     rows = AuditEventLog.objects.filter(
@@ -1196,11 +1221,15 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                         # and self-healing)
                         ok.append(str(return_id))
                         in_flight.append(lingering.name)
+                        spoken_for.add(lingering.name)
                         continue
                     if not data.get("org_id"):
                         # the anchor-less shape keeps the sibling (the
                         # operator's hand-reconciliation marker — the
                         # audit row can never land without the anchor)
+                        # P291/B2 (F-1a): the marker is SPOKEN FOR —
+                        # the debris walk defers to this arm's word
+                        spoken_for.add(lingering.name)
                         errors.append(
                             f"{target} (the manifest row carries "
                             "no org anchor for the recovery audit "
@@ -1222,7 +1251,9 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     except Exception:  # noqa: BLE001 — the compensating
                         # emit's own audit-outage class: the publish
                         # stands, the audit stays owed — the sibling
-                        # SURVIVES for the next --verify
+                        # SURVIVES for the next --verify (P291/B2:
+                        # spoken for — the debris walk defers)
+                        spoken_for.add(lingering.name)
                         errors.append(
                             f"{target} (the compensating audit row "
                             "could not land — the publish stands and "
@@ -1258,7 +1289,12 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                 # published final (ok) or resumes the crash shape
                 # (the compensating/resumable arms as before)
                 in_flight.append(sibling_match.name)
+                spoken_for.add(sibling_match.name)
             elif not org_id_s:
+                # P291/B2 (F-1a): the anchor-less abstention keeps
+                # the sibling as the operator's marker — spoken for,
+                # never a debris invitation in the same report
+                spoken_for.add(sibling_match.name)
                 errors.append(
                     f"{target} (the manifest row carries no org "
                     "anchor for the recovery audit row)"
@@ -1297,12 +1333,28 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     # atomic rolled the emit back — the doctrinal
                     # verdict is the per-row MISMATCHED arm (the
                     # evidence must BE at the final name), never
-                    # the UNKNOWN copy. The emit path cannot raise
-                    # ValidationError (the AuditEventLog contract:
-                    # None-or-re-raise of writer errors), so this
-                    # arm routes only the publish's own conflicts
-                    raise
+                    # the UNKNOWN copy.
+                    # P291/C1 (F-3): the reached_link discriminator —
+                    # the emit block runs BEFORE the flag flips, so
+                    # a ValidationError from THAT side (the
+                    # future-drift shape the AuditEventLog contract
+                    # excludes today: None-or-re-raise of writer
+                    # errors) is an audit OUTAGE, never a tamper
+                    # claim — the errors arm's no-publish copy
+                    if not reached_link:
+                        spoken_for.add(sibling_match.name)
+                        errors.append(
+                            f"{target} (the recovery could not be "
+                            "audited — an emit-side failure; no "
+                            "publish happened; re-run --verify after "
+                            "the audit writer recovers)"
+                        )
+                    else:
+                        raise
                 except OSError as exc:
+                    # P291/B2 (F-1a): the sibling survives by doctrine
+                    # — spoken for, never a debris invitation
+                    spoken_for.add(sibling_match.name)
                     errors.append(
                         f"{target} ({exc.strerror or type(exc).__name__})"
                         " — the publish state is UNKNOWN: the link may "
@@ -1320,6 +1372,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     # commit failed after the body) the publish state
                     # is UNKNOWN and the sibling survives (P289/A2)
                     if reached_link:
+                        spoken_for.add(sibling_match.name)
                         errors.append(
                             f"{target} (the recovery's audit did not "
                             "commit — the publish state is UNKNOWN; "
@@ -1327,6 +1380,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                             "--verify)"
                         )
                     else:
+                        spoken_for.add(sibling_match.name)
                         errors.append(
                             f"{target} (the recovery could not be "
                             "audited — no publish happened; re-run "
@@ -1360,6 +1414,20 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                 f"return_*.json.*{_ARCHIVE_STAGING_SUFFIX}"
             )
         ):
+            # P291/B1+B2 (F-1/F-1a): one report, one verdict — the
+            # manifest arms' own words about this file (in-flight,
+            # or an abstaining arm's "survives for the next
+            # --verify") WIN within this report; the debris walk
+            # names only what NO arm spoke for. Without this, a
+            # sibling whose age sat at the grace boundary (young at
+            # the arm's stat, aged at the walk's re-stat) answered
+            # BOTH "do NOT reclaim it" and "reclaim by hand", and
+            # the resumable arm's abstention shapes (the audit
+            # outage, the anchor-less row) had their ONLY-evidence
+            # survivor invited to hand destruction by the same
+            # report that promised it survival
+            if leftover.name in spoken_for:
+                continue
             # P288/A7 (SA-L2a): the in-flight grace — a staging
             # sibling younger than the grace window is a live
             # purge's evidence (Phase 1 written, Phase 3 pending);

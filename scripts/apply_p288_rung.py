@@ -182,6 +182,20 @@ def _pre_flight_gate(
             )
             if core_schema_absent:
                 return "fresh-boot"
+            if probe.returncode != 0:
+                # P291/D1 (G-2): a FAILED probe is a failed probe —
+                # never a verified damaged-volume diagnosis. The
+                # refusal stands (fail-closed) but the copy names
+                # the probe's own failure (a transient connection
+                # drop between the two subprocess calls is not
+                # evidence the core schema exists)
+                print(
+                    f"[apply_p288_rung] {db}: the namespace probe "
+                    f"FAILED ({(probe.stderr or '')[:300]}) — the "
+                    "stamp is refused (fail-closed; a failed probe "
+                    "is never permission to classify)"
+                )
+                return "refused"
             print(
                 f"[apply_p288_rung] {db}: the core schema is present "
                 "but the rung ledger is missing — a DAMAGED held "
@@ -202,13 +216,20 @@ def _pre_flight_gate(
     try:
         latest = max(versions, key=_version_tuple)
     except ValueError:
-        # P290/D3 (F-5d): a malformed version row answers the TYPED
-        # exit naming the row — never a raw ValueError traceback (a
-        # NULL row prints as an empty line and is dropped above — a
-        # NULL can never be ahead)
+        # P290/D3 (F-5d) + P291/A2 (G-7): a malformed version row
+        # answers the TYPED exit naming ONLY the offending rows —
+        # never a raw ValueError traceback, never the whole-ledger
+        # dump (a NULL row prints as an empty line and is dropped
+        # above — a NULL can never be ahead)
+        bad: list[str] = []
+        for row_v in versions:
+            try:
+                _version_tuple(row_v)
+            except ValueError:
+                bad.append(row_v)
         raise SystemExit(
-            f"[apply_p288_rung] {db}: the rung ledger carries a "
-            f"MALFORMED version row — {versions!r} — the typed "
+            f"[apply_p288_rung] {db}: the rung ledger carries "
+            f"MALFORMED version rows — {bad!r} — the typed "
             "refusal (never an unhandled traceback on a statutory "
             "record)"
         ) from None

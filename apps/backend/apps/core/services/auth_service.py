@@ -1048,7 +1048,12 @@ def logout_user(refresh_token: str) -> None:
     # logout of the same lineage rewrites nothing.
     sid = payload.get("sid")
     user_id = payload.get("user_id")
-    if sid and user_id:
+    # P291/C2 (G-9): the `is not None` alignment — P290/D4's "one
+    # comparison shape, literally everywhere" completes at this last
+    # falsy seam: an int-0 or empty-string sid twin is a REAL lineage
+    # claim (str(0) == "0" — the replay seam's own doctrine) and
+    # writes its fence row like every other presented lineage
+    if sid is not None and user_id is not None:
         from apps.core.models import SessionRevoke
 
         SessionRevoke.objects.get_or_create(

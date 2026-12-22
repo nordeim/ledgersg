@@ -176,6 +176,20 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
                     "the stamp proceeds"
                 )
                 return "fresh-boot"
+            if probe.returncode != 0:
+                # P291/D2 (G-2): a FAILED probe is a failed probe —
+                # never a verified damaged-volume diagnosis (the
+                # refusal stands fail-closed; the copy names the
+                # probe's own failure — the apply gate's identical
+                # split)
+                print(
+                    f"[_stamp_schema_rung] REFUSED on {db}: the "
+                    f"namespace probe FAILED "
+                    f"({(probe.stderr or '')[:300]}) — the stamp is "
+                    "refused (fail-closed; a failed probe is never "
+                    "permission to classify)"
+                )
+                return "refused"
             print(
                 f"[_stamp_schema_rung] REFUSED on {db}: the ledger is "
                 "missing but the core schema EXISTS (a damaged held "
@@ -193,7 +207,28 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
     existing = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
     if not existing:
         return "fresh-boot"
-    latest = max(existing, key=_version_tuple)
+    try:
+        latest = max(existing, key=_version_tuple)
+    except ValueError:
+        # P291/A1 (G-1): the mirrored typed guard the rung gate
+        # (apply_p288_rung.py) already answers — the SHARED stamper
+        # is the single writer every apply script imports and the
+        # standalone re-stamp hits this same line, so the pre-P291
+        # raw ValueError crashed every one of them on a statutory
+        # record. The exit names ONLY the offending rows (a NULL
+        # row prints as an empty line and is dropped above — a NULL
+        # can never be ahead)
+        bad: list[str] = []
+        for row_v in existing:
+            try:
+                _version_tuple(row_v)
+            except ValueError:
+                bad.append(row_v)
+        raise SystemExit(
+            f"[_stamp_schema_rung] {db}: the rung ledger carries "
+            f"MALFORMED version rows — {bad!r} — the typed refusal "
+            "(never an unhandled traceback on a statutory record)"
+        ) from None
     if _version_tuple(version) < _version_tuple(latest):
         print(
             f"[_stamp_schema_rung] REFUSED on {db}: version {version} is "

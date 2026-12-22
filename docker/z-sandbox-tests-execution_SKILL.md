@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P290** upstream brief (see the refresh summary) moves the target
-   to **4960 / 1389 / 86** at **v1.2.99** (the read's own honesty —
+   the **P291** upstream brief (see the refresh summary) moves the target
+   to **4978 / 1389 / 86** at **v1.2.99** (the read's own honesty —
    the walk's symlink doctrine + the unaudited-publish window's closure
    (the deferred reclaim + the compensating arm — the NEXT `--verify`
    completes a crash-interrupted recovery's audit row) + the purge's
