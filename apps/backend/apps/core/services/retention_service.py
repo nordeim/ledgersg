@@ -640,13 +640,18 @@ def _rederive_file_digest(path: Path, *, strict: bool = False) -> str:
     convention). An unreadable or non-JSON file digests to "" (a
     mismatch, never a crash).
 
-    P289/A4 (L-5): ``strict=True`` re-raises the OSError — the
-    verify walk's FINAL-name reads must distinguish "could not
-    read" (the errors arm — a permissions wall or volume failure)
-    from "read it and the digest differs" (the mismatched arm —
-    tamper or corruption). The suppressing default stays
-    load-bearing for the staging-sibling scan (a not-a-match
-    sibling never crashes the scan)."""
+    P289/A4 (L-5) + P290/A1 (F-1): ``strict=True`` re-raises ONLY
+    the OSError — the read failure the verify walk's errors arm
+    exists for (a permissions wall or volume failure; never a
+    tamper claim without a read). The PARSE/SHAPE failures (a
+    readable-but-corrupt final: non-JSON garbage raises
+    ValueError, valid-JSON-non-dict raises AttributeError) fold to
+    "" in EVERY mode — the read SUCCEEDED, the content is wrong,
+    which is the MISMATCHED arm's own shape (the pre-P290 shape
+    re-raised all three past every catch arm and crashed the walk
+    mid-report). The suppressing default stays load-bearing for
+    the staging-sibling scan (a not-a-match sibling never crashes
+    the scan)."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
         basis = {
@@ -657,9 +662,15 @@ def _rederive_file_digest(path: Path, *, strict: bool = False) -> str:
         return hashlib.sha256(
             _canonical_json(basis).encode("utf-8")
         ).hexdigest()
-    except (OSError, ValueError, AttributeError):
+    except OSError:
         if strict:
             raise
+        return ""
+    except (ValueError, AttributeError):
+        # P290/A1: the corrupt-content class always folds — a
+        # readable final that is not the canonical evidence shape
+        # digests "" and answers mismatched through the caller's
+        # comparison, never a mid-walk crash
         return ""
 
 
@@ -712,35 +723,30 @@ def _publish_archive(
         staging.unlink(missing_ok=True)
 
 
-def preview_purge(
-    return_id: UUID | str,
-    *,
-    archive_dir: str = "",
-) -> Path | None:
-    """P289/B2 (L-4) — the dry run's faithful rehearsal: the SAME
-    cheap pre-flight validators the commit runs (the archive-dir
-    absolute/is-dir checks, the id parse, the eligibility floor, the
-    occupied/dangling final name), read-only — a green dry run is a
-    faithful rehearsal of the commit's own refusal classes. Returns
-    the resolved final path when --archive-dir was given (None
-    otherwise); raises the same typed ValidationErrors the commit
-    would raise, BEFORE any evidence is touched. The operator
-    identity is NOT required here (the dry run writes no audit row
-    — the commit's own --as-user gate records WHO)."""
+def _preflight_paths(archive_dir: str, ret: Any) -> Path:
+    """P290/D1 (F-4) — the ONE shared pre-flight over the archive
+    destination (the parity the dry run's "faithful rehearsal"
+    claim requires, by construction instead of by per-class test
+    discipline): the ABSOLUTE check (the manifest's statutory path
+    is never CWD-dependent), the IS-DIR check (the purge never
+    creates trees), the final-name construction (the typed id —
+    `_get_return` ran BEFORE this helper — never the operator's
+    raw string), and the LEXISTS squat refusal (P289/B1: a
+    dangling symlink answers False to `exists()` — the append-only
+    doctrine at the file level, refused BEFORE any destructive
+    phase). Both `preview_purge` (the dry run) and `purge_return`
+    (the commit) call this — a future refusal class added here
+    fires in BOTH paths, never one-sided."""
     from pathlib import Path
 
-    ret = _get_return(return_id)
-    check_purge_eligible(ret)
-    if not archive_dir:
-        return None
     directory = Path(archive_dir)
     if not directory.is_absolute():
         raise ValidationError(
-            f"RETENTION-PURGE-ARCHIVE-RELATIVE: {archive_dir} is a "
-            "relative path — the manifest must carry an ABSOLUTE "
-            "path (the statutory record of WHERE the evidence lives; "
-            "a CWD-dependent path is an accident waiting to be "
-            "misread by --verify).",
+            f"RETENTION-PURGE-ARCHIVE-RELATIVE: {archive_dir!r} is a "
+            "relative path — the manifest's archive_path must be "
+            "absolute (the audit row is the statutory record of "
+            "WHERE the evidence lives; a CWD-dependent path is an "
+            "accident waiting to be misread by --verify).",
             code="retention_purge_archive_relative",
         )
     if not directory.is_dir():
@@ -761,6 +767,29 @@ def preview_purge(
             code="retention_purge_archive_exists",
         )
     return final
+
+
+def preview_purge(
+    return_id: UUID | str,
+    *,
+    archive_dir: str = "",
+) -> Path | None:
+    """P289/B2 (L-4) + P290/D1 — the dry run's faithful rehearsal:
+    the SAME cheap pre-flight validators the commit runs (the id
+    parse, the eligibility floor, and — when --archive-dir is
+    given — the SHARED `_preflight_paths` destination checks),
+    read-only. Returns the resolved final path when --archive-dir
+    was given (None otherwise — the dry run DISCLOSES that the
+    commit refuses without the destination); raises the same typed
+    ValidationErrors the commit would raise, BEFORE any evidence
+    is touched. The operator identity is NOT required here (the
+    dry run writes no audit row — the commit's own --as-user gate
+    records WHO)."""
+    ret = _get_return(return_id)
+    check_purge_eligible(ret)
+    if not archive_dir:
+        return None
+    return _preflight_paths(archive_dir, ret)
 
 
 def purge_return(
@@ -803,51 +832,22 @@ def purge_return(
             "purge guarantee is structural (no archive, no purge).",
             code="retention_purge_archive_required",
         )
-    directory = Path(archive_dir)
-    # P288/A3 (SA-M1): the manifest must carry an ABSOLUTE path — a
-    # relative --archive-dir bakes a CWD-dependent accident into the
-    # statutory record (a later --verify resolves it against
-    # whatever directory it happens to run in). Resolving it FOR
-    # the operator would be the same accident with extra steps; the
-    # refusal is the honest cut.
-    if not directory.is_absolute():
-        raise ValidationError(
-            f"RETENTION-PURGE-ARCHIVE-RELATIVE: the --archive-dir "
-            f"{archive_dir!r} is relative — the manifest's "
-            "archive_path must be absolute (the audit row is the "
-            "statutory record of WHERE the evidence lives; a "
-            "CWD-dependent path is an accident waiting to be "
-            "misread by --verify).",
-            code="retention_purge_archive_relative",
-        )
-    if not directory.is_dir():
-        raise ValidationError(
-            f"RETENTION-PURGE-ARCHIVE-DIR: {archive_dir} does not "
-            "exist or is not a directory — the purge never creates "
-            "trees (prepare the destination first).",
-            code="retention_purge_archive_dir",
-        )
-    # P288/A6 (SA-L1): the id validates BEFORE any path is built —
-    # an unvalidated string never reaches the filesystem (the
+    # P288/A6 (SA-L1) + P290/D1 (F-4): the id validates and the
+    # eligibility floor runs BEFORE any path is built — an
+    # unvalidated string never reaches the filesystem (the
     # pre-P288 shape probed <archive_dir>/return_<raw>.json with
-    # the operator's raw input)
+    # the operator's raw input), and the dry run (preview_purge)
+    # answers the SAME typed refusals in the SAME order (the
+    # parity the shared _preflight_paths helper makes structural)
     ret = _get_return(return_id)
     check_purge_eligible(ret)
-    final = directory / f"return_{ret.id}.json"
-    # P289/B1 (L-3): lexists — a DANGLING symlink answers False to
-    # exists() (which follows links), so the pre-P289 shape passed
-    # the pre-check, committed the destructive delete, and only
-    # then refused at the publish — a squatted name must be the
-    # typed refusal BEFORE any evidence is destroyed
-    if os.path.lexists(final):
-        raise ValidationError(
-            f"RETENTION-PURGE-ARCHIVE-EXISTS: {final} already "
-            "exists (or is symlinked) — a prior archive is never "
-            "overwritten and a squatted name (even a dangling "
-            "symlink) never reaches the destructive phase (the "
-            "append-only doctrine at the file level).",
-            code="retention_purge_archive_exists",
-        )
+    # P290/D1: the ABSOLUTE / IS-DIR / LEXISTS destination checks
+    # are the SHARED pre-flight (the same code path the dry run
+    # rehearses — P288/A3's CWD-dependence refusal, P289/B1's
+    # dangling-symlink squat refusal, both BEFORE the destructive
+    # phase)
+    final = _preflight_paths(archive_dir, ret)
+    directory = Path(archive_dir)
 
     # ── Phase 1: the staged durable export (no transaction — the
     # export reads the live rows, writes + fsyncs the evidence)
@@ -1050,6 +1050,26 @@ def _scan_staging_sibling(target: Path, digest: str) -> Path | None:
     return None
 
 
+def _sibling_is_possibly_live(sibling: Path) -> bool:
+    """P290/B1 (F-2) — the arms' liveness gate: a staging sibling
+    YOUNGER than the in-flight grace may be a LIVE purge's own
+    evidence (its Phase 1 wrote it; Phase 3 has not reclaimed it
+    yet) — the verify arms never touch it (the same sentence the
+    debris walk's A7 grace enforces for the orphan/debris split).
+    An UN-STATABLE sibling answers True too: the unknown age is
+    the conservative possibly-live bin (the P289/B3 doctrine —
+    never an invitation to touch what may be running). Only a
+    sibling past the grace window is the crash-left shape the
+    resumable and compensating arms exist to reconcile."""
+    import time as _time
+
+    try:
+        age = _time.time() - sibling.stat().st_mtime
+    except OSError:
+        return True
+    return age < _STAGING_IN_FLIGHT_GRACE_SECONDS
+
+
 def verify_archives(archive_dir: str = "") -> _VerifyReport:
     """P287/A3 — the reconciliation protocol (the reports'
     "resumable manifest"): the CRITICAL audit rows ARE the manifest
@@ -1161,6 +1181,22 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                 # eventually audited.
                 lingering = _scan_staging_sibling(target, str(digest))
                 if lingering is not None:
+                    if _sibling_is_possibly_live(lingering):
+                        # P290/B2 (F-2): a young (or unstat-able)
+                        # sibling may be a LIVE purge's own Phase-3
+                        # evidence — the arm never touches it. The
+                        # evidence verdict is TRUE (the final is
+                        # published and digest-ok) so the row answers
+                        # ok; the sibling is named in-flight (the
+                        # audit completion rides the NEXT --verify
+                        # after the grace window — a false
+                        # "interrupted" CRITICAL row on the
+                        # append-only trail is permanent statutory
+                        # noise; a delayed bookkeeping row is honest
+                        # and self-healing)
+                        ok.append(str(return_id))
+                        in_flight.append(lingering.name)
+                        continue
                     if not data.get("org_id"):
                         # the anchor-less shape keeps the sibling (the
                         # operator's hand-reconciliation marker — the
@@ -1209,6 +1245,19 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
             sibling_match = _scan_staging_sibling(target, str(digest))
             if sibling_match is None:
                 missing.append(str(target))
+            elif _sibling_is_possibly_live(sibling_match):
+                # P290/B3 (F-2): the final is missing but the
+                # sibling is YOUNG — a live purge may be RUNNING
+                # (its Phase 2 committed the manifest row, its
+                # Phase 3 has not published yet). The arm publishes
+                # nothing and emits nothing — the purge's own Phase
+                # 3 owns the publish; a false "interrupted" CRITICAL
+                # row is permanent statutory noise. The sibling is
+                # named in-flight with the re-run instruction; the
+                # next --verify after the grace either finds the
+                # published final (ok) or resumes the crash shape
+                # (the compensating/resumable arms as before)
+                in_flight.append(sibling_match.name)
             elif not org_id_s:
                 errors.append(
                     f"{target} (the manifest row carries no org "
@@ -1240,6 +1289,19 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                             str(digest),
                             defer_reclaim=True,
                         )
+                except ValidationError:
+                    # P290/C1 (F-2a/F-7): the publish's TYPED
+                    # conflict (a squatted final name — a dangling
+                    # symlink — or EEXIST with different content)
+                    # means OUR link provably did NOT land and the
+                    # atomic rolled the emit back — the doctrinal
+                    # verdict is the per-row MISMATCHED arm (the
+                    # evidence must BE at the final name), never
+                    # the UNKNOWN copy. The emit path cannot raise
+                    # ValidationError (the AuditEventLog contract:
+                    # None-or-re-raise of writer errors), so this
+                    # arm routes only the publish's own conflicts
+                    raise
                 except OSError as exc:
                     errors.append(
                         f"{target} ({exc.strerror or type(exc).__name__})"
@@ -1326,7 +1388,10 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
         orphans=orphans,
         debris=debris,
         errors=errors,
-        in_flight=in_flight,
+        # P290/B4: the in-flight names DEDUPE — the manifest arms
+        # (P290/B2/B3) and the debris walk can both name the same
+        # sibling file; the report is a set, never a double count
+        in_flight=sorted(set(in_flight)),
     )
 
 

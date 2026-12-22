@@ -120,7 +120,9 @@ class Command(BaseCommand):
                 "orphans and debris are named (never deleted). NOTE: "
                 "--verify COMPLETES interrupted publishes and lands "
                 "CRITICAL audit rows — a MUTATING reconciliation, "
-                "never a read-only walk (it never deletes)"
+                "never a read-only walk (it never deletes evidence — "
+                "orphans and debris are only named; a staging sibling "
+                "is reclaimed only after its publish is audited)"
             ),
         )
         parser.add_argument(
@@ -267,11 +269,13 @@ class Command(BaseCommand):
             for name in report["in_flight"]:
                 self.stdout.write(
                     self.style.NOTICE(
-                        f"IN-FLIGHT: {name} is younger than the "
+                        f"IN-FLIGHT: {name} is inside the "
                         f"{retention_service._STAGING_IN_FLIGHT_GRACE_SECONDS // 60}"
                         "-minute grace window — a purge may be RUNNING "
-                        "(its Phase 1 evidence is this file); do NOT "
-                        "reclaim it"
+                        "(its Phase 1 evidence is this file; the age "
+                        "may be UNREADABLE — the conservative bin); do "
+                        "NOT reclaim it — re-run --verify after the "
+                        "window if the row persists"
                     )
                 )
             for name in report["debris"]:
@@ -374,14 +378,18 @@ class Command(BaseCommand):
                     )
                 )
                 return
-            # P289/B2 (L-4): the dry run is a FAITHFUL REHEARSAL of
-            # the commit's own refusal classes — the same cheap
-            # pre-flight validators (the id parse, the eligibility
-            # floor, the archive-dir absolute/is-dir checks, the
-            # occupied/dangling final name) run read-only; a green
-            # dry run means the commit's pre-flight would pass too.
-            # The operator identity stays the commit's own gate
-            # (the dry run writes no audit row — the p282 contract)
+            # P289/B2 (L-4) + P290/D2 (F-3): the dry run is a
+            # FAITHFUL REHEARSAL of the commit's own refusal classes
+            # — the id parse, the eligibility floor, and (with
+            # --archive-dir given) the SHARED _preflight_paths
+            # destination checks run read-only; a green dry run WITH
+            # --archive-dir means the commit's pre-flight would pass
+            # too. Without --archive-dir the dry run stays green (the
+            # p282 contract) but DISCLOSES the commit's own refusal
+            # below — the rehearsal is honest about what it did not
+            # check. The operator identity stays the commit's own
+            # gate (the dry run writes no audit row — the p282
+            # contract)
             try:
                 would_land = retention_service.preview_purge(
                     options["return"],
@@ -393,6 +401,15 @@ class Command(BaseCommand):
                 self.stdout.write(
                     f"DRY RUN: the archive would land at "
                     f"{would_land}"
+                )
+            else:
+                self.stdout.write(
+                    self.style.NOTICE(
+                        "DRY RUN: the commit will refuse without "
+                        "--archive-dir (RETENTION-PURGE-ARCHIVE — the "
+                        "export-before-purge guarantee is structural: "
+                        "no archive, no purge)"
+                    )
                 )
             self.stdout.write(
                 f"DRY RUN: the purge of {options['return']} would "

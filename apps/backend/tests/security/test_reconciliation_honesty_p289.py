@@ -97,12 +97,25 @@ def _fail(*args: str, op: str = "") -> str:
 def _stage_sibling(
     directory: Path, return_id: Any, digest_doc: dict[str, Any]
 ) -> Path:
-    """A synthetic staging sibling (the crash-debris shape)."""
+    """A synthetic staging sibling (the crash-debris shape) —
+    P290/B5: stamped PAST the in-flight grace window (the honest
+    crash-observed-after-the-grace fixture; the arms' liveness
+    gates answer possibly-live for anything younger and never
+    fire)."""
+    import os
+    import time as _time
+
+    from apps.core.services.retention_service import (
+        _STAGING_IN_FLIGHT_GRACE_SECONDS,
+    )
+
     sibling = directory / f"return_{return_id}.json.{uuid4().hex}.staging"
     sibling.write_text(
         json.dumps(digest_doc, sort_keys=True, separators=(",", ":")),
         encoding="utf-8",
     )
+    old = _time.time() - _STAGING_IN_FLIGHT_GRACE_SECONDS - 60
+    os.utime(sibling, (old, old))
     return sibling
 
 

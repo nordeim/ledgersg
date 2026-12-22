@@ -112,12 +112,25 @@ def _file_digest(path: Path) -> str:
 def _stage_sibling(
     directory: Path, return_id: Any, digest_doc: dict[str, Any]
 ) -> Path:
-    """A synthetic staging sibling (the crash-debris shape)."""
+    """A synthetic staging sibling (the crash-debris shape) —
+    P290/B5: stamped PAST the in-flight grace window (the honest
+    crash-observed-after-the-grace fixture; the arms' liveness
+    gates answer possibly-live for anything younger and never
+    fire)."""
+    import os
+    import time as _time
+
+    from apps.core.services.retention_service import (
+        _STAGING_IN_FLIGHT_GRACE_SECONDS,
+    )
+
     sibling = directory / f"return_{return_id}.json.{uuid4().hex}.staging"
     sibling.write_text(
         json.dumps(digest_doc, sort_keys=True, separators=(",", ":")),
         encoding="utf-8",
     )
+    old = _time.time() - _STAGING_IN_FLIGHT_GRACE_SECONDS - 60
+    os.utime(sibling, (old, old))
     return sibling
 
 
@@ -184,6 +197,13 @@ class TestTheCommittedPublishedSplit:
         ).get()
         assert row.new_data is not None
         expected_digest = row.new_data["archive_sha256"]
+        # P290/B5: the crash-left sibling ages past the in-flight
+        # grace before the re-run (the honest operator-returns-after-
+        # the-window shape — the arms' liveness gates answer
+        # possibly-live for anything younger, exactly as the debris
+        # walk's A7 grace always has)
+        crash_old = time.time() - 3600
+        os.utime(siblings[0], (crash_old, crash_old))
         # --verify completes the interrupted publish (the resumable
         # arm — the Phase-3 comment's own promise, now true)
         out = _run("--verify", "--archive-dir", str(tmp_path))
@@ -271,9 +291,12 @@ class TestTheVerifyWalkResilience:
         final.symlink_to(tmp_path / "nowhere-at-all")
         assert not final.exists()  # the dangling shape
         msg = _fail("--verify", "--archive-dir", str(tmp_path))
-        assert "mismatch" in msg.lower(), (
-            "the squatted final name is a tamper-shaped mismatch, "
-            "never a mid-walk crash"
+        assert "1 mismatched" in msg, (
+            "the squatted final name is the tamper-shaped mismatch "
+            "verdict — P290/C1 routes the publish's typed conflict "
+            "to the doctrinal arm (the pre-P290 shape answered the "
+            "UNKNOWN-copy errors arm, and the old substring pin "
+            "matched the '0 mismatched' summary label vacuously)"
         )
         assert final.is_symlink()  # never overwritten, never deleted
         assert staging.exists()  # the evidence sibling survives
@@ -295,16 +318,21 @@ class TestTheVerifyWalkResilience:
         real_derive = retention_service._rederive_file_digest
         planted: list[bool] = []
 
-        def derive_that_races(path: Path) -> str:
+        def derive_that_races(
+            path: Path, *, strict: bool = False
+        ) -> str:
             # the concurrent publisher lands the identical evidence
             # AFTER the walk's exists() check, BEFORE the link
+            # (P290/B5: the mock carries the strict kwarg — the P289
+            # ok arm calls _rederive_file_digest(target, strict=True)
+            # and a single-positional mock TypeErrors on reuse)
             if path == staging and not planted:
                 planted.append(True)
                 final.write_text(
                     staging.read_text(encoding="utf-8"),
                     encoding="utf-8",
                 )
-            return real_derive(path)
+            return real_derive(path, strict=strict)
 
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(
@@ -567,7 +595,14 @@ class TestTheInFlightGrace:
         self, test_user: Any, tmp_path: Any
     ) -> None:
         _purge_one(test_user, tmp_path, "P7A")
-        fresh = _stage_sibling(tmp_path, uuid4(), {"x": 1})
+        # P290/B5: the fresh sibling is staged WITHOUT the backdate
+        # (the module's _stage_sibling now stamps the honest
+        # crash-observed-after-the-grace shape — the live shape is
+        # mtime-now, exactly what a running purge's Phase 1 leaves)
+        fresh = tmp_path / (
+            f"return_{uuid4()}.json.{uuid4().hex}.staging"
+        )
+        fresh.write_text("{}", encoding="utf-8")
         old = _stage_sibling(tmp_path, uuid4(), {"x": 2})
         backdated = time.time() - 3600
         os.utime(old, (backdated, backdated))

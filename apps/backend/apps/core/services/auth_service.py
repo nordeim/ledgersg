@@ -1084,7 +1084,13 @@ def _decode_lineage_sid(raw_token: str) -> str | None:
     except TokenError:
         return None
     sid = payload.get("sid")
-    return str(sid) if sid else None
+    # P290/D4 (F-9): the `is not None` filter — the initial sweep
+    # guards `is not None` (an int-0 sid is a REAL lineage claim:
+    # str(0) == "0"), so the re-check decodes the same shape; the
+    # pre-P290 falsy filter made a str-"0" twin of an int-0 lineage
+    # swept-but-never-rechecked (one comparison shape, literally
+    # everywhere)
+    return str(sid) if sid is not None else None
 
 
 def _revoke_replayed_lineage(refresh_token: str) -> int:

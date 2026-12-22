@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (4943/0F/0S — the P289 count; the corpus re-aims with
+backend pytest (4960/0F/0S — the P290 count; the corpus re-aims with
 every wave), web vitest (1389/1389), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2738,6 +2738,16 @@ own lessons:
 - **The psycopg second-connection INSERT convention**: `expires_at` needs a tz-aware datetime (the JWT payload's `exp` is an epoch INT — `datetime.fromtimestamp(exp, tz=...)`), and the DSN concatenation form is the a2b precedent (host/port/dbname/user/password from `settings.DATABASES["default"]`).
 - **The mid-run re-pin contamination class**: re-pinning version pins in test files WHILE the full suite is running leaves the running session carrying the OLD imports against the NEW schema — the affected files fail in that run for the wrong reason, and CONCURRENT pytest runs (a second suite while the first runs) contend at the flush (transaction=True teardown timeouts). Never touch test files or run a second DB-hitting process while the full suite runs.
 - **The 53rd consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links) — executed pre-wave, no Tailwind v4 bug.
+
+### P290 session notes (2026-12-22 — the read's own honesty wave, session 586)
+
+- **NO schema rung this wave** (v1.2.99 holds on both live DBs; the census HOLDS 48/158) — every fix is service/command/script level. The version-gate sweep is NOT needed.
+- **The 55th consecutive mobile-nav proof** (17/17 + the live drawer contract `transition-property: transform, translate, visibility`, 9 links at 375×812): mint through the register→confirm→login chain with the canonical `=3D` normalisation (the P289 note's token trap, re-used verbatim — it works). The drawer link count selector: `aside a:visible` (9 = the brand logo link + the 8 nav items; `aside nav a` finds only 8 — the P289 probe's own selector was the aside-wide one).
+- **The nested-race hook guard (the b5a/b5f lesson):** a monkeypatched seam that runs a NESTED call_command mid-hook MUST set its once-only flag BEFORE the nested call, never after — the nested run re-enters the same seam (the purge's reclaim unlink fires inside the racing verify's own reclaim) and an append-after-the-call guard recurses to the limit (RecursionError, empirically confirmed). The guard-first shape: `raced.append("RACING")` → the nested call → `raced[0] = out`.
+- **The fresh- vs old-sibling fixture doctrine (the arms' liveness gates):** the `_stage_sibling` test helpers now stamp the sibling PAST the 15-minute grace (the honest crash-observed-after-the-window shape). A test wanting the LIVE-purge shape stages the file bare (mtime now); the after-grace re-run is simulated with `os.utime(sibling, (t-grace-60,)*2)` — never a real sleep.
+- **The argparse UUID boundary vs the service parity test:** `--return` parses as a UUID at the command boundary (a non-UUID never reaches the service) — a preview-vs-commit parity test must use a WELL-FORMED UNKNOWN uuid (the service's `RETENTION-PURGE-UNKNOWN`), never a malformed string (the argparse refusal fires first in BOTH paths and the test proves nothing).
+- **The nohup-silent-death class (re-confirmed):** the full-suite background launch "died" only in appearance — the LAUNCHER pid exits while the CHILD pytest pid keeps running; check the child (`ps aux | rg pytest`), never the launcher pid, and never double-launch (two suites share the test DB).
+- **The corpus re-pin surface map (this wave's own):** the status manifest, README (badge, standing gate, the Latest Milestone prepend, the Overall row, the Backend Suite row, the docker-gate comment, the expected-output head, the footer version cell), AGENTS/PAD (the header status line, the Test Coverage row, the Total Passing row, the Backend row, the expected-output head, the Version cell 3.112.0), CLAUDE (the Backend row, the milestone prepend), ledgersg_SKILL.md 2.74.0, the poster's 8 surfaces (comment block ×2, prov line, badge number, sprint tile, register line, foot-prov, stat-note), both docker lines (runner ×2, README, z-summary's expect-lines + manifest rows + the P290 upstream row, z-sandbox SKILL's target sentence), the hostinger skill's three figure rows, DEPLOYMENT §7 + §12, the API guide's P290 Addendum + Last Updated, CHANGELOG 3.112.0, the dev-sandbox header count.
 
 ### P289 session notes (2026-12-22 — the reconciliation's own honesty wave, session 584)
 

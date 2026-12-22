@@ -115,47 +115,103 @@ def _psql() -> str:
 def _pre_flight_gate(
     db: str, psql: str, env: dict[str, str]
 ) -> str:
-    """P289/C1 (L-2) — the version gate BEFORE the DDL: the apply
-    family's pre-P289 shape ran the DDL first and only learned at
-    the STAMP that the volume was already ahead — an old rung
-    re-run against a NEWER volume silently dropped and re-added the
-    OLDER word list (narrowing the action vocabulary) and exited 0.
-    The gate reads the ledger first and answers:
+    """P289/C1 (L-2) + P290/D3 (F-5) — the version gate BEFORE the
+    DDL: the apply family's pre-P289 shape ran the DDL first and
+    only learned at the STAMP that the volume was already ahead —
+    an old rung re-run against a NEWER volume silently dropped and
+    re-added the OLDER word list (narrowing the action vocabulary)
+    and exited 0. The gate reads the ledger first and answers:
 
       "proceed"       — no newer rung (same-version re-runs stay
                         idempotent: the DDL re-derives the identical
                         word set)
-      "fresh-boot"    — no ledger at all (42P01 — the stamper's own
-                        bootstrap path owns it; the DDL must run)
+      "fresh-boot"    — no core schema at all (the undefined-relation
+                        case, discriminated by the NAMESPACE PROBE —
+                        the stamper's own P286/C1 convention; the DDL
+                        must run)
       "already-ahead" — a NEWER rung is present: the DDL must NOT
                         run (exit 3 upstream, the typed no-op)
-      "refused"       — the ledger read itself failed (fail-closed:
-                        never permission-to-continue)
+      "refused"       — the ledger read itself failed, OR the core
+                        schema is present with the ledger dropped
+                        (a DAMAGED held volume — the P285 f3b
+                        exhibit; the stamper refuses the same shape)
+                        — every returned refusal is fail-closed:
+                        apply() owns the typed exit. A MALFORMED
+                        version row raises the typed exit itself
+                        (naming the row — the offending value IS
+                        the payload; never a raw ValueError
+                        traceback)
     """
+    # P290/D3: VERBOSITY=verbose makes psql print the SQLSTATE — at
+    # the default verbosity the literal "42P01" match could never
+    # fire (the exact trap the stamper's own P286/C1 comment
+    # documents; the belt-and-braces text match stays)
     proc = subprocess.run(
         [psql, "-h", os.environ.get("PGHOST", "127.0.0.1"),
          "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db,
-         "-tA", "-c",
+         "-v", "VERBOSITY=verbose", "-tA", "-c",
          "SELECT version FROM core.schema_rung_history"],
         env=env, capture_output=True, text=True,
     )
     if proc.returncode != 0:
         stderr = proc.stderr or ""
-        if "42P01" in stderr or (
-            "does not exist" in stderr and "relation" in stderr
-        ):
-            return "fresh-boot"
+        is_undefined_relation = (
+            "42P01" in stderr
+            or ("does not exist" in stderr and "relation" in stderr)
+        )
+        if is_undefined_relation:
+            # P290/D3 (F-5b): the stamper's own discriminator — no
+            # core namespace at all is the GENUINE fresh boot (a
+            # just-created database); the core schema present with
+            # the ledger missing is a DAMAGED held volume (the P285
+            # f3b exhibit) and REFUSES (never fresh-boot — running
+            # the DDL on a damaged volume misclassifies it and the
+            # stamp's own refusal follows anyway; the typed verdict
+            # is the honest answer)
+            probe = subprocess.run(
+                [psql, "-h", os.environ.get("PGHOST", "127.0.0.1"),
+                 "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db,
+                 "-v", "VERBOSITY=verbose", "-tA", "-c",
+                 "SELECT count(*) FROM pg_namespace "
+                 "WHERE nspname = 'core'"],
+                env=env, capture_output=True, text=True,
+            )
+            core_schema_absent = (
+                probe.returncode == 0
+                and probe.stdout.strip() == "0"
+            )
+            if core_schema_absent:
+                return "fresh-boot"
+            print(
+                f"[apply_p288_rung] {db}: the core schema is present "
+                "but the rung ledger is missing — a DAMAGED held "
+                "volume (the P285 f3b exhibit); the stamper's own "
+                "refusal shape, never a fresh boot"
+            )
+            return "refused"
         print(
             f"[apply_p288_rung] {db}: the pre-flight ledger read "
             f"FAILED (fatal): {stderr[:300]}"
         )
-        raise SystemExit(1)
+        return "refused"
     versions = [
         line.strip() for line in proc.stdout.splitlines() if line.strip()
     ]
     if not versions:
         return "proceed"  # an empty ledger: nothing is ahead
-    latest = max(versions, key=_version_tuple)
+    try:
+        latest = max(versions, key=_version_tuple)
+    except ValueError:
+        # P290/D3 (F-5d): a malformed version row answers the TYPED
+        # exit naming the row — never a raw ValueError traceback (a
+        # NULL row prints as an empty line and is dropped above — a
+        # NULL can never be ahead)
+        raise SystemExit(
+            f"[apply_p288_rung] {db}: the rung ledger carries a "
+            f"MALFORMED version row — {versions!r} — the typed "
+            "refusal (never an unhandled traceback on a statutory "
+            "record)"
+        ) from None
     if _version_tuple(latest) > _version_tuple(RUNG_VERSION):
         return "already-ahead"
     return "proceed"
@@ -175,6 +231,16 @@ def apply(db: str, psql: str, env: dict[str, str]) -> str:
             "vocabulary; the typed already-ahead no-op)"
         )
         return "already-ahead"
+    if verdict == "refused":
+        # P290/D3 (F-5c): apply() owns the typed exit for every
+        # gate refusal (a damaged held volume, a failed ledger
+        # read, a malformed version row) — the gate RETURNS the
+        # verdict, never an in-gate SystemExit split across paths
+        print(
+            f"[apply_p288_rung] {db}: REFUSED (fatal, exit 1) — the "
+            "pre-flight gate's verdict above; the DDL never ran"
+        )
+        raise SystemExit(1)
     run = subprocess.run(
         args + ["-c", _RUNG_DDL],
         env=env, capture_output=True, text=True,

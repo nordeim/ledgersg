@@ -286,12 +286,48 @@ P244_LEDGER_ROW_SQL = (
 # z-sandbox runner's own documented step). A volume whose stamp
 # never armed leaves the container-run pytest suite's p244 a3 gate
 # red on the environment, not the code.
-# P275: the version follows the schema header (the v1.2.96 BUILD-side
-# rung) — the initdb chain's arming block derives it dynamically; the
-# probe pins the SAME value the schema banner carries.
+# P275 + P290: the version follows the schema header (the initdb
+# chain's arming block derives it dynamically from the schema
+# banner's `Version:` line) — the probe derives the SAME value the
+# same way, never a hardcode that stales at the next rung (the
+# pre-P290 shape pinned the literal '1.2.96' and would have failed
+# on every fresh volume booted at v1.2.97+).
+def _schema_banner_version() -> str:
+    """The schema file's own banner version — the one value the
+    initdb arming block stamps (02-test-db.sh's grep, the identical
+    derivation; a missing banner answers 'unknown' the same way the
+    initdb script's own fallback does). The value is STRICTLY
+    validated against the version-triplet shape before any SQL
+    interpolation — an unexpected banner answers 'unknown' and the
+    probe fails loudly (fail-closed, never an injection vector)."""
+    import re as _re
+
+    schema_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "database_schema.sql",
+    )
+    try:
+        with open(schema_path, encoding="utf-8") as handle:
+            match = _re.search(
+                r"Version:\s+([0-9]+\.[0-9]+\.[0-9]+)", handle.read(4096)
+            )
+    except OSError:
+        return "unknown"
+    if match is None:
+        return "unknown"
+    value = match.group(1)
+    if not _re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value):
+        return "unknown"
+    return value
+
+
+# The interpolated value below is the schema banner's own version
+# triplet, regex-validated by _schema_banner_version (digits and dots
+# only, or the literal 'unknown' — never operator input)
 P263_APPLY_PATH_STAMP_SQL = (
-    "SELECT count(*) FROM core.schema_rung_history "
-    "WHERE version='1.2.96' AND applied_by <> 'fresh-boot' "
+    "SELECT count(*) FROM core.schema_rung_history "  # noqa: S608 — the validated banner triplet
+    f"WHERE version='{_schema_banner_version()}' "
+    "AND applied_by <> 'fresh-boot' "
     "AND checksum <> 'FRESH-BOOT'"
 )
 # P274 (the six reports' convergent DB-01/M01 family): the allocation
@@ -1013,7 +1049,7 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the sweeper SKIP LOCKED body", P243_SWEEPER_SQL, "1"),
         ("the schema_rung_history table", P244_LEDGER_SQL, "1"),
         ("the seeded v1.2.83 ledger row", P244_LEDGER_ROW_SQL, "1"),
-        ("the armed apply-path stamp (v1.2.96)",
+        ("the armed apply-path stamp (the schema banner's version)",
          P263_APPLY_PATH_STAMP_SQL, "1"),
         ("the allocation attribution freeze (v1.2.90)",
          P274_ATTRIBUTION_FREEZE_SQL, "1"),
