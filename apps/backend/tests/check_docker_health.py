@@ -1086,27 +1086,44 @@ def _p243_rung_probes(client: Any) -> CheckResult:
                 text = str(out or "")
             value = text.strip()
             if code != 0 or value != expected:
-                # P291/E3 (G-6) + P292/B1 (M-B): the failure copy
-                # names the real cause — a banner-unparseable schema
-                # file is never a "stale volume" misattribution. The
-                # P291 branch compared the probe's COUNT output
-                # against the literal 'unknown' (dead code — a count
-                # probe answers digits); the P292 shape consults a
-                # FRESH banner derivation for the banner-derived
-                # probe's count-mismatch shape
-                unparseable_banner = (
-                    code == 0
-                    and value == "0"
-                    and sql is P263_APPLY_PATH_STAMP_SQL
-                    and _schema_banner_version() == "unknown"
-                )
-                detail = (
-                    "the schema banner version is unparseable — the "
-                    "probe targeted 'unknown' and no such rung row "
-                    "exists; fix the schema file, not the volume"
-                    if unparseable_banner
-                    else "a stale volume — reinit or re-run the schema"
-                )
+                # P293/D2 (L-H): a FAILED probe is a failed probe —
+                # the P291 G-2 doctrine ("a failed probe is never
+                # permission to classify") extended to the health
+                # probe family: a psql/connection failure inside the
+                # container is reported as what it is (the volume was
+                # never classified), never a "stale volume" verdict
+                # the probe never ran to make
+                if code != 0:
+                    detail = (
+                        "the probe itself FAILED — the volume was "
+                        "never classified; fix the probe's "
+                        "connection, not the volume"
+                    )
+                else:
+                    # P291/E3 (G-6) + P292/B1 (M-B): the failure copy
+                    # names the real cause — a banner-unparseable schema
+                    # file is never a "stale volume" misattribution. The
+                    # P291 branch compared the probe's COUNT output
+                    # against the literal 'unknown' (dead code — a count
+                    # probe answers digits); the P292 shape consults a
+                    # FRESH banner derivation for the banner-derived
+                    # probe's count-mismatch shape. P293/D1 (L-G): the
+                    # equality comparison — identity degraded silently
+                    # under any refactor that routes the SQL through a
+                    # string operation; == is identical today and
+                    # refactor-proof
+                    unparseable_banner = (
+                        value == "0"
+                        and sql == P263_APPLY_PATH_STAMP_SQL
+                        and _schema_banner_version() == "unknown"
+                    )
+                    detail = (
+                        "the schema banner version is unparseable — the "
+                        "probe targeted 'unknown' and no such rung row "
+                        "exists; fix the schema file, not the volume"
+                        if unparseable_banner
+                        else "a stale volume — reinit or re-run the schema"
+                    )
                 return CheckResult(
                     name,
                     False,

@@ -801,12 +801,18 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                     new_refresh["default_org_id"] = default_org_id
                 if default_org_name:
                     new_refresh["default_org_name"] = default_org_name
-                # P292/D3 (L-B): a presented lineage stays presented —
-                # the pre-P292 falsy gate silently dropped the sid
-                # claim at the falsy twins, killing the lineage chain
-                # for the successor; `is not None` aligns with the
-                # fence's own comparison shape (one shape, literally
-                # everywhere)
+                # P292/D3 (L-B) + P293/B3 (L-F): a presented lineage
+                # stays presented — the pre-P292 falsy gate silently
+                # dropped the sid claim at the falsy twins, killing
+                # the lineage chain for the successor; `is not None`
+                # aligns with the fence's own comparison shape (one
+                # shape, literally everywhere). The sid propagates
+                # RAW — never normalized: the platform mints str sids
+                # only (uuid4().hex), so a raw int sid is a foreign
+                # mint, and the access layer's isinstance fail-closed
+                # refusal is the DECLARED doctrine (an int-sid
+                # successor is dead at the resource layer by design —
+                # normalizing would silently legitimize foreign mints)
                 if sid is not None:
                     new_refresh["sid"] = sid
                 # P243: the successor carries the LOCKED epoch (the
@@ -1065,7 +1071,22 @@ def logout_user(refresh_token: str) -> None:
     # falsy seam: an int-0 or empty-string sid twin is a REAL lineage
     # claim (str(0) == "0" — the replay seam's own doctrine) and
     # writes its fence row like every other presented lineage
-    if sid is not None and user_id is not None:
+    # P292/C2 + P293/B4 (L-E): the lawful-claim gate — a PRESENTED
+    # claim pair (the int-0/empty-string twins are REAL lineage
+    # claims — str(0) == "0", the replay seam's own doctrine) that
+    # can FORM a lawful row writes it; a pair that cannot (a
+    # non-canonical-UUID user_id; a non-scalar or over-long sid)
+    # writes NO fence row (the blacklist above is the logout's own
+    # guarantee); a DB failure on a LAWFUL row still fails the
+    # logout honestly (the P251 doctrine — the line is drawn at
+    # claim lawfulness, never at write convenience; pre-P293 the
+    # over-long sid answered an unhandled DataError 500)
+    if (
+        sid is not None
+        and user_id is not None
+        and _fence_sid_is_rowable(sid)
+        and _canonical_uuid(user_id) is not None
+    ):
         from apps.core.models import SessionRevoke
 
         SessionRevoke.objects.get_or_create(
@@ -1083,6 +1104,31 @@ def logout_user(refresh_token: str) -> None:
 # remain the guarantees; the residue (a rotation committing after
 # the final pass) stays REGISTERED.
 _SWEEP_RECHECK_PASSES = 3
+
+
+def _canonical_uuid(value: object) -> "UUID | None":
+    """P293/B4 (L-E): the canonical UUID form or None — the fence
+    claim's own lawfulness at the user_id seam. Short/int shapes
+    ('' / 0 / '1') parse as padded or nil UUIDs but never
+    ROUND-TRIP (str(UUID('1')) == '00000000-0000-0000-0000-000000000001'
+    != '1'), so the round-trip check kills every non-canonical
+    shape while passing every real PK string the platform mints."""
+    from uuid import UUID as _UUID
+
+    try:
+        key = str(value)
+        parsed = _UUID(key)
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return parsed if str(parsed) == key else None
+
+
+def _fence_sid_is_rowable(sid: object) -> bool:
+    """P293/B4 (L-E): the sid claim can form a lawful fence row — a
+    scalar (str/int; a dict/list claim str()'s to garbage) whose
+    fence key fits the column's VARCHAR(64). Never truncated: a
+    lineage key is never mangled (an over-long sid writes no row)."""
+    return isinstance(sid, (str, int)) and len(str(sid)) <= 64
 
 
 def _decode_lineage_sid(raw_token: str) -> str | None:
@@ -1162,6 +1208,20 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
     # (the key absent) abstains
     if sid is None or user_id is None:
         return 0
+    # P293/B4 (L-E): the fence claim's own lawfulness — the claim
+    # shapes the schema can actually carry. An UNUSABLE user_id
+    # (not the canonical UUID form) can neither write the fence row
+    # nor scope the outstanding sweep: the honest skip (return 0 —
+    # nothing lawful to write; the replay is still refused by the
+    # CALLER at both call sites, the sweep is defense-in-depth,
+    # never the refusal itself; pre-P293 the shape answered an
+    # unhandled ValidationError 500 on the refresh route). An
+    # over-long or non-scalar sid skips the fence ROW only — the
+    # outstanding sweep still blacklists the matching siblings
+    # (more revocation, never less).
+    user_key = _canonical_uuid(user_id)
+    if user_key is None:
+        return 0
     # P289/C2 (I-1): ONE comparison shape everywhere — the sid is
     # stringified once (the fence's own convention: get_or_create
     # sid=str(sid)); the raw claim the token carries may be a
@@ -1170,29 +1230,32 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
     # compared it RAW while the re-check compared the stringified
     # form — a str-twin lineage of an int-sid replay slipped both
     sid_s = str(sid)
+    fence_row_ok = _fence_sid_is_rowable(sid)
 
     revoked = 0
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT set_config('app.current_user_id', %s, true)",
-                [str(user_id)],
+                [str(user_key)],
             )
         # (1) the fence row — the cross-artifact kill (get_or_create on
         # (user, sid): a concurrent replay of the same lineage writes
-        # nothing twice, the logout seam's own idempotency shape)
-        SessionRevoke.objects.get_or_create(
-            user_id=user_id,
-            sid=str(sid),
-            defaults={"reason": "REPLAY", "revoked_at": timezone.now()},
-        )
+        # nothing twice, the logout seam's own idempotency shape);
+        # P293/B4: skipped only when the sid cannot lawfully key a row
+        if fence_row_ok:
+            SessionRevoke.objects.get_or_create(
+                user_id=user_id,
+                sid=sid_s,
+                defaults={"reason": "REPLAY", "revoked_at": timezone.now()},
+            )
         # (2) the outstanding sweep — every not-yet-blacklisted token of
         # THIS lineage gets blacklisted (the newest rotated successor
         # included; a decode failure skips the row — the presented
         # artifact is already refused at the rotation, never a sweep
         # crash)
         for outstanding in (
-            OutstandingToken.objects.filter(user_id=user_id).exclude(
+            OutstandingToken.objects.filter(user_id=user_key).exclude(
                 blacklistedtoken__isnull=False
             )
         ):

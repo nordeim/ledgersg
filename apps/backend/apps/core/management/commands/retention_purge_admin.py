@@ -295,7 +295,9 @@ class Command(BaseCommand):
                         "mismatched/errors verdict's own evidence "
                         "copy) — do NOT reclaim; re-run --verify "
                         "after the named error clears or the final "
-                        "name is reconciled"
+                        "name is reconciled (the anchor-less shape "
+                        "needs the manifest row's own hand-link — "
+                        "re-running alone never clears it)"
                     )
                 )
             self.stdout.write(
@@ -307,7 +309,7 @@ class Command(BaseCommand):
                 f"{len(report['errors'])} unverifiable · "
                 f"{len(report['orphans'])} orphans · "
                 f"{len(report['in_flight'])} in-flight · "
-                f"{len(report.get('survivors', []))} survivors · "
+                f"{len(report['survivors'])} survivors · "
                 f"{len(report['debris'])} staging debris"
             )
             if (

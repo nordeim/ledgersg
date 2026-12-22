@@ -58,6 +58,9 @@ if TYPE_CHECKING:
 # verdict whose evidence lives only in the sibling) NAMES that
 # sibling in the report; the operator never has to infer the file
 # exists and find it by listing the directory.
+# P293/C1 (L-D): every survivor entry is the FULL PATH — the scope
+# the mismatched/missing/errors arms print (a multi-volume archive
+# never forces a volume guess).
 class _VerifyReport(
     TypedDict,
     total=False,
@@ -71,8 +74,9 @@ class _VerifyReport(
     debris: list[str]
     errors: list[str]
     in_flight: list[str]
-    # P292/A3 (L-C): the named survivors — files a verdict KEPT as a
-    # row's evidence (distinct from in_flight's age-based bin)
+    # P292/A3 (L-C) + P293/C1 (L-D): the named survivors — files a
+    # verdict KEPT as a row's evidence, each as a FULL PATH
+    # (distinct from in_flight's age-based bin)
     survivors: list[str]
 
 # the statutory statuses the purge acts on — a DRAFT/COMPUTED/
@@ -1062,6 +1066,37 @@ def _scan_staging_sibling(target: Path, digest: str) -> Path | None:
     return None
 
 
+def _evidence_twin_of(
+    leftover: Path, survivors: list[str]
+) -> str | None:
+    """P293/C2 (L-I): the evidence's identical twin — a leftover
+    staging file that shares a named survivor's final-name prefix
+    (the staging suffix's uuid stripped: ``return_X.json.<uuid>
+    .staging``.rsplit('.', 2)[0] == the final name) AND re-derives
+    to the SAME digest is the same row's byte-identical evidence
+    copy (a retry whose pre-commit unlink failed): it rides the
+    survivor verdict, never a "reclaim by hand" invitation in the
+    same report that names its sibling a survivor. A
+    different-digest leftover is NOT the row's evidence — the
+    P287 never-chase doctrine stands (the debris verdict keeps
+    it)."""
+    from pathlib import Path
+
+    leftover_digest = _rederive_file_digest(leftover)
+    if not leftover_digest:
+        return None
+    leftover_prefix = leftover.name.rsplit(".", 2)[0]
+    for survivor in survivors:
+        survivor_path = Path(survivor)
+        if survivor_path.name == leftover.name:
+            continue  # the survivor itself, never its own twin
+        if survivor_path.name.rsplit(".", 2)[0] != leftover_prefix:
+            continue
+        if _rederive_file_digest(survivor_path) == leftover_digest:
+            return survivor
+    return None
+
+
 def _sibling_is_possibly_live(sibling: Path) -> bool:
     """P290/B1 (F-2) — the arms' liveness gate: a staging sibling
     YOUNGER than the in-flight grace may be a LIVE purge's own
@@ -1161,6 +1196,10 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
     # arms' survivors + the evidence siblings the mismatched/errors
     # sub-arms scan for). Distinct from in_flight (the age-based
     # possibly-live bin): a survivor is spoken for BY A VERDICT.
+    # P293/C1 (L-D): every entry carries the FULL PATH — the same
+    # scope every other arm prints (mismatched/missing/errors name
+    # full paths; a bare basename forced the operator of a
+    # multi-volume archive to guess the volume).
     survivors: list[str] = []
     seen_paths: set[str] = set()
 
@@ -1211,7 +1250,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     )
                     if _sibling_evidence is not None:
                         spoken_for.add(_sibling_evidence.name)
-                        survivors.append(_sibling_evidence.name)
+                        survivors.append(str(_sibling_evidence))
                     continue
                 # P289/A4 (L-5): a read failure is the errors arm —
                 # never a "tamper or corruption" accusation without
@@ -1233,7 +1272,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     )
                     if _sibling_evidence is not None:
                         spoken_for.add(_sibling_evidence.name)
-                        survivors.append(_sibling_evidence.name)
+                        survivors.append(str(_sibling_evidence))
                     continue
                 if final_digest != digest:
                     mismatched.append(str(target))
@@ -1246,7 +1285,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     )
                     if _sibling_evidence is not None:
                         spoken_for.add(_sibling_evidence.name)
-                        survivors.append(_sibling_evidence.name)
+                        survivors.append(str(_sibling_evidence))
                     continue
                 # P289/A2 (M-2) — the COMPENSATING arm: a digest-ok
                 # final with its staging sibling still surviving is
@@ -1283,7 +1322,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                         # P292/A3 (L-C): and NAMED — the survivor is
                         # visible in the report
                         spoken_for.add(lingering.name)
-                        survivors.append(lingering.name)
+                        survivors.append(str(lingering))
                         errors.append(
                             f"{target} (the manifest row carries "
                             "no org anchor for the recovery audit "
@@ -1309,7 +1348,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                         # spoken for — the debris walk defers;
                         # P292/A3: and NAMED — the survivor visible)
                         spoken_for.add(lingering.name)
-                        survivors.append(lingering.name)
+                        survivors.append(str(lingering))
                         errors.append(
                             f"{target} (the compensating audit row "
                             "could not land — the publish stands and "
@@ -1352,7 +1391,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                 # never a debris invitation in the same report
                 # P292/A3 (L-C): and NAMED — the survivor is visible
                 spoken_for.add(sibling_match.name)
-                survivors.append(sibling_match.name)
+                survivors.append(str(sibling_match))
                 errors.append(
                     f"{target} (the manifest row carries no org "
                     "anchor for the recovery audit row)"
@@ -1401,7 +1440,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     # claim — the errors arm's no-publish copy
                     if not reached_link:
                         spoken_for.add(sibling_match.name)
-                        survivors.append(sibling_match.name)
+                        survivors.append(str(sibling_match))
                         errors.append(
                             f"{target} (the recovery could not be "
                             "audited — an emit-side failure; no "
@@ -1417,14 +1456,14 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                         # and named a survivor, never a debris
                         # invitation in the same report
                         spoken_for.add(sibling_match.name)
-                        survivors.append(sibling_match.name)
+                        survivors.append(str(sibling_match))
                         raise
                 except OSError as exc:
                     # P291/B2 (F-1a): the sibling survives by doctrine
                     # — spoken for, never a debris invitation
                     # P292/A3 (L-C): and NAMED — the survivor visible
                     spoken_for.add(sibling_match.name)
-                    survivors.append(sibling_match.name)
+                    survivors.append(str(sibling_match))
                     errors.append(
                         f"{target} ({exc.strerror or type(exc).__name__})"
                         " — the publish state is UNKNOWN: the link may "
@@ -1443,7 +1482,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                     # is UNKNOWN and the sibling survives (P289/A2)
                     if reached_link:
                         spoken_for.add(sibling_match.name)
-                        survivors.append(sibling_match.name)
+                        survivors.append(str(sibling_match))
                         errors.append(
                             f"{target} (the recovery's audit did not "
                             "commit — the publish state is UNKNOWN; "
@@ -1452,7 +1491,7 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                         )
                     else:
                         spoken_for.add(sibling_match.name)
-                        survivors.append(sibling_match.name)
+                        survivors.append(str(sibling_match))
                         errors.append(
                             f"{target} (the recovery could not be "
                             "audited — no publish happened; re-run "
@@ -1517,7 +1556,21 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
             if age < _STAGING_IN_FLIGHT_GRACE_SECONDS:
                 in_flight.append(leftover.name)
             else:
-                debris.append(leftover.name)
+                # P293/C2 (L-I): the evidence's identical twin — an
+                # AGED leftover that shares a named survivor's
+                # final-name prefix and re-derives to the SAME
+                # digest is the same row's byte-identical evidence
+                # copy: it rides the survivor verdict (spoken for +
+                # named), never a "reclaim by hand" invitation in
+                # the same report that names its sibling a survivor.
+                # A different-digest leftover keeps its debris
+                # verdict (the never-chase doctrine)
+                twin = _evidence_twin_of(leftover, survivors)
+                if twin is not None:
+                    spoken_for.add(leftover.name)
+                    survivors.append(str(leftover))
+                else:
+                    debris.append(leftover.name)
 
     return _VerifyReport(
         ok=ok,
@@ -1532,10 +1585,12 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
         # (P290/B2/B3) and the debris walk can both name the same
         # sibling file; the report is a set, never a double count
         in_flight=sorted(set(in_flight)),
-        # P292/A3 (L-C): the named survivors — every file a verdict
-        # KEPT as a row's evidence (the abstentions' survivors + the
-        # evidence siblings the mismatched/errors sub-arms scanned
-        # for); the same dedupe convention as in_flight
+        # P292/A3 (L-C) + P293/C1 (L-D): the named survivors — every
+        # file a verdict KEPT as a row's evidence (the abstentions'
+        # survivors + the evidence siblings the mismatched/errors
+        # sub-arms scanned for + the evidence twins the debris walk
+        # recognised), each as a FULL PATH; the same dedupe
+        # convention as in_flight
         survivors=sorted(set(survivors)),
     )
 

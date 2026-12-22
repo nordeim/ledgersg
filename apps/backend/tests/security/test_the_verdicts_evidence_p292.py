@@ -198,7 +198,7 @@ class TestTheVerdictsOwnEvidence:
             "while the mismatched verdict's own remedy (re-run "
             "--verify after clearing the squat) needs it alive"
         )
-        assert sibling.name in report.get("survivors", []), (
+        assert str(sibling) in report.get("survivors", []), (
             "the survivor is NAMED — the operator sees which file "
             "the verdict kept as the row's evidence"
         )
@@ -232,7 +232,7 @@ class TestTheVerdictsOwnEvidence:
             "the mismatched verdict's remedy (restore the final from "
             "the evidence) dies if the sibling is reclaimed by hand"
         )
-        assert sibling.name in report.get("survivors", [])
+        assert str(sibling) in report.get("survivors", [])
 
     def test_a3_the_symlinked_finals_sibling_is_not_debris(
         self, test_user: Any, tmp_path: Any
@@ -259,7 +259,7 @@ class TestTheVerdictsOwnEvidence:
             "reachable through a link someone else owns"
         )
         assert sibling.name not in report["debris"]
-        assert sibling.name in report.get("survivors", [])
+        assert str(sibling) in report.get("survivors", [])
 
     def test_a4_the_unreadable_finals_sibling_is_not_debris(
         self, test_user: Any, tmp_path: Any
@@ -289,7 +289,7 @@ class TestTheVerdictsOwnEvidence:
             "the sibling is the row's only readable evidence copy — "
             "not debris in the same report"
         )
-        assert sibling.name in report.get("survivors", [])
+        assert str(sibling) in report.get("survivors", [])
 
     def test_a5_the_outage_survivor_is_named(
         self, test_user: Any, tmp_path: Any,
@@ -317,7 +317,7 @@ class TestTheVerdictsOwnEvidence:
         report = verify_archives(str(tmp_path))
 
         assert len(report["errors"]) == 1
-        assert sibling.name in report.get("survivors", []), (
+        assert str(sibling) in report.get("survivors", []), (
             "the abstention's survivor is visible — the operator "
             "does not have to infer the file exists and find it by "
             "listing the directory"
@@ -350,7 +350,7 @@ class TestTheVerdictsOwnEvidence:
 
         report = verify_archives(str(tmp_path))
 
-        assert sibling.name in report.get("survivors", [])
+        assert str(sibling) in report.get("survivors", [])
         assert sibling.name not in report["debris"]
 
     def test_a7_the_unattributed_sibling_is_still_debris(
@@ -376,7 +376,7 @@ class TestTheVerdictsOwnEvidence:
             "verdict — the survivor doctrine never shields a file "
             "no verdict spoke for"
         )
-        assert sibling.name not in report.get("survivors", [])
+        assert str(sibling) not in report.get("survivors", [])
 
     def test_a8_the_compensating_anchor_less_survivor_is_named(
         self, test_user: Any, tmp_path: Any
@@ -409,7 +409,7 @@ class TestTheVerdictsOwnEvidence:
             "the compensating anchor-less abstention's survivor is "
             "spoken for (the site existed pre-P292 untested)"
         )
-        assert sibling.name in report.get("survivors", [])
+        assert str(sibling) in report.get("survivors", [])
 
     def test_a9_the_publish_oserror_survivor_is_named(
         self, test_user: Any, tmp_path: Any,
@@ -438,7 +438,7 @@ class TestTheVerdictsOwnEvidence:
 
         assert len(report["errors"]) == 1
         assert sibling.name not in report["debris"]
-        assert sibling.name in report.get("survivors", [])
+        assert str(sibling) in report.get("survivors", [])
 
 
 class TestTheHealthProbesHonestDiagnosis:

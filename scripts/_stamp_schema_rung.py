@@ -60,6 +60,46 @@ def _version_tuple(v: str) -> tuple[int, ...]:
     return tuple(int(part) for part in v.split("."))
 
 
+def _is_canonical_triplet(v: str) -> bool:
+    """P293/A2 (L-A): the canonical N.N.N triplet — exactly three
+    dot-separated parts, each a plain ASCII digit run with no
+    leading zero unless the part is exactly '0'. The int-parse
+    guard alone passed every loose shape ('1.2', '1.2.99.1' — which
+    compares GREATER than the current rung and was stampable —
+    '-1.2.99', ' 1. 2. 99', '1_0.2.99', '+1.2.99', unicode digits,
+    '1.02.99'): int() accepts signs, underscores, whitespace and
+    unicode digits; the ledger's own convention does not."""
+    parts = v.split(".")
+    if len(parts) != 3:
+        return False
+    for part in parts:
+        if not (part.isascii() and part.isdigit()):
+            return False
+        if len(part) > 1 and part.startswith("0"):
+            return False
+    return True
+
+
+def _argv_value(flag: str) -> str | None:
+    """P293/A1 (M-A): the argv read's own guard — a flag with no
+    value (the truncated command line) answers the typed refusal
+    naming the flag, never the raw IndexError the pre-P293
+    ``sys.argv.index(flag) + 1`` read crashed with on a statutory
+    record (the P292/C comment "the argv/header read needs no guard
+    of its own" was true for malformed VALUES, false for a
+    truncated command line)."""
+    if flag not in sys.argv:
+        return None
+    idx = sys.argv.index(flag) + 1
+    if idx >= len(sys.argv):
+        raise SystemExit(
+            f"[_stamp_schema_rung] {flag} requires a value — the "
+            "typed refusal (a truncated command line is never a "
+            "raw traceback on a statutory record)"
+        )
+    return sys.argv[idx]
+
+
 def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> str:
     """P258 (report 7's C1): the fail-closed ordered-history gate —
     the stamp's version must be GREATER than every version already in
@@ -107,9 +147,20 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
     except (ValueError, TypeError):
         raise SystemExit(
             f"[_stamp_schema_rung] {db}: the rung version {version!r} "
-            "is MALFORMED (expected the N.N.N triplet) — the typed "
-            "refusal (never an unhandled traceback on a statutory "
-            "record)"
+            "is MALFORMED (not a dot-separated integer string) — "
+            "the typed refusal (never an unhandled traceback on a "
+            "statutory record)"
+        ) from None
+    # P293/A2 (L-A): the canonical-form enforcement — the refusal
+    # message states the expected shape and the shape is now
+    # ENFORCED (the pre-P293 int-parse guard let the 4-part typo
+    # through — and (1,2,99,1) > (1,2,99) made it stampable)
+    if not _is_canonical_triplet(version):
+        raise SystemExit(
+            f"[_stamp_schema_rung] {db}: the rung version {version!r} "
+            "is not the canonical N.N.N triplet (three plain "
+            "dot-separated integers — no signs, underscores, unicode "
+            "digits, or leading zeros) — the typed refusal"
         ) from None
     gate_sql = (
         "SELECT version FROM core.schema_rung_history "
@@ -275,10 +326,10 @@ def main() -> None:
     # PRESERVES the existing row's provenance — the pre-P285 default
     # rewrote the fresh-boot row to "manual" (the runner's rewrite).
     # The apply scripts always pass --applied-by explicitly.
-    applied_by_explicit = "--applied-by" in sys.argv
-    applied_by = "manual"
-    if applied_by_explicit:
-        applied_by = sys.argv[sys.argv.index("--applied-by") + 1]
+    applied_by = _argv_value("--applied-by")
+    applied_by_explicit = applied_by is not None
+    if applied_by is None:
+        applied_by = "manual"
     # P263 (the audits' DB-02/C02 family — stamp the RUNG, never the
     # tip): an apply script stamps the version it JUST APPLIED. The
     # pre-P263 shape stamped the schema FILE's current header, so
@@ -286,13 +337,15 @@ def main() -> None:
     # without the P251/P253 objects (an incomplete database labelled
     # current). --rung-version is the apply family's own label;
     # unset (the standalone re-stamp posture) keeps the header read.
-    version = _header_version()
-    if "--rung-version" in sys.argv:
-        version = sys.argv[sys.argv.index("--rung-version") + 1]
-    # P292/C1 (L-A): the argv/header read needs no guard of its own —
-    # _ordered_history_gate validates the version at its boundary
-    # (the typed refusal naming the value); the header read's own
-    # unparseable shape answers _header_version's typed SystemExit
+    version = _argv_value("--rung-version")
+    if version is None:
+        version = _header_version()
+    # P292/C1 + P293/A1: the argv reads route through _argv_value
+    # (a dangling flag answers the typed refusal AT the seam); the
+    # VALUE validation lives at _ordered_history_gate's boundary
+    # (the malformed AND non-canonical shapes — the typed refusal
+    # naming the value); the header read's own unparseable shape
+    # answers _header_version's typed SystemExit
     checksum = hashlib.sha256(SCHEMA.read_bytes()).hexdigest()
 
     args = _psql_args()

@@ -39,19 +39,24 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P292** upstream brief (see the refresh summary) moves the target
-   to **4996 / 1389 / 86** at **v1.2.99** (the verdict's own evidence —
-   the arms whose verdict leaves the row's evidence only in the staging
-   sibling now speak for it + the survivors report arm names every
-   kept-evidence file + the health probe's honest banner diagnosis +
-   the stamper's argv typed refusal + the fence's read-side parity
-   (the rotation's fence read + the successor's sid propagation + the
-   replay sweep's fence write + the console's lineage marker align to
-   is-not-None); NO schema rung — v1.2.99 HOLDS, the census HOLDS
+   the **P293** upstream brief (see the refresh summary) moves the target
+   to **5019 / 1389 / 86** at **v1.2.99** (the seam's own completeness —
+   the dangling-argv typed refusal + the canonical-triplet
+   enforcement + the fence row asserted + the propagation chain
+   pinned + the lawful-claim hardening (the unusable user_id /
+   over-long sid shapes skip honestly, never a 500) + the full-path
+   survivors + the twin rides the survivor verdict + the
+   failed-probe copy + the apply-gate copy pin; NO schema rung —
+   v1.2.99 HOLDS, the census HOLDS
    48/158; NO rung to apply at the mirror — the volumes stay at
-   v1.2.99); the **P291** upstream brief before it: the report's own
-   coherence (the shared stamper's typed exit + one report, one
-   verdict —
+   v1.2.99); the **P292** upstream brief before it: the verdict's own
+   evidence (the arms whose verdict leaves the row's evidence only
+   in the staging sibling speak for it + the survivors report arm
+   names every kept-evidence file + the health probe's honest
+   banner diagnosis + the stamper's argv typed refusal + the
+   fence's read-side parity); the **P291** upstream brief before
+   it: the report's own coherence (the shared stamper's typed exit
+   + one report, one verdict —
    the walk's symlink doctrine + the unaudited-publish window's closure
    (the deferred reclaim + the compensating arm — the NEXT `--verify`
    completes a crash-interrupted recovery's audit row) + the purge's
