@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 from django.db import IntegrityError
 
-from apps.core.models import AppUser, Organisation, UserOrganisation
+from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -87,21 +87,27 @@ class TestTheConcurrentFlipFailureMode:
         tokens = generate_tokens(user)
         api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
 
-        # simulate the lost race: the promotion's save hits the
+        # simulate the lost race: the promotion's write hits the
         # v1.2.98 one-default partial unique index (a concurrent
-        # flip's promotion committed first) — the loser's shape
-        real_save = UserOrganisation.save
+        # flip's promotion committed first) — the loser's shape.
+        # P288/B2 rider: the promote became a ROWCOUNT-AWARE
+        # queryset.update() (the phantom-200 fix), so the seam rides
+        # the update — the unique-index IntegrityError the real race
+        # raises is the same exception either way.
+        from django.db.models.query import QuerySet
 
-        def racing_save(self: UserOrganisation, *args: Any, **kw: Any) -> None:
-            if self.is_default:
+        real_update = QuerySet.update
+
+        def racing_update(self: QuerySet[Any], **kw: Any) -> int:
+            if kw.get("is_default") is True:
                 raise IntegrityError(
                     'duplicate key value violates unique constraint '
                     '"uq_user_organisation_one_default"'
                 )
-            return real_save(self, *args, **kw)
+            return real_update(self, **kw)
 
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(UserOrganisation, "save", racing_save)
+            mp.setattr(QuerySet, "update", racing_update)
             response = api_client.post(
                 "/api/v1/auth/set-default-org/",
                 {"org_id": str(target_org.id)},

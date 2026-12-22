@@ -235,13 +235,22 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
     # P287/B1: the convalidated companion (informational — NOT
     # VALID is the documented dirty-volume fallback, but it must be
     # SEEN, never inferred)
+    # P288/B1 (the P287 self-audit's SB-L1): the wording is
+    # THREE-WAY — a PROBE FAILURE ("?") is its own UNKNOWN state
+    # with the probe's stderr printed, never the CONFIRMED NOT
+    # VALID wording (an unobserved state asserted as fact).
     fk_state = subprocess.run(
         args + ["-tAc", _PROBE_FK_CONVALIDATED],
         env=env, capture_output=True, text=True,
     )
-    convalidated = (
-        fk_state.stdout.strip() if fk_state.returncode == 0 else "?"
-    )
+    if fk_state.returncode == 0:
+        convalidated = fk_state.stdout.strip()
+        probe_note = ""
+    else:
+        convalidated = "?"
+        probe_note = (
+            f" (probe failed: {fk_state.stderr.strip()[:200]})"
+        )
     if (
         checks["orphan_grants"] != "0"
         or checks["index"] != "1"
@@ -253,13 +262,20 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
             "— investigate before any stamp"
         )
         raise SystemExit(1)
-    fk_wording = (
-        "the FK VALIDATED"
-        if convalidated == "t"
-        else "the FK NOT VALID (the dirty-volume fallback — the "
-        "orphan count is in the notices above; run VALIDATE "
-        "CONSTRAINT journal_entry_org_id_fkey after the cleanup)"
-    )
+    if convalidated == "t":
+        fk_wording = "the FK VALIDATED"
+    elif convalidated == "f":
+        fk_wording = (
+            "the FK NOT VALID (the dirty-volume fallback — the "
+            "orphan count is in the notices above; run VALIDATE "
+            "CONSTRAINT journal_entry_org_id_fkey after the cleanup)"
+        )
+    else:
+        fk_wording = (
+            "the FK validated-state UNKNOWN — the probe itself "
+            f"failed{probe_note}; inspect pg_constraint by hand "
+            "before trusting the landing"
+        )
     print(
         f"[apply_p286_rung] {db}: the registered rung in place "
         "(the six REVOKEs + the one-default index + the RESTRICT FK; "

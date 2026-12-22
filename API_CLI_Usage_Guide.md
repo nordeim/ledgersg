@@ -403,6 +403,16 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P288 Addendum — the recovery's own honesty (2026-12-22, session 582)
+
+The recovery-machinery wave's consumer- and operator-visible changes:
+
+- **The retention recovery is audited and crash-honest** (`manage.py retention_purge_admin --verify`): a completed recovery now lands its own **`RETENTION_PURGE_RECOVERED`** CRITICAL audit row (the v1.2.99 vocabulary rung — `new_data` carries `return_id`, `archive_path`, `archive_sha256`, `recovered_from` = the staging sibling's name, and `completes` = the original purge row's id; the emit and the filesystem publish ride ONE transaction — an audit outage prevents the publish, a publish failure rolls the emit back). A publish failure AFTER the purge's commit (disk-full at the link, a squatted final name) now KEEPS the staging file — it is the only surviving copy of the statutory evidence, and `--verify` completes it (the pre-P288 `finally` destroyed it). The recovery race (a concurrent verify landing the same final name) resolves idempotently through the digest compare; a symlink squatting the final name is the mismatched arm, never a crash.
+- **The manifest's path rules**: `--purge --archive-dir` now REQUIRES an absolute path (the typed `retention_purge_archive_relative` refusal — a relative dir baked a CWD-dependent path into the statutory record); `--verify` flags a relative manifest path as malformed (never chased against the working directory) and refuses a nonexistent `--archive-dir` typed (never a false-green "0 orphans"). The nonzero exit message now names the malformed row ids and the unverifiable rows alongside the missing/mismatched paths.
+- **The published archive is operator-only** (mode `0600` — the staged file's mode rides the hard link) and a staging sibling younger than the 15-minute in-flight grace is named **IN-FLIGHT** ("a purge may be running — do NOT reclaim"), never debris.
+- **`POST /api/v1/auth/set-default-org/`** — a membership revoked while the request was in flight now answers the typed **409** `{"code": "membership_revoked_midrequest", "message": "This organisation membership was revoked while the request was in flight — refresh and retry"}` (previously a phantom 200 "Default organisation updated" that wrote nothing — the demotions roll back with the refusal). The healthy flip and the `default_org_flip_conflict` race shape are unchanged.
+- **Refresh-token replay revocation gains the post-sweep re-check** (the registered S-L2 row's near-closure): a rotation committing a successor AFTER the sweep's first read is now blacklisted by a bounded fixed-point re-check inside the same atomic (pass cap 3 — a token flood cannot spin it). The `SessionRevoke` fence and the 15-minute access-token TTL remain the guarantees; a rotation committing after the final re-check pass stays the documented registered residue.
+
 ## P287 Addendum — the archive's own durability (2026-12-22, session 580)
 
 The registered archive-purge wave's consumer-visible changes:

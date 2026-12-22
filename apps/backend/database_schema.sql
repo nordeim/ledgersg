@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.98                                                      ║
+-- ║   Version:    1.2.99                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1903,7 +1903,10 @@ CREATE TABLE audit.event_log (
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -6826,7 +6829,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 
 -- ============================================================================
@@ -7439,7 +7445,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7734,7 +7743,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -8002,7 +8014,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 
 -- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
@@ -8049,7 +8064,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -9380,7 +9398,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 
 -- (d cont.) the append_event whitelist: the §19 source above carries
@@ -9683,7 +9704,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 
 -- (e cont.) the append_event whitelist: the §19 source above carries
@@ -10739,6 +10763,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.99 (2026-12-22) — the P288 recovery-audit rung (per docs/REMEDIATION_PLAN_2026-12-22_P288.md §1 Wave A9: the --verify recovery arm's own action word RETENTION_PURGE_RECOVERED joins chk_event_log_action — the P287 two-phase purge's resumable-publish recovery was an UNAUDITED privileged mutation (ephemeral stdout was its only record — the P126 doctrine violated); every completed recovery now lands its own CRITICAL audit row anchored on the organisation the original purge row carries, with the emit and the filesystem publish riding ONE transaction — an audit outage prevents the publish, a publish failure rolls the emit back). The census HOLDS 48 objects / 158 policies (a CHECK-constraint word moves no table, no policy).
 -- v1.2.98 (2026-12-22) — the P286 registered-rung wave (per docs/REMEDIATION_PLAN_2026-12-22_P286.md: the six auth-table DELETE REVOKEs — totp_device, totp_recovery_code, webauthn_credential, webauthn_challenge, password_reset_token, email_verification_token — closing report 5's H-04 extension as a least-privilege REVOKE, no code path deletes them; the one-default partial unique index uq_user_organisation_one_default (user_id) WHERE is_default — report 4's F-M01 schema half, the P285/C3 demotion made structural; journal.entry's org FK CASCADE → RESTRICT — report 5's registered L-01, the immutable GL never reads as org-delete-cascadable, the no-delete trigger stays belt-and-braces). The census HOLDS 48 objects / 158 policies (a REVOKE, an index, and an FK action move no pg_policies rows).
 -- v1.2.97 (2026-12-22) — the P285 RLS purge rung (reports 5's M-01/M-02 + 6's H03, per docs/REMEDIATION_PLAN_2026-12-22_P285.md: the coverage DELETE policy rls_delete_invoicenow_coverage — the app role's rebuild sweep becomes REAL under FORCE RLS while a manual declaration stays append-only to the serving role; the three AUTHORISED-PURGE guards gain the ledgersg_retention role gate alongside the app.retention_purge GUC + the floor/hold checks on every child guard + the SGT civil date basis, never now()::date; the ledgersg_retention operator role is provisioned with narrow DELETE grants on the retention families). The census MOVES 48 objects / 157 → 158 policies (ONE DELETE policy).
 -- v1.2.96 (2026-12-21) — the P282 retention-floor rung (report 2's LSG26-M05, the ledger families' own retention policy: gst."return" gains retention_until DATE (DERIVED by trg_return_retention_floor — period_end + 5 years, never writable) + legal_hold BOOLEAN NOT NULL DEFAULT FALSE (the owner's hold); the floor trigger refuses a raw DELETE of the FILED statutory record — the pre-filing lifecycle (DRAFT/COMPUTED/REVIEWED) is the app's own, the carve-out (app.retention_purge = 'authorised') is the authorised purge's path, the legal hold blocks even a past-floor purge). The census HOLDS 48 objects / 157 policies (two columns + a trigger move no table, no policy).
@@ -11416,7 +11441,10 @@ ALTER TABLE audit.event_log
         -- vocabulary — the authorised post-floor purge + the legal
         -- hold's own toggle (every action-CHECK site identical).
         'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
-        'RETENTION_LEGAL_HOLD_RELEASED'
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word (every action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
     ));
 
 -- v1.2.62 (2026-12-14) — the P207 MFA-policy resolver rung (FUNCTION
@@ -13723,13 +13751,80 @@ BEGIN
     END;
 END $$;
 
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.99 (2026-12-22, P288 — the recovery's own honesty).               ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                 ║
+-- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The one arm (docs/REMEDIATION_PLAN_2026-12-22_P288.md §1 Wave
+-- A9): the audit vocabulary's CHECK re-derives with the --verify
+-- recovery arm's own action word RETENTION_PURGE_RECOVERED — the
+-- P287 two-phase purge's resumable-publish recovery completed
+-- archives with NO audit row (the P126 doctrine violated: an
+-- unauditable privileged mutation does not happen). The fresh
+-- re-derive carries the word at EVERY action-CHECK site (the
+-- single-source doctrine; the p103/p222 gates hold). A CHECK word
+-- moves no table, no policy — the census holds.
+
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT',
+        -- P211 (v1.2.65): the recovery-code consume word (the single-
+        -- source doctrine).
+        'RECOVERY_CODE_USED',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
+        'MFA_DEVICE_LOCKED',
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK',
+        -- P240 (v1.2.79): the claim-then-verify lifecycle
+        -- vocabulary — the operator verify/transfer/release
+        -- evidence words (every action-CHECK site identical).
+        'UEN_CLAIM_VERIFIED', 'UEN_CLAIM_TRANSFERRED', 'UEN_CLAIM_RELEASED',
+        -- P241 (v1.2.80): the sole-filer break-glass lifecycle
+        -- vocabulary — the explicit act, the filing that rode it,
+        -- the independent review, the cancellation (every
+        -- action-CHECK site identical).
+        'FILING_BREAK_GLASS_CREATED', 'FILING_BREAK_GLASS_USED',
+        'FILING_BREAK_GLASS_REVIEWED', 'FILING_BREAK_GLASS_REVOKED',
+        -- P282 (v1.2.96): the retention policy's operator-shell
+        -- vocabulary — the authorised post-floor purge + the legal
+        -- hold's own toggle (every action-CHECK site identical).
+        'RETENTION_PURGE_APPLIED', 'RETENTION_LEGAL_HOLD_SET',
+        'RETENTION_LEGAL_HOLD_RELEASED',
+        -- P288 (v1.2.99): the --verify recovery arm's own action
+        -- word — the resumable-publish recovery completes a
+        -- committed purge from the surviving staging sibling, and
+        -- the completion lands its own CRITICAL audit row (every
+        -- action-CHECK site identical).
+        'RETENTION_PURGE_RECOVERED'
+    ));
+
 -- the v1.2.98 fresh-boot seed (the ledger family's convention).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.98', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.99 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.99', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.98 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.99 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

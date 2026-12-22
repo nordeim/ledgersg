@@ -308,7 +308,13 @@ class TestTreeGateP112:
         # traded for the revocation (the documented, seam-scoped
         # deviation from the P126 same-transaction doctrine — the
         # fence row the sweep committed is itself durable evidence).
-        assert len(annotated) <= 65, (
-            "the annotated broad-except set grew beyond the post-P286 freeze "
+        # P288 in-step: 65 -> 66 — the --verify recovery's audit-outage
+        # catch (A4, the unauditable-recovery arm): the emit and the
+        # publish ride ONE transaction; a writer outage lands the row
+        # in the errors arm (named, nonzero exit) and the walk
+        # CONTINUES — never a mid-report crash, never an unaudited
+        # publish (the emit's atomic rolled back before the link ran).
+        assert len(annotated) <= 66, (
+            "the annotated broad-except set grew beyond the post-P288 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

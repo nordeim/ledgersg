@@ -104,7 +104,7 @@ class TestTruthCorpusSurfaces(TestCase):
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the census HOLDS 48/157).
         # P285 in-step: the RLS purge rung re-pin (the census MOVES 48/157 -> 48/158).
         # P286 in-step: the registered-rung wave (v1.2.98)
-        self.assertIn("v1.2.98", sentence, msg=sentence)
+        self.assertIn("v1.2.99", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -154,7 +154,7 @@ class TestTruthCorpusSurfaces(TestCase):
         # P286 in-step: the registered-rung wave re-pin (v1.2.98 — the
         # six auth-table REVOKEs + the one-default index + the RESTRICT
         # FK; the census HOLDS 48/158).
-        self.assertIn("v1.2.98", head)
+        self.assertIn("v1.2.99", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -193,7 +193,7 @@ class TestTruthCorpusSurfaces(TestCase):
 #   codified the staleness (the pin and the row drifted together, the
 #   P286 self-audit's doc-drift family); the row now reads the live
 #   v1.2.98 and the P286 census 47 tables + 1 view / 158 policies.
-        self.assertIn("v1.2.98", db_row, msg=db_row[:200])
+        self.assertIn("v1.2.99", db_row, msg=db_row[:200])
         self.assertIn("47 domain tables + 1 view", db_row, msg=db_row[:200])
         self.assertIn("158 policies", db_row, msg=db_row[:200])
 

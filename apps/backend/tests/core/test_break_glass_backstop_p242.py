@@ -137,7 +137,9 @@ class TestTheBackstopRungP242:
         # P265 in-step: the standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157) — P274
         # re-aims the header pin at v1.2.96 (the BUILD-side rung).
-        assert "1.2.98" in head, (
+        # P288 in-step: the v1.2.99 recovery-audit rung re-pin (the
+        # vocabulary CHECK word; the census HOLDS 48/158).
+        assert "1.2.99" in head, (
             "the top banner carries 1.2.83 — P244 in-step (the ledger rung)"
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
@@ -150,7 +152,7 @@ class TestTheBackstopRungP242:
         # P251 in-step: the END banner's v-prefixed form moves too.
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "v1.2.98" in tail, "the END banner carries v1.2.97 (P285 in-step)"
+        assert "v1.2.99" in tail, "the END banner carries v1.2.98 (P286 in-step)"
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,

@@ -1058,6 +1058,35 @@ def logout_user(refresh_token: str) -> None:
         )
 
 
+# P288/C (S-L2, the REGISTERED head row): the post-sweep re-check's
+# pass cap — a BOUNDED fixed-point. Each pass is one indexed query on
+# a rare path; 3 passes close the practical window (the racing
+# rotation commits once) while a mint-on-every-pass flood cannot
+# spin the loop. The SessionRevoke fence and the access-token TTL
+# remain the guarantees; the residue (a rotation committing after
+# the final pass) stays REGISTERED.
+_SWEEP_RECHECK_PASSES = 3
+
+
+def _decode_lineage_sid(raw_token: str) -> str | None:
+    """The sid claim of a raw token, decoded WITHOUT verification
+    (the sweep's own doctrine: the replay is refused before the
+    claims are trusted). A decode failure or a missing sid answers
+    None (the caller's lineage match simply misses the row — never
+    a sweep crash)."""
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.state import token_backend
+
+    try:
+        payload = token_backend.decode(
+            cast("Token", raw_token), verify=False
+        )
+    except TokenError:
+        return None
+    sid = payload.get("sid")
+    return str(sid) if sid else None
+
+
 def _revoke_replayed_lineage(refresh_token: str) -> int:
     """P285/C1 (report 5's M-05): the replayed token's WHOLE lineage
     dies with the refusal. The replay of a rotated predecessor proves
@@ -1144,6 +1173,42 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
                 )
                 if created:
                     revoked += 1
+
+        # (2b) P288/C — S-L2's near-closure, the POST-SWEEP RE-CHECK.
+        # The loop above iterated a queryset MATERIALISED at its
+        # first step: a rotation committing a successor AFTER that
+        # SELECT (but before this atomic's write-set reaches the
+        # outer commit) minted a token the loop never saw — the
+        # registered read-committed window. Re-running the
+        # not-blacklisted predicate inside the SAME atomic catches
+        # every successor already committed at the re-check's own
+        # statement boundary, shrinking the window from [the sweep's
+        # SELECT → the outer request commit] to [the final re-check
+        # pass → the outer commit]. BOUNDED: the pass cap stops a
+        # mint-on-every-pass flood; the SessionRevoke fence (the
+        # rotation-top kill) and the 15-minute access-token TTL
+        # remain the guarantees — a rotation committing after the
+        # final pass stays the REGISTERED residue (the advisory-lock
+        # closure is its own registered alternative; serializable
+        # isolation stays DECLINED, P287 §3 decision 8).
+        for _ in range(_SWEEP_RECHECK_PASSES):
+            late_arrivals = [
+                outstanding
+                for outstanding in (
+                    OutstandingToken.objects.filter(
+                        user_id=user_id
+                    ).exclude(blacklistedtoken__isnull=False)
+                )
+                if _decode_lineage_sid(outstanding.token) == sid
+            ]
+            if not late_arrivals:
+                break
+            for outstanding in late_arrivals:
+                _, created = BlacklistedToken.objects.get_or_create(
+                    token=outstanding
+                )
+                if created:
+                    revoked += 1
     # P286/B1 (the P285/C1 self-audit): the emit moves OUT of the
     # sweep's atomic and into its own — an audit-writer outage (disk
     # full, the append trigger refusing, a serialization failure) must
@@ -1174,10 +1239,10 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
             )
     except Exception:  # noqa: BLE001 — the outage is LOGGED, never propagated
         logger.critical(
-            "P286 replay-revocation audit row FAILED (the sweep held: "
-            "the fence + blacklists atomic COMPLETED — a savepoint "
-            "under the request transaction where one wraps us, its "
-            "own commit otherwise) user=%s sid=%s tokens=%d",
+            "P286 replay-revocation audit row FAILED (the sweep + the "
+            "post-sweep re-check held at the savepoint — the fence + "
+            "blacklists ride the request transaction where one wraps "
+            "us, its own commit otherwise) user=%s sid=%s tokens=%d",
             user_id,
             sid,
             revoked,

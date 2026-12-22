@@ -44,7 +44,11 @@ if TYPE_CHECKING:
 
 # P287/A3: the verification report's own shape (the command prints
 # every arm — a TypedDict, not dict[str, object], so the consumer
-# type-checks without ignores)
+# type-checks without ignores). P288/A2/A7: the errors arm (a
+# per-row filesystem failure never aborts the walk — the row is
+# named and the walk continues) + the in_flight arm (a staging
+# sibling younger than the grace window is a live purge's evidence,
+# never "reclaim by hand" debris).
 class _VerifyReport(
     TypedDict,
     total=False,
@@ -56,6 +60,8 @@ class _VerifyReport(
     malformed: list[int]
     orphans: list[str]
     debris: list[str]
+    errors: list[str]
+    in_flight: list[str]
 
 # the statutory statuses the purge acts on — a DRAFT/COMPUTED/
 # REVIEWED return was never filed (no statutory evidence to purge:
@@ -77,6 +83,21 @@ _ARCHIVE_SCHEMA_VERSION = "1.2.97"
 # staging sibling — the retry is never blocked).
 _ARCHIVE_STAGING_SUFFIX = ".staging"
 
+# P288/A2 (SA-L3): the volatile envelope keys — ONE definition (the
+# digest basis at staging, the commit-time re-serialization, and the
+# receiver's re-derivation all ride it; a drift in any one copy
+# silently broke digest verification)
+_ENVELOPE_VOLATILE_KEYS = ("archived_at", "archived_by")
+
+# P288/A7 (SA-L2a): the in-flight grace — a staging sibling younger
+# than this is a purge's LIVE evidence (Phase 1 written, Phase 3
+# pending); --verify names it in-flight ("do NOT reclaim"), never
+# debris. The staging window (serialize + fsync + the delete
+# transaction + the link) is seconds; 15 minutes covers a paused
+# operator shell without hiding real debris for a meaningful
+# retention horizon.
+_STAGING_IN_FLIGHT_GRACE_SECONDS = 15 * 60
+
 
 def _canonical_json(doc: object) -> str:
     """The deterministic form — the same evidence always digests
@@ -87,10 +108,29 @@ def _canonical_json(doc: object) -> str:
 
 
 def _get_return(return_id: UUID | str) -> GSTReturn:
+    from uuid import UUID as _UUID
+
     from apps.core.models.gst_return import GSTReturn
 
+    # P288/A6 (SA-L1): the id parses as a UUID BEFORE any query or
+    # path construction — a malformed value answers the typed
+    # refusal (a non-UUID would otherwise reach Django's
+    # UUIDField.to_python and surface as an untyped
+    # django.core.exceptions.ValidationError traceback)
     try:
-        row = GSTReturn.objects.select_related("org").get(id=return_id)
+        rid = (
+            return_id
+            if isinstance(return_id, _UUID)
+            else _UUID(str(return_id))
+        )
+    except (ValueError, TypeError, AttributeError):
+        raise ResourceNotFound(
+            "RETENTION-PURGE-UNKNOWN: no gst.return carries that id "
+            "— the purge never acts on a guess.",
+            code="retention_purge_unknown",
+        ) from None
+    try:
+        row = GSTReturn.objects.select_related("org").get(id=rid)
     except GSTReturn.DoesNotExist as exc:
         raise ResourceNotFound(
             "RETENTION-PURGE-UNKNOWN: no gst.return carries that id — "
@@ -475,7 +515,7 @@ def archive_document_and_digest(
     basis = {
         key: value
         for key, value in doc.items()
-        if key not in ("archived_at", "archived_by")
+        if key not in _ENVELOPE_VOLATILE_KEYS
     }
     digest = hashlib.sha256(
         _canonical_json(basis).encode("utf-8")
@@ -533,7 +573,19 @@ def check_purge_eligible(ret: GSTReturn) -> None:
             "action, audited).",
             code="retention_purge_hold",
         )
-    assert ret.retention_until is not None
+    # P288/A8 (SA-Ic): the explicit typed refusal — an assert is
+    # stripped under ``python -O`` and degrades to a None-comparison
+    # TypeError; the DB trigger always stamps the floor, so this is
+    # the in-memory-instance seam (a partial() or a manually built
+    # row), and it answers the same floor vocabulary.
+    if ret.retention_until is None:
+        raise ValidationError(
+            f"RETENTION-PURGE-FLOOR: the return {ret.id} carries no "
+            "retention floor stamp (retention_until is NULL — the "
+            "stamp trigger owns it on every write) — the purge "
+            "refuses rather than compare against a missing floor.",
+            code="retention_purge_floor",
+        )
     if ret.retention_until > dj_tz.localdate():
         raise ValidationError(
             f"RETENTION-PURGE-FLOOR: the return {ret.id} is inside "
@@ -564,7 +616,7 @@ def _write_staged_archive(staging: Path, payload: bytes) -> None:
     (the W3 window's death: a post-commit power loss can no longer
     lose an archive that was fsynced pre-transaction)."""
     fd = os.open(
-        staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644
+        staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
     )
     try:
         with os.fdopen(fd, "wb") as handle:
@@ -592,7 +644,7 @@ def _rederive_file_digest(path: Path) -> str:
         basis = {
             key: value
             for key, value in doc.items()
-            if key not in ("archived_at", "archived_by")
+            if key not in _ENVELOPE_VOLATILE_KEYS
         }
         return hashlib.sha256(
             _canonical_json(basis).encode("utf-8")
@@ -609,19 +661,29 @@ def _publish_archive(staging: Path, final: Path, digest: str) -> None:
     name durable; the staging sibling is reclaimed. An EEXIST whose
     existing content digests EQUAL is an idempotent success (the
     same evidence); UNEQUAL refuses typed — never an overwrite (the
-    append-only doctrine at the file level)."""
+    append-only doctrine at the file level).
+
+    P288/A2 (SA-H1): the idempotent arm requires a REGULAR file at
+    the final name — a symlink squats the directory entry while
+    ``exists()`` and the digest read THROUGH it answer for the
+    sibling; the evidence must BE at the final name, never merely
+    reachable through a link someone else owns."""
     try:
         os.link(staging, final)
     except FileExistsError:
-        if _rederive_file_digest(final) == digest:
+        if (
+            not final.is_symlink()
+            and _rederive_file_digest(final) == digest
+        ):
             staging.unlink(missing_ok=True)
             return
         raise ValidationError(
             f"RETENTION-PURGE-ARCHIVE-CONFLICT: {final} already "
             "exists with DIFFERENT content — an existing archive is "
             "never overwritten (the append-only doctrine at the file "
-            "level); reconcile the volumes (retention_purge_admin "
-            "--verify) before retrying.",
+            "level); the staged evidence SURVIVES as the staging "
+            "sibling beside it — retention_purge_admin --verify "
+            "reconciles the volumes before any retry.",
             code="retention_purge_archive_conflict",
         ) from None
     _fsync_dir(final.parent)
@@ -669,6 +731,22 @@ def purge_return(
             code="retention_purge_archive_required",
         )
     directory = Path(archive_dir)
+    # P288/A3 (SA-M1): the manifest must carry an ABSOLUTE path — a
+    # relative --archive-dir bakes a CWD-dependent accident into the
+    # statutory record (a later --verify resolves it against
+    # whatever directory it happens to run in). Resolving it FOR
+    # the operator would be the same accident with extra steps; the
+    # refusal is the honest cut.
+    if not directory.is_absolute():
+        raise ValidationError(
+            f"RETENTION-PURGE-ARCHIVE-RELATIVE: the --archive-dir "
+            f"{archive_dir!r} is relative — the manifest's "
+            "archive_path must be absolute (the audit row is the "
+            "statutory record of WHERE the evidence lives; a "
+            "CWD-dependent path is an accident waiting to be "
+            "misread by --verify).",
+            code="retention_purge_archive_relative",
+        )
     if not directory.is_dir():
         raise ValidationError(
             f"RETENTION-PURGE-ARCHIVE-DIR: {archive_dir} does not "
@@ -676,7 +754,13 @@ def purge_return(
             "trees (prepare the destination first).",
             code="retention_purge_archive_dir",
         )
-    final = directory / f"return_{return_id}.json"
+    # P288/A6 (SA-L1): the id validates BEFORE any path is built —
+    # an unvalidated string never reaches the filesystem (the
+    # pre-P288 shape probed <archive_dir>/return_<raw>.json with
+    # the operator's raw input)
+    ret = _get_return(return_id)
+    check_purge_eligible(ret)
+    final = directory / f"return_{ret.id}.json"
     if final.exists():
         raise ValidationError(
             f"RETENTION-PURGE-ARCHIVE-EXISTS: {final} already "
@@ -687,19 +771,18 @@ def purge_return(
 
     # ── Phase 1: the staged durable export (no transaction — the
     # export reads the live rows, writes + fsyncs the evidence)
-    ret = _get_return(return_id)
-    check_purge_eligible(ret)
     doc, digest = archive_document_and_digest(ret, as_user=as_user)
     staging = directory / (
-        f"return_{return_id}.json.{uuid4().hex}"
+        f"return_{ret.id}.json.{uuid4().hex}"
         f"{_ARCHIVE_STAGING_SUFFIX}"
     )
     _write_staged_archive(
         staging,
-        _canonical_json(doc).encode("utf-8"),  # noqa: P103 — the canonical form is the archive's own contract
+        _canonical_json(doc).encode("utf-8"),
     )
 
     published = False
+    committed = False
     try:
         # ── Phase 2: the delete transaction + the commit-time
         # re-checks ("recheck holds and child snapshot at commit")
@@ -785,16 +868,64 @@ def purge_return(
         # ── Phase 3: the post-commit publish (resumable — an
         # interrupted publish is completed by --verify from the
         # staging file, which was fsynced BEFORE the transaction)
+        committed = True  # the delete transaction is DURABLE from here
         _publish_archive(staging, final, digest)
         published = True
     finally:
-        if not published:
-            # the failed/rolled-back attempt leaves at most a
-            # staging sibling (W1's death: never the final name —
-            # the retry is not blocked); best-effort reclaim, the
-            # survivor is named by --verify
+        # P288/A1 (SA-C1, the Critical): the reclaim is bounded by
+        # the COMMIT, never the publish. Pre-commit, a failure
+        # leaves at most a staging sibling (W1's death: never the
+        # final name — the retry is not blocked; best-effort
+        # reclaim, the survivor is named by --verify). Post-commit,
+        # the staging file is the ONLY surviving copy of the purged
+        # statutory evidence — a publish failure KEEPS it for
+        # --verify's recovery arm (the registered row's own
+        # doctrine: never discard an existing archive simply to
+        # make retry succeed).
+        if not published and not committed:
             with contextlib.suppress(OSError):
                 staging.unlink(missing_ok=True)
+
+
+def _recover_archive(
+    *,
+    row: Any,
+    sibling: Path,
+    target: Path,
+    digest: str,
+) -> None:
+    """P288/A4 (SA-M2) — the AUDITED recovery. The pre-P288
+    recovery published the archive with no audit row (the only
+    record of a privileged mutation was ephemeral stdout — the
+    P126 doctrine violated). The emit and the publish ride ONE
+    transaction: an audit outage prevents the publish (an
+    unauditable privileged mutation does not happen) and a publish
+    failure rolls the emit back (no phantom row). The filesystem
+    link is not transactional, but the ordering makes every durable
+    outcome audited — a link-then-crash leaves the emit rolled back
+    and --verify re-reports the row (the staging sibling survives)."""
+    import uuid as _uuid
+
+    from apps.core.models import AuditEventLog
+
+    data = row.new_data or {}
+    AuditEventLog.emit(
+        user_id=row.user_id,
+        action="RETENTION_PURGE_RECOVERED",
+        entity_schema="core",
+        entity_table="organisation",
+        entity_id=_uuid.UUID(str(data["org_id"])),
+        new_data={
+            "return_id": str(data.get("return_id", "?")),
+            "org_id": str(data["org_id"]),
+            "archive_path": str(target),
+            "archive_sha256": digest,
+            "recovered_from": sibling.name,
+            "completes": row.id,
+        },
+        critical=True,
+    )
+    _publish_archive(sibling, target, digest)
 
 
 def verify_archives(archive_dir: str = "") -> _VerifyReport:
@@ -809,17 +940,39 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
     digest mismatch, or a malformed manifest row is a CRITICAL
     finding (the caller exits nonzero). Orphan final files (no
     audit row) and leftover staging debris are NAMED for the
-    operator — never deleted by this protocol."""
+    operator — never deleted by this protocol.
+
+    P288: the recovery is AUDITED (a ``RETENTION_PURGE_RECOVERED``
+    CRITICAL row rides every completed publish — the v1.2.99
+    vocabulary rung); a per-row filesystem failure lands the row in
+    the ``errors`` arm and the walk CONTINUES (a reconciliation
+    tool must never abort mid-report); a relative manifest path is
+    the malformed arm (never chased against the CWD); a staging
+    sibling younger than the in-flight grace is named IN-FLIGHT (a
+    purge may be running — do NOT reclaim), never debris."""
+    import time as _time
     from pathlib import Path
 
     from apps.core.models import AuditEventLog
 
     directory = Path(archive_dir) if archive_dir else None
+    # P288/A3 (SA-M1): a named scan dir that does not exist is the
+    # typed refusal — never a false-green "0 orphans · 0 debris"
+    if directory is not None and not directory.is_dir():
+        raise ValidationError(
+            f"RETENTION-PURGE-VERIFY-DIR: {archive_dir} does not "
+            "exist or is not a directory — the orphan/debris scan "
+            "never runs against a guess (a typo'd path would read "
+            "as a clean volume).",
+            code="retention_purge_verify_dir",
+        )
     ok: list[str] = []
     recovered: list[str] = []
     missing: list[str] = []
     mismatched: list[str] = []
     malformed: list[int] = []
+    errors: list[str] = []
+    in_flight: list[str] = []
     seen_paths: set[str] = set()
 
     rows = AuditEventLog.objects.filter(
@@ -834,27 +987,74 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
             malformed.append(row.id)
             continue
         target = Path(str(path_s))
-        seen_paths.add(str(target))
-        if target.exists():
-            if _rederive_file_digest(target) == digest:
-                ok.append(str(return_id))
-            else:
-                mismatched.append(str(target))
+        # P288/A3 (SA-M1): a relative manifest path is malformed —
+        # the pre-P288 CWD-era rows are named honestly and
+        # reconciled by hand, never chased against this process's
+        # working directory
+        if not target.is_absolute():
+            malformed.append(row.id)
             continue
-        # the resumable arm: a staging sibling that digests right
-        for sibling in sorted(
-            target.parent.glob(
-                f"{target.name}.*{_ARCHIVE_STAGING_SUFFIX}"
-            )
-        ):
-            if _rederive_file_digest(sibling) == digest:
-                os.link(sibling, target)
-                _fsync_dir(target.parent)
-                sibling.unlink(missing_ok=True)
+        seen_paths.add(str(target))
+        # P288/A2 (SA-H1): the per-row body is resilient — an
+        # OSError (unreadable directory, vanished sibling, a
+        # permission wall mid-walk) lands the row in the errors arm
+        # and the walk CONTINUES; the recovery's typed conflict (a
+        # squatted or tampered final name) is the mismatched arm
+        try:
+            if target.exists():
+                if _rederive_file_digest(target) == digest:
+                    ok.append(str(return_id))
+                else:
+                    mismatched.append(str(target))
+                continue
+            # the resumable arm: a staging sibling that digests
+            # right — AUDITED (P288/A4) and raced through
+            # _publish_archive (P288/A2: EEXIST → digest-compare →
+            # idempotent-or-typed, never a bare crash)
+            org_id_s = data.get("org_id")
+            sibling_match: Path | None = None
+            for sibling in sorted(
+                target.parent.glob(
+                    f"{target.name}.*{_ARCHIVE_STAGING_SUFFIX}"
+                )
+            ):
+                if _rederive_file_digest(sibling) == digest:
+                    sibling_match = sibling
+                    break
+            if sibling_match is None:
+                missing.append(str(target))
+            elif not org_id_s:
+                errors.append(
+                    f"{target} (the manifest row carries no org "
+                    "anchor for the recovery audit row)"
+                )
+            else:
+                with transaction.atomic():
+                    _recover_archive(
+                        row=row,
+                        sibling=sibling_match,
+                        target=target,
+                        digest=str(digest),
+                    )
                 recovered.append(str(return_id))
-                break
-        else:
-            missing.append(str(target))
+        except ValidationError:
+            mismatched.append(str(target))
+        except OSError as exc:
+            errors.append(
+                f"{target} ({exc.strerror or type(exc).__name__})"
+            )
+        except Exception:  # noqa: BLE001 — the audit-outage class (the
+            # critical emit re-raises whatever the writer raised —
+            # an IntegrityError on a dirty volume, a RuntimeError in
+            # an outage): the row lands in the errors arm, the walk
+            # continues, the exit is nonzero — never a mid-report
+            # crash and NEVER an unaudited publish (the emit's
+            # atomic rolled back before the link ran)
+            errors.append(
+                f"{target} (the recovery could not be audited — "
+                "no publish happened; re-run --verify after the "
+                "audit writer recovers)"
+            )
 
     orphans: list[str] = []
     debris: list[str] = []
@@ -862,12 +1062,25 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
         for candidate in sorted(directory.glob("return_*.json")):
             if str(candidate) not in seen_paths:
                 orphans.append(candidate.name)
+        now = _time.time()
         for leftover in sorted(
             directory.glob(
                 f"return_*.json.*{_ARCHIVE_STAGING_SUFFIX}"
             )
         ):
-            debris.append(leftover.name)
+            # P288/A7 (SA-L2a): the in-flight grace — a staging
+            # sibling younger than the grace window is a live
+            # purge's evidence (Phase 1 written, Phase 3 pending);
+            # naming it "reclaim by hand" invited the operator to
+            # destroy a running purge's evidence
+            try:
+                age = now - leftover.stat().st_mtime
+            except OSError:
+                age = _STAGING_IN_FLIGHT_GRACE_SECONDS + 1  # readable-debris
+            if age < _STAGING_IN_FLIGHT_GRACE_SECONDS:
+                in_flight.append(leftover.name)
+            else:
+                debris.append(leftover.name)
 
     return _VerifyReport(
         ok=ok,
@@ -877,6 +1090,8 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
         malformed=malformed,
         orphans=orphans,
         debris=debris,
+        errors=errors,
+        in_flight=in_flight,
     )
 
 

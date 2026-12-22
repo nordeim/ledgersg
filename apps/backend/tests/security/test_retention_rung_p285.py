@@ -89,7 +89,7 @@ class TestTheRungScriptP285:
         schema = (
             REPO / "apps" / "backend" / "database_schema.sql"
         ).read_text(encoding="utf-8")
-        assert "Version:    1.2.98" in schema
+        assert "Version:    1.2.99" in schema
         assert "rls_delete_invoicenow_coverage" in schema
         assert "CREATE ROLE ledgersg_retention NOLOGIN" in schema
         assert "VALUES ('1.2.97', 'FRESH-BOOT', 'fresh-boot')" in schema

@@ -183,11 +183,13 @@ class TestTheAlreadyAheadCallerContractP286:
             _create(scratch, env)
             _load_schema(scratch, env)
             # the ledger carries something NEWER than 1.2.97
+            # (P288 in-step: the schema file's own fresh-boot seed now
+            # carries 1.2.99 — the scratch's future row must clear it)
             _sql(
                 scratch, env,
                 "INSERT INTO core.schema_rung_history "
                 "(version, checksum, applied_by) "
-                "VALUES ('1.2.99', 'x', 'scratch')",
+                "VALUES ('1.2.100', 'x', 'scratch')",
             )
             run = subprocess.run(
                 [sys.executable, str(P285_RUNG)],

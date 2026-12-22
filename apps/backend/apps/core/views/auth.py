@@ -409,6 +409,14 @@ def my_organisations_view(request: Request) -> Response:
     return Response({"results": data, "count": len(data)})
 
 
+# P288/B2: the promote's 0-row sentinel — the membership vanished
+# between the view's unlocked fetch and the write (the revocation
+# race); the raise unwinds the savepoint so the demotions roll back
+# with the failed flip, and the view answers the typed 409.
+class _MembershipRevokedMidRequestError(Exception):
+    """The set-default-org promote found no row to update."""
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def set_default_org_view(request: Request) -> Response:
@@ -521,8 +529,43 @@ def set_default_org_view(request: Request) -> Response:
                     "SELECT set_config('app.current_org_id', %s, true)",
                     [str(user_org.org_id)],
                 )
-            user_org.is_default = True
-            user_org.save(update_fields=["is_default", "updated_at"])
+            # P288/B2 (the P287 self-audit's SB-L2): the promote is
+            # ROWCOUNT-AWARE. The membership was fetched UNLOCKED
+            # (deliberate — the P287 §3 decision 9 posture:
+            # select_for_update would apply the org-scoped UPDATE
+            # policy's USING on this non-org-scoped route and
+            # silently empty the lock set), so a revocation landing
+            # between the fetch and this write makes the write a
+            # 0-ROW update — Django's save() never raises on it, and
+            # the pre-P288 view answered a phantom 200 "Default
+            # organisation updated" having written NOTHING. The
+            # DB-level audit trigger fires identically on the
+            # queryset path (it rides the table, not the ORM).
+            from django.utils import timezone as dj_tz
+
+            promoted = UserOrganisation.objects.filter(
+                pk=user_org.pk
+            ).update(is_default=True, updated_at=dj_tz.now())
+            if not promoted:
+                # the membership vanished mid-request: roll the
+                # demotions back with it (the raise unwinds the
+                # savepoint) and answer the typed 409 — the prior
+                # default STANDS
+                raise _MembershipRevokedMidRequestError()
+    except _MembershipRevokedMidRequestError:
+        return Response(
+            {
+                "error": {
+                    "code": "membership_revoked_midrequest",
+                    "message": (
+                        "This organisation membership was revoked "
+                        "while the request was in flight — refresh "
+                        "and retry"
+                    ),
+                }
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
     except IntegrityError:
         return Response(
             {

@@ -50,12 +50,37 @@ no-op).
 from __future__ import annotations
 
 import json
+import uuid
+from argparse import ArgumentTypeError
 from typing import TYPE_CHECKING, Any
 
 from django.core.management.base import BaseCommand, CommandError
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
+
+
+def _uuid_arg(raw: str) -> str:
+    """P288/A6 (SA-L1): --return parses as a UUID at the argparse
+    boundary — a malformed value is the typed CommandError, never a
+    Django UUIDField traceback deep in the service (and never a
+    filesystem probe on an unvalidated string). The empty string is
+    the "not provided" sentinel (argparse applies type= to the
+    default too — call_command's parse path)."""
+    if not raw:
+        return raw
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, TypeError, AttributeError):
+        raise ArgumentTypeError(
+            f"{raw!r} is not a UUID — the purge/hold acts on ids, "
+            "never on guesses"
+        ) from None
+
+
+# P288/A7: the in-flight grace window lives in the service
+# (retention_service._STAGING_IN_FLIGHT_GRACE_SECONDS — one
+# definition; the print below reads it from the imported module)
 
 
 class Command(BaseCommand):
@@ -95,7 +120,12 @@ class Command(BaseCommand):
                 "orphans and debris are named (never deleted)"
             ),
         )
-        parser.add_argument("--return", type=str, default="")
+        parser.add_argument(
+            "--return",
+            type=_uuid_arg,
+            default="",
+            help="the return's UUID (parsed at the boundary)",
+        )
         parser.add_argument(
             "--release",
             action="store_true",
@@ -125,7 +155,13 @@ class Command(BaseCommand):
                 "deleting evidence."
             ),
         )
-        parser.add_argument("--as-user", type=str, default="")
+        parser.add_argument(
+            "--as-user",
+            type=str,
+            default="",
+            help="the operator identity (the email or the UUID) — "
+            "required for every committed action",
+        )
         parser.add_argument(
             "--commit",
             action="store_true",
@@ -141,11 +177,17 @@ class Command(BaseCommand):
                 "the audit row records WHO purged/held (the email "
                 "or the UUID)."
             )
-        user = AppUser.objects.filter(email=ident).first() or (
-            AppUser.objects.filter(id=ident).first()
-            if len(ident) >= 32
-            else None
-        )
+        user = AppUser.objects.filter(email=ident).first()
+        # P288/A6 (SA-L1): the UUID arm VALIDATES before the id
+        # filter — a ≥32-char non-UUID would otherwise surface as an
+        # untyped UUIDField traceback instead of the typed refusal
+        if user is None and len(ident) >= 32:
+            try:
+                uid = uuid.UUID(ident)
+            except (ValueError, TypeError, AttributeError):
+                uid = None
+            if uid is not None:
+                user = AppUser.objects.filter(id=uid).first()
         if user is None:
             raise CommandError(
                 f"the operator identity {ident!r} does not resolve "
@@ -157,15 +199,24 @@ class Command(BaseCommand):
         from apps.core.services import retention_service
 
         if options["verify"]:
-            report = retention_service.verify_archives(
-                options["archive_dir"]
-            )
+            from common.exceptions import LedgerSGException
+
+            try:
+                report = retention_service.verify_archives(
+                    options["archive_dir"]
+                )
+            except LedgerSGException as exc:
+                # P288/A3: the typed refusals (a nonexistent scan
+                # dir) surface as the operator's CommandError
+                raise CommandError(str(exc)) from exc
             for return_id in report["recovered"]:
                 self.stdout.write(
                     self.style.SUCCESS(
                         f"RECOVERED: the purge of {return_id} whose "
                         "publish was interrupted — the archive is "
-                        "published from the surviving staging file"
+                        "published from the surviving staging file "
+                        "(the RETENTION_PURGE_RECOVERED audit row "
+                        "landed)"
                     )
                 )
             for path in report["mismatched"]:
@@ -186,7 +237,16 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.ERROR(
                         f"MALFORMED: audit row {row_id} carries no "
-                        "archive_path/archive_sha256 pair"
+                        "absolute archive_path/archive_sha256 pair"
+                    )
+                )
+            for target in report["errors"]:
+                self.stdout.write(
+                    self.style.ERROR(
+                        f"UNVERIFIABLE: {target} — the row could not "
+                        "be reconciled (a filesystem failure or an "
+                        "unauditable recovery); re-run after the "
+                        "obstruction clears"
                     )
                 )
             for name in report["orphans"]:
@@ -198,11 +258,22 @@ class Command(BaseCommand):
                         "hand"
                     )
                 )
+            for name in report["in_flight"]:
+                self.stdout.write(
+                    self.style.NOTICE(
+                        f"IN-FLIGHT: {name} is younger than the "
+                        f"{retention_service._STAGING_IN_FLIGHT_GRACE_SECONDS // 60}"
+                        "-minute grace window — a purge may be RUNNING "
+                        "(its Phase 1 evidence is this file); do NOT "
+                        "reclaim it"
+                    )
+                )
             for name in report["debris"]:
                 self.stdout.write(
                     self.style.WARNING(
                         f"DEBRIS: {name} is a leftover staging file "
-                        "no manifest row needs — named, never deleted; "
+                        "no manifest row needs and older than the "
+                        "grace window — named, never deleted; "
                         "reclaim by hand"
                     )
                 )
@@ -212,25 +283,37 @@ class Command(BaseCommand):
                 f"{len(report['missing'])} missing · "
                 f"{len(report['mismatched'])} mismatched · "
                 f"{len(report['malformed'])} malformed · "
+                f"{len(report['errors'])} unverifiable · "
                 f"{len(report['orphans'])} orphans · "
+                f"{len(report['in_flight'])} in-flight · "
                 f"{len(report['debris'])} staging debris"
             )
             if (
                 report["missing"]
                 or report["mismatched"]
                 or report["malformed"]
+                or report["errors"]
             ):
                 named = [
-                    *report["missing"],
-                    *report["mismatched"],
+                    *[f"missing: {p}" for p in report["missing"]],
+                    *[f"mismatched: {p}" for p in report["mismatched"]],
+                    # P288/A8 (SA-Ia): the malformed row IDS join the
+                    # exit message — a script parsing only the
+                    # exception text sees every affected row
+                    *[
+                        f"malformed: audit row {rid}"
+                        for rid in report["malformed"]
+                    ],
+                    *[f"unverifiable: {p}" for p in report["errors"]],
                 ]
                 raise CommandError(
                     "RETENTION-PURGE-VERIFY: "
                     f"{len(report['missing'])} missing · "
                     f"{len(report['mismatched'])} mismatched · "
-                    f"{len(report['malformed'])} malformed — the audit "
+                    f"{len(report['malformed'])} malformed · "
+                    f"{len(report['errors'])} unverifiable — the audit "
                     "trail and the archive volume disagree; affected:\n"
-                    + "\n".join(f"  {path}" for path in named)
+                    + "\n".join(f"  {row}" for row in named)
                 )
             return
 
