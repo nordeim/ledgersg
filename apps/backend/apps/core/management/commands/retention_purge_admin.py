@@ -287,6 +287,17 @@ class Command(BaseCommand):
                         "reclaim by hand"
                     )
                 )
+            for name in report.get("survivors", []):
+                self.stdout.write(
+                    self.style.NOTICE(
+                        f"SURVIVOR: {name} is a verdict's kept "
+                        "evidence (an arm abstained, or the "
+                        "mismatched/errors verdict's own evidence "
+                        "copy) — do NOT reclaim; re-run --verify "
+                        "after the named error clears or the final "
+                        "name is reconciled"
+                    )
+                )
             self.stdout.write(
                 f"{len(report['ok'])} ok · "
                 f"{len(report['recovered'])} recovered · "
@@ -296,6 +307,7 @@ class Command(BaseCommand):
                 f"{len(report['errors'])} unverifiable · "
                 f"{len(report['orphans'])} orphans · "
                 f"{len(report['in_flight'])} in-flight · "
+                f"{len(report.get('survivors', []))} survivors · "
                 f"{len(report['debris'])} staging debris"
             )
             if (

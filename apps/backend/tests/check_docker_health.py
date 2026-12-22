@@ -1086,13 +1086,25 @@ def _p243_rung_probes(client: Any) -> CheckResult:
                 text = str(out or "")
             value = text.strip()
             if code != 0 or value != expected:
-                # P291/E3 (G-6): the failure copy names the real
-                # cause — a banner-unparseable schema is never a
-                # "stale volume" misattribution
+                # P291/E3 (G-6) + P292/B1 (M-B): the failure copy
+                # names the real cause — a banner-unparseable schema
+                # file is never a "stale volume" misattribution. The
+                # P291 branch compared the probe's COUNT output
+                # against the literal 'unknown' (dead code — a count
+                # probe answers digits); the P292 shape consults a
+                # FRESH banner derivation for the banner-derived
+                # probe's count-mismatch shape
+                unparseable_banner = (
+                    code == 0
+                    and value == "0"
+                    and sql is P263_APPLY_PATH_STAMP_SQL
+                    and _schema_banner_version() == "unknown"
+                )
                 detail = (
-                    "the schema banner version is unparseable — "
-                    "the probe derived 'unknown'"
-                    if value == "unknown"
+                    "the schema banner version is unparseable — the "
+                    "probe targeted 'unknown' and no such rung row "
+                    "exists; fix the schema file, not the volume"
+                    if unparseable_banner
                     else "a stale volume — reinit or re-run the schema"
                 )
                 return CheckResult(

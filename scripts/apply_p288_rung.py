@@ -188,12 +188,16 @@ def _pre_flight_gate(
                 # refusal stands (fail-closed) but the copy names
                 # the probe's own failure (a transient connection
                 # drop between the two subprocess calls is not
-                # evidence the core schema exists)
+                # evidence the core schema exists).
+                # P292/E1 (Info-1): the copy names what THIS gate
+                # refuses — the DDL apply (the stamper's own twin
+                # keeps "the stamp"; the verbatim copy was only true
+                # for one of the two gates)
                 print(
                     f"[apply_p288_rung] {db}: the namespace probe "
                     f"FAILED ({(probe.stderr or '')[:300]}) — the "
-                    "stamp is refused (fail-closed; a failed probe "
-                    "is never permission to classify)"
+                    "DDL apply is refused (fail-closed; a failed "
+                    "probe is never permission to classify)"
                 )
                 return "refused"
             print(

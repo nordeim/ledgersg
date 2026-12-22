@@ -30,7 +30,15 @@ SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 
 def _header_version() -> str:
     m = re.search(r"Version:\s+(\d+\.\d+\.\d+)", SCHEMA.read_text(encoding="utf-8"))
-    assert m is not None, "the schema file's VERSION header is unparseable"
+    if m is None:
+        # P292/C2 (L-A): the bare assert was a developer-shaped
+        # traceback on an operator-facing statutory script — the
+        # typed refusal family the ledger-row guard answers
+        raise SystemExit(
+            "[_stamp_schema_rung] the schema file's VERSION header "
+            "is unparseable — the typed refusal (never an unhandled "
+            "traceback on a statutory record)"
+        )
     return m.group(1)
 
 
@@ -86,6 +94,23 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
     already-ahead no-op the callers treat as a warning via the
     stamper's exit code 3 — never a combined-stdout phrase).
     """
+    # P292/C1 (L-A): the operator-supplied version answers the typed
+    # refusal at the function boundary — the pre-P292 shape crashed a
+    # raw ValueError at the EARLIER/equality comparisons (int('v1') on
+    # '--rung-version v1.2.100'), the exact untyped-traceback class
+    # the P291/A1 ledger-row guard closes; validating once HERE makes
+    # every downstream _version_tuple call provably safe for every
+    # caller (main's argv read, the apply family's subprocess
+    # invocations, direct calls)
+    try:
+        _version_tuple(version)
+    except (ValueError, TypeError):
+        raise SystemExit(
+            f"[_stamp_schema_rung] {db}: the rung version {version!r} "
+            "is MALFORMED (expected the N.N.N triplet) — the typed "
+            "refusal (never an unhandled traceback on a statutory "
+            "record)"
+        ) from None
     gate_sql = (
         "SELECT version FROM core.schema_rung_history "
         "ORDER BY applied_at"
@@ -264,6 +289,10 @@ def main() -> None:
     version = _header_version()
     if "--rung-version" in sys.argv:
         version = sys.argv[sys.argv.index("--rung-version") + 1]
+    # P292/C1 (L-A): the argv/header read needs no guard of its own —
+    # _ordered_history_gate validates the version at its boundary
+    # (the typed refusal naming the value); the header read's own
+    # unparseable shape answers _header_version's typed SystemExit
     checksum = hashlib.sha256(SCHEMA.read_bytes()).hexdigest()
 
     args = _psql_args()

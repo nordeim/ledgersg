@@ -544,7 +544,13 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
     # the honest lineage-scoped refusal (code refresh_revoked) would
     # never surface.
     sid = refresh.get("sid")
-    if sid:
+    # P292/D1 (L-B): the read-side parity — a PRESENTED falsy sid
+    # (the int-0 / empty-string twins) is a REAL lineage claim
+    # whose fence row the P291/C2 logout writes; the pre-P292 falsy
+    # gate never read it (the fence row was dead on arrival for the
+    # very twins it was written for). A MISSING sid (the key
+    # absent) keeps the stock semantics (the pre-rung shape)
+    if sid is not None:
         # P256 (the 2026-12-19 audits' H02 family): the SessionRevoke
         # read must run with the RLS user context set — the refresh
         # route is UNAUTHENTICATED (the tenant middleware sets no
@@ -795,7 +801,13 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
                     new_refresh["default_org_id"] = default_org_id
                 if default_org_name:
                     new_refresh["default_org_name"] = default_org_name
-                if sid:
+                # P292/D3 (L-B): a presented lineage stays presented —
+                # the pre-P292 falsy gate silently dropped the sid
+                # claim at the falsy twins, killing the lineage chain
+                # for the successor; `is not None` aligns with the
+                # fence's own comparison shape (one shape, literally
+                # everywhere)
+                if sid is not None:
                     new_refresh["sid"] = sid
                 # P243: the successor carries the LOCKED epoch (the
                 # linearised mint) — the exact-match at the resource
@@ -1144,7 +1156,11 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
         return 0
     sid = payload.get("sid")
     user_id = payload.get("user_id")
-    if not sid or not user_id:
+    # P292/D2 (L-B): the sweep's fence write aligns with the logout
+    # writer — a PRESENTED falsy sid (the int-0/empty-string twins)
+    # writes its fence row (the P291/C2 shape); only a MISSING claim
+    # (the key absent) abstains
+    if sid is None or user_id is None:
         return 0
     # P289/C2 (I-1): ONE comparison shape everywhere — the sid is
     # stringified once (the fence's own convention: get_or_create
@@ -1788,7 +1804,12 @@ def list_sessions(user: AppUser, current_jti: str | None = None) -> list[dict[st
                 "expires_at": row.expires_at,
                 "is_current": current_jti is not None and row.jti == current_jti,
                 "sid": sid,
-                "lineage_revoked": bool(sid and str(sid) in revoked_sids),
+                "lineage_revoked": (
+                    # P292/D4 (L-B): the marker reads the fence row
+                    # for the falsy twins too — the operator sees the
+                    # revoked lineage (one comparison shape)
+                    sid is not None and str(sid) in revoked_sids
+                ),
             }
         )
     return sessions
