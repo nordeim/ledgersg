@@ -131,6 +131,14 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
                 # was never coherent end-to-end). The bootstrap mirrors
                 # the schema file's own ledger DDL (§13, byte-for-byte
                 # shape).
+                # P287/B6 (the self-audit's I-1): the bootstrap also
+                # carries the schema file's own POSTURE — ENABLE RLS +
+                # the runtime role's SELECT (the writes stay revoked)
+                # — so no privilege-gap window exists between the
+                # bootstrap and the full schema load. The grant is
+                # role-guarded: a genuinely fresh cluster (the roles
+                # not yet created) skips it fail-closed and converges
+                # at the full load (the schema's §0 creates the roles).
                 bootstrap = subprocess.run(
                     args + ["-d", db],
                     input=(
@@ -143,6 +151,14 @@ def _ordered_history_gate(db: str, version: str, args: list[str], env: dict) -> 
                         "    applied_by  VARCHAR(100) NOT NULL DEFAULT 'fresh-boot',\n"
                         "    CONSTRAINT uq_schema_rung_version UNIQUE (version)\n"
                         ");\n"
+                        "ALTER TABLE core.schema_rung_history ENABLE ROW LEVEL SECURITY;\n"
+                        "DO $$ BEGIN\n"
+                        "  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'ledgersg_app') THEN\n"
+                        "    GRANT SELECT ON core.schema_rung_history TO ledgersg_app;\n"
+                        "    REVOKE INSERT, UPDATE, DELETE, TRUNCATE\n"
+                        "      ON core.schema_rung_history FROM ledgersg_app;\n"
+                        "  END IF;\n"
+                        "END $$;\n"
                     ),
                     capture_output=True, text=True, env=env, check=False,
                 )

@@ -12,12 +12,27 @@ The actions (one per invocation, all dry-run by default):
   hold;
 - ``--purge --return <uuid> --archive-dir <dir> --as-user <op>
   [--commit]`` — the single-return authorised purge (the checks —
-  the floor, the hold, the status; the ARCHIVE — the
-  export-before-purge guarantee, P283: the evidence is serialized
-  to ``return_<id>.json`` in the named directory BEFORE any
-  delete, no archive no purge; the children-first ordered delete;
-  the CRITICAL audit row on every committed action — the archive
-  path + the SHA-256 digest ride it);
+  the floor, the hold, the status; the two-phase ARCHIVE — P287,
+  the export-before-purge guarantee made durable: the evidence is
+  serialized from the live rows and STAGED to a unique
+  ``return_<id>.json.<uuid>.staging`` sibling (fsynced, file +
+  directory) BEFORE the delete transaction; the commit-time
+  re-checks — the return row locked FOR UPDATE, the floor/hold/
+  status and the child snapshot re-verified inside the delete
+  transaction; the post-commit publish — the atomic never-
+  overwrite link to ``return_<id>.json``); the children-first
+  ordered delete; the CRITICAL audit row on every committed
+  action (the archive path + the SHA-256 digest ride it — the
+  manifest);
+- ``--verify [--archive-dir <dir>]`` — the reconciliation
+  protocol: every ``RETENTION_PURGE_APPLIED`` audit row vs the
+  archive filesystem. An interrupted publish (a committed purge
+  whose final file never landed) is COMPLETED from the surviving
+  staging file — the resumable arm. A missing archive with no
+  staging survivor, a digest mismatch (tamper/corruption), or a
+  malformed manifest row is a nonzero CRITICAL. Orphan final
+  files (no audit row) and leftover staging debris are NAMED for
+  the operator — this protocol NEVER deletes anything;
 - ``--hold --return <uuid> [--release] --as-user <op> [--commit]``
   — the legal hold's own toggle (the owner's administrative
   action: a held return is never purgeable until released; the
@@ -69,6 +84,17 @@ class Command(BaseCommand):
             action="store_true",
             help="the legal-hold toggle (needs --return)",
         )
+        group.add_argument(
+            "--verify",
+            action="store_true",
+            help=(
+                "the reconciliation protocol: every committed purge's "
+                "audit row (the manifest) vs the archive filesystem — "
+                "an interrupted publish is completed from the staging "
+                "file, a missing/tampered archive is a nonzero CRITICAL, "
+                "orphans and debris are named (never deleted)"
+            ),
+        )
         parser.add_argument("--return", type=str, default="")
         parser.add_argument(
             "--release",
@@ -81,20 +107,22 @@ class Command(BaseCommand):
             default="",
             help=(
                 "the archive destination (REQUIRED for --purge "
-                "--commit): the export-before-purge guarantee — the "
-                "evidence (the return + every FK child: the "
-                "coverage, the allocations, the retained assets, "
-                "the reminder deliveries) is serialized to "
-                "return_<id>.json before the delete; no archive, no "
-                "purge. RECOVERY NOTE: if the purge's transaction "
-                "rolls back AFTER the file write (a guard refusal, "
-                "a crash), the stale archive of a return that was "
-                "never purged remains — a faithful snapshot of live "
-                "evidence (harmless), and the retry's "
-                "never-overwritten refusal names the recovery: "
-                "remove the stale file, re-run (the safe direction "
-                "is deliberate — an archive without a purge beats a "
-                "purge without an archive)."
+                "--commit; optional for --verify, where it scopes the "
+                "orphan/debris filesystem scan): the export-before-"
+                "purge guarantee — the evidence (the return + every "
+                "FK child: the coverage, the allocations, the retained "
+                "assets, the reminder deliveries) is serialized and "
+                "durably STAGED (fsynced) before the delete, then "
+                "atomically published to return_<id>.json after the "
+                "commit; no archive, no purge. RECOVERY NOTE (the "
+                "P287 two-phase doctrine): a purge that fails or rolls "
+                "back NEVER leaves the final name behind — at most a "
+                "staging sibling (which never blocks a retry); a "
+                "committed purge whose publish was interrupted is "
+                "completed by --verify from the staging file. An "
+                "archive without a purge beats a purge without an "
+                "archive — and neither state is ever reconciled by "
+                "deleting evidence."
             ),
         )
         parser.add_argument("--as-user", type=str, default="")
@@ -127,6 +155,84 @@ class Command(BaseCommand):
 
     def handle(self, **options: Any) -> None:
         from apps.core.services import retention_service
+
+        if options["verify"]:
+            report = retention_service.verify_archives(
+                options["archive_dir"]
+            )
+            for return_id in report["recovered"]:
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"RECOVERED: the purge of {return_id} whose "
+                        "publish was interrupted — the archive is "
+                        "published from the surviving staging file"
+                    )
+                )
+            for path in report["mismatched"]:
+                self.stdout.write(
+                    self.style.ERROR(
+                        f"MISMATCHED: {path} does not digest to its "
+                        "audit row's SHA-256 (tamper or corruption)"
+                    )
+                )
+            for path in report["missing"]:
+                self.stdout.write(
+                    self.style.ERROR(
+                        f"MISSING: {path} — a committed purge whose "
+                        "evidence is gone (no staging survivor)"
+                    )
+                )
+            for row_id in report["malformed"]:
+                self.stdout.write(
+                    self.style.ERROR(
+                        f"MALFORMED: audit row {row_id} carries no "
+                        "archive_path/archive_sha256 pair"
+                    )
+                )
+            for name in report["orphans"]:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"ORPHAN: {name} has no RETENTION_PURGE_APPLIED "
+                        "row (the pre-P287 rolled-back-purge debris "
+                        "class) — named, never deleted; reconcile by "
+                        "hand"
+                    )
+                )
+            for name in report["debris"]:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"DEBRIS: {name} is a leftover staging file "
+                        "no manifest row needs — named, never deleted; "
+                        "reclaim by hand"
+                    )
+                )
+            self.stdout.write(
+                f"{len(report['ok'])} ok · "
+                f"{len(report['recovered'])} recovered · "
+                f"{len(report['missing'])} missing · "
+                f"{len(report['mismatched'])} mismatched · "
+                f"{len(report['malformed'])} malformed · "
+                f"{len(report['orphans'])} orphans · "
+                f"{len(report['debris'])} staging debris"
+            )
+            if (
+                report["missing"]
+                or report["mismatched"]
+                or report["malformed"]
+            ):
+                named = [
+                    *report["missing"],
+                    *report["mismatched"],
+                ]
+                raise CommandError(
+                    "RETENTION-PURGE-VERIFY: "
+                    f"{len(report['missing'])} missing · "
+                    f"{len(report['mismatched'])} mismatched · "
+                    f"{len(report['malformed'])} malformed — the audit "
+                    "trail and the archive volume disagree; affected:\n"
+                    + "\n".join(f"  {path}" for path in named)
+                )
+            return
 
         if options["list"]:
             rows = retention_service.purge_eligible_returns()

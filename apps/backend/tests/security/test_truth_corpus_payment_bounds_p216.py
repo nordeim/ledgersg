@@ -188,9 +188,14 @@ class TestTruthCorpusSurfaces(TestCase):
 # P244 in-step: the census moves 45/150 -> 46/151 (the schema-rung ledger rung)
 # P244 in-step: the v1.2.83 schema-rung ledger rung re-pin (the census MOVES 46/151 -> 46/151).
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
-        self.assertIn("v1.2.84", db_row, msg=db_row[:200])
-        # P244 in-step: 44 -> 45 (the schema-rung ledger rung)
-        self.assertIn("45 domain tables", db_row, msg=db_row[:200])
+# P287 in-step: the row re-aimed at the LIVE truth — the pre-P287 row
+#   sat stale at v1.2.84/45-tables through P246..P286 while this pin
+#   codified the staleness (the pin and the row drifted together, the
+#   P286 self-audit's doc-drift family); the row now reads the live
+#   v1.2.98 and the P286 census 47 tables + 1 view / 158 policies.
+        self.assertIn("v1.2.98", db_row, msg=db_row[:200])
+        self.assertIn("47 domain tables + 1 view", db_row, msg=db_row[:200])
+        self.assertIn("158 policies", db_row, msg=db_row[:200])
 
     def test_readme_roadmap_mfa_row_is_checked_and_annotated(self) -> None:
         text = _read("README.md")

@@ -23,9 +23,12 @@ never a post-hoc reconstruction.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
-from typing import TYPE_CHECKING, Any
+import os
+from typing import TYPE_CHECKING, Any, TypedDict
+from uuid import uuid4
 
 from django.db import connection, transaction
 from django.utils import timezone as dj_tz
@@ -33,10 +36,26 @@ from django.utils import timezone as dj_tz
 from common.exceptions import ResourceNotFound, ValidationError
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from uuid import UUID
 
     from apps.core.models import AppUser
     from apps.core.models.gst_return import GSTReturn
+
+# P287/A3: the verification report's own shape (the command prints
+# every arm — a TypedDict, not dict[str, object], so the consumer
+# type-checks without ignores)
+class _VerifyReport(
+    TypedDict,
+    total=False,
+):
+    ok: list[str]
+    recovered: list[str]
+    missing: list[str]
+    mismatched: list[str]
+    malformed: list[int]
+    orphans: list[str]
+    debris: list[str]
 
 # the statutory statuses the purge acts on — a DRAFT/COMPUTED/
 # REVIEWED return was never filed (no statutory evidence to purge:
@@ -49,6 +68,14 @@ _STATUTORY_STATUSES = ("FILED", "AMENDED")
 _ARCHIVE_INTEGRITY_ALGORITHM = "sha256"
 _ARCHIVE_VERSION = 2
 _ARCHIVE_SCHEMA_VERSION = "1.2.97"
+
+# P287/A1 (the REGISTERED head row R2-DB-03/R6-M06): the staging
+# suffix — a staged export is a SIBLING of the final archive (the
+# same filesystem, so the atomic os.link publish works), unique per
+# attempt so a retry never collides with a prior attempt's debris,
+# and NEVER the final name (a rolled-back purge leaves at most a
+# staging sibling — the retry is never blocked).
+_ARCHIVE_STAGING_SUFFIX = ".staging"
 
 
 def _canonical_json(doc: object) -> str:
@@ -516,22 +543,117 @@ def check_purge_eligible(ret: GSTReturn) -> None:
         )
 
 
-@transaction.atomic
+def _fsync_dir(directory: Path) -> None:
+    """POSIX durability for a directory entry (the link/rename
+    contract: the file's fsync alone does not make the NAME
+    durable)."""
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _write_staged_archive(staging: Path, payload: bytes) -> None:
+    """P287/A1 — the staged durable export (the reports' verbatim
+    prescription: "stage an exclusive durable export, verify it …
+    before deletion"). O_CREAT | O_EXCL (the unique per-attempt name
+    is the exclusivity), write, fsync the FILE, then fsync the
+    DIRECTORY so the staged name itself is durable — the evidence
+    reaches the platter BEFORE the delete transaction even starts
+    (the W3 window's death: a post-commit power loss can no longer
+    lose an archive that was fsynced pre-transaction)."""
+    fd = os.open(
+        staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644
+    )
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        # a mid-write failure (disk-full, the W2 window) never
+        # leaves the FINAL name touched — the debris is a staging
+        # sibling only, and the caller's cleanup owns it
+        with contextlib.suppress(OSError):
+            os.unlink(staging)
+        raise
+    _fsync_dir(staging.parent)
+
+
+def _rederive_file_digest(path: Path) -> str:
+    """The receiver's re-derivation: the digest over the canonical
+    JSON of the file's evidence minus the volatile envelope keys
+    (archived_at/archived_by — the archive_document_and_digest
+    convention). An unreadable or non-JSON file digests to "" (a
+    mismatch, never a crash)."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        basis = {
+            key: value
+            for key, value in doc.items()
+            if key not in ("archived_at", "archived_by")
+        }
+        return hashlib.sha256(
+            _canonical_json(basis).encode("utf-8")
+        ).hexdigest()
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _publish_archive(staging: Path, final: Path, digest: str) -> None:
+    """P287/A3 — the resumable publish: os.link is the atomic
+    create-if-absent (EEXIST is the TOCTOU-safe never-overwrite the
+    reports demanded — the pre-P287 write_bytes could overwrite a
+    concurrent archive); the directory fsync makes the published
+    name durable; the staging sibling is reclaimed. An EEXIST whose
+    existing content digests EQUAL is an idempotent success (the
+    same evidence); UNEQUAL refuses typed — never an overwrite (the
+    append-only doctrine at the file level)."""
+    try:
+        os.link(staging, final)
+    except FileExistsError:
+        if _rederive_file_digest(final) == digest:
+            staging.unlink(missing_ok=True)
+            return
+        raise ValidationError(
+            f"RETENTION-PURGE-ARCHIVE-CONFLICT: {final} already "
+            "exists with DIFFERENT content — an existing archive is "
+            "never overwritten (the append-only doctrine at the file "
+            "level); reconcile the volumes (retention_purge_admin "
+            "--verify) before retrying.",
+            code="retention_purge_archive_conflict",
+        ) from None
+    _fsync_dir(final.parent)
+    staging.unlink(missing_ok=True)
+
+
 def purge_return(
     return_id: UUID | str,
     *,
     as_user: AppUser,
     archive_dir: str,
 ) -> None:
-    """The single-return authorised purge: the checks, the ARCHIVE
-    (the export-before-purge guarantee — the evidence is serialized
-    from the live rows and written to the operator-named directory
-    BEFORE any delete), the children-first ordered delete (the
-    PROTECT mirror's own demand), the carve-out setting (the engine
-    guard's own authorised path), and the CRITICAL audit row (the
-    archive path + the digest ride it — the tamper evidence)."""
+    """The single-return authorised purge — P287's two-phase flow
+    (the REGISTERED head row R2-DB-03/R6-M06: "archive writes and
+    database rollback can diverge"). Phase 1 STAGES the export
+    durably OUTSIDE the delete transaction (serialize from the live
+    rows; O_EXCL + file fsync + directory fsync — the evidence is
+    on the platter before any delete). Phase 2 is the delete
+    transaction with the commit-time re-checks the reports
+    prescribed: the return row locked FOR UPDATE (concurrent
+    purges serialize; a concurrent child INSERT blocks on the FK's
+    KEY SHARE vs this FOR UPDATE), the floor/hold/status re-checked
+    on the locked row, and the child snapshot re-serialized and
+    digest-compared (a child that landed in the staging window
+    refuses typed — never an incomplete archive). Phase 3 is the
+    post-commit publish (os.link, atomic, never-overwrite) — an
+    interrupted publish is resumable via --verify from the staging
+    file. A failed attempt leaves at most a staging sibling, never
+    the final name: the retry is never blocked."""
     from pathlib import Path
 
+    from apps.core.models.gst_return import GSTReturn
     from apps.core.models.reminder_delivery import ReminderDelivery
     from apps.core.models.retained_asset import RetainedAsset
     from apps.core.models.settlement_allocation import (
@@ -554,62 +676,207 @@ def purge_return(
             "trees (prepare the destination first).",
             code="retention_purge_archive_dir",
         )
-    target = directory / f"return_{return_id}.json"
-    if target.exists():
+    final = directory / f"return_{return_id}.json"
+    if final.exists():
         raise ValidationError(
-            f"RETENTION-PURGE-ARCHIVE-EXISTS: {target} already "
+            f"RETENTION-PURGE-ARCHIVE-EXISTS: {final} already "
             "exists — a prior archive is never overwritten (the "
             "append-only doctrine at the file level).",
             code="retention_purge_archive_exists",
         )
 
+    # ── Phase 1: the staged durable export (no transaction — the
+    # export reads the live rows, writes + fsyncs the evidence)
     ret = _get_return(return_id)
     check_purge_eligible(ret)
-
-    # the archive FIRST: the live serialization (the children are
-    # read before any delete — never a post-hoc reconstruction),
-    # then the file write; the digest rides the audit row below
     doc, digest = archive_document_and_digest(ret, as_user=as_user)
-    target.write_bytes(
+    staging = directory / (
+        f"return_{return_id}.json.{uuid4().hex}"
+        f"{_ARCHIVE_STAGING_SUFFIX}"
+    )
+    _write_staged_archive(
+        staging,
         _canonical_json(doc).encode("utf-8"),  # noqa: P103 — the canonical form is the archive's own contract
     )
 
-    # the engine guards' authorised path, set FIRST — every statutory
-    # child guard (the allocation append-only arm, the coverage
-    # manual-evidence arm, the return's own purge arm) reads the
-    # session setting; the setting never leaves this transaction
-    # (SET LOCAL), and the audit row rides THIS command
-    with connection.cursor() as cursor:
-        cursor.execute("SET LOCAL app.retention_purge = 'authorised'")
+    published = False
+    try:
+        # ── Phase 2: the delete transaction + the commit-time
+        # re-checks ("recheck holds and child snapshot at commit")
+        with transaction.atomic():
+            try:
+                locked = GSTReturn.objects.select_for_update().get(
+                    id=ret.id
+                )
+            except GSTReturn.DoesNotExist:
+                # a concurrent purge committed between staging and
+                # the lock — the return is already gone (and its
+                # archive already published by that worker)
+                raise ValidationError(
+                    f"RETENTION-PURGE-CONCURRENT: the return "
+                    f"{return_id} vanished between staging and "
+                    "commit — a concurrent purge likely completed; "
+                    "reconcile with retention_purge_admin --verify.",
+                    code="retention_purge_concurrent",
+                ) from None
+            check_purge_eligible(locked)
+            _, commit_digest = archive_document_and_digest(
+                locked, as_user=as_user
+            )
+            if commit_digest != digest:
+                raise ValidationError(
+                    f"RETENTION-PURGE-SNAPSHOT-CHANGED: the return "
+                    f"{return_id}'s evidence changed between the "
+                    "staged export and the commit (a child row or a "
+                    "field moved in the window) — the purge refuses "
+                    "rather than delete evidence the archive does "
+                    "not carry; re-run (the re-stage sees the "
+                    "current rows).",
+                    code="retention_purge_snapshot_changed",
+                )
 
-    # the children-first order (the PROTECT mirror: a parent with
-    # live children refuses the delete) — EXHAUSTIVE by the FK
-    # census (the P284 doctrine): every FK child is deleted
-    # explicitly after being archived, so the raw return delete
-    # below never relies on a silent DB cascade (the reminder
-    # family's own FK is CASCADE — the operational split; the
-    # census test holds the doctrine against future FK additions)
-    InvoiceNowCoverageDocument.objects.filter(gst_return=ret).delete()
-    GSTSettlementAllocation.objects.filter(gst_return=ret).delete()
-    RetainedAsset.objects.filter(return_obj=ret).delete()
-    ReminderDelivery.objects.filter(return_obj=ret).delete()
+            # the engine guards' authorised path, set FIRST — every
+            # statutory child guard (the allocation append-only arm,
+            # the coverage manual-evidence arm, the return's own
+            # purge arm) reads the session setting; the setting
+            # never leaves this transaction (SET LOCAL), and the
+            # audit row rides THIS command
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SET LOCAL app.retention_purge = 'authorised'"
+                )
 
-    # the return itself (the statutory guard's purge arm — the same
-    # live setting; the engine's refusal aborts the whole
-    # transaction before the audit row, surfacing as the engine's
-    # own error: a crash to investigate, never a muffled CommandError.
-    # The pre-checks above are the operator's precise messages; the
-    # guard is the belt).
-    with connection.cursor() as cursor:
-        cursor.execute(
-            'DELETE FROM gst."return" WHERE id = %s', [str(ret.id)]
-        )
-    _audit(
-        as_user=as_user,
-        ret=ret,
-        action="RETENTION_PURGE_APPLIED",
-        archive_path=str(target),
-        archive_sha256=digest,
+            # the children-first order (the PROTECT mirror: a parent
+            # with live children refuses the delete) — EXHAUSTIVE by
+            # the FK census (the P284 doctrine): every FK child is
+            # deleted explicitly after being archived, so the raw
+            # return delete below never relies on a silent DB
+            # cascade (the reminder family's own FK is CASCADE — the
+            # operational split; the census test holds the doctrine
+            # against future FK additions)
+            InvoiceNowCoverageDocument.objects.filter(
+                gst_return=locked
+            ).delete()
+            GSTSettlementAllocation.objects.filter(
+                gst_return=locked
+            ).delete()
+            RetainedAsset.objects.filter(return_obj=locked).delete()
+            ReminderDelivery.objects.filter(return_obj=locked).delete()
+
+            # the return itself (the statutory guard's purge arm —
+            # the same live setting; the engine's refusal aborts the
+            # whole transaction before the audit row, surfacing as
+            # the engine's own error: a crash to investigate, never
+            # a muffled CommandError. The pre-checks above are the
+            # operator's precise messages; the guard is the belt).
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    'DELETE FROM gst."return" WHERE id = %s',
+                    [str(locked.id)],
+                )
+            _audit(
+                as_user=as_user,
+                ret=locked,
+                action="RETENTION_PURGE_APPLIED",
+                archive_path=str(final),
+                archive_sha256=digest,
+            )
+
+        # ── Phase 3: the post-commit publish (resumable — an
+        # interrupted publish is completed by --verify from the
+        # staging file, which was fsynced BEFORE the transaction)
+        _publish_archive(staging, final, digest)
+        published = True
+    finally:
+        if not published:
+            # the failed/rolled-back attempt leaves at most a
+            # staging sibling (W1's death: never the final name —
+            # the retry is not blocked); best-effort reclaim, the
+            # survivor is named by --verify
+            with contextlib.suppress(OSError):
+                staging.unlink(missing_ok=True)
+
+
+def verify_archives(archive_dir: str = "") -> _VerifyReport:
+    """P287/A3 — the reconciliation protocol (the reports'
+    "resumable manifest"): the CRITICAL audit rows ARE the manifest
+    (the durable DB record of every committed purge's path +
+    digest); this protocol reconciles the rows against the
+    filesystem. A committed purge whose final file is missing but
+    whose staging sibling survives is AUTO-PUBLISHED from the
+    staging file (the resumable arm — the crash-between-commit-and-
+    publish window). A missing archive with no staging survivor, a
+    digest mismatch, or a malformed manifest row is a CRITICAL
+    finding (the caller exits nonzero). Orphan final files (no
+    audit row) and leftover staging debris are NAMED for the
+    operator — never deleted by this protocol."""
+    from pathlib import Path
+
+    from apps.core.models import AuditEventLog
+
+    directory = Path(archive_dir) if archive_dir else None
+    ok: list[str] = []
+    recovered: list[str] = []
+    missing: list[str] = []
+    mismatched: list[str] = []
+    malformed: list[int] = []
+    seen_paths: set[str] = set()
+
+    rows = AuditEventLog.objects.filter(
+        action="RETENTION_PURGE_APPLIED"
+    ).order_by("id")
+    for row in rows:
+        data = row.new_data or {}
+        path_s = data.get("archive_path")
+        digest = data.get("archive_sha256")
+        return_id = data.get("return_id", "?")
+        if not path_s or not digest:
+            malformed.append(row.id)
+            continue
+        target = Path(str(path_s))
+        seen_paths.add(str(target))
+        if target.exists():
+            if _rederive_file_digest(target) == digest:
+                ok.append(str(return_id))
+            else:
+                mismatched.append(str(target))
+            continue
+        # the resumable arm: a staging sibling that digests right
+        for sibling in sorted(
+            target.parent.glob(
+                f"{target.name}.*{_ARCHIVE_STAGING_SUFFIX}"
+            )
+        ):
+            if _rederive_file_digest(sibling) == digest:
+                os.link(sibling, target)
+                _fsync_dir(target.parent)
+                sibling.unlink(missing_ok=True)
+                recovered.append(str(return_id))
+                break
+        else:
+            missing.append(str(target))
+
+    orphans: list[str] = []
+    debris: list[str] = []
+    if directory is not None:
+        for candidate in sorted(directory.glob("return_*.json")):
+            if str(candidate) not in seen_paths:
+                orphans.append(candidate.name)
+        for leftover in sorted(
+            directory.glob(
+                f"return_*.json.*{_ARCHIVE_STAGING_SUFFIX}"
+            )
+        ):
+            debris.append(leftover.name)
+
+    return _VerifyReport(
+        ok=ok,
+        recovered=recovered,
+        missing=missing,
+        mismatched=mismatched,
+        malformed=malformed,
+        orphans=orphans,
+        debris=debris,
     )
 
 

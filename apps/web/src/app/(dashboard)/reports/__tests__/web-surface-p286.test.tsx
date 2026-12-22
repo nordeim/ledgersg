@@ -166,6 +166,27 @@ describe("P286/E1 — the dashboard's unfiled GST liability line", () => {
   });
 });
 
+describe("P287/C1 — the unfiled line's prior-period basis copy", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("names the PRIOR-period basis (the F7/current-period exclusions at the operator's eyes)", async () => {
+    // the backend contract (P287/B2+B3): the sum bounds to F5/F8
+    // returns whose period ENDED before the current prescribed
+    // period began — the copy must say "prior" so the basis is
+    // honest without the operator reading the plan
+    renderDashboard({
+      ...BASE_METRICS,
+      unfiled_gst_liability: "117.0000",
+      unfiled_gst_liability_display: "SGD 117.00",
+    });
+    const line = await screen.findByText(/unfiled prior returns owed/i);
+    expect(line).toBeDefined();
+    expect(await screen.findByText("SGD 117.00")).toBeDefined();
+  });
+});
+
 describe("P286/E2 — the coverage dialog's late/timing disclosure", () => {
   it("surfaces the late_submitted and timing_unknown counters", () => {
     __useCoveragePosition.mockReturnValue({

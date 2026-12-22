@@ -227,13 +227,17 @@ export function DashboardClient() {
             subtitle's basis); this line answers the audit's exhibit
             (a dashboard reading 0.00 while a computed, overdue return
             carried 117.00). The raw 4dp value is parsed (the P11/M-7
-            NaN lesson — never parseFloat the display string). */}
+            NaN lesson — never parseFloat the display string).
+            P287/B2+B3: the basis is PRIOR-period F5/F8 only — the F7
+            correction's full-period box18 never masquerades, and the
+            current period's own preview stays the card's Box 8 story
+            (the copy says "prior"). */}
             {parseFloat(data.unfiled_gst_liability ?? "0") > 0 ? (
               <p
                 className="mt-2 text-xs text-amber-600 dark:text-amber-400"
                 data-testid="unfiled-gst-liability"
               >
-                Unfiled returns owed:{" "}
+                Unfiled prior returns owed:{" "}
                 <span className="font-semibold">
                   {data.unfiled_gst_liability_display}
                 </span>

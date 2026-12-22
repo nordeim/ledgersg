@@ -157,6 +157,20 @@ _VERIFY_FK = (
     "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%' "
     "AND confrelid = 'core.organisation'::regclass"
 )
+# P287/B1 (the P286 self-audit's M-1): the convalidated companion —
+# the FK probe above matches VALID and NOT VALID alike (the def
+# string is identical), so a dirty volume's NOT VALID landing was
+# indistinguishable from a clean one. This probe REPORTS the
+# validated state (informational, never gating — NOT VALID is the
+# documented fallback for a dirty held volume, but the operator
+# must be able to SEE it).
+_PROBE_FK_CONVALIDATED = (
+    "SELECT convalidated FROM pg_constraint "
+    "WHERE conrelid = 'journal.entry'::regclass "
+    "AND contype = 'f' "
+    "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%' "
+    "AND confrelid = 'core.organisation'::regclass"
+)
 _VERIFY_ONE_DEFAULT = (
     "SELECT count(*) FROM ("
     "  SELECT user_id FROM core.user_organisation "
@@ -190,6 +204,16 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
             f"{run.stderr[:500]}"
         )
         raise SystemExit(1)
+    # P287/B1 (the self-audit's M-1): the rung DDL's NOTICE lines
+    # (the NOT VALID fallback's orphan count above all) are
+    # operator-visible on SUCCESS — capture_output swallowed them
+    # pre-P287, and a dirty volume stamped indistinguishably from a
+    # clean one.
+    if run.stderr.strip():
+        print(
+            f"[apply_p286_rung] {db}: the rung DDL's own notices: "
+            f"{run.stderr.strip()}"
+        )
     checks = {}
     for name, sql in (
         ("orphan_grants", _VERIFY_ORPHAN_GRANTS),
@@ -208,6 +232,16 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
             )
             raise SystemExit(1)
         checks[name] = proc.stdout.strip()
+    # P287/B1: the convalidated companion (informational — NOT
+    # VALID is the documented dirty-volume fallback, but it must be
+    # SEEN, never inferred)
+    fk_state = subprocess.run(
+        args + ["-tAc", _PROBE_FK_CONVALIDATED],
+        env=env, capture_output=True, text=True,
+    )
+    convalidated = (
+        fk_state.stdout.strip() if fk_state.returncode == 0 else "?"
+    )
     if (
         checks["orphan_grants"] != "0"
         or checks["index"] != "1"
@@ -219,9 +253,17 @@ def apply(db: str, psql: str, env: dict[str, str]) -> None:
             "— investigate before any stamp"
         )
         raise SystemExit(1)
+    fk_wording = (
+        "the FK VALIDATED"
+        if convalidated == "t"
+        else "the FK NOT VALID (the dirty-volume fallback — the "
+        "orphan count is in the notices above; run VALIDATE "
+        "CONSTRAINT journal_entry_org_id_fkey after the cleanup)"
+    )
     print(
         f"[apply_p286_rung] {db}: the registered rung in place "
-        "(the six REVOKEs + the one-default index + the RESTRICT FK)"
+        "(the six REVOKEs + the one-default index + the RESTRICT FK; "
+        f"{fk_wording})"
     )
 
 

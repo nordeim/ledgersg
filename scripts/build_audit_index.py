@@ -28,7 +28,6 @@ PLAN_MAP: dict[str, str] = {
     "2026-12-18": "P258–P262 (docs/REMEDIATION_PLAN_2026-12-18_P258.md family)",
     "2026-12-19": "P264–P270 (docs/REMEDIATION_PLAN_2026-12-19_P264.md family)",
     "2026-12-20": "P272–P281 (docs/REMEDIATION_PLAN_2026-12-20_P272.md … _P281.md)",
-    "2026-12-21": "P282–P284 (docs/REMEDIATION_PLAN_2026-12-21_P282.md … _P284.md)",
 }
 
 

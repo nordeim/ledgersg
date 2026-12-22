@@ -67,47 +67,60 @@ class TestTheUnfiledGstLiability:
         REVIEWED returns — FILED/AMENDED are filed (the settlement
         surface owns them), DRAFT carries no computation, EXPIRED is
         the F7 tombstone."""
+        # P287/B3's rider: the fixtures sit BEFORE the current
+        # prescribed period began (the fixture org rides the default
+        # QUARTERLY frequency — the pre-P287 prev-month dates fell
+        # INSIDE the current quarter and are now the card's own
+        # story, not the sibling's)
+        from apps.gst.services.return_service import GSTReturnService
         from apps.reporting.services.dashboard_service import (
             DashboardService,
         )
 
-        prev_month_end = _today().replace(day=1) - timedelta(days=1)
+        period_start, _period_end, _due = (
+            GSTReturnService.current_prescribed_period(
+                test_organisation.gst_filing_frequency,
+                test_organisation.gst_prescribed_offset_months,
+                _today(),
+            )
+        )
+        last_closed_end = period_start - timedelta(days=1)
         _return(
             test_organisation,
             status="COMPUTED",
             box18="117.0000",
-            period_end=prev_month_end,
+            period_end=last_closed_end,
         )
         _return(
             test_organisation,
             status="REVIEWED",
             box18="50.0000",
-            period_end=prev_month_end - timedelta(days=31),
+            period_end=last_closed_end - timedelta(days=31),
         )
         # the filed family and the non-computed states contribute NOTHING
         _return(
             test_organisation,
             status="FILED",
             box18="99.0000",
-            period_end=prev_month_end - timedelta(days=62),
+            period_end=last_closed_end - timedelta(days=62),
         )
         _return(
             test_organisation,
             status="AMENDED",
             box18="10.0000",
-            period_end=prev_month_end - timedelta(days=93),
+            period_end=last_closed_end - timedelta(days=93),
         )
         _return(
             test_organisation,
             status="DRAFT",
             box18="7.0000",
-            period_end=prev_month_end - timedelta(days=124),
+            period_end=last_closed_end - timedelta(days=124),
         )
         _return(
             test_organisation,
             status="EXPIRED",
             box18="5.0000",
-            period_end=prev_month_end - timedelta(days=155),
+            period_end=last_closed_end - timedelta(days=155),
         )
 
         result = DashboardService().get_dashboard_data(

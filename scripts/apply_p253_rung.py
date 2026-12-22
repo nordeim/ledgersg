@@ -46,7 +46,9 @@ COMMENT ON COLUMN core.totp_device.skipped_window_start IS
     '(audit report _4 LSG18-L06a).';
 """
 
-SEED_SQL = None  # P286/C3: the inline seed is GONE — the shared stamper owns the history write
+# P286/C3: the inline history seed is GONE — the shared stamper
+# (_stamp_schema_rung.py) owns the history write (the P287/B7 sweep
+# removed the vestigial SEED_SQL = None placeholder).
 
 
 def _psql_args() -> list[str]:

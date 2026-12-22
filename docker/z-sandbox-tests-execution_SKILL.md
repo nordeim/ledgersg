@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P286** upstream brief (see the refresh summary) moves the target
-   to **4875 / 1388 / 86** at **v1.2.98** (the ratchet's own teeth — the
+   the **P287** upstream brief (see the refresh summary) moves the target
+   to **4897 / 1389 / 86** at **v1.2.98** (the archive's own durability — the
    self-audit wave: the org-creation GUC restore + the serving-role
    flip + the replay revocation's audit-outage availability + the
    stamper's live fresh-boot detector + the p253 provenance tail + the

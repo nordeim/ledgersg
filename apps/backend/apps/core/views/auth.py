@@ -457,6 +457,10 @@ def set_default_org_view(request: Request) -> Response:
     # route refuses the one mutation it owns. The read rides the
     # membership arm of rls_select_organisation (the middleware set
     # app.current_user_id before the view).
+    # P287/B8 (the self-audit's I-4): the copy covers BOTH truths —
+    # the org may be deactivated OR invisible to this account (the
+    # defensive RLS branch; the membership resolved but the org row
+    # read as absent) — never the misleading deactivated-only story.
     target_org = Organisation.objects.filter(id=org_id).first()
     if target_org is None or not target_org.is_active:
         return Response(
@@ -464,8 +468,9 @@ def set_default_org_view(request: Request) -> Response:
                 "error": {
                     "code": "organisation_inactive",
                     "message": (
-                        "This organisation is deactivated and cannot "
-                        "be set as the default"
+                        "This organisation is deactivated or not "
+                        "visible to your account, and cannot be set "
+                        "as the default"
                     ),
                 }
             },
@@ -481,30 +486,56 @@ def set_default_org_view(request: Request) -> Response:
     # to be on the connection). The demotion loop's own precedent:
     # each row's UPDATE rides that row's org context, transaction-
     # local and re-settable per row (the _assign_owner_role shape).
-    from django.db import connection
+    # P287/B5 (the self-audit's L-4, §3 decision 9): the write
+    # section rides its own savepoint and reads in deterministic pk
+    # order — two concurrent flips take the row locks in the SAME
+    # order (the deadlock-free shape), and the v1.2.98 one-default
+    # partial unique index's IntegrityError (the promote that loses
+    # the race) surfaces as the typed 409, never an untyped 500 (the
+    # savepoint rolls the partial demotions back; the winner's flip
+    # stands — the index is the guard, the failure mode is the fix).
+    from django.db import IntegrityError, connection, transaction
 
-    current_defaults = list(
-        UserOrganisation.objects.filter(user=caller, is_default=True)
-        .exclude(pk=user_org.pk)
-        .select_related("org")
-    )
-    for membership in current_defaults:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT set_config('app.current_org_id', %s, true)",
-                [str(membership.org_id)],
+    try:
+        with transaction.atomic():
+            current_defaults = list(
+                UserOrganisation.objects.filter(
+                    user=caller, is_default=True
+                )
+                .exclude(pk=user_org.pk)
+                .select_related("org")
+                .order_by("pk")
             )
-        membership.is_default = False
-        membership.save(update_fields=["is_default", "updated_at"])
+            for membership in current_defaults:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT set_config('app.current_org_id', %s, true)",
+                        [str(membership.org_id)],
+                    )
+                membership.is_default = False
+                membership.save(update_fields=["is_default", "updated_at"])
 
-    # Set new default (under the target org's own context)
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT set_config('app.current_org_id', %s, true)",
-            [str(user_org.org_id)],
+            # Set new default (under the target org's own context)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('app.current_org_id', %s, true)",
+                    [str(user_org.org_id)],
+                )
+            user_org.is_default = True
+            user_org.save(update_fields=["is_default", "updated_at"])
+    except IntegrityError:
+        return Response(
+            {
+                "error": {
+                    "code": "default_org_flip_conflict",
+                    "message": (
+                        "Another default-organisation change just "
+                        "landed for this account — retry the request"
+                    ),
+                }
+            },
+            status=status.HTTP_409_CONFLICT,
         )
-    user_org.is_default = True
-    user_org.save(update_fields=["is_default", "updated_at"])
 
     return Response(
         {

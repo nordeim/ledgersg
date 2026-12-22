@@ -1175,7 +1175,9 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
     except Exception:  # noqa: BLE001 — the outage is LOGGED, never propagated
         logger.critical(
             "P286 replay-revocation audit row FAILED (the sweep held: "
-            "fence + blacklists are committed) user=%s sid=%s tokens=%d",
+            "the fence + blacklists atomic COMPLETED — a savepoint "
+            "under the request transaction where one wraps us, its "
+            "own commit otherwise) user=%s sid=%s tokens=%d",
             user_id,
             sid,
             revoked,

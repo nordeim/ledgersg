@@ -159,10 +159,26 @@ class DashboardService:
             # the card's own value; this sibling line answers the
             # audit's exhibit — a dashboard reading 0.00 while an
             # unfiled computed return accrues penalties.
+            #
+            # P287/B2 (the P286 self-audit's M-2): return_type bounds
+            # to F5/F8 — an unfiled F7 correction carries the
+            # corrected FULL-PERIOD box18, so beside its FILED F5 it
+            # would overstate by the whole period (the correction's
+            # delta accounting belongs to the amendment flow's own
+            # disclosures, never a gross-liability card).
+            #
+            # P287/B3 (the self-audit's L-1): period_end bounds to
+            # BEFORE the current prescribed period began — the
+            # current period's own COMPUTED preview is the card's
+            # Box 8 story (the same current_prescribed_period anchor
+            # this method rides at the top), never a second
+            # presentation in the sibling line.
             unfiled_liability = (
                 GSTReturn.objects.filter(
                     org_id=org_uuid,
                     status__in=("COMPUTED", "REVIEWED"),
+                    return_type__in=("F5", "F8"),
+                    period_end__lt=period_start,
                 ).aggregate(
                     total=Coalesce(
                         Sum("box18_net_gst_copy"), Decimal("0.0000")

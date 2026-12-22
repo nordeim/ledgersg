@@ -403,6 +403,15 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P287 Addendum — the archive's own durability (2026-12-22, session 580)
+
+The registered archive-purge wave's consumer-visible changes:
+
+- **`GET /api/v1/{orgId}/reports/dashboard/metrics/`** — the `unfiled_gst_liability` members (P286) narrow to their honest basis: the sum of Box 18 over **prior-period F5/F8 returns** in `COMPUTED`/`REVIEWED` only. An unfiled **F7 correction** now contributes **zero** (its full-period Box 18 would overstate beside the FILED base return — the correction's delta accounting belongs to the amendment flow's own disclosures), and a COMPUTED return for the **current prescribed period** is excluded (it is the card's own `gst_payable` Box 8 story, never a second presentation). The web card's copy now reads "Unfiled prior returns owed:" — the basis is honest at the operator's eyes.
+- **`POST /api/v1/auth/set-default-org/`** — a concurrent flip that loses the one-default race now returns the typed **409** `{"code": "default_org_flip_conflict", "message": "Another default-organisation change just landed for this account — retry the request"}` (previously an untyped 500); the refusal copy for an inactive/invisible target now covers both truths ("deactivated or not visible to your account"). No DB write path changed — the v1.2.98 partial unique index remains the guard.
+- **The retention operator shell (`manage.py retention_purge_admin`) is two-phase** (the REGISTERED R2-DB-03/R6-M06 head row): the purge's archive export is now STAGED durably (fsynced, unique `.staging` sibling) BEFORE the delete transaction, the delete transaction re-checks eligibility and the child snapshot under the return row's `FOR UPDATE` lock (a typed `retention_purge_snapshot_changed` refusal if the evidence moved in the window), and the archive publishes atomically (`os.link`) AFTER the commit — a rolled-back purge never leaves the final file, so **a retry is never blocked**. The new **`--verify [--archive-dir <dir>]`** subcommand reconciles the `RETENTION_PURGE_APPLIED` audit rows (the manifest) against the filesystem: an interrupted publish is auto-completed from the staging file, a missing/tampered archive is a nonzero CRITICAL naming every affected path, orphan files and staging debris are named (never deleted).
+- The v1.2.98 rung machinery now prints its own NOTICE lines (the orphan count behind a `NOT VALID` FK landing) and reports the FK's validated state in its summary — a dirty volume is never indistinguishable from a clean one.
+
 ## P286 Addendum — the ratchet's own teeth (2026-12-22, session 577)
 
 The registered-rung wave's API-consumer-visible changes:
