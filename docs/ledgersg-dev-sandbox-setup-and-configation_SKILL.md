@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5019/0F/0S — the P293 count; the corpus re-aims with
-every wave), web vitest (1389/1389), the Playwright e2e
+backend pytest (5036/0F/0S — the P294 count; the corpus re-aims with
+every wave), web vitest (1390/1390), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -335,6 +335,63 @@ REVOKE UPDATE, DELETE ON audit.event_log FROM ledgersg_app;
 REVOKE DELETE ON gst.return FROM ledgersg_app;
 REVOKE DELETE ON journal.entry FROM ledgersg_app;"
 ```
+
+**P294 (the session-594 live find — the trio is NOT enough: restore the
+FULL §15 posture after the blanket grant):** the P199 rider closes only
+the THREE statutory rows. The blanket grant also silently defeats
+ELEVEN further §15/rung grant postures — the v1.2.72 reference-table
+quartet (no DELETE on `core.app_user`; read-only `core.currency`,
+`coa.account_type`, `coa.account_sub_type`), the p239/p240/p241
+no-DELETE trio (`gst.settlement_allocation`, `core.uen_claim`,
+`core.filing_break_glass`), the p244 rung-ledger SELECT-only
+(`core.schema_rung_history`), the P286/D1 six-auth-table DELETE family,
+and the `core.session_revoke` + `gst.invoicenow_coverage_document`
+no-DELETE pair. The signature (walked live, session 594): the first
+baseline fails EXACTLY those 11 grant-posture rows
+(`test_reference_table_grants_p229` ×4, `test_app_role_lane_p276` c7/c9,
+`test_rung_v1_2_98_p286` d1, `test_schema_rung_history_p244` a4, the
+p239/p240/p241 a3/a7 rows) until the schema's own full REVOKE/narrowing
+set is re-applied. The honest fix — re-apply EVERY schema-inline
+REVOKE + narrowing GRANT on BOTH databases (this is the schema's own
+§15 final posture, verbatim):
+
+```bash
+for DB in ledgersg_dev test_ledgersg_dev; do
+psql -h 127.0.0.1 -U ledgersg -d "$DB" -tA -c "
+REVOKE UPDATE, DELETE ON audit.event_log FROM ledgersg_app;
+REVOKE DELETE ON gst.return FROM ledgersg_app;
+REVOKE DELETE ON journal.entry FROM ledgersg_app;
+REVOKE DELETE ON core.app_user FROM ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON core.currency FROM ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON coa.account_type FROM ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON coa.account_sub_type FROM ledgersg_app;
+GRANT SELECT, INSERT, UPDATE ON core.filing_break_glass TO ledgersg_app;
+REVOKE DELETE ON core.filing_break_glass FROM ledgersg_app;
+GRANT SELECT, INSERT, UPDATE ON core.uen_claim TO ledgersg_app;
+REVOKE DELETE ON core.uen_claim FROM ledgersg_app;
+GRANT SELECT, INSERT, UPDATE ON gst.settlement_allocation TO ledgersg_app;
+REVOKE DELETE ON gst.settlement_allocation FROM ledgersg_app;
+GRANT SELECT ON core.schema_rung_history TO ledgersg_app;
+REVOKE INSERT, UPDATE, DELETE ON core.schema_rung_history FROM ledgersg_app;
+GRANT SELECT, INSERT, UPDATE ON gst.invoicenow_coverage_document TO ledgersg_app;
+GRANT SELECT, INSERT, UPDATE ON core.session_revoke TO ledgersg_app;
+REVOKE DELETE ON core.session_revoke FROM ledgersg_app;
+REVOKE DELETE ON core.totp_device FROM ledgersg_app;
+REVOKE DELETE ON core.totp_recovery_code FROM ledgersg_app;
+REVOKE DELETE ON core.webauthn_credential FROM ledgersg_app;
+REVOKE DELETE ON core.webauthn_challenge FROM ledgersg_app;
+REVOKE DELETE ON core.password_reset_token FROM ledgersg_app;
+REVOKE DELETE ON core.email_verification_token FROM ledgersg_app;"
+done
+```
+
+(An alternative that needs no rider at all: SKIP the blanket grant
+block entirely on the TEST database — the schema load itself already
+provisions `ledgersg_app` with the correct full posture, and the RLS
+tests connect as `ledgersg_app` against `test_ledgersg_dev`. The
+blanket grant is only needed on the DEV database for the dev servers'
+framework-migrate convenience. The rider above is the belt-and-braces
+shape that keeps both databases byte-identical in posture.)
 
 ## 4. Redis (rootless, built from source — required)
 

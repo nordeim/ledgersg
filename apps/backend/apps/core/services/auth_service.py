@@ -530,6 +530,23 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         logger.warning("refresh rejected (token error): %s", e)
         raise ValidationError("Invalid or expired refresh token.") from e
 
+    # P294/C1 (the P293 audit's F-1): the route's own lawful-claim
+    # gate. The P293 gates protect the two WRITERS (the replay sweep
+    # and the logout fence); a signature-valid but non-canonical
+    # user_id claim ("" / 0 / a foreign-mint shape — the platform
+    # mints canonical UUID strings only) still reached the fence
+    # read and the user lookup with the RAW claim and answered an
+    # unhandled ValidationError/AttributeError 500 — the exact class
+    # the P293 title targeted, half-closed. The gate refuses TYPED
+    # at the route's own boundary, before any DB read; fail-closed,
+    # never a weakening of a lawful rotation (the platform's own
+    # mint always passes).
+    if _canonical_uuid(refresh.get("user_id")) is None:
+        logger.warning(
+            "refresh refused (non-canonical user_id claim)"
+        )
+        raise ValidationError("Invalid or expired refresh token.")
+
     # P251: the cross-artifact fence — a revoked-LINEAGE refresh token
     # cannot mint a successor. The logout blacklists the presented
     # refresh token AND writes the sid revocation row; a lineage may
@@ -1112,12 +1129,12 @@ def _canonical_uuid(value: object) -> "UUID | None":
     ('' / 0 / '1') parse as padded or nil UUIDs but never
     ROUND-TRIP (str(UUID('1')) == '00000000-0000-0000-0000-000000000001'
     != '1'), so the round-trip check kills every non-canonical
-    shape while passing every real PK string the platform mints."""
-    from uuid import UUID as _UUID
-
+    shape while passing every real PK string the platform mints.
+    P294/C4: rides the module-level UUID import (the pre-P294
+    function-local import was the file's lone local-import holdout)."""
     try:
         key = str(value)
-        parsed = _UUID(key)
+        parsed = UUID(key)
     except (ValueError, TypeError, AttributeError):
         return None
     return parsed if str(parsed) == key else None
@@ -1127,8 +1144,18 @@ def _fence_sid_is_rowable(sid: object) -> bool:
     """P293/B4 (L-E): the sid claim can form a lawful fence row — a
     scalar (str/int; a dict/list claim str()'s to garbage) whose
     fence key fits the column's VARCHAR(64). Never truncated: a
-    lineage key is never mangled (an over-long sid writes no row)."""
-    return isinstance(sid, (str, int)) and len(str(sid)) <= 64
+    lineage key is never mangled (an over-long sid writes no row).
+    P294/C2: a BOOL claim is not a lineage key — `isinstance(True,
+    int)` is True, so the pre-P294 shape recorded fence rows with
+    sid='True'/'False' from a foreign mint (benign — no platform
+    lineage can ever match such a key, and it errs toward MORE
+    revocation — but a bool is not a lineage key and the row is
+    garbage on a statutory surface)."""
+    return (
+        not isinstance(sid, bool)
+        and isinstance(sid, (str, int))
+        and len(str(sid)) <= 64
+    )
 
 
 def _decode_lineage_sid(raw_token: str) -> str | None:
@@ -1242,10 +1269,14 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
         # (1) the fence row — the cross-artifact kill (get_or_create on
         # (user, sid): a concurrent replay of the same lineage writes
         # nothing twice, the logout seam's own idempotency shape);
-        # P293/B4: skipped only when the sid cannot lawfully key a row
+        # P293/B4: skipped only when the sid cannot lawfully key a row;
+        # P294/C3: the canonical user_key at every sweep site (the
+        # pre-P294 shape mixed the raw claim here with the canonical
+        # key at the initial loop — value-identical post-gate, but
+        # one comparison shape, the P289/C2 doctrine)
         if fence_row_ok:
             SessionRevoke.objects.get_or_create(
-                user_id=user_id,
+                user_id=user_key,
                 sid=sid_s,
                 defaults={"reason": "REPLAY", "revoked_at": timezone.now()},
             )
@@ -1297,7 +1328,7 @@ def _revoke_replayed_lineage(refresh_token: str) -> int:
                 outstanding
                 for outstanding in (
                     OutstandingToken.objects.filter(
-                        user_id=user_id
+                        user_id=user_key  # P294/C3: one shape
                     ).exclude(blacklistedtoken__isnull=False)
                 )
                 if _decode_lineage_sid(outstanding.token) == sid_s

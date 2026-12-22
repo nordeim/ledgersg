@@ -39,9 +39,26 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P293** upstream brief (see the refresh summary) moves the target
-   to **5019 / 1389 / 86** at **v1.2.99** (the seam's own completeness —
-   the dangling-argv typed refusal + the canonical-triplet
+   the **P294** upstream brief (see the refresh summary) moves the target
+   to **5036 / 1390 / 86** at **v1.2.100** (the mirror's own isolation —
+   the owner's z-mirror feedback (the post-P293 rebuild: census 48/158
+   + health green + substrate seeded, the suites red with 3544
+   organisation_uen_key UniqueViolations on the hardcoded UEN
+   123456789A + 3 CSS-compile failures) drove the wave: the
+   unique_uen run-unique mint in the shared test_organisation fixture
+   + the test_api_endpoints twin + the p17 mutability assertion; the
+   runner header counts re-pinned 157→158 policies + 4292→5019; the
+   fresh-boot provenance rewrite now honestly reads mirror-initdb;
+   TEST_PG_HOST exported beside the loopback forwarder; the
+   CSS-compile test hardened to runtime module resolution + the node
+   environment; the refresh route's typed user_id gate (the P293
+   audit's F-1); the v1.2.100 payment-retention rung —
+   banking.payment's org FK CASCADE → RESTRICT (report 5's L-01 open
+   half, the v1.2.98 journal.entry precedent); the census HOLDS
+   48/158; the rung to apply at the mirror if still below:
+   `scripts/apply_p294_rung.py` (v1.2.99 → v1.2.100, both
+   databases)); the **P293** upstream brief before it: the seam's own
+   completeness — the dangling-argv typed refusal + the canonical-triplet
    enforcement + the fence row asserted + the propagation chain
    pinned + the lawful-claim hardening (the unusable user_id /
    over-long sid shapes skip honestly, never a 500) + the full-path
@@ -49,7 +66,7 @@ legs manually, triage failures, and never re-derive the workarounds.
    failed-probe copy + the apply-gate copy pin; NO schema rung —
    v1.2.99 HOLDS, the census HOLDS
    48/158; NO rung to apply at the mirror — the volumes stay at
-   v1.2.99); the **P292** upstream brief before it: the verdict's own
+   v1.2.99; the **P292** upstream brief before it: the verdict's own
    evidence (the arms whose verdict leaves the row's evidence only
    in the staging sibling speak for it + the survivors report arm
    names every kept-evidence file + the health probe's honest

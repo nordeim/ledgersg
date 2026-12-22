@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.115.0
+> **Version**: 3.116.0
 > **Last Updated**: 2026-12-17
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P293: pytest 5019 · vitest 1389 (169 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 196 · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 6494 · schema v1.2.99 · census 48/158.
+> the live truth). At P294: pytest 5036 · vitest 1390 (170 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 6512 · schema v1.2.100 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -554,7 +554,7 @@
 ### Key Metrics (P287, 2026-12-22)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **6,494 Tests Passing** | 5019 Backend + 1389 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **6,512 Tests Passing** | 5036 Backend + 1390 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 48 domain objects (47 tables + 1 view — the §4 verification census; P286-re-pinned from the stale 45-objects row), Row-Level Security Enforced (158 policies) |
@@ -572,10 +572,10 @@ suite and the standing p84 corpus gate.
 ### Test Breakdown (corrected 2026-12-11, P159 — the pre-P159 block carried the P57-era 2,026: 779 web / 1199 backend / 48 e2e)
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 1389 (169 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 5019 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Frontend Unit** | 1390 (170 files) | 100% | Vitest + RTL | ✅ Passing |
+| **Backend (pytest)** | 5036 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **6,494** | — | Mixed | ✅ Verified |
+| **Total Passing** | **6,512** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -922,7 +922,13 @@ npm run dev
 
 **The contained backend alternative (P154 — the Docker route)**: no local
 PostgreSQL/Redis/venv needed — `cd apps/backend && ./backend_api_service_docker.sh`
-(orchestrator v2.37.0 — P290 makes the health check's apply-path-stamp probe DERIVE the schema banner's version dynamically (the pre-P290 literal '1.2.96' would have failed every fresh volume booted at v1.2.97+); P286 landed the registered rung family as schema v1.2.98; P267 rides the F7 filing-window gate on the service seam; P266 rode the E112 boot check; P263 armed the apply-path stamp at first boot; P236 added the journal-invariant backstop rung
+(orchestrator v2.37.0 — **P294 adds the v1.2.100 payment-retention probe to
+the health contract** [banking.payment's org FK reads ON DELETE RESTRICT on
+BOTH databases — an FK action move changes neither the object nor the
+policy count, so the census pair is blind to it; the steady-state twin
+lands in docker-initdb/02-test-db.sh's fail-closed first-boot chain, and
+the rung-history arming value becomes the honest 'initdb-apply', never
+'manual' — the provenance-honesty doctrine]; P290 makes the health check's apply-path-stamp probe DERIVE the schema banner's version dynamically (the pre-P290 literal '1.2.96' would have failed every fresh volume booted at v1.2.97+); P286 landed the registered rung family as schema v1.2.98; P267 rides the F7 filing-window gate on the service seam; P266 rode the E112 boot check; P263 armed the apply-path stamp at first boot; P236 added the journal-invariant backstop rung
 to the health contract: check_docker_health.py asserts the v1.2.77
 trigger bodies [validate_balance's base-vs-transaction arm + the
 per-currency transaction arm, the enforce_period_date_window period
@@ -987,9 +993,9 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # Run Tests
 pytest --reuse-db --no-migrations
 
-# Expected Output (post-2026-12-22 P292, manifest-pinned — the canonical
+# Expected Output (post-2026-12-23 P294, manifest-pinned — the canonical
 # count lives in scripts/status_manifest.json):
-# ======================== 5019 passed, 0 failed, 0 skipped (P293) =========================
+# ======================== 5036 passed, 0 failed, 0 skipped (P294) =========================
 # (P1 fixed the 26 documented fixture failures; the suite has been fully green since)
 ```
 
@@ -1000,9 +1006,9 @@ pytest --reuse-db --no-migrations
 cd apps/web
 npm test
 
-# Expected Output (post-P287, manifest-pinned):
-# Test Files: 169 passed (169)
-# Tests: 1389 passed (1389)
+# Expected Output (post-P294, manifest-pinned):
+# Test Files: 170 passed (170)
+# Tests: 1390 passed (1390)
 # Duration: ~250s
 ```
 

@@ -60,13 +60,21 @@ def test_user():
 
 @pytest.fixture
 def test_organisation(test_user):
-    """Create and return a test organisation with the user as Owner."""
+    """Create and return a test organisation with the user as Owner.
+
+    P294/Wave A: the UEN rides the conftest run-unique mint (the
+    z-mirror's test-isolation prescription) — this local twin was the
+    second hardcoded-legacy-UEN entry point, the same collision
+    class that poisoned the mirror's reused volume.
+    """
+    from tests.conftest import unique_uen
+
     org_id = uuid.uuid4()
     org = Organisation.objects.create(
         id=org_id,
         name="Test Organisation",
         legal_name="Test Organisation Pte Ltd",
-        uen="123456789A",
+        uen=unique_uen(),
         gst_registered=True,
         gst_reg_number="M12345678K",
         gst_reg_date=date(2024, 1, 1),

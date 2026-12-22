@@ -94,8 +94,20 @@ def run_family() -> tuple[int, str]:
     m = re.search(r"(\d+) warnings?", summary)
     if not m:
         # a run with NO summary line measured nothing (the empty-set
-        # shape) — never a green gate
-        if "no tests ran" in proc.stdout or "error" in proc.stdout.lower():
+        # shape) — never a green gate. P294 (the zero-count repair):
+        # the branch was never exercisable before the whitenoise
+        # closure (the family never measured 0), and its old
+        # `"error" in stdout.lower()` heuristic false-positives on the
+        # collected PATHS themselves (tests/core/test_error_envelope_
+        # unification_p209.py carries the substring) — a clean
+        # zero-warning run answered "collection error". The honest
+        # discriminator: a run that MEASURED tests (a "N passed/failed"
+        # clause in the summary) counted a legitimate 0; only a run
+        # with no measured outcome refuses.
+        measured = re.search(r"\d+ passed", summary) or re.search(
+            r"\d+ failed", summary
+        )
+        if "no tests ran" in proc.stdout or not measured:
             print(
                 "RATCHET FAIL — the family set produced no measurable "
                 "summary (collection error?); refusing to count 0"

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.99                                                      ║
+-- ║   Version:    1.2.100                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1700,7 +1700,11 @@ CREATE TRIGGER trg_bank_account_updated_at
 
 CREATE TABLE banking.payment (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    -- P294 (v1.2.100, report 5 L-01 open half): ON DELETE RESTRICT —
+    -- the statutory payment record is never org-delete-cascadable (the
+    -- v1.2.98 journal.entry precedent; no code path deletes orgs —
+    -- the lifecycle is soft-deactivate)
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
     payment_type        VARCHAR(15) NOT NULL
         CHECK (payment_type IN ('RECEIVED', 'MADE')),      -- Money in vs. money out
     payment_number      VARCHAR(30) NOT NULL,               -- Auto-generated
@@ -10763,6 +10767,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.100 (2026-12-23) — the P294 payment-retention rung (per docs/REMEDIATION_PLAN_2026-12-23_P294.md §1 Wave D: banking.payment org FK CASCADE → RESTRICT — report 5 L-01 OPEN half, re-validated at HEAD 4da9efce (the journal.entry twin went RESTRICT at v1.2.98/P286-D3, the banking half stayed); the statutory payment record (IRAS: payment records kept at least 5 years) never reads as org-delete-cascadable; NO code path deletes organisations (verified: zero Organisation-delete sites — the lifecycle is soft-deactivate), so the rung closes the dormant risk exactly the way v1.2.98 closed the GL twin; the §13 rung carries the orphan NOT VALID fallback — a dirty volume never deletes a statutory row to land the constraint). The census HOLDS 48 objects / 158 policies (an FK action move adds no table, no policy).
 -- v1.2.99 (2026-12-22) — the P288 recovery-audit rung (per docs/REMEDIATION_PLAN_2026-12-22_P288.md §1 Wave A9: the --verify recovery arm's own action word RETENTION_PURGE_RECOVERED joins chk_event_log_action — the P287 two-phase purge's resumable-publish recovery was an UNAUDITED privileged mutation (ephemeral stdout was its only record — the P126 doctrine violated); every completed recovery now lands its own CRITICAL audit row anchored on the organisation the original purge row carries, with the emit and the filesystem publish riding ONE transaction — an audit outage prevents the publish, a publish failure rolls the emit back). The census HOLDS 48 objects / 158 policies (a CHECK-constraint word moves no table, no policy).
 -- v1.2.98 (2026-12-22) — the P286 registered-rung wave (per docs/REMEDIATION_PLAN_2026-12-22_P286.md: the six auth-table DELETE REVOKEs — totp_device, totp_recovery_code, webauthn_credential, webauthn_challenge, password_reset_token, email_verification_token — closing report 5's H-04 extension as a least-privilege REVOKE, no code path deletes them; the one-default partial unique index uq_user_organisation_one_default (user_id) WHERE is_default — report 4's F-M01 schema half, the P285/C3 demotion made structural; journal.entry's org FK CASCADE → RESTRICT — report 5's registered L-01, the immutable GL never reads as org-delete-cascadable, the no-delete trigger stays belt-and-braces). The census HOLDS 48 objects / 158 policies (a REVOKE, an index, and an FK action move no pg_policies rows).
 -- v1.2.97 (2026-12-22) — the P285 RLS purge rung (reports 5's M-01/M-02 + 6's H03, per docs/REMEDIATION_PLAN_2026-12-22_P285.md: the coverage DELETE policy rls_delete_invoicenow_coverage — the app role's rebuild sweep becomes REAL under FORCE RLS while a manual declaration stays append-only to the serving role; the three AUTHORISED-PURGE guards gain the ledgersg_retention role gate alongside the app.retention_purge GUC + the floor/hold checks on every child guard + the SGT civil date basis, never now()::date; the ledgersg_retention operator role is provisioned with narrow DELETE grants on the retention families). The census MOVES 48 objects / 157 → 158 policies (ONE DELETE policy).
@@ -13823,8 +13828,67 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.99', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.100 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.100', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.100 (2026-12-23, P294 — the payment's own retention).             ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                 ║
+-- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The one arm (docs/REMEDIATION_PLAN_2026-12-23_P294.md §1 Wave
+-- D1, report 5 L-01 open half): the banking.payment org FK CASCADE →
+-- RESTRICT — the v1.2.98 (c) arm identical DO-block shape (the
+-- immutable statutory payment record never reads as
+-- org-delete-cascadable; no code path deletes organisations — the
+-- lifecycle is soft-deactivate; the retention purge path is
+-- untouched: per-row, its own role + guards).
+
+-- the banking.payment org FK swap — drop whatever org FK the volume
+-- carries (the fresh load's inline RESTRICT included — idempotent),
+-- re-add as RESTRICT. A dirty volume (orphaned payments) falls back
+-- to NOT VALID: the forward protection holds (every VALID reference
+-- RESTRICTS the org delete), and NO statutory record is ever deleted
+-- to make a constraint land (the v1.2.98 doctrine).
+DO $$
+DECLARE
+    fk_name TEXT;
+    orphan_count BIGINT;
+BEGIN
+    FOR fk_name IN
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'banking.payment'::regclass
+          AND contype = 'f'
+          AND confrelid = 'core.organisation'::regclass
+          AND conkey = ARRAY[
+              (SELECT attnum FROM pg_attribute
+               WHERE attrelid = 'banking.payment'::regclass
+                 AND attname = 'org_id')
+          ]::smallint[]
+    LOOP
+        EXECUTE format('ALTER TABLE banking.payment DROP CONSTRAINT %I', fk_name);
+    END LOOP;
+    BEGIN
+        ALTER TABLE banking.payment ADD CONSTRAINT banking_payment_org_id_fkey
+            FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+            ON DELETE RESTRICT;
+    EXCEPTION WHEN foreign_key_violation THEN
+        SELECT count(*) INTO orphan_count FROM banking.payment p
+        WHERE NOT EXISTS (
+            SELECT 1 FROM core.organisation o WHERE o.id = p.org_id
+        );
+        RAISE NOTICE
+            'P294/D1: % orphaned banking.payment rows — the FK lands NOT VALID (forward-enforced; validate after the cleanup)',
+            orphan_count;
+        ALTER TABLE banking.payment ADD CONSTRAINT banking_payment_org_id_fkey
+            FOREIGN KEY (org_id) REFERENCES core.organisation(id)
+            ON DELETE RESTRICT NOT VALID;
+    END;
+END $$;
+
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.99 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.100 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

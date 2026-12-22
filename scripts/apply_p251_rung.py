@@ -106,7 +106,15 @@ def main() -> None:
         env=env, capture_output=True, text=True,
     )
     print(stamp.stdout.strip())
-    if stamp.returncode != 0:
+    # P294/D3 (the P293 register's Info-5 family note): the stamper's
+    # rc==3 is the TYPED already-ahead outcome — the p278+ settled
+    # convention, never fatal
+    if stamp.returncode == 3:
+        print(
+            "[apply_p251] the ledger already carries a newer rung — "
+            "the documented already-ahead posture (warning, not fatal)"
+        )
+    elif stamp.returncode != 0:
         print(f"[apply_p251] STAMP FAILED: {stamp.stderr[:500]}")
         sys.exit(1)
     print("[apply_p251] done — both databases carry v1.2.86")

@@ -222,13 +222,18 @@ class TestOrgPatchUENNormalizationP17:
     @pytest.mark.django_db
     def test_patch_rejects_invalid_uen_form(self, api_client, test_organisation, test_user) -> None:
         _auth(api_client, test_user)
+        # P294/Wave A: the fixture's UEN is run-unique (the mirror's
+        # test-isolation prescription) — capture the minted value, then
+        # assert the mutability contract (the stored UEN is untouched),
+        # never the literal
+        uen_before = test_organisation.uen
         url = f"/api/v1/{test_organisation.id}/"
         response = api_client.patch(url, {"uen": "not-a-uen!!"}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
             f"invalid UEN form must 400, got {response.status_code}: {response.data}"
         )
         test_organisation.refresh_from_db()
-        assert test_organisation.uen == "123456789A", "the stored UEN must be untouched"
+        assert test_organisation.uen == uen_before, "the stored UEN must be untouched"
 
 
 class TestReconcilePaymentDoubleMatchP17:

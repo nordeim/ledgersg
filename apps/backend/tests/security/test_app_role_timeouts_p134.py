@@ -182,7 +182,8 @@ def test_the_version_header_carries_v130() -> None:
     # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
     # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
     # linkage re-pointing guard; the census HOLDS 48/157).
-    assert header and header.group(1) == "1.2.99", (
+    # P294 in-step: the v1.2.100 payment-retention rung re-pin.
+    assert header and header.group(1) == "1.2.100", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

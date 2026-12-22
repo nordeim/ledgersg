@@ -10,18 +10,18 @@
 #      /repo-scripts in api, because the suites' repo-relative tests
 #      (parents[4] root resolution, docs/, scripts/, .github/ walks)
 #      need the monorepo layout the per-app build contexts cannot give.
-#   2. Verifies the fail-closed census (48 objects / 157 policies, both
+#   2. Verifies the fail-closed census (48 objects / 158 policies, both
 #      databases) and seeds the demo substrate through the API. P223:
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
 #      append_event bogus-organisation refusal) — the LSG8-M09 class.
-#   3. Runs the backend suite (4292) from the MOUNTED tree
+#   3. Runs the backend suite (5036) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
-#   4. Runs the web suite (1389) from the image tree (/app — its
+#   4. Runs the web suite (1390) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -36,8 +36,8 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P293 matrix — the session_592 form at the manifest counts):
-#   backend pytest 5019 passed · vitest 1389 passed · e2e 86 passed
+# EXPECTED (P294 matrix — the session_594 form at the manifest counts):
+#   backend pytest 5036 passed · vitest 1390 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -196,12 +196,15 @@ done
 # the manual row beside it, so stamp the current header version's
 # fresh-boot row in place on both DBs — the mirror's initdb load IS its
 # apply path. Version + hash derive from the mounted schema file (no
-# pinned rung to rot).
+# pinned rung to rot). P294/Wave B: the value tells the truth about the
+# path — 'mirror-initdb', never 'manual' (the P285/F4 promise; the
+# health probe's apply-path stamp only demands applied_by <> 'fresh-boot',
+# which the honest value satisfies).
 SCHEMA_VER=$(grep -m1 'Version:' "$REPO_ROOT/apps/backend/database_schema.sql" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
 SCHEMA_HASH=$(sha256sum "$REPO_ROOT/apps/backend/database_schema.sql" | cut -d' ' -f1)
 for db in ledgersg_dev test_ledgersg_dev; do
   sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
-    "UPDATE core.schema_rung_history SET applied_by='manual', checksum='$SCHEMA_HASH' WHERE version='$SCHEMA_VER' AND applied_by='fresh-boot'" >/dev/null
+    "UPDATE core.schema_rung_history SET applied_by='mirror-initdb', checksum='$SCHEMA_HASH' WHERE version='$SCHEMA_VER' AND applied_by='fresh-boot'" >/dev/null
 done
 echo "  rung-history stamp armed (v$SCHEMA_VER, both DBs)"
 
@@ -338,18 +341,23 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql && echo "  p244 psql shim ready ($(psql --version | head -1))"'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 5019 passed)"
+  log "backend suite — pytest from /repo/apps/backend (expect 5036 passed)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
   # posture (orchestrator stack_test). -p no:cacheprovider: /repo is a
   # read-only mount. RUFF_CACHE_DIR: ruff must not write into /repo.
+  # TEST_PG_HOST (P294/Wave B): the P215/CR-3 seam the direct-psycopg
+  # tests honour — exported explicitly so the lane no longer rides the
+  # loopback forwarder alone (the forwarder stays for the psql-shim
+  # rung gates; a manual docker-exec run now inherits a working host).
   set +e
   sudo docker exec -w /repo/apps/backend \
     -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg \
     -e DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
     -e DJANGO_SETTINGS_MODULE=config.settings.testing \
     -e RUFF_CACHE_DIR=/tmp/ruff-cache \
+    -e TEST_PG_HOST=127.0.0.1 \
     z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tee "$LOG_DIR/backend-pytest.log" | tail -3
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
   [ "$tee_rc" = 0 ] || { echo "FATAL: backend evidence log unwritable" >&2; RESULTS+=("backend: FAIL (evidence log)"); }
@@ -361,7 +369,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — /docs symlink into the mounted repo"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1389 passed)"
+  log "web suite — vitest from /app (expect 1390 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}

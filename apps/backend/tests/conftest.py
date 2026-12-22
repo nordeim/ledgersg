@@ -7,9 +7,11 @@ Fixtures and utilities for integration testing.
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.utils import timezone as dj_tz
 from rest_framework.test import APIClient
@@ -33,6 +35,47 @@ from apps.core.models import (
 # resolvable to static checkers without importing at runtime.
 if TYPE_CHECKING:
     from apps.core.models import Contact
+
+
+# P294 — the whitenoise noise closure (the warnings ratchet's own
+# subject). WhiteNoiseMiddleware re-reads STATIC_ROOT on every test
+# Client's middleware load; a missing directory answers one
+# ``UserWarning: No directory at: .../staticfiles/`` per client — the
+# 196-warning dev-env artifact that drowned the aware-clock and
+# third-party families the P266 ratchet exists to watch. The session
+# ensures the directory exists before the FIRST Client loads (the same
+# contract ``collectstatic`` gives production); the family count then
+# measures signal, not checkout state. Pinned by
+# tests/core/test_static_root_noise_p294.py.
+@pytest.fixture(scope="session", autouse=True)
+def _static_root_present() -> None:
+    Path(settings.STATIC_ROOT).mkdir(parents=True, exist_ok=True)
+
+
+# =============================================================================
+# Helpers
+# =============================================================================
+
+
+def unique_uen() -> str:
+    """P294/Wave A — a run-unique UEN in the fixture's own value shape.
+
+    The z-mirror's own feedback (docs/z_sandbox_deploy_run_tests_log.md,
+    the post-P293 rebuild): the shared fixture's hardcoded UEN
+    ``123456789A`` poisoned the reused test volume — 3544
+    ``organisation_uen_key`` UniqueViolations after a crashed
+    ``transaction=True`` run left the committed row behind. The
+    mirror log's prescription: "unique UEN per fixture / test" — the
+    same uuid-seeded discipline the suite already applies at 30+
+    per-test sites. The shape stays the local-company form
+    (9 digits + a check letter — the ``^\\d{9}[A-Z]$`` regex class)
+    the fixture always
+    carried, so no downstream format assertion can flip; the check
+    letter is fixed (``K``) because the ACRA validator checks form,
+    not the checksum.
+    """
+    return f"{uuid.uuid4().int % 10**9:09d}K"
+
 
 # =============================================================================
 # Fixtures
@@ -90,7 +133,9 @@ def test_organisation(test_user: AppUser) -> Organisation:
         id=org_id,
         name="Test Organisation",
         legal_name="Test Organisation Pte Ltd",
-        uen="123456789A",
+        # P294/Wave A: the run-unique mint (the mirror's test-isolation
+        # prescription) — never a shared literal under --reuse-db
+        uen=unique_uen(),
         entity_type="PRIVATE_LIMITED",
         gst_registered=True,
         gst_reg_number="M12345678K",

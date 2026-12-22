@@ -341,6 +341,18 @@ P263_APPLY_PATH_STAMP_SQL = (
     "AND applied_by <> 'fresh-boot' "
     "AND checksum <> 'FRESH-BOOT'"
 )
+# P294 (the payment-retention rung, v1.2.100): banking.payment's org
+# FK reads ON DELETE RESTRICT — the statutory payment record never
+# reads as org-delete-cascadable (an FK action move changes neither
+# the object nor the policy count, so the census pair is blind to it;
+# the steady-state twin of 02-test-db.sh's initdb-time probe)
+P294_PAYMENT_RESTRICT_SQL = (
+    "SELECT count(*) FROM pg_constraint "
+    "WHERE conrelid = 'banking.payment'::regclass "
+    "AND contype = 'f' "
+    "AND confrelid = 'core.organisation'::regclass "
+    "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
+)
 # P274 (the six reports' convergent DB-01/M01 family): the allocation
 # attribution freeze — once ANY linked_* FK is set, linked_at/linked_by
 # are immutable. The probe witnesses the rung's presence on a fresh
@@ -1069,6 +1081,8 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the session_revoke table (v1.2.86)", P256_SESSION_REVOKE_SQL, "1"),
         ("the revoke-row RLS policy", P256_REVOKE_POLICY_SQL, "1"),
         ("the TOTP last_used_counter column (v1.2.87)", P256_TOTP_WINDOW_SQL, "1"),
+        ("the payment org FK RESTRICT posture (v1.2.100)",
+         P294_PAYMENT_RESTRICT_SQL, "1"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

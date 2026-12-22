@@ -23,20 +23,28 @@ afterEach(() => {
   cleanup();
 });
 
+// P294/Wave B: the DOM mocks install only when a DOM exists — the
+// CSS-compile companion runs under `@vitest-environment node` (it
+// needs only the Tailwind engine + the filesystem), and a bare
+// `window` reference would crash that file's setup.
+const hasDom = typeof window !== "undefined";
+
 // Mock matchMedia for responsive design tests
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
-});
+if (hasDom) {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
 
 // Mock IntersectionObserver
 class MockIntersectionObserver {
@@ -45,10 +53,12 @@ class MockIntersectionObserver {
   unobserve = vi.fn();
 }
 
-Object.defineProperty(window, "IntersectionObserver", {
-  writable: true,
-  value: MockIntersectionObserver,
-});
+if (hasDom) {
+  Object.defineProperty(window, "IntersectionObserver", {
+    writable: true,
+    value: MockIntersectionObserver,
+  });
+}
 
 // Mock ResizeObserver
 class MockResizeObserver {
@@ -57,15 +67,17 @@ class MockResizeObserver {
   unobserve = vi.fn();
 }
 
-Object.defineProperty(window, "ResizeObserver", {
-  writable: true,
-  value: MockResizeObserver,
-});
+if (hasDom) {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: MockResizeObserver,
+  });
+}
 
 // Radix UI pointer-capture APIs missing in jsdom (Select/Menu/Dropdown
 // throw `target.hasPointerCapture is not a function` mid-interaction,
 // which can abort option rendering — masks real assertions)
-if (!Element.prototype.hasPointerCapture) {
+if (hasDom && !Element.prototype.hasPointerCapture) {
   Object.defineProperties(Element.prototype, {
     hasPointerCapture: { value: vi.fn(() => false) },
     setPointerCapture: { value: vi.fn() },

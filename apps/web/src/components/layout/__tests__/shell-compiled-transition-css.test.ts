@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * P59/FE-P59-M2: the compiled-CSS companion — the drawer-slide
  * transition contract at the ENGINE level.
@@ -34,11 +35,20 @@
  * jsdom cannot apply the compiled stylesheet, so the engine-output
  * assertion IS the compiled truth — same engine, same input, same
  * output the browser receives.
+ *
+ * P294/Wave B: the file runs under the NODE environment (it needs no
+ * DOM — one less transform layer between the mirror container and
+ * the engine), and the bare-import resolver rides the runtime's own
+ * module resolution FIRST (the z-mirror's 3 failures here were
+ * environmental: the manual WEB_ROOT/node_modules path probing breaks
+ * under a container image's module layout — docs/z_sandbox_deploy_run_tests_log.md).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { compile } from "tailwindcss";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,6 +74,62 @@ const ASIDE_OPEN_CLASSES = ASIDE_CLOSED_CLASSES.slice(0, 2).concat([
   "translate-x-0",
 ]);
 
+const nodeRequire = createRequire(import.meta.url);
+
+/**
+ * P294/Wave B — resolve a bare CSS import through the runtime's own
+ * module resolution FIRST, with the legacy WEB_ROOT probes as the
+ * final fallback.
+ *
+ * The mirror's failure class (3/3 red in the container, 3/3 green on a
+ * clean local install): the pre-P294 resolver probed
+ * `WEB_ROOT/node_modules/<id>/...` by hand — a layout that silently
+ * breaks under a container image tree (hoisted/missing top-level
+ * dirs). The runtime's resolution walks the REAL module path chain:
+ *   1. the package's exported CSS subpath (tailwindcss/index.css);
+ *   2. the package root found through `resolve.paths` (an
+ *      exports-restricted manifest — tw-animate-css hides package.json
+ *      from resolution — still leaves the root findable for direct
+ *      file reads), probing the family's known CSS entries;
+ *   3. the legacy WEB_ROOT probes (the pre-P294 shape, kept so no
+ *      currently-green environment regresses).
+ */
+function resolveBareCss(id: string, webRoot: string = WEB_ROOT): string | null {
+  const candidates: string[] = [];
+  try {
+    candidates.push(nodeRequire.resolve(`${id}/index.css`));
+  } catch {
+    /* the package does not export an index.css subpath — fall through */
+  }
+  try {
+    const searchPaths = nodeRequire.resolve.paths(id) ?? [];
+    for (const dir of searchPaths) {
+      const pkgRoot = join(dir, id);
+      candidates.push(
+        join(pkgRoot, "index.css"),
+        join(pkgRoot, "dist", "tw-animate.css"),
+        join(pkgRoot, "dist", "index.css")
+      );
+    }
+  } catch {
+    /* no path chain — fall through */
+  }
+  candidates.push(
+    join(webRoot, "node_modules", id, "index.css"),
+    join(webRoot, "node_modules", id, "dist", "tw-animate.css"),
+    join(webRoot, "node_modules", id)
+  );
+  for (const candidate of candidates) {
+    try {
+      readFileSync(candidate); // a directory (EISDIR) or a miss falls through
+      return candidate;
+    } catch {
+      /* try the next candidate */
+    }
+  }
+  return null;
+}
+
 async function compileCss(candidateClasses: string[]): Promise<string> {
   // compile() returns a promise-like whose .build() emits the CSS for
   // the candidate set against the loaded theme/base. `@import`
@@ -73,26 +139,26 @@ async function compileCss(candidateClasses: string[]): Promise<string> {
   // treated as one candidate and emits nothing — found by this test's
   // first run).
   const compiler = await compile(GLOBALS_CSS, {
-    // resolve bare imports (tailwindcss, tw-animate-css) against
-    // node_modules, and relative ones against the globals.css directory
+    // relative imports resolve against the importing stylesheet; bare
+    // imports ride the runtime's own module resolution (P294/Wave B)
     loadStylesheet: async (id: string, base: string) => {
-      const candidates = [
-        join(base, id),
-        join(WEB_ROOT, "node_modules", id),
-        join(WEB_ROOT, "node_modules", id, "index.css"),
-        // package-style entries (tw-animate-css ships dist/tw-animate.css)
-        join(WEB_ROOT, "node_modules", id, "dist", "tw-animate.css"),
-      ];
-      for (const c of candidates) {
-        try {
-          return {
-            content: readFileSync(c, "utf-8"),
-            base: dirname(c),
-            path: c,
-          };
-        } catch {
-          /* try the next candidate */
-        }
+      const relative = join(base, id);
+      try {
+        return {
+          content: readFileSync(relative, "utf-8"),
+          base: dirname(relative),
+          path: relative,
+        };
+      } catch {
+        /* a bare import — fall through to the module resolution */
+      }
+      const resolved = resolveBareCss(id);
+      if (resolved) {
+        return {
+          content: readFileSync(resolved, "utf-8"),
+          base: dirname(resolved),
+          path: resolved,
+        };
       }
       throw new Error(`loadStylesheet: cannot resolve ${id} from ${base}`);
     },
@@ -166,5 +232,24 @@ describe("Shell drawer transition — the COMPILED Tailwind v4 contract (P59/FE-
     expect(mdTranslate).not.toBeNull();
     expect(mdTranslate).toContain("translate: var(--tw-translate-x)");
     expect(mdTranslate).toMatch(/--tw-translate-x:\s*calc\(var\(--spacing\)\s*\*\s*0\)/);
+  });
+
+  it("P294/B4: the bare-import resolver survives a relocated module layout (the mirror's failure class)", () => {
+    // The z-mirror's 3 CSS-compile failures (docs/z_sandbox_deploy_run_tests_log.md):
+    // the pre-P294 resolver probed WEB_ROOT/node_modules by hand — a
+    // container image tree (or any hoisted/pnpm layout) breaks those
+    // probes. The runtime's own module resolution must carry the load
+    // even when the legacy probes point at a nonexistent web root.
+    const nowhereWebRoot = join(tmpdir(), "p294-no-such-web-root");
+
+    const tailwind = resolveBareCss("tailwindcss", nowhereWebRoot);
+    expect(tailwind).not.toBeNull();
+    // the resolved entry is the real v4 entry stylesheet (the prelude
+    // the engine compiles against), not an empty file
+    expect(readFileSync(tailwind as string, "utf-8")).toContain("@tailwind");
+
+    const animate = resolveBareCss("tw-animate-css", nowhereWebRoot);
+    expect(animate).not.toBeNull();
+    expect(readFileSync(animate as string, "utf-8").length).toBeGreaterThan(0);
   });
 });

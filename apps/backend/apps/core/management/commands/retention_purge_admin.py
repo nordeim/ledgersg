@@ -287,7 +287,11 @@ class Command(BaseCommand):
                         "reclaim by hand"
                     )
                 )
-            for name in report.get("survivors", []):
+            # P294/C4: direct access — the key is unconditional
+            # (verify_archives always sets it; the P292-era defensive
+            # .get was the file's lone holdout against the sibling
+            # arms' direct reads)
+            for name in report["survivors"]:
                 self.stdout.write(
                     self.style.NOTICE(
                         f"SURVIVOR: {name} is a verdict's kept "

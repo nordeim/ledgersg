@@ -118,12 +118,28 @@ class TestTheLedgerTableP244:
                 env=env, capture_output=True, text=True,
             )
             assert load.returncode == 0, load.stderr[:400]
+            header_version = _schema_header_version()
+            # the header version is the schema file's own banner
+            # (repo-controlled) — the shape assertion makes the
+            # interpolation provably safe before it happens
+            import re as _re
+
+            assert _re.fullmatch(r"\d+\.\d+\.\d+", header_version), (
+                f"the schema header version left the triplet shape: "
+                f"{header_version!r}"
+            )
             q = subprocess.run(
                 [psql, "-h", "127.0.0.1", "-U", "ledgersg",
                  "-d", scratch, "-tAc",
-                 "SELECT version || '|' || applied_by FROM "
-                 "core.schema_rung_history ORDER BY version DESC "
-                 "LIMIT 1"],
+                 # P294 in-step: the probe reads the header's OWN row
+                 # directly — the pre-P294 shape lexically ORDER BY'd
+                 # version DESC LIMIT 1, which answered '1.2.99' the
+                 # moment the header moved to v1.2.100 (the lexical
+                 # comparison '9' > '1' — the stamper's own
+                 # _version_tuple doctrine exists for exactly this).
+                 "SELECT version || '|' || applied_by FROM "  # noqa: S608 — the shape-asserted repo banner, no operator input
+                 f"core.schema_rung_history WHERE version = '{header_version}'",
+                 ],
                 env=env, capture_output=True, text=True,
             )
             assert q.returncode == 0, q.stderr[:400]

@@ -433,7 +433,8 @@ class TestTheDeliveryEvidence:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        assert "Version:    1.2.99" in s, "the schema header moves to v1.2.76"
+        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
+        assert "Version:    1.2.100" in s, "the schema header moves to v1.2.76"
 
 
 # ---------------------------------------------------------------------------

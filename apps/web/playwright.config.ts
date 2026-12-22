@@ -51,8 +51,15 @@ export default defineConfig({
      serial by its own contract (P16/FE-M4). */
   workers: process.env.CI ? 1 : liveBackend ? 1 : undefined,
 
-  /* Terminal summary always; HTML report written without opening a browser */
-  reporter: [["list"], ["html", { open: "never" }]],
+  /* Terminal summary always; HTML report written without opening a
+   * browser; JUnit XML joins the backend/vitest evidence contract
+   * (P116) — the e2e lane's machine-readable results land beside
+   * vitest-report.xml as playwright-report.xml (P294/Wave B5). */
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+    ["junit", { outputFile: "playwright-report.xml" }],
+  ],
 
   /* Artifacts from failed runs */
   outputDir: "./test-results",

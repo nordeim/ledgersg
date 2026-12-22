@@ -287,12 +287,43 @@ verify_p236_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 # environmental failure. The initdb load IS this stack's apply path
 # (the z-sandbox runner's own documented P244 arming step, landed at
 # FIRST BOOT so the contained stack's pytest is green out of the
-# box).
+# box). P294/Wave B: the value tells the truth about the path —
+# 'initdb-apply', never 'manual' (the provenance-honesty doctrine;
+# the health probe's apply-path stamp only demands
+# applied_by <> 'fresh-boot', which the honest value satisfies).
 SCHEMA_HASH=$(sha256sum "$SCHEMA_FILE" | cut -d' ' -f1)
 for db in "$DEV_DB" "$TEST_DB"; do
     psql --username "$POSTGRES_USER" --dbname "$db" -tAc \
-        "UPDATE core.schema_rung_history SET applied_by='manual', checksum='${SCHEMA_HASH}' WHERE version='${SCHEMA_VERSION}' AND applied_by='fresh-boot'" >/dev/null
+        "UPDATE core.schema_rung_history SET applied_by='initdb-apply', checksum='${SCHEMA_HASH}' WHERE version='${SCHEMA_VERSION}' AND applied_by='fresh-boot'" >/dev/null
     echo "[02-test-db] ${db}: rung-history stamp armed (v${SCHEMA_VERSION}, the initdb-apply path)"
 done
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the P263-armed rung-history stamp (the initdb apply path)"
+# P294 (the payment-retention rung, v1.2.100, initdb-time): the same
+# posture check_docker_health.py runs at steady state — the FIRST
+# boot must land banking.payment's org FK as ON DELETE RESTRICT (an
+# FK action move changes neither the object nor the policy count, so
+# the P110 pair above is blind to it; a volume initialised from a
+# pre-v1.2.100 schema file silently carries the CASCADE posture the
+# statutory payment record must never have).
+verify_p294_rung_or_die() {
+    local db="$1" label="$2"
+    local fk_actions
+    fk_actions=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM pg_constraint \
+         WHERE conrelid = 'banking.payment'::regclass \
+         AND contype = 'f' \
+         AND confrelid = 'core.organisation'::regclass \
+         AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'" | tr -d '[:space:]')
+    if [ "$fk_actions" != "1" ]; then
+        echo "[02-test-db] ERROR: ${label}'s banking.payment org FK is not the" >&2
+        echo "[02-test-db] RESTRICT posture (the schema file predates v1.2.100 — the" >&2
+        echo "[02-test-db] statutory payment record must never read as" >&2
+        echo "[02-test-db] org-delete-cascadable). Aborting the first-boot initdb here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: banking.payment's org FK reads ON DELETE RESTRICT (the v1.2.100 payment-retention rung)"
+}
+verify_p294_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p294_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the P263-armed rung-history stamp (the initdb-apply provenance)"

@@ -515,4 +515,5 @@ class TestTheTwinAndTheDdl:
         # P265 in-step: the standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157) — P274
         # re-aims the header pin at v1.2.96 (the BUILD-side rung).
-        assert "1.2.99" in header  # P288 in-step (the recovery-audit rung)
+        # P294 in-step: the v1.2.100 payment-retention rung re-pin.
+        assert "1.2.100" in header  # P288 in-step (the recovery-audit rung)

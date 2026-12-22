@@ -330,6 +330,22 @@ def main() -> None:
     applied_by_explicit = applied_by is not None
     if applied_by is None:
         applied_by = "manual"
+    # P294/C5 (the P293 audit's F-5): the provenance column joins the
+    # argv seam's own refusal family — the value is the one remaining
+    # operator-supplied literal f-string-interpolated into the stamp
+    # SQL (the P293 canonical-triplet gate closed the version
+    # completely). The shape admits every value the family actually
+    # writes (the apply scripts' labels, FRESH-BOOT,
+    # STANDALONE-UPGRADE, mirror-initdb) and refuses the injection
+    # shapes BEFORE any database is touched (the same read order the
+    # P293 a-series pinned for the dangling flags).
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", applied_by):
+        raise SystemExit(
+            f"[_stamp_schema_rung] --applied-by must match "
+            f"[A-Za-z0-9._:-]{{1,100}} (got {applied_by!r}) — the "
+            "typed refusal (the provenance literal is never free-form "
+            "text on a statutory record)"
+        )
     # P263 (the audits' DB-02/C02 family — stamp the RUNG, never the
     # tip): an apply script stamps the version it JUST APPLIED. The
     # pre-P263 shape stamped the schema FILE's current header, so
