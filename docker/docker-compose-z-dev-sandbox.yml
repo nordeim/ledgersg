@@ -52,6 +52,12 @@ x-dev-env: &dev-env
   #   reflect ANY origin with credentials — fine loopback-only, WRONG
   #   publicly; set the real hostname list per M-01).
   CORS_ALLOWED_ORIGINS: "${Z_SANDBOX_CORS_ORIGINS:-}"
+  # EXTERNAL DOMAIN OPTION: when the web UI is reachable through a public
+  # hostname (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop), uncomment
+  # the override below so the API's CORS policy allows browser requests
+  # from that origin (the default empty string refuses cross-origin
+  # cookie-bearing requests from public hosts):
+  # Z_SANDBOX_CORS_ORIGINS: "https://ledgersg.jesspete.shop"
   # WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN: the passkey ceremony's identity
   #   pair — localhost defaults BREAK passkeys on any public hostname
   #   (M-02's live find); set both to the real web origin.
@@ -217,6 +223,12 @@ services:
       # ALLOWED_HOSTS rejects the `api` service name as a Host);
       # the default keeps service-to-service addressing.
       NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://api:8000}"
+      # EXTERNAL DOMAIN OPTION: when the web UI is reachable through a
+      # public hostname (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop),
+      # uncomment the override below so the browser-side API client points
+      # at the public API origin instead of the Docker service name
+      # (which browsers outside the compose network cannot resolve):
+      # NEXT_PUBLIC_API_URL: "https://ledgersg-api.jesspete.shop"
       NODE_ENV: development
     ports:
       - "${Z_SANDBOX_WEB_BIND:-127.0.0.1}:3000:3000"
