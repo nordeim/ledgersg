@@ -83,13 +83,16 @@ x-dev-env: &dev-env
   # mirror's own posture today) keeps the JS-readable session_hint
   # marker HOST-ONLY on the API hostname: a full reload of the web
   # origin still bounces to /login on the split-hostname tunnel
-  # topology (docker/README's known-limitation row — the single-
-  # hostname routing remains option (1)). SET it to the shared
-  # registrable domain (e.g. jesspete.shop) when the operator wants
-  # the closure: the hint morsel carries Domain= and the web host's
-  # JS sees the marker; only the HINT moves — the HttpOnly refresh
-  # token stays host-only on the API host.
+  # topology. SET it to the shared registrable domain (e.g.
+  # jesspete.shop) when the operator wants the closure: the hint
+  # morsel carries Domain= and the web host's JS sees the marker;
+  # only the HINT moves — the HttpOnly refresh token stays host-only
+  # on the API host. EXTERNAL DOMAIN OPTION: uncomment the override
+  # below when the web UI is reachable through a public hostname
+  # (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop) so that a
+  # page reload does not bounce the user to /login.
   SESSION_HINT_COOKIE_DOMAIN: "${Z_SANDBOX_SESSION_HINT_DOMAIN:-}"
+  # Z_SANDBOX_SESSION_HINT_DOMAIN: ".jesspete.shop"
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation

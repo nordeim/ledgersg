@@ -86,14 +86,15 @@ See `config/settings/production.py` and `config/settings/testing.py` for the ful
 
 ### External domain / URL proxy adjustment — required when accessed through a tunnel
 
-If the z_sandbox mirror is accessed through an external domain proxied to the containers (e.g. Cloudflare Tunnel at `https://ledgersg.jesspete.shop`), two env vars **must** be overridden from their loopback defaults, or the browser-based login will fail with "Unable to connect to server":
+If the z_sandbox mirror is accessed through an external domain proxied to the containers (e.g. Cloudflare Tunnel at `https://ledgersg.jesspete.shop`), **three** env vars **must** be overridden from their loopback defaults, or the browser-based login will fail or auto-logout on reload:
 
 | Variable | Default | Required when proxied externally |
 |----------|---------|----------------------------------|
 | `NEXT_PUBLIC_API_URL` | `http://api:8000` (Docker service name) | `https://ledgersg-api.jesspete.shop` — the browser-side API client cannot resolve the Docker service name `api`; it must use the public hostname |
 | `Z_SANDBOX_CORS_ORIGINS` | `` (empty) | `https://ledgersg.jesspete.shop` — the API's CORS policy refuses cross-origin cookie-bearing requests from public hosts when this is unset |
+| `Z_SANDBOX_SESSION_HINT_DOMAIN` | `` (empty = host-only) | `.jesspete.shop` — the `session_hint` marker cookie is host-only to the API hostname by default; JavaScript on the web host cannot read it after a reload, so every page reload bounces to `/login`. Set to the shared registrable domain (with leading dot) so the hint cookie is readable across the split-host topology |
 
-Example restart command with both overridden:
+Example restart command with all three overridden:
 
 ```bash
 cd /home/project/Ledger-SG/docker
@@ -104,6 +105,7 @@ sudo env \
   Z_SANDBOX_REDIS_PASSWORD=... \
   NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
   Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop \
+  Z_SANDBOX_SESSION_HINT_DOMAIN=.jesspete.shop \
   docker compose -f docker-compose-z-dev-sandbox.yml up -d
 ```
 
@@ -115,7 +117,7 @@ curl -s -m 15 -D - -H "Content-Type: application/json" \
   https://ledgersg-api.jesspete.shop/api/v1/auth/login/
 ```
 
-Expected: `HTTP/2 200` with `Set-Cookie: refresh_token=...` and `session_hint=1`.
+Expected: `HTTP/2 200` with `Set-Cookie: refresh_token=...` and `session_hint=1; Domain=.jesspete.shop`.
 
 ---
 
