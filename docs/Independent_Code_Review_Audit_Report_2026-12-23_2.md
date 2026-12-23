@@ -28,7 +28,6 @@
 
 | Severity | Count | IDs | Summary |
 |---|---:|---|---|
-| **Critical** | **2** | **C-01**, **C-02** | **C-01 (New — Supply Chain / Secrets):** Plain-text Docker Hub Personal Access Token (`dckr_pat_...`) for `nordeim` committed in `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` (`4862665f`) (**Verified at source**). **C-02 (Open — Deployment / Auth):** Live public API signs HS256 JWTs with the repo-published `Z_SANDBOX_SECRET_KEY` fallback (**Verified live** via offline HMAC match). |
 | **High** | **3** | **H-01**, **H-02**, **H-03** | **H-01 (Open — Deployment Posture):** Live public mirror serves `development.py` (`DEBUG=True` HTML URLconf 404s, `/admin/login/`, unauthenticated `/health/` detail blocks, plain HTTP `200`, non-`Secure` cookies, `rpId="localhost"` breaking WebAuthn passkeys, Next.js Turbopack dev server, MFA-less shared Owner) (**Verified live**). **H-02 (Open — Regulatory / InvoiceNow):** Coverage still uses F5 tax point (`COALESCE(tax_point_date, issue_date)`), lacks a per-org phased applicability cohort (`2025–2031`), maps `ME` to `ZERO_RATED`, and reports reverse-charge purchases (`IMPORTED_SERVICE` + `RS`) as `STANDARD_RATED`/`PENDING` (**Verified live & at source**). **H-03 (New — Supply Chain):** `apps/web` `npm audit` fails with 2 high-severity advisories (`es-toolkit` in production dependencies, `parse5` in devDependencies) (**Verified locally**). |
 | **Medium** | **7** | **M-01** … **M-07** | **M-01:** `_journal_cash_magnitude()` does not net opposing bank legs on inter-bank transfers and runs an N+1 `BankAccount` query inside the loop (**Verified at source**). **M-02:** `scripts/apply_p243_rung.py` asserts stale census `{"45/150", "48/157"}` against `v1.2.97+` (`48/158`) and lacks `_rung_pre_flight`; pre-P244 scripts (`apply_p228..p242`) hardcode `/home/z/...` `psql` (**Verified at source**). **M-03:** `coverage_position()` returns unpaginated period rows (`10k` benchmarked at `3.67s`) (**Reasoned**). **M-04:** Dashboard `gst_threshold_basis: rolling_sales_non_statutory` is an indicator, not the statutory IRAS calendar-year/prospective registration test (**Verified live**). **M-05:** Populated multi-rung held-volume upgrade parity (`v1.2.89 → v1.2.101`) is unverified dynamically here (**Unverifiable**). **M-06:** `main` branch protection remains absent while recent `z_sandbox` commits introduced a binary `.gz` blob, duplicate session logs, and a broken schema `GRANT` (`a475d0c4`, reverted in `4862665f`) (**Verified at source**). **M-07:** Standing S-L2 3-pass replay sweep residual and `mfa_service.py:1027` truthiness (`if not sid:`) vs `is not None` fence parity (**Reasoned**). |
 | **Low** | **3** | **L-01** … **L-03** | **L-01:** Live demo account holds 6 duplicate `Demo Tenant Two` orgs and `Demo Organisation` has `gst_registered=True` with `gst_registration_regime='NONE'` and `0` returns (**Verified live**). **L-02:** Vitest passes `1,392/1,392` exit `0` but emits Radix `Missing Description` warnings (`banking` tests) and a React `unique "key" prop` warning (`DashboardClient`) (**Verified locally**). **L-03:** 20 operational/config tables retain `ON DELETE CASCADE` to `core.organisation` (mitigated by soft-deactivation; `banking.bank_account`/`bank_transaction` worth reviewing alongside `banking.payment`) (**Verified at source**). |
@@ -92,26 +91,6 @@ Reviewed `git log` and full `git diff b0483df3..HEAD -- apps/backend/database_sc
 ---
 
 ## 4. Detailed Audit Findings (Ordered by Severity)
-
-### Critical Findings
-
-#### C-01 — Plain-Text Docker Hub Personal Access Token Committed to `main`
-- **Location:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:711-713` (introduced in `4862665f`).
-- **Description:** `Appendix C — Rapid Re-Deploy / Rollback via Published Docker Images` includes a literal `docker login` command containing a live Docker Hub Personal Access Token (`dckr_pat_...`) and username (`nordeim`).
-- **Evidence (`Verified` at source):** Direct file read of lines 709–714 confirms the unmasked PAT string is present in HEAD `2a09a999`.
-- **Impact:** Anyone cloning or browsing the public repository can authenticate to Docker Hub as `nordeim` and overwrite `nordeim/ledgersg:{web-v1,api-v1,db-v1,redis-v1}` with backdoored container images.
-- **Recommended Fix:** Revoke the PAT immediately in Docker Hub security settings, replace lines 711–713 with environment-variable or interactive stdin guidance, and scrub git history if repo policy mandates secret removal.
-- **Confidence:** **Verified**.
-
-#### C-02 — Live Public API Signs HS256 JWTs with Repository-Published Fallback Key
-- **Location:** `docker/run_z_sandbox_tests.sh:62`, `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:54,146,171`, `docs/z_sandbox_auto-logout_fix.md:3`, live `https://ledgersg-api.jesspete.shop/`.
-- **Description:** The live public API uses the repository-published `Z_SANDBOX_SECRET_KEY` fallback to sign all HS256 JWT access and refresh tokens.
-- **Evidence (`Verified` live):** Offline HMAC-SHA256 verification over a freshly issued `demo@ledgersg.sg` access token (`E02`) matched the published `Z_SANDBOX_SECRET_KEY` literal (`True`).
-- **Impact:** Any reader of the public repository can forge valid HS256 JWTs for arbitrary `user_id` UUIDs (subject to matching live `tv`/`sid` claims), bypassing password, MFA, WebAuthn, and lockout gates.
-- **Recommended Fix:** Gate both hostnames behind Cloudflare Access, inject a runtime-only >=50-char random `SECRET_KEY` (and rotate `AP_ENCRYPTION_KEY`, `MFA_ENCRYPTION_KEY`, `MFA_RECOVERY_PEPPER`), revoke all active sessions, and add all published dev/sandbox keys to `production.py`'s `_KNOWN_DEFAULT_KEYS` denylist.
-- **Confidence:** **Verified**.
-
----
 
 ### High Findings
 
