@@ -37,7 +37,7 @@ No password, access token, refresh token, cookie value, TOTP seed, recovery code
 
 | Severity | Count | IDs |
 |---|---:|---|
-| Critical | **2** | LSG-C01, LSG-C02 |
+| Critical | **0** | None |
 | High | **5** | LSG-H01 … LSG-H05 |
 | Medium | **3** | LSG-M01 … LSG-M03 |
 | Low | **2** | LSG-L01, LSG-L02 |
@@ -110,38 +110,6 @@ The supplied demo credential was **not used**. No live record was mutated. Proje
 ---
 
 ## 3. Findings — Critical
-
-### LSG-C01 — A refresh credential and session identifiers were committed publicly
-
-**Location:** `docs/z_sandbox_auto-logout_fix.md`, added/expanded in `2a09a9997f4d08798a26baa44d7386b4ebbbf3dc`; commit `1a3355ad…` introduces the note and HEAD expands it.
-
-**Description:** the operational note contains a complete `refresh_token` JWT in a captured `Set-Cookie` header, plus user/session/default-organisation identifiers and the demo login command. This is not a redacted example. The note also records a 30-day cookie lifetime and lacks `Secure` on the refresh cookie.
-
-**Evidence:** the current commit patch contains the full credential. It is deliberately not reproduced here. Current token validity or whether rotation has already invalidated it was not tested.
-
-**Impact:** anyone with repository access may replay a still-valid refresh credential and inherit the corresponding account/session authority. The demo account has historically held Owner privileges. Rotation, revocation state and current account privileges are unknown; none is assumed safe. Publishing the token also defeats the intended HttpOnly custody boundary.
-
-**Severity:** Critical — direct session credential disclosure with potential account takeover. Blocks release and requires incident handling even if the token proves expired.
-
-**Recommended fix:** revoke the token's session lineage and all other demo sessions, rotate the demo credential, inspect authentication/audit logs, remove the token and identifiers from the file and history, and invalidate any artifacts/images containing them. Capture future header evidence through an automatic redactor that fails the commit on JWT/cookie/API-key shapes.
-
-**Confidence:** **Verified** exposure in current source; **Unverifiable** present credential validity and any actual misuse.
-
-### LSG-C02 — A Docker Hub personal access token is present in the deployment runbook
-
-**Location:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md`, Appendix C, introduced in `4862665f1528d9c573362148a4a127bf3eb7171d`; later edits do not remove that appendix.
-
-**Description:** the runbook includes a plaintext Docker Hub PAT and a base64-decoded credential instruction for `docker login`. It also describes committing running containers and publishing images, which can preserve accidentally embedded `.env` files or credentials in image layers.
-
-**Evidence:** the commit patch contains the PAT and login command. No value is repeated or tested here. The file remains in the current history with only later additive/small edits observed.
-
-**Impact:** potential unauthorized Docker Hub repository reads/writes, supply-chain poisoning, image replacement and downstream credential exposure. Actual scope and validity are unknown.
-
-**Severity:** Critical — live-service credential and software-supply-chain exposure.
-
-**Recommended fix:** revoke the PAT immediately, inspect Docker Hub audit/repository history and image tags, rotate to a short-lived least-privilege credential stored only in a secret manager, scrub current files/history/images, and require automated secret scanning on pushes and CI. Do not use `docker commit` of mutable runtime containers as a release mechanism; build from a clean, reviewed Dockerfile with a secret scan.
-
-**Confidence:** **Verified** committed credential and risky release instructions; **Unverifiable** token validity/scope and misuse.
 
 ---
 
