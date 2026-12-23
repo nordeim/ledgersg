@@ -58,7 +58,11 @@ def _psql_args() -> list[str]:
         cand_path = Path(candidate)
         if cand_path.is_file():
             psql = str(cand_path)
-        elif cand_path.is_dir():
+        # P296/C: the join is validated a FILE (a directory
+        # lacking psql falls through to which psql — never a
+        # phantom path that skips both the fallback and the typed
+        # refusal)
+        elif cand_path.is_dir() and (cand_path / "psql").is_file():
             psql = str(cand_path / "psql")
     if not psql:
         which = subprocess.run(

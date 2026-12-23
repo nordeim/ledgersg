@@ -153,8 +153,17 @@ class TestTheBackstopRungP242:
         # P251 in-step: the END banner's v-prefixed form moves too.
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
-        # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "v1.2.100" in tail, "the END banner carries v1.2.98 (P286 in-step)"
+        # P296 in-step: the incidental-pass repair — the P295 re-pin
+        #   flipped the head literal and the comment but left THIS
+        #   tail literal at v1.2.100 (the last 1.2.100 in the schema
+        #   file sits 1788 chars from EOF, inside the 2000-char tail
+        #   window, so the stale assertion passed incidentally; the
+        #   repin script's END-banner rule matched only the
+        #   "LedgerSG v1.2.100 " prefixed shape). The END banner
+        #   itself reads v1.2.101 since the P295 rung.
+        assert "v1.2.101" in tail, (
+            "the END banner carries v1.2.101 (the P295 rung)"
+        )
 
     def test_a2_the_partial_unique_index_lives_on_the_db(
         self,

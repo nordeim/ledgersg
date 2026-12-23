@@ -202,9 +202,15 @@ class TestTheProbeFailureSplit:
     def test_f3b_the_combined_copy_is_gone(self, script: str) -> None:
         """The pre-P295 shape reported a probe FAILURE (rc != 0) with
         the verification-failure copy — a claim about an unobserved
-        state. The combined copy must be gone."""
+        state. The combined copy must be gone. (P296/L-1: the pin
+        re-aims at the REAL historical token — the pre-P295 clause
+        was ``verify.returncode != 0 or ...`` with the OR AFTER the
+        probe check; the original f3b asserted the reversed token,
+        which never existed, so the pin passed on the pre-P295 tree
+        — a vacuous pin. The re-aimed token occurs once in each
+        pre-P295 source and zero times in the split sources.)"""
         src = (SCRIPTS / script).read_text(encoding="utf-8")
-        assert "or verify.returncode != 0" not in src, (
+        assert "verify.returncode != 0 or" not in src, (
             f"{script} must not fold the probe failure into the "
             "verification clause"
         )

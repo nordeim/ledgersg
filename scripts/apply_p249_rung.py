@@ -57,7 +57,10 @@ def _resolve() -> dict[str, str]:
         cand = Path(candidate)
         if cand.is_file():
             psql_bin = str(cand)
-        elif cand.is_dir():
+        # P296/C: the join is validated a FILE (a directory
+        # lacking psql falls through to which — never a phantom
+        # path that skips both the fallback and the typed refusal)
+        elif cand.is_dir() and (cand / "psql").is_file():
             psql_bin = str(cand / "psql")
     if not psql_bin:
         which = shutil.which("psql")

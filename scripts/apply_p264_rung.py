@@ -186,7 +186,7 @@ def _psql() -> str:
         exe = str(candidate)
     else:
         exe = str(Path(candidate) / "psql")
-    if not Path(exe).exists():
+    if not Path(exe).is_file():
         found = shutil.which("psql")
         if not found:
             raise SystemExit("[apply_p264_rung] no psql found: set PG_BIN or PATH")

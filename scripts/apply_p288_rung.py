@@ -106,8 +106,19 @@ def _psql() -> str:
         os.environ.get("PG_BIN", ""),
         shutil.which("psql") or "",
     ):
-        if candidate and Path(candidate).exists():
-            return candidate
+        if not candidate:
+            continue
+        cand = Path(candidate)
+        if cand.is_file():
+            return str(cand)
+        # P296/C (the L-1b doctrine completed — one convention
+        # across every seam): a DIRECTORY-shaped PG_BIN resolves
+        # the join (the stamper's own dual tolerance), and every
+        # finally-selected path is validated a FILE — a directory
+        # never becomes argv[0], a phantom join never skips the
+        # which fallback and the typed refusal
+        if cand.is_dir() and (cand / "psql").is_file():
+            return str(cand / "psql")
     print("[apply_p288_rung] psql not found (PG_BIN / PATH)")
     raise SystemExit(2)
 

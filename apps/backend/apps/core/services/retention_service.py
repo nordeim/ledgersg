@@ -1052,6 +1052,31 @@ def _recovery_row_claimed(row_id: Any) -> bool:
     ).exists()
 
 
+def _is_recovery_completion_unique_violation(exc: Exception) -> bool:
+    """P296/B — the P219 doctrine on the recovery emit: True only
+    when the v1.2.101 rung's partial unique index
+    ``uq_event_log_recovery_completes`` refused THIS emit (sqlstate
+    23505 + the constraint's own NAME — the cause-walk the
+    coverage_service/P219 family established). Every other
+    integrity failure — a different unique constraint, a
+    foreign-key violation, a future NOT NULL added to the trail —
+    is a FOREIGN violation: the audit-outage class, never the
+    idempotent ok (the sqlstate alone is never sufficient; the
+    constraint name alone is never sufficient)."""
+    cause = getattr(exc, "__cause__", None)
+    if cause is None:
+        return False
+    diag = getattr(cause, "diag", None)
+    sqlstate = getattr(cause, "sqlstate", None) or getattr(
+        diag, "sqlstate", None
+    )
+    constraint = getattr(diag, "constraint_name", None)
+    return (
+        sqlstate == "23505"
+        and constraint == "uq_event_log_recovery_completes"
+    )
+
+
 def _scan_staging_sibling(target: Path, digest: str) -> Path | None:
     """P289/A2 — the digest-gated staging-sibling scan (the one
     scan both the resumable arm and the compensating arm ride): a
@@ -1329,6 +1354,33 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                             "row)"
                         )
                         continue
+
+                    # the narrowed locals (the guard above proved
+                    # both non-None) — the closure's default-arg
+                    # binding closes over the CURRENT iteration (the
+                    # B023 doctrine), and the explicit Path types
+                    # keep the full-strict product scope happy
+                    _linger: Path = lingering
+                    _target: Path = target
+
+                    def _compensating_outage(
+                        *,
+                        lingering: Path = _linger,
+                        target: Path = _target,
+                    ) -> None:
+                        # P296/B: ONE copy — the narrowed FOREIGN
+                        # violation and the Exception sibling share
+                        # the audit-outage handling (a divergence
+                        # between the two arms' outage copy would be
+                        # its own drift class)
+                        spoken_for.add(lingering.name)
+                        survivors.append(str(lingering))
+                        errors.append(
+                            f"{target} (the compensating audit row "
+                            "could not land — the publish stands and "
+                            "the sibling survives; re-run --verify)"
+                        )
+
                     try:
                         if not _recovery_row_claimed(row.id):
                             with transaction.atomic():
@@ -1341,31 +1393,34 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                             recovered.append(str(return_id))
                         else:
                             ok.append(str(return_id))
-                    except IntegrityError:
-                        # P295/D3 (the v1.2.101 rung's service seam):
-                        # the DB-level idempotency decided — the
-                        # completion link's partial unique index
-                        # refused THIS racer's emit because a racing
-                        # verify's row already landed (the exact
-                        # both-check-before-either-commit window the
-                        # guard's own docstring documented as the
-                        # residual since P289). The idempotent
-                        # outcome: ok (the row IS claimed — by the
-                        # winner), never an error, never a duplicate
-                        ok.append(str(return_id))
+                    except IntegrityError as exc:
+                        if _is_recovery_completion_unique_violation(
+                            exc
+                        ):
+                            # P295/D3 (the v1.2.101 rung's service seam):
+                            # the DB-level idempotency decided — the
+                            # completion link's partial unique index
+                            # refused THIS racer's emit because a racing
+                            # verify's row already landed (the exact
+                            # both-check-before-either-commit window the
+                            # guard's own docstring documented as the
+                            # residual since P289). The idempotent
+                            # outcome: ok (the row IS claimed — by the
+                            # winner), never an error, never a duplicate
+                            ok.append(str(return_id))
+                        else:
+                            # P296/B (the P219 doctrine): a FOREIGN
+                            # integrity failure is the audit-outage
+                            # class, never the idempotent ok — the
+                            # publish stands, the audit stays owed
+                            _compensating_outage()
                     except Exception:  # noqa: BLE001 — the compensating
                         # emit's own audit-outage class: the publish
                         # stands, the audit stays owed — the sibling
                         # SURVIVES for the next --verify (P291/B2:
                         # spoken for — the debris walk defers;
                         # P292/A3: and NAMED — the survivor visible)
-                        spoken_for.add(lingering.name)
-                        survivors.append(str(lingering))
-                        errors.append(
-                            f"{target} (the compensating audit row "
-                            "could not land — the publish stands and "
-                            "the sibling survives; re-run --verify)"
-                        )
+                        _compensating_outage()
                     else:
                         # the reclaim is best-effort and post-commit:
                         # an OSError leaves the sibling for the next
@@ -1439,10 +1494,23 @@ def verify_archives(archive_dir: str = "") -> _VerifyReport:
                                         digest=str(digest),
                                         sibling_name=sibling_match.name,
                                     )
-                        except IntegrityError:
-                            # the already-claimed outcome (the DB
-                            # decided — the idempotent no-op)
-                            pass
+                        except IntegrityError as exc:
+                            if _is_recovery_completion_unique_violation(
+                                exc
+                            ):
+                                # the already-claimed outcome (the DB
+                                # decided — the idempotent no-op)
+                                pass
+                            else:
+                                # P296/B (the P219 doctrine): a FOREIGN
+                                # integrity failure re-raises into the
+                                # arm's own audit-outage family below —
+                                # never a silent un-audited publish
+                                # (the sibling handler's docstring
+                                # names this exact class: "the
+                                # critical emit re-raises whatever the
+                                # writer raised")
+                                raise
                         reached_link = True
                         _publish_archive(
                             sibling_match,

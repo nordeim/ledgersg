@@ -111,9 +111,21 @@ def _guard_rung_copy() -> None:
     block — a drifting second source is the M02 drift class."""
     schema = SCHEMA_FILE.read_text(encoding="utf-8")
     marker = "RUNG v1.2.101"
-    start = schema.index(marker)
-    block_start = schema.index("DO $$", start)
-    block_end = schema.index("END $$;", block_start) + len("END $$;")
+    # P296/L-5: the marker lookups answer the TYPED refusal — a
+    # reworded/moved banner never surfaces as a raw ValueError from
+    # str.index (the typed-refusal doctrine on a statutory script)
+    try:
+        start = schema.index(marker)
+        block_start = schema.index("DO $$", start)
+        block_end = schema.index("END $$;", block_start) + len("END $$;")
+    except ValueError:
+        raise SystemExit(
+            "[apply_p295_rung] the schema file's §13 v1.2.101 block "
+            "could not be located — the RUNG banner or the DO block "
+            "drifted (was reworded or moved); re-extract the block "
+            "(the M02 drift class; a statutory script never carries "
+            "a second source)"
+        ) from None
     schema_block = schema[block_start:block_end]
     # normalize the two notice literals (the schema block uses the
     # em-dash, the applier carries the ASCII hyphen — the family's
@@ -130,16 +142,31 @@ def _guard_rung_copy() -> None:
 
 
 def _psql() -> str:
-    """The p286/p288 settled shape (P294's own repair): PG_BIN is the
-    BINARY path, then shutil.which; a missing psql answers the TYPED
-    exit-2 refusal, never an untyped traceback on a statutory
-    script."""
+    """P296/C — the dual-tolerant, is_file-validated resolution (the
+    L-1b doctrine completed: ONE convention across every seam).
+    PG_BIN may be the psql BINARY path (the runbook convention) or
+    the DIRECTORY containing it (the stamper's own dual tolerance);
+    the finally-selected path is validated a FILE; a directory
+    lacking psql, a non-existent path, and a PATH without psql all
+    answer the TYPED exit-2 refusal — never an untyped traceback on
+    a statutory script."""
     for candidate in (
         os.environ.get("PG_BIN", ""),
         shutil.which("psql") or "",
     ):
-        if candidate and Path(candidate).exists():
-            return candidate
+        if not candidate:
+            continue
+        cand = Path(candidate)
+        if cand.is_file():
+            return str(cand)
+        # P296/C (the L-1b doctrine completed — one convention
+        # across every seam): a DIRECTORY-shaped PG_BIN resolves
+        # the join (the stamper's own dual tolerance), and every
+        # finally-selected path is validated a FILE — a directory
+        # never becomes argv[0], a phantom join never skips the
+        # which fallback and the typed refusal
+        if cand.is_dir() and (cand / "psql").is_file():
+            return str(cand / "psql")
     print("[apply_p295_rung] psql not found (PG_BIN / PATH)")
     raise SystemExit(2)
 

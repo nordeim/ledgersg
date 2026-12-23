@@ -117,18 +117,31 @@ _VERIFY_ONE = (
 
 
 def _psql() -> str:
-    """P295/L-1 — the p286/p288 settled shape: PG_BIN is the BINARY
-    path (the family runbook's convention), then shutil.which; a
-    missing psql answers the TYPED exit-2 refusal, never an untyped
-    FileNotFoundError traceback on a statutory script (the pre-P295
-    shape treated PG_BIN as a directory — the pre-p278 convention
-    the docstring never matched)."""
+    """P296/C — the dual-tolerant, is_file-validated resolution (the
+    L-1b doctrine completed: ONE convention across every seam).
+    PG_BIN may be the psql BINARY path (the runbook convention) or
+    the DIRECTORY containing it (the stamper's own dual tolerance);
+    the finally-selected path is validated a FILE; a directory
+    lacking psql, a non-existent path, and a PATH without psql all
+    answer the TYPED exit-2 refusal — never an untyped traceback on
+    a statutory script."""
     for candidate in (
         os.environ.get("PG_BIN", ""),
         shutil.which("psql") or "",
     ):
-        if candidate and Path(candidate).exists():
-            return candidate
+        if not candidate:
+            continue
+        cand = Path(candidate)
+        if cand.is_file():
+            return str(cand)
+        # P296/C (the L-1b doctrine completed — one convention
+        # across every seam): a DIRECTORY-shaped PG_BIN resolves
+        # the join (the stamper's own dual tolerance), and every
+        # finally-selected path is validated a FILE — a directory
+        # never becomes argv[0], a phantom join never skips the
+        # which fallback and the typed refusal
+        if cand.is_dir() and (cand / "psql").is_file():
+            return str(cand / "psql")
     print("[apply_p294_rung] psql not found (PG_BIN / PATH)")
     raise SystemExit(2)
 

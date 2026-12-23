@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.117.0
+> **Version**: 3.118.0
 > **Last Updated**: 2026-12-23
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P295: pytest 5089 · vitest 1390 (169 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 6565 · schema v1.2.101 · census 48/158.
+> the live truth). At P296: pytest 5112 · vitest 1390 (169 files) · tsc 0 · eslint 0 · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 6588 · schema v1.2.101 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -554,7 +554,7 @@
 ### Key Metrics (P287, 2026-12-22)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **6,565 Tests Passing** | 5089 Backend + 1390 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **6,588 Tests Passing** | 5112 Backend + 1390 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 48 domain objects (47 tables + 1 view — the §4 verification census; P286-re-pinned from the stale 45-objects row), Row-Level Security Enforced (158 policies) |
@@ -573,9 +573,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1390 (169 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 5089 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 5112 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **6,565** | — | Mixed | ✅ Verified |
+| **Total Passing** | **6,588** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -998,9 +998,9 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # Run Tests
 pytest --reuse-db --no-migrations
 
-# Expected Output (post-2026-12-23 P295, manifest-pinned — the canonical
+# Expected Output (post-2026-12-23 P296, manifest-pinned — the canonical
 # count lives in scripts/status_manifest.json):
-# ======================== 5089 passed, 0 failed, 0 skipped (P295) =========================
+# ======================== 5112 passed, 0 failed, 0 skipped (P296) =========================
 # (P1 fixed the 26 documented fixture failures; the suite has been fully green since)
 ```
 
@@ -1012,7 +1012,7 @@ cd apps/web
 npm test
 
 # Expected Output (post-P295, manifest-pinned):
-# Test Files: 170 passed (170)
+# Test Files: 169 passed (169)
 # Tests: 1390 passed (1390)
 # Duration: ~250s
 ```

@@ -78,7 +78,7 @@ def _psql_args() -> list[str]:
         psql = str(candidate)
     else:
         psql = str(Path(candidate) / "psql")
-    if not Path(psql).exists():
+    if not Path(psql).is_file():
         found = shutil.which("psql")
         if not found:
             raise SystemExit(

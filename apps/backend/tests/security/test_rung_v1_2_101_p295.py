@@ -217,3 +217,50 @@ class TestTheRungScriptP295:
         src = SCHEMA_FILE.read_text(encoding="utf-8")
         assert "Version:    1.2.101" in src, "the header banner"
         assert "LedgerSG v1.2.101" in src, "the END banner"
+
+
+class TestTheExtractionGuardP296:
+    """L-5 — the extraction guard's own crash class: the guard's
+    ``schema.index(...)`` lookups raise a RAW ValueError when the
+    schema's banner is ever reworded — fail-closed but untyped,
+    contra the changeset's own typed-refusal doctrine (and the
+    guard carried NO suite pin: a regression would surface only at
+    operator time). The guard answers the TYPED refusal (the
+    drift-class copy), never a bare ValueError."""
+
+    def _load_guard(self) -> Any:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "p296_guard_probe", RUNG_SCRIPT
+        )
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_d4_the_guard_passes_against_the_live_schema(self) -> None:
+        """The parity control: the rung DDL the script carries IS the
+        schema file's own §13 block (the M02 anti-drift doctrine)."""
+        mod = self._load_guard()
+        mod._guard_rung_copy()  # no raise — the parity holds
+
+    def test_d4b_a_reworded_banner_answers_the_typed_refusal(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A schema whose §13 marker moved (a reworded banner) answers
+        the TYPED SystemExit refusal naming the drift class — never
+        the raw ValueError the bare ``str.index`` raises."""
+        mod = self._load_guard()
+        reworded = tmp_path / "database_schema.sql"
+        reworded.write_text(
+            "-- the banner was reworded; the RUNG marker is gone\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(mod, "SCHEMA_FILE", reworded)
+        with pytest.raises(SystemExit) as excinfo:
+            mod._guard_rung_copy()
+        assert "drifted" in str(excinfo.value), (
+            "the typed refusal names the drift class — the pre-P296 "
+            "shape raised a raw ValueError from str.index"
+        )

@@ -39,7 +39,19 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P295** upstream brief (see the refresh summary) moves the target
+   the **P296** upstream brief (see the refresh summary) moves the target
+   to **5112 / 1390 / 86** at **v1.2.101** (the seam's own completeness —
+   a NO-RUNG wave, NO rung application needed: the emit catch's own
+   name — the P219 doctrine on both retention recovery arms: only
+   the NAMED violation (uq_event_log_recovery_completes, sqlstate
+   23505) is the idempotent ok, every other integrity failure is
+   the audit-outage class; the resolution chain's one convention —
+   the dual-tolerant is_file-validated chain across every applier
+   seam: a directory-shaped PG_BIN resolves the join, a directory
+   lacking psql ends in the typed refusal, never a phantom argv[0];
+   the mirror's own PG_BIN invocation shape is honoured under BOTH
+   conventions; the corpus tail repairs + the test-quality tail);
+the **P295** upstream brief (see the refresh summary) moves the target
    to **5089 / 1390 / 86** at **v1.2.101** (the tree's own writability —
    the P294 changeset's standing self-audit found the P294
    whitenoise-closure session fixture's unconditional mkdir would have
@@ -69,7 +81,7 @@ legs manually, triage failures, and never re-derive the workarounds.
    123456789A + 3 CSS-compile failures) drove the wave: the
    unique_uen run-unique mint in the shared test_organisation fixture
    + the test_api_endpoints twin + the p17 mutability assertion; the
-   runner header counts re-pinned 157→158 policies + 4292→5019; the
+   runner header counts re-pinned 157→158 policies + 4292→5036; the
    fresh-boot provenance rewrite now honestly reads mirror-initdb;
    TEST_PG_HOST exported beside the loopback forwarder; the
    CSS-compile test hardened to runtime module resolution + the node
