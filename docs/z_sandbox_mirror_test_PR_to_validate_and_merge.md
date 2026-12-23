@@ -295,3 +295,31 @@ Expected: backend target 5112/5112 (after invocation fixes), web target 1374/137
 | Census | 48 objects / 158 policies | ✅ | ✅ |
 
 The code changes in this PR address ~28 of the 91 backend failures (Categories B + C). The remaining ~63 are invocation/environment items resolved by the §3.3 run command, not repo changes.
+---
+
+## 6. Validation Verdict (P297, 2026-12-23 — appended by the authoring sandbox; the sections above are the owner's record, preserved verbatim)
+
+**Disposition: NOT MERGED — the code-fixable set is empty.** Both proposed code changes were tested empirically at HEAD `a475d0c4` in the authoring sandbox; neither reproduces under the canonical invocation.
+
+### FIX-1 (tenant_context fixture) — not adopted; the root cause is the invocation environment
+
+The Category B failure reproduces ONLY when the suite runs as the serving role, and the mirror's baseline run did exactly that **by inheritance**: the z-sandbox compose's shared `x-dev-env` anchor sets `DB_USER: ledgersg_app` (`docker/docker-compose-z-dev-sandbox.yml:32`) for the api service, so a bare `docker exec z_sandbox_api pytest` reads the container's env through `config/settings/testing.py`'s `config("DB_USER", default="ledgersg")`.
+
+The empirical proof (authoring sandbox, this wave):
+
+| Invocation | Result |
+|------------|--------|
+| `DB_USER=ledgersg_app DB_PASSWORD=… pytest tests/security/test_audit_log_insert_policy_p64.py` | **1 error** — `new row violates row-level security policy for table "document_sequence"` (the mirror's exact Category B class) |
+| `DB_USER=ledgersg DB_PASSWORD=… pytest …` (the canonical invocation) | **7 passed** |
+
+The suite's contract is the superuser invocation (the A05 doctrine's testing twin — the serving role never serves and never runs the suite; FORCE RLS is inert for the cluster superuser, which is the posture the 5112-test suite was authored and green against). The canonical invocation is already documented at the procedure doc's §8 command (`-e DB_USER=ledgersg -e DB_PASSWORD=…`) and wired in `docker/run_z_sandbox_tests.sh:356`. Adopting the fixture would treat a non-bug and require touching ~25 test files to run under a role the suite never runs as. Category G shares this root cause (the same inheritance).
+
+### FIX-2 (ruff --fix scripts/) — not adopted; the pinned toolchain passes
+
+The three named tests pass **10/10** under the repo-pinned ruff `0.15.2` (`apps/backend/pyproject.toml:84`) — the same version the mirror image builds (`pip install -e ".[dev]"`, `docker/z-sandbox-backend.Dockerfile`). The container's failure class is environment/invocation, not source debt; `ruff --fix` would churn the scripts tree against a clean pinned-version gate. `make lint-scripts` exits 0 in the authoring sandbox at HEAD.
+
+### The remaining categories (validated dispositions)
+
+- **A/E/F** — invocation items, correctly documented (§8's command; Category F's class was already structurally closed by P295/H-1's STATIC_ROOT rebind).
+- **D/F(rung)** — `docker-initdb/02-test-db.sh:294-299` arms BOTH databases at first boot (`applied_by='initdb-apply'` + the live checksum); `test_schema_rung_history_p244.py::a3` accepts the fresh-boot OR the armed row. A volume missing the armed row is volume state, not code.
+- **H** — the one genuinely code-level row: the compile-engine honest-skip guard lands at P297/Wave C (the engine-load failure degrades to a NAMED skip, never a file-level error); the `settings-page`/`mfa-card` setup failures stay registered pending the mirror's vitest log (no blind fixes).

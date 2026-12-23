@@ -73,3 +73,39 @@
 | Non-existent email login | 500 `internal_error` | 401 `invalid_credentials` |
 | Local (`127.0.0.1:8000`) | 500 | 401 |
 | Cloudflare (`ledgersg-api.jesspete.shop`) | 500 | 401 |
+
+---
+
+## Validation Verdict (P297, 2026-12-23 — appended by the authoring sandbox; the sections above are the owner's record, preserved verbatim)
+
+**Disposition: the grant is ALREADY MERGED (the owner's commit `a475d0c4`, kept as belt-and-braces); the mechanism claim is corrected; the "~20 tables" follow-up is DROPPED as disproven.**
+
+### The mechanism claim does not hold against the schema file
+
+The claim — "`core.app_user` … never received SELECT for `ledgersg_app`" because `ALTER DEFAULT PRIVILEGES … runs at line 5226` and "only applies to future tables" — is true of `ALTER DEFAULT PRIVILEGES` but irrelevant here: the schema's **unconditional blanket grant** (present since the repo's origin reorg `2c4dc6bf`, 2026-02-24) covers every table existing at load time:
+
+```sql
+-- apps/backend/database_schema.sql ~5203 (§15)
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA
+    core, coa, gst, journal, invoicing, banking
+    TO ledgersg_app;
+```
+
+`GRANT … ON ALL TABLES` binds to the tables that exist when it runs — `core.app_user` (created ~line 320) included. The `ALTER DEFAULT PRIVILEGES` blocks (~5237+) only matter for tables created LATER (none in the same load).
+
+### The fresh-load probe (empirical, this wave)
+
+A scratch database loaded with the CURRENT `database_schema.sql` exactly as `docker-initdb/02-test-db.sh` loads it (`psql -v ON_ERROR_STOP=1 -f database_schema.sql`, no password variables — the same shape the mirror's initdb chain runs):
+
+- `ledgersg_app` holds **SELECT + INSERT + UPDATE** on `core.app_user` (DELETE revoked by the v1.2.72 quartet at ~9191 — the correct §15 posture);
+- **ZERO tables** in the seven domain schemas are missing SELECT for `ledgersg_app` (the query from the procedure doc §13-I returns an empty set).
+
+The "~20 tables found missing SELECT (e.g. core.organisation, core.role, coa.account, …)" follow-up audit does not reproduce on ANY fresh load — of the current file or of any historical version (the blanket grant predates every wave).
+
+### Where the observed gaps actually came from
+
+The mirror volume's own environment-repair step: the procedure doc §13's Category G workaround ("one-time GRANT of … ALL PRIVILEGES … then restore the §15 restrictive posture") over-revoked when restoring — stripping SELECT that the fresh load had granted. The repair grants (§18's list) then re-granted what the restore had removed. The login 500 → 401 verification was real, but the schema file was never the culprit; a mirror rebuilt from a clean volume at any commit reproduces neither the app_user gap nor the ~20-table gap.
+
+### The committed grant stays
+
+The owner's explicit `GRANT SELECT ON core.app_user TO ledgersg_app;` (a475d0c4, the "P298" comment kept verbatim) is a harmless, idempotent belt-and-braces that also documents the login path's dependency at the table's own site. No further grant additions are warranted.

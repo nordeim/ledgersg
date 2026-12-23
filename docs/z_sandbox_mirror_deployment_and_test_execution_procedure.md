@@ -324,6 +324,8 @@ All failures below were observed in the mirror run at HEAD `0086835c` and are do
 
 **Workaround:** Code fix — add an opt-in `tenant_context` fixture to `tests/conftest.py` that sets the two GUCs inside `transaction.atomic()` (P88 token/finally discipline). Do **not** make it autouse; tests that assert RLS deny-by-default (e.g. `test_rls_fail_closed_p95::test_null_context_reads_zero_organisation_rows`) must run without context.
 
+**P297 addendum (2026-12-23, the authoring sandbox's empirical validation):** the root cause above is NOT a conftest gap — the baseline mirror run inherited `DB_USER=ledgersg_app` from the api container's env (the compose's `x-dev-env` anchor), so the suite ran as the serving role (under FORCE RLS, without the test-setup privileges — the same cause as Category G). Verified: the same test file errors as `ledgersg_app` and passes 7/7 as `DB_USER=ledgersg`. The `tenant_context` fixture is NOT adopted (the suite's contract is the superuser invocation; see the PR doc's §6 validation verdict). The fix is the §8 command's explicit `-e DB_USER=ledgersg -e DB_PASSWORD=…`.
+
 ### Category C — Scripts lint
 **Error:** `the scripts/ tree fails the default-profile gate — fix the mechanical classes`
 
@@ -332,6 +334,8 @@ All failures below were observed in the mirror run at HEAD `0086835c` and are do
 **Affected tests:** `test_scripts_tree_lint_p161`, `test_scripts_gate_honesty_p178`, `test_lint_gate_honesty_p160` (~3 tests).
 
 **Workaround:** Code fix — `ruff check --fix scripts/ && ruff format scripts/`, then verify `make lint-scripts` exits 0 inside the container. Review the diff before committing.
+
+**P297 addendum:** not reproducible under the repo-pinned ruff 0.15.2 (pyproject:84 — the same version the mirror image builds); the three tests pass 10/10 at HEAD in the authoring sandbox. `ruff --fix` is NOT adopted (no source debt to fix). Treat a container recurrence as an environment/invocation item — verify `make lint-scripts` inside the container at the pinned version.
 
 ### Category D — Rung history stamp
 **Error:** `test_schema_rung_history_p244.py` expects `applied_by='initdb-apply'` on the test DB.
@@ -403,6 +407,8 @@ WHERE schemaname IN ('core','coa','gst','journal','invoicing','banking','audit')
 
 **Code fix (PR-worthy):** Add `GRANT SELECT ON core.app_user TO ledgersg_app;` to `apps/backend/database_schema.sql` after the table creation block (after line ~525, before the `ALTER DEFAULT PRIVILEGES` block at line 5226). This ensures fresh schema loads include the grant. See PR-2 (`docs/z_sandbox_mirror_test_PR-2_to_validate_and_merge.md`).
 
+**P297 addendum (2026-12-23, the authoring sandbox's empirical validation):** the mechanism claim above is DISPROVEN — the schema's unconditional blanket grant (`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA core, coa, gst, journal, invoicing, banking TO ledgersg_app`, at ~5203, present since the repo's origin) covers `core.app_user` and every other existing table on EVERY fresh load. A scratch fresh-load probe of the current schema file measures ledgersg_app holding SELECT+INSERT+UPDATE on app_user and ZERO tables missing SELECT (the missing-tables query above returns an empty set). The observed gap on this volume came from the Category G repair's own "restore §15 posture" step over-revoking. The owner's explicit grant (a475d0c4) stays as harmless belt-and-braces; the ~20-tables follow-up audit is DROPPED (disproven). See PR-2's validation verdict.
+
 ---
 
 ## 14. Potential pitfalls — and how to add new ones
@@ -417,14 +423,14 @@ This section is a template for the next agent to record new failure classes. Whe
 | # | Category | Symptom | Root cause | Affected tests | Fix type | Workaround |
 |---|----------|---------|------------|----------------|----------|------------|
 | A | Container networking | psycopg connection refused | DSN defaults to 127.0.0.1 inside container | ~10 RLS/live-db tests | Invocation | `TEST_PG_HOST=db` |
-| B | RLS / tenant context | row violates RLS policy | GUCs not set at DB level in tests | ~25 security tests | Code | `tenant_context` fixture in conftest.py |
-| C | Scripts lint | ruff mechanical findings | container ruff version/config | ~3 scripts tests | Code | `ruff check --fix` + `ruff format` |
+| B | RLS / tenant context | row violates RLS policy | P297-verified: the pytest run inherited `DB_USER=ledgersg_app` from the api container's env (compose `x-dev-env` line 32) — the serving role runs under FORCE RLS without the GUC context; NOT a conftest gap (the canonical `DB_USER=ledgersg` superuser invocation passes 7/7 on the same file) | ~25 security tests | Invocation (the §8 command's `-e DB_USER=ledgersg`) | never drop the `-e DB_USER=ledgersg -e DB_PASSWORD=…` overrides; `run_z_sandbox_tests.sh:356` sets them |
+| C | Scripts lint | ruff mechanical findings | P297-verified: not reproducible under the pinned ruff 0.15.2 (pyproject:84 — the same version the image builds); the container run's class was environment/invocation | ~3 scripts tests | Invocation | verify with `make lint-scripts` inside the api container at the pinned version |
 | D | Rung history stamp | applied_by mismatch | test DB not stamped | test_schema_rung_history_p244 | Invocation | `scripts/_stamp_schema_rung.py` |
 | E | Dashboard cache | Redis connection failure | wrong URL/password inside container | test_dashboard_cache.py | Invocation | `TEST_REDIS_URL` with password |
 | F | Settings module | Read-only file system | STATIC_ROOT in read-only checkout | _static_root_present fixture | Invocation | `DJANGO_SETTINGS_MODULE=config.settings.testing` |
-| G | Permission posture | permission denied for schema/table | ledgersg_app lacks CRUD/CREATE | test-DB setup | Invocation | GRANT then restore §15 posture |
+| G | Permission posture | permission denied for schema/table | P297-verified: the same `DB_USER=ledgersg_app` inheritance as row B (the serving role lacks the test-setup privileges by design); a fresh schema load grants the full §15 serving posture (the blanket GRANT ON ALL TABLES at ~5203) — the earlier restore-§15-posture repair on this volume over-revoked | test-DB setup | Invocation | the §8 command's `-e DB_USER=ledgersg`; NEVER run the suite as ledgersg_app |
 | H | Web Tailwind v4 | vitest CSS compile failures | pre-existing env issue | 4 web tests | Out of scope | N/A |
-| I | `ledgersg_app` missing SELECT on `core.app_user` | login returns 500 `internal_error` instead of 401 | `app_user` created before `ALTER DEFAULT PRIVILEGES`, so never received SELECT | `/api/v1/auth/login/` all flows | Code + Invocation | `GRANT SELECT ON core.app_user TO ledgersg_app` on both DBs; add to `database_schema.sql` |
+| I | `ledgersg_app` missing SELECT on `core.app_user` | login returns 500 `internal_error` instead of 401 | P297-verified: the ALTER DEFAULT PRIVILEGES mechanism claim is disproven — the blanket GRANT ON ALL TABLES IN SCHEMA core,… at ~5203 covers app_user on every fresh load (a scratch fresh-load probe measures SELECT+INSERT+UPDATE present, ZERO tables missing SELECT); the observed gap was this volume's own row-G posture-restore over-revoke | `/api/v1/auth/login/` all flows | Closed (a475d0c4 keeps the explicit grant as belt-and-braces; no further grants warranted) | none — rebuild from a clean volume and the fresh-load posture is correct |
 
 **To add a new pitfall:** append a row to this table and a numbered subsection under §13, following the same format (Error → Root cause → Affected tests → Workaround).
 
@@ -465,6 +471,8 @@ See `config/settings/production.py` for the production profile contract. The mir
 | Census | 48 objects / 158 policies | ✅ | ✅ |
 
 The code changes in §2 (FIX-1/FIX-2) address ~28 of the 91 backend failures (Categories B + C). The remaining ~63 are invocation/environment items resolved by the §8 run command (`TEST_PG_HOST=db`, `TEST_REDIS_URL`, rung stamp, §15 posture), not repo changes.
+
+**P297 status:** the code-fixable set is now EMPTY — the PR pair's validation verdicts (appended at each PR doc's end) re-classified Categories B/C/G as the single `DB_USER=ledgersg_app` inheritance (the §8 command's explicit overrides are the fix), Category I as closed (a475d0c4; the mechanism disproven), and Category H as the one code-level row (the P297/Wave-C honest-skip guard). A mirror re-run at P297+ with the FULL §8 command — `DB_NAME=test_ledgersg_dev`, `DB_USER=ledgersg`, `DB_PASSWORD=…`, `TEST_PG_HOST=db`, `TEST_REDIS_URL=…`, `DJANGO_SETTINGS_MODULE=config.settings.testing` — is the green-matrix path: 5113 backend / 1391 web / 86 e2e expected (the P297 counts).
 
 ---
 

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5112/0F/0S — the P296 count; the corpus re-aims with
+backend pytest (5113/0F/0S — the P297 count; the corpus re-aims with
 every wave), web vitest (1390/1390), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -222,6 +222,22 @@ The four observed recycle shapes (all walked live, sessions 76–188):
   root survive but `pg/data` lost its empty housekeeping subdirs
   (`pg_notify` etc.) or holds a stale cluster — re-run the setup script
   (§2); it re-extracts idempotently and re-initdbs as needed.
+- **PG partial survival, the 2026-12-23 P297 shape** (the deeper cut,
+  walked live this session): the data directory itself survives WITH
+  the databases intact but the recycle dropped NINE runtime
+  subdirectories (`pg_notify`, `pg_stat`, `pg_stat_tmp`, `pg_serial`,
+  `pg_snapshots`, `pg_subtrans`, `pg_twophase`, `pg_commit_ts`,
+  `pg_replslot`, and — the one `pg_ctl` reports last, after the
+  recovery loop looks healthy — `pg_tblspc`); `pg_ctl start` answers
+  "could not open directory" FATALs, one per missing dir. The fix is
+  NOT a re-initdb (that would lose the databases): recreate each
+  missing directory with mode 700 in `pg/data`, then `pg_ctl start`
+  again — the cluster recovers with both databases, the rung ledger,
+  and the canonical substrate intact (the demo login answered 200 on
+  the first boot after recovery). The recovery took minutes; a
+  re-initdb + re-rung walk would have taken an hour. The tell: each
+  FATAL names one directory — keep restarting until the FATAL list is
+  empty (the last one to surface was `pg_tblspc`, three attempts).
 - **Full wipe**: everything gone — run every section below.
 - (The historical third shape — repo-only loss with services alive —
   folds into full survival: `git pull` when the local repo exists, or

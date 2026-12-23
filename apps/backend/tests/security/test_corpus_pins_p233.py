@@ -119,6 +119,28 @@ class TestCorpusPinsP233:
             f"the e2e:full line reads {full.group(1)} — the manifest says {m['e2e']}"
         )
 
+        # P297 in-flight find: PAD's own frontend expected-output block
+        # had sat at the P48-era figures (92 files / 779 tests) for 100+
+        # waves — unpinned by every gate in the family. The block now
+        # carries the manifest's count (fixed in-step this wave; this
+        # extension kills the class).
+        pad = PAD.read_text(encoding="utf-8")
+        pad_block = re.search(
+            r"# Expected Output \(post-P\d+[^)]*\):\n"
+            r"# Test Files: \d+ passed \(\d+\)\n"
+            r"# Tests: (\d+) passed",
+            pad,
+        )
+        assert pad_block, (
+            "PAD's frontend expected-output block must carry the "
+            "Test Files/Tests pair"
+        )
+        assert int(pad_block.group(1)) == m["web_unit"], (
+            f"PAD's frontend block reads {pad_block.group(1)} — the "
+            f"manifest says {m['web_unit']} (the P48-era stale-block "
+            "class this extension kills)"
+        )
+
     def test_g3_the_deployment_vitest_row_carries_the_manifest(self) -> None:
         """DEPLOYMENT §9's vitest row (the P90-M4 blind spot's own
         recurrence — the §9 row escaped the §7 pin): the count + file
@@ -189,3 +211,28 @@ class TestCorpusPinsP233:
             "claimed-vs-file drift (the P266 shape: prose that outruns "
             "the commit it describes)"
         )
+
+    def test_g7_the_status_header_badge_matches_the_manifest(self) -> None:
+        """P297/A: the At-P status-header line's badge token in BOTH
+        AGENTS.md and PAD must equal the manifest's badge_total — the
+        LAST unpinned count surface. The P296 re-pin updated PAD's
+        status line (the counts) but left `badge 6565` — the P295
+        value — while the manifest and AGENTS read 6588; no gate
+        pinned the cell (p159 owns the Key Metrics ROW, g5 the
+        version cells), exactly the unpinned-surface drift class
+        this family exists to kill. The header line is re-pinned
+        every wave, so the pin rides the manifest the re-pin already
+        updates — it survives every future wave without editing."""
+        m = _manifest()
+        for doc in (AGENTS, PAD):
+            text = doc.read_text(encoding="utf-8")
+            badge = re.search(r"badge (\d{4})", text[:2000])
+            assert badge, (
+                f"{doc.name}'s status header must carry the badge token "
+                "(the At-P line's `badge NNNN`)"
+            )
+            assert int(badge.group(1)) == m["badge_total"], (
+                f"{doc.name}'s status-header badge reads {badge.group(1)} "
+                f"— the manifest says {m['badge_total']} (the P296 shape: "
+                "the counts flipped, the badge cell missed)"
+            )
