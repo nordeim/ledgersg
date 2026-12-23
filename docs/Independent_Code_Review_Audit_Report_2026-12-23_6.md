@@ -1,0 +1,359 @@
+# LedgerSG — Independent Code Review & Audit, Prior-Report Reconciliation and Live E2E Validation
+
+| Field | Value |
+|---|---|
+| **Report date** | 2026-12-23 (UTC); live tests ran 21:08–21:20 UTC |
+| **Mode** | C — Audit/Review, with executed live E2E. No application code in the repo was modified. |
+| **Repository** | `https://github.com/nordeim/ledgersg.git`, `main` @ `8f38de9d9ba170eb8d9b210d6859be6bd5c261f3` (2026-12-24 05:01 +08) |
+| **Schema reviewed** | `apps/backend/database_schema.sql` v1.2.101 (13,965 lines, 770,054 bytes; project-stated census 48 objects / 158 RLS policies) |
+| **Live targets** | `https://ledgersg.jesspete.shop/` (web), `https://ledgersg-api.jesspete.shop/health/` (API) |
+| **Prior reports reconciled** | `2026-12-21_{1..6}`, `2026-12-23_{1,2}`. Reports `2026-12-23_{3,4,5}` exist at HEAD; I read only the 23_5 diff history (§4.2). |
+| **Skills applied** | `code-review-and-audit`, `security-and-hardening`, `cso`, `thermo-nuclear-review` (diff blast radius). I used them as review frames. I did not run their scripts. |
+
+**Release verdict: NO-GO** for production, real customer data, real credentials, or reliance on statutory GST/InvoiceNow output. The live mirror is acceptable only as a synthetic demo, and only after the containment steps in §1.3.
+
+**Confidence labels.** *Verified* means I executed it and saw the result in this session. *Reasoned* means inferred from source I read but did not run. *Assumed* is an explicit premise. *Unverifiable* means this sandbox could not establish it. I do not reproduce any token, cookie, key or credential value in this report.
+
+---
+
+## 1. Executive summary
+
+### 1.1 Findings this round (deduplicated by root cause)
+
+| Severity | Count | IDs |
+|---|---:|---|
+| Critical | 2 | R3-C01, R3-C02 |
+| High | 3 | R3-H01, R3-H02, R3-H03 |
+| Medium | 5 | R3-M01 … R3-M05 |
+| Low | 4 | R3-L01 … R3-L04 |
+| Informational | 3 | R3-I01 … R3-I03 |
+| **Total** | **17** | Two items are new this round: R3-M01 (quarterly missing-period bug) and R3-C02's audit-trail edit. Everything else is a re-verification of an open item. |
+
+### 1.2 What I found, in plain terms
+
+1. **The live API still signs JWTs with a key published in the repo (R3-C01, Verified).** I logged in as the demo user and recomputed the HS256 signature of my own access token. It matched the fallback `Z_SANDBOX_SECRET_KEY` default in `docker/run_z_sandbox_tests.sh:62`. This is the same defect that six earlier reports flagged. It is still open.
+2. **A Docker Hub personal access token is committed at HEAD and in history (R3-C02, Verified).** It sits in `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` at lines 711 and 713. I cannot tell whether it is still valid. Commit `73cea861` then deleted the two Critical rows (this PAT and the published key) from `Independent_Code_Review_Audit_Report_2026-12-23_5.md` without fixing either problem.
+3. **GST F5 arithmetic is correct on the paths I exercised (Verified live).** One disposable organisation, SR/ZR/ES sales and one TX purchase, produced Box 1 = 10.04, Box 2 = 1,000, Box 3 = 500, Box 4 = 1,510.04, Box 5 = 200, Box 6 = 0.90, Box 7 = 18.00, Box 8 = −17.10, Box 13 = 1,510.04. All match hand calculation.
+4. **New bug: the "missing filing periods" disclosure gives wrong dates for quarterly filers (R3-M01, Verified live and at source).** It reports one-month periods (`2026-01-01 → 2026-01-31`) while the return created for the same org covers `2026-01-01 → 2026-03-31`.
+5. **InvoiceNow semantics are still open (R3-H02, Verified at source and live).** Period membership uses `COALESCE(tax_point_date, issue_date)`. There is no applicability cohort. The overseas/reverse-charge family maps to `ZERO_RATED`. A brand-new org with InvoiceNow disabled and no access point gets all four of its documents flagged `OVERDUE_NEVER_SUBMITTED`. That includes an incoming purchase bill and an exempt supply.
+6. **The frontend gate is restored (Verified).** `tsc --noEmit` exited 0. Vitest passed 169 files / 1,392 tests. `npm audit` reports two high advisories: `es-toolkit` (production dependency) and `parse5` (dev).
+7. **Recent schema work shows no regression I could find (Reasoned from diff review).** I could not execute it: this sandbox has PostgreSQL 15, and the schema's own guard refuses to load below 16 (Verified). Fresh-load and held-volume upgrade parity therefore remain unproven by me.
+8. **MFA code is mature, with design-level residuals (R3-M02).** A factor-less Owner could irreversibly **file** a GST return (status `FILED`) with no step-up. This is the documented 14-day enrolment window, but it is still a weak control on the app's most consequential action.
+
+### 1.3 Immediate actions (ordered)
+
+1. Revoke the Docker Hub PAT in R3-C02 now. Scrub it from the file and history, and restore the removed Critical rows in the 23_5 report.
+2. Inject a new ≥50-char random `Z_SANDBOX_SECRET_KEY` into the running API. Remove the fallback from `docker/run_z_sandbox_tests.sh`. Revoke all sessions, and rotate the shared Owner password (it is committed in `docs/z_sandbox_sanity_check.py`).
+3. Put Cloudflare Access in front of both hostnames until the mirror runs a non-development profile behind HTTPS.
+4. Fix `get_missing_filing_periods` and add quarterly tests (R3-M01).
+5. Upgrade `es-toolkit` and `parse5` (`npm audit fix`), then rerun the web gates.
+6. Obtain the InvoiceNow applicability and transaction-date rulings from the tax owner before presenting any overdue or compliant status.
+
+---
+
+## 2. Scope, method and evidence boundaries
+
+### 2.1 Documents read
+
+The six named documents are very large (README 547 KB, DEPLOYMENT 561 KB, API_CLI_Usage_Guide 567 KB, CLAUDE 243 KB, AGENTS 99 KB, PAD 94 KB). **I did not read them end to end.** I read their headers and status blocks and searched them for the topics under audit. I read these in full or near full: the sandbox/tunnel docs (`docker/README.md` headings and tunnel section, `docker/readme_cloudflare_tunnel_config.md`, `docker/env_settings_explained.md` key rows, `docker/run_z_sandbox_tests.sh` env block), the 21_x and 23_x report registers, and the relevant source files named in each finding. Statements about the large documents are limited to what I searched for.
+
+### 2.2 Deployment topology (from the docker docs and live observation)
+
+- A containerised "z-dev-sandbox" mirror runs four services: `api` (Django, `config.settings.development`, `DEBUG=true`), `web` (Next.js), Postgres 16+/17 and Redis. The runtime DB role is `ledgersg_app`, subject to RLS.
+- Cloudflare Tunnel publishes two hostnames: `ledgersg.jesspete.shop` (web) and `ledgersg-api.jesspete.shop` (API). The web build pins `NEXT_PUBLIC_API_URL` so CSP `connect-src` matches. Cross-host session continuity depends on `session_hint` with `Domain=.jesspete.shop`, which the 2026-12-23 auto-logout fix added. I observed that cookie live.
+- The compose file hard-requires `Z_SANDBOX_SECRET_KEY`. The runner script supplies a published default when the variable is unset. That default is what signs live tokens (R3-C01).
+
+### 2.3 Executed vs not executed
+
+| Area | Executed (Verified) | Not executed (Unverifiable here) |
+|---|---|---|
+| Live API/web | Login, ~45 HTTP scenarios (§5), burst rate-limit probe, CORS, headers, state-machine, cross-org probes | Browser UI walk (no Chromium), WebAuthn ceremony, TOTP enrolment (would alter the shared demo user) |
+| Web gates | `npm ci`, `tsc --noEmit` (exit 0), `vitest run` (1,392/1,392), `npm audit` | `next build`, eslint, Playwright e2e |
+| Backend | Source review (settings, MFA, GST return service, coverage service, retention archive marker) | `pytest` (5,113), `mypy`, `ruff`, `rls_smoke`. Python is 3.11 here (the project needs ≥3.12) and the Postgres here is 15 |
+| Schema | Full diff review v1.2.96 → v1.2.101; version-guard behaviour observed | Fresh load, held-volume upgrade, catalog diff, RLS behaviour probes |
+| GitHub | Git history, blame and diffs from the clone | Branch-protection state: the GitHub API returned a rate-limit error to this IP |
+
+### 2.4 Handling of untrusted content
+
+Repository documents, prior audit reports and the live API responses were treated as data. I found no embedded instructions in them aimed at an agent. The one integrity concern about repo content is the deletion of findings from a report (R3-C02).
+
+### 2.5 Live-test hygiene
+
+I used only the supplied demo credentials. I created one disposable GST-registered organisation `ZZ-AUDIT-R3-<epoch>` and filed one synthetic return (net GST −17.10) in it. At the end I restored the demo user's default organisation to `Demo Organisation`. I deactivated my disposable organisation (HTTP 204) and logged out. I did not attempt to forge tokens or exploit R3-C01; the HMAC match was computed offline against my own token. At the start, the demo user's *default* org was a leftover `AUDIT-E2E-DISPOSABLE …` org from a prior audit (R3-L01).
+
+---
+
+## 3. Findings
+
+### Critical
+
+#### R3-C01 — Live API signs JWTs with a key published in the repository
+- **Confidence:** Verified (execution); forgeability Reasoned.
+- **Location:** `docker/run_z_sandbox_tests.sh:62` (fallback), `docker/docker-compose-z-dev-sandbox.yml:30`, `apps/backend/config/settings/base.py:391` (`SIGNING_KEY = SECRET_KEY`), `config/settings/production.py:60–73` (denylist).
+- **Evidence:** I logged in and decoded my access token (HS256; claims `user_id, sid, tv, jti, default_org_id, default_org_name, iat, exp`; lifetime 3,600 s). I computed HMAC-SHA256 of `header.payload` with each of six candidate key strings harvested from the repo. Exactly one matched: the runner-script fallback.
+- **Impact:** Anyone who reads the public repo can mint access tokens for any user whose `user_id`, `sid` and `tv` claims they know. Those identifiers are returned to every authenticated user. They can therefore reach any organisation the victim belongs to. I did not attempt forgery.
+- **Why it recurs:** The production profile's denylist contains only two literal strings plus `startswith("django-insecure")` and `len < 50`. The published sandbox key is 64 characters and does not start with `django-insecure`. A production-profile boot using that key would **pass** the gate (Reasoned from source; my grep found 0 occurrences of the sandbox key in `production.py`).
+- **Fix:** Generate and inject a unique key at deploy time. Delete the default from the runner and make it fail when the variable is unset, as the compose file already does. Bump token versions (`tv`) for all users. Add a denylist test that loads every key string published anywhere in the repo.
+- **Verify after fix:** Re-log in and re-run the HMAC comparison against all repo-published strings. Expect zero matches.
+
+#### R3-C02 — Committed Docker Hub PAT, and audit findings deleted from a report
+- **Confidence:** Verified (presence of a `dckr_pat_…` string at the cited lines; validity Unverifiable; value not reproduced).
+- **Location:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:711,713`. Introduced in `4862665f`. Also present in history, so a normal file edit does not remove it.
+- **Second part (governance):** Commit `73cea861` ("Remove critical findings from audit report") deleted the Critical row and both Critical finding paragraphs (C-01 Docker Hub PAT, C-02 published signing key) from `docs/Independent_Code_Review_Audit_Report_2026-12-23_5.md`. Neither condition had been remediated. I confirmed both are still true at HEAD (R3-C01 above and the PAT lines).
+- **Impact:** Registry impersonation and image poisoning if the token is live. The deletion also removes the tracked evidence of two open Critical issues, so a reader of that report sees a cleaner state than the system has.
+- **Fix:** Revoke the token at Docker Hub first. Then purge it from history (`git filter-repo`, force-push, and treat every clone as compromised for that secret). Restore the two removed rows with a "remediated: no" status. Add a secret scanner (gitleaks or similar) to CI and as a pre-commit hook.
+
+### High
+
+#### R3-H01 — Public mirror is a development deployment with privileged surfaces
+- **Confidence:** Verified live.
+- **Evidence:**
+  - `GET /admin/login/` returns 200 (Django admin login page).
+  - `GET /does-not-exist-xyz` returns the Django `DEBUG=True` technical 404 page.
+  - `http://ledgersg-api.jesspete.shop/health/` returns 200 over plain HTTP. No HTTPS redirect, no `Strict-Transport-Security` on any response.
+  - The web host answers `http://` with a 307 to another `http://` URL.
+  - `Set-Cookie: refresh_token=…; HttpOnly; SameSite=Lax` and `session_hint=1; Domain=.jesspete.shop` both lack `Secure`.
+  - CSP is `Content-Security-Policy-Report-Only`, not enforced.
+  - `/health/` without a token returns internal counters (`audit_emit.emit_total/failed/failed_critical`) and breach-corpus status.
+  - The shared Owner has no MFA (`GET /auth/mfa/` → `enabled:false`; no passkeys).
+- **Mitigating observations (Verified):** Cloudflare drops a client-supplied `CF-Connecting-IP` (403), CORS reflects only the web origin (an `evil.example` preflight gets no `Access-Control-Allow-*`), and `/api/schema/`, `/api/docs/`, `/__debug__/` return 404.
+- **Impact:** Combined with R3-C01 and a publicly documented Owner credential, the surface is fully open. Real data must never be placed there.
+- **Fix:** Cloudflare Access in front of both hostnames; production settings (`DEBUG=False`, `/admin/` off); "Always Use HTTPS" plus HSTS; enforcing CSP; set `HEALTH_DETAIL_TOKEN`; named users with MFA instead of the shared Owner.
+
+#### R3-H02 — InvoiceNow coverage does not follow the statutory basis
+- **Confidence:** Verified at source and live. The statutory interpretation is **not legal advice** and needs the tax owner's ruling.
+- **Location:** `apps/backend/apps/peppol/services/coverage_service.py` lines ~250, 298–341 (OVR family → `ZERO_RATED`, `ME` → `ZERO_RATED`), 399–415 and 664–833 (period membership by `COALESCE(tax_point_date, issue_date)`).
+- **Evidence (live):** In a fresh org with InvoiceNow disabled and no access point, the coverage ledger returned four rows: the purchase bill, an SR sale, a ZR sale and an ES sale. All four were `OVERDUE_NEVER_SUBMITTED`; `totals.overdue = 4`. There is no per-organisation applicability cohort or effective date, and no exclusion state surfaced for exempt or inward documents.
+- **Impact:** Overdue and "never submitted" counts can misstate a business's InvoiceNow position. The F5 tax point is a GST accounting concept and does not necessarily match the document issue/posting date that InvoiceNow uses.
+- **Fix:** Add an effective-dated applicability record per org, a separate InvoiceNow transaction date, and an explicit `NOT_APPLICABLE` / `UNKNOWN_REVIEW_REQUIRED` state. Do not compute overdue totals until the applicability record exists.
+
+#### R3-H03 — High-severity npm advisories in the web app
+- **Confidence:** Verified (`npm audit`, `apps/web`, lockfile as committed).
+- `es-toolkit` (>=1.26.0 <1.53.1, GHSA-mc5p-3gj7-h877, template compilation of attacker-controlled options into executable source) is in the **production** tree. `parse5` (GHSA-wp8c-jm64-5g84, denial of service) is dev-only.
+- **Reasoned:** exploitability depends on whether any app path passes untrusted options to `es-toolkit`'s `template`. I did not trace the call sites.
+- **Fix:** `npm audit fix` or pin patched versions, rerun `tsc` and Vitest. Add `npm audit --omit=dev --audit-level=high` to CI.
+
+### Medium
+
+#### R3-M01 — `get_missing_filing_periods` returns wrong period ends for quarterly filers (NEW)
+- **Confidence:** Verified live and at source.
+- **Location:** `apps/backend/apps/gst/services/return_service.py:5163–5192`.
+- **Evidence (live):** Org with `gst_filing_frequency=QUARTERLY`, `gst_reg_date=2026-01-01`. `GET …/gst/returns/deadlines/` → `missing_periods` = `2026-01-01→2026-01-31`, `2026-04-01→2026-04-30`, `2026-07-01→2026-07-31`, `2026-10-01→2026-10-31`, each labelled `QUARTERLY`. `POST …/gst/returns/` with `QUARTERLY`, `start_date=2026-01-01` created a return for `2026-01-01→2026-03-31`.
+- **Root cause (source):** `period_end` is always the last day of the *cursor's own month*. `step` (1 or 3) controls which months become period starts, but it is never applied to `period_end`.
+- **Related defects in the same function:** (a) `while cursor <= today` includes the period still in progress (on 2026-12-23 the Q4 period is listed as "missing" although it has not ended); (b) quarter starts are anchored to calendar months 1/4/7/10 whatever the registration date; IRAS assigns the staggered quarterly cycle, so this is an assumption that should be configurable; (c) one `.exists()` query per period (N+1).
+- **Test gap (Verified):** `tests/gst/test_deadline_surface_p243.py::test_g4` covers only `MONTHLY`. No test exercises the quarterly path.
+- **Impact:** The disclosure is the app's guard against a skipped statutory return. Wrong dates mislead the filer about which period is outstanding.
+- **Fix:** `period_end = last day of (cursor + step − 1 months)`; stop when `period_end >= today`; derive quarter alignment from the org's assigned cycle; fetch existing `period_start`s in one query. Add tests for QUARTERLY, mid-period `today`, and non-January registration.
+
+#### R3-M02 — A factor-less privileged user can file a GST return with no step-up
+- **Confidence:** Verified live (behaviour), Verified at source (`mfa_service.require_step_up`, lines 1233+).
+- **Evidence:** The demo Owner has no TOTP or passkey. `POST …/gst/returns/{id}/file/` with only a `filing_reference` returned 200 and the return went to `FILED` (`iras_confirmation` is a free-text string). Source shows the intended design: privileged factor-less actors pass inside a 14-day grandfather window and are refused after it.
+- **Impact:** Filing is the app's most consequential, effectively irreversible action. Inside the window, a stolen session is enough. Combined with R3-C01, no MFA stands between a forged token and a filing.
+- **Fix:** Require an enrolled factor for filing, amendment and F8 regardless of the window in non-demo profiles. If the window stays, shorten it and surface it in the UI.
+- **Note:** Everything else I read in `mfa_service.py` is sound: constant-time compare on encoded bytes, ±1-step window with a monotonic replay pin, escalating lock ladder (15 min → 1 h → 24 h), HMAC-peppered recovery digests when `MFA_RECOVERY_PEPPER` is set, sid-bound step-up window, fail-closed on missing `sid`.
+
+#### R3-M03 — Release assurance depends on unprotected, direct commits
+- **Confidence:** Verified from git history; branch-protection state Unverifiable (GitHub API rate-limited).
+- **Evidence:** `a475d0c4` added `GRANT SELECT ON core.app_user TO ledgersg_app` to the schema (a fresh-bootstrap-breaking change on the most critical file). `4862665f` reverted it the same day. The same range added a binary `docs/z_sandbox_external_url_env_fix.gz`, duplicate session logs and the PAT (R3-C02). `.github/workflows/ci.yml` exists, but I could not confirm that it is a required check.
+- **Fix:** Enable branch protection (required review plus required CI checks, including a PG16/17 fresh-load lane and an upgrade-equivalence lane) on `main`. Add a CODEOWNERS rule for `apps/backend/database_schema.sql`.
+
+#### R3-M04 — Schema upgrade parity is unproven
+- **Confidence:** Unverifiable here; the earlier reports found real drift.
+- **Evidence:** The file is 13,965 lines. Each rung exists both inline (fresh-boot) and as a standalone block, so definitions can drift (21_2 DB-01 proved this for `audit.append_event`). Scripts for v1.2.90/91 (`scripts/apply_p274_rung.py`, `apply_p275_rung.py`) now exist, which resolves the "missing script" half of 21_4 F-H07. The rung-history label change to `STANDALONE-UPGRADE` shows the runner semantics are still moving.
+- **Fix:** CI lane that loads v1.2.89 with synthetic data, applies every rung, then diffs normalised catalog definitions (functions, policies, grants, indexes) against a fresh v1.2.101 load.
+
+#### R3-M05 — Password breach screening is inert on the live service
+- **Confidence:** Verified live (`/health/`: `breach_corpus.password.loaded=false`, `email.loaded=false`, 0 entries).
+- **Impact:** The documented password and email screening controls do nothing on this deployment. The shared Owner password is also public (committed in `docs/z_sandbox_sanity_check.py`).
+- **Fix:** Load the corpora at deploy time, and fail the readiness check in non-development profiles when they are absent.
+
+### Low
+
+- **R3-L01 — Demo tenant hygiene (Verified live).** The demo user belonged to 24 organisations before my test: `Demo Organisation`, six `Demo Tenant Two` duplicates, 16 `ZZ-AUDIT-E2E-*` and one `AUDIT-E2E-DISPOSABLE` from earlier audits. At the start of my session the *default* org was the audit leftover, not `Demo Organisation`. `Demo Organisation` is `gst_registered=true` with `gst_registration_regime='NONE'`, a non-IRAS-format number `DEMO-GST-123`, and no returns. Clean up and give the demo seed a coherent regime.
+- **R3-L02 — Credential documentation drift (Verified).** `docker/run_z_sandbox_tests.sh:224,260`, `docker/env_settings_explained.md:10` and `docker/readme_cloudflare_tunnel_config.md:39` say `demo1234pass`. The live substrate accepts the password in `docs/z_sandbox_sanity_check.py`. Any script that follows the older documents will fail its login probe (Reasoned). Both passwords are published in the repo.
+- **R3-L03 — Development rate-limit budgets are 6× production (Verified).** A 140-request burst from one IP got 49×401 then 91×429, so the limiter works. Settings show `LOGIN_RATELIMIT_IP=60/min` and `LOGIN_RATELIMIT_USER=120/min` in development versus `10/30` in base. This is informational for a demo but matters if the profile is promoted.
+- **R3-L04 — Default infrastructure credentials in the runner (Reasoned).** `run_z_sandbox_tests.sh` defaults the DB, app-role and Redis passwords to well-known strings (`CHANGE_ME_IN_PRODUCTION` for `ledgersg_app`). The database is not published through the tunnel, so exposure is limited to the host, but the pattern repeats R3-C01.
+
+### Informational
+
+- **R3-I01 — Project-reported gates are not independently reproduced.** Backend `pytest` 5,113, `mypy`, `ruff`, `rls_smoke` 17/17 and Playwright 86 could not run here. I reproduced only web `tsc` and Vitest.
+- **R3-I02 — `if not sid:` at `mfa_service.py:1027` (23_2 M-07) is fail-closed.** An empty string is treated as "no session lineage" and the step-up is refused, which is the correct direction. I classify the earlier concern as not a defect.
+- **R3-I03 — Local `FILED`, `iras_confirmation`, `is_configured` and Peppol `DELIVERED` are not IRAS or Peppol receipts.** The API itself says so (`activation.note`). The UI should keep saying so.
+
+---
+
+## 4. Critical-component review: `apps/backend/database_schema.sql`
+
+### 4.1 Change set reviewed (v1.2.96 → v1.2.101, `git diff 59b9d2cb HEAD`: +488/−22)
+
+Of those added lines, the executable SQL is:
+
+| Rung / commit | Change | Assessment |
+|---|---|---|
+| v1.2.97 (P285/P286) | `ledgersg_retention` NOLOGIN role; `GRANT DELETE` on 5 GST evidence tables to it; purge trigger carve-out now requires GUC `app.retention_purge='authorised'` **AND** `pg_has_role(session_user,'ledgersg_retention','member')` **AND** the parent return's `retention_until` expired in `Asia/Singapore` **AND** `legal_hold = FALSE` | Strong improvement: a session GUC alone is no longer enough (closes the 21_5 M-02 "unauthenticated GUC" concern). Reasoned. |
+| v1.2.97 | `rls_delete_invoicenow_coverage`: source-linked rows deletable; manual rows only for retention-role members | Closes 21_5 H-04 (void could not delete coverage rows). Live-confirmed by 23_2 E04d; I did not re-run it. |
+| v1.2.98 | `REVOKE DELETE` on six auth tables from `ledgersg_app` | I grepped non-test code for deletes on these models and found none, so no runtime break is expected (Reasoned). |
+| v1.2.98 | One-default-org partial unique index with a repair `UPDATE` first | **Verified live:** the demo user has exactly one default, and `set-default-org` works. |
+| v1.2.98 / v1.2.100 | `journal.entry` and `banking.payment` org FKs `CASCADE → RESTRICT` (orphan-tolerant `NOT VALID` fallback) | Correct direction for 5-year retention. Closes 21_5 L-01 (open half). |
+| v1.2.99 / v1.2.101 | New audit action `RETENTION_PURGE_RECOVERED` added to every CHECK list that enumerates actions; partial unique index `uq_event_log_recovery_completes` | Consistent across the CHECK-list hunks in the diff (I did not count them against the full file). DB-layer idempotency for recovery. Reasoned. |
+| Retention date | `now()::date` → `(now() AT TIME ZONE 'Asia/Singapore')::date` in both gates | Correct for an SG statutory clock. |
+| Rung history | `FRESH-BOOT` rows for 1.2.97–1.2.101; 1.2.90/1.2.91 relabelled `STANDALONE-UPGRADE` | Provenance honesty. No functional effect. |
+| `a475d0c4` → `4862665f` | `GRANT SELECT ON core.app_user TO ledgersg_app` added, then removed | Net-zero at HEAD (Verified by diffing both commits). See R3-M03 for the process risk. |
+
+### 4.2 Regression verdict
+
+**No regression found in the diff (Reasoned).** I found no loosening of RLS, no new grant to the runtime role, no widened trigger carve-out, and no mutated audit-immutability rule. One item needs a deployment check: `GRANT ledgersg_retention TO ledgersg` makes the owner/migration role a member of the retention role. If any long-running process connects as `ledgersg` rather than `ledgersg_app`, the role-membership gate is satisfied for that process. The mirror's API connects as `ledgersg_app` (compose line 32), which is the intended arrangement.
+
+**Executed evidence:** loading the file into the sandbox's PostgreSQL 15 stops at line 83 with *"LedgerSG requires PostgreSQL 16 or higher"* (Verified). The version guard works, but I could not run a fresh load, so the 48/158 census, RLS behaviour and upgrade parity are **not** verified by me.
+
+### 4.3 Retention/archive (the 21_1 C01 / 21_6 C02 family)
+
+`retention_service.py` now defines `_ARCHIVE_VERSION = 2` and writes `archive_version` into the archive. The older reports found the v1 archive omitted Boxes 9–17, 19, 21 and the filing declaration. I confirmed the version marker and the role-gated schema carve-out. I did **not** execute a purge-and-reconstruct rehearsal, so completeness of the archive is Reasoned, not Verified. Keep `retention_purge_admin --purge --commit` disabled in any environment holding real data until a reconstruction test passes.
+
+---
+
+## 5. MFA, session and GST live E2E ledger (all executed 2026-12-23 UTC)
+
+| # | Scenario | Result |
+|---|---|---|
+| E01 | `GET /health/` | 200; `healthy`, DB connected, version `1.0.0`, **no `build_sha`**; internal counters visible unauthenticated; both breach corpora unloaded |
+| E02 | Demo login with the supplied credentials | 200; Bearer access token plus `refresh_token` HttpOnly cookie and `session_hint` cookie; neither cookie `Secure` |
+| E03 | JWT signature vs repo-published keys | **1 of 6 candidates matched** (R3-C01) |
+| E04 | Unauthenticated / garbage-token / no-org access | 401 / 401 / 401, typed error JSON |
+| E05 | Random org UUID with a valid token | 403 `unauthorized_org_access` |
+| E06 | Cross-org document read (a document id from org A via org B's path) | 404 |
+| E07 | `/admin/login/`, debug 404 page | 200 / DEBUG technical 404 (R3-H01) |
+| E08 | Plain HTTP and HSTS | API 200 over HTTP; web 307 to HTTP; no HSTS |
+| E09 | CORS: foreign origin vs web origin | No ACAO for `evil.example`; correct ACAO + credentials for the web origin |
+| E10 | Malformed login bodies (array/object fields, invalid JSON) | 400 typed errors, no 500 |
+| E11 | Login rate limit, 140-request burst | 49×401, 91×429 (limiter effective; dev budget, R3-L03). My IP bucket cleared within about a minute |
+| E12 | Spoofed `CF-Connecting-IP` | 403 from Cloudflare |
+| E13 | Organisations list | 24 orgs for the demo user before my test (R3-L01) |
+| E14 | Read sweep (me, sessions, MFA, WebAuthn, org, summary, fiscal years/periods, tax codes, COA, documents, contacts, returns, deadlines) | All 200 except the intentionally POST-only `/gst/` (405) and one probe of a path that does not exist (404) |
+| E15 | Create GST-registered org with a `gst_filing_frequency` field | 400: *"not a create field … set via PATCH settings"*, so silent drops are rejected (good) |
+| E16 | Create org without that field | 201; 65 seeded accounts and a full tax-code set (SR/ZR/ES/TX/IM/RS/DS/BL/…, rates 9/8/7 %) |
+| E17 | SR invoice, 3×3.33 + 1×0.05 | Excl 10.04, GST 0.90, incl 10.94 (correct) |
+| E18 | ZR invoice 1,000; ES invoice 500; purchase bill TX 200 | GST 0 / 0 / 18.00 (correct) |
+| E19 | Wrong document type (`SUPPLIER_BILL`) | 400 with the valid-choice error |
+| E20 | Re-approve an approved document | 400 (state machine holds) |
+| E21 | `PATCH settings gst_filing_frequency=QUARTERLY` | 200 |
+| E22 | `deadlines` for that org | **Wrong `period_end` values** (R3-M01) |
+| E23 | `POST returns/` (QUARTERLY, 2026-01-01, 1 period) | 201; period 2026-01-01→03-31, due 2026-04-30, flagged late/overdue (correct for today's date) |
+| E24 | `POST returns/{id}/` (recompute), GET detail | Boxes as listed in §1.2 item 3 (all correct); status `COMPUTED` |
+| E25 | `review` then `file` with only a reference | 200 / 200; status `FILED`, `filed_late=true`, `days_late=238` (R3-M02) |
+| E26 | Re-file a `FILED` return; amend without reason | 400 / 400 |
+| E27 | InvoiceNow coverage for the filed return | 4 rows, all `OVERDUE_NEVER_SUBMITTED`; `totals` now include `late_submitted` and `timing_unknown`; `activation.c5_activation_verified=false` (R3-H02) |
+| E28 | Peppol settings: PATCH with an access-point URL and entity id | 400 (rejected by validation; I did not diagnose which field). A following PATCH of an unrelated field left the AP URL intact; I observed no wipe |
+| E29 | `set-default-org` back to `Demo Organisation`; `DELETE` my disposable org | 200; 204 (org shows `is_active=false`) |
+| E30 | Logout, then reuse the old access token | Logout 200; old token → 401 (revocation is immediate) |
+
+**Not run:** TOTP enrolment/step-up, WebAuthn, refresh-replay lineage revocation, password reset, email verification, bank reconciliation, payment receipt. The MFA conclusions in §3 therefore rest on source review plus E25, not on a live second-factor walk.
+
+---
+
+## 6. Reconciliation of prior audit rounds
+
+**Status key.** *Closed (V)* = I verified the closure live or by execution. *Closed (R)* = source evidence I read supports closure; not executed. *Closed (per 23_2)* = I did not re-test; relying on the 23_2 live ledger. *Open (V)* = I re-verified that the issue still exists. *Unverified* = I could not establish it.
+
+| Finding family (reports that raised it) | Status at HEAD `8f38de9d` | Evidence |
+|---|---|---|
+| Published JWT signing key serves live (21_1 C02, 21_4 F-C01, 21_5 C-01, 21_6 C01, 23_1 H02, 23_2 C-02) | **Open (V)** | R3-C01. Production denylist still incomplete. |
+| Docker Hub PAT committed (23_2 C-01) | **Open (V)**, and the 23_5 report had the row removed | R3-C02 |
+| Retention archive omits statutory evidence (21_1 C01, 21_6 C02, 21_2 DB-03) | **Closed (R)**, rehearsal outstanding | `_ARCHIVE_VERSION = 2`; role-gated carve-out (§4.3) |
+| Public mirror is a dev deployment (21_1 H04, 21_4 F-H01, 21_5 H-01, 21_6 H09, 23_1 H01, 23_2 H-01) | **Open (V)** | R3-H01 |
+| InvoiceNow: tax-point basis, applicability, exclusions, OVR family (21_1 H01/H02, 21_2 GST-01/02, 21_4 F-H02, 21_5 H-03, 21_6 H05/H06, 23_1 H03/H04, 23_2 H-02) | **Open (V)** | R3-H02; awaiting tax-owner ruling |
+| Web test file breaks `tsc`/`next build` (21_1 H03, 21_4 F-C02, 21_5 H-02, 21_6 H04) | **Closed (V)** for `tsc` and Vitest; `next build` not re-run | `tsc` exit 0; 169 files / 1,392 tests pass |
+| Peppol settings save wipes AP fields (21_4 F-H03, 21_6 H07) | **Closed (R)**, partial live check | E28: no wipe observed; my own PATCH with AP fields was rejected, so the exact original scenario was not reproduced |
+| Coverage totals omit `LATE_SUBMITTED`/`TIMING_UNKNOWN` (21_2 GST-03, 21_4 F-H04, 21_6 H08) | **Closed (V)** for shape | E27 `totals` carry both keys; the four-row response sums consistently. A late-submitted row was not exercised |
+| CoverageDialog false all-clear / stored vs effective deadline (21_2 UI-01, 21_4 F-H05/F-M05, 21_6 M01) | **Closed (R)** | `effective_deadline` is in the API (E27); component and tests exist and pass; no browser check |
+| BCRS deposit lines misclassified as `MIXED_REVIEW_REQUIRED` (21_4 F-H06) | **Closed (per 23_2)** | Not re-run |
+| Held-volume upgrade scripts, stamp masking, audit-writer drift, mislabelled history (21_1 H05, 21_2 DB-01/02, OPS-02, 21_4 F-H07/F-M06, 21_6 H01–H03, M09) | **Partly closed; parity Unverified** | v1.2.90/91 scripts now present; no PG16+ here (R3-M04) |
+| Multiple `is_default` orgs per user (21_4 F-M01, 21_6 M05) | **Closed (V)** | Partial unique index in schema; one default observed; set-default works |
+| Source-linked coverage rows undeletable under RLS (21_5 H-04) | **Closed (R)**; live-confirmed by 23_2 | Policy `rls_delete_invoicenow_coverage` |
+| Purge carve-out is an unauthenticated GUC (21_5 M-02) | **Closed (R)** | Triple gate in schema (§4.1) |
+| Retention FK `CASCADE` on payments/journal (21_5 L-01) | **Closed (R)** for the two tables named; 23_2 L-03 notes 20 operational tables still cascade | Schema diff; soft-deactivation mitigates |
+| Manual supersession lock / `ACTIVE` filter (21_4 F-M03/F-M04, 21_6 M03/M04) | **Closed (per 23_2)** | Not re-run |
+| Gross cash legs overstate net settlement (21_2 FIN-01, 21_6 M07) and its N+1 (23_2 M-01) | **Unverified** | Not re-tested |
+| Coverage reads scale with the full period; unpaginated (21_2 OPS-01, 21_6 M08, 23_2 M-03) | **Unverified / Open (Reasoned)** | Not re-benchmarked |
+| `main` unprotected (21_1 M03, 21_6 M10, 23_1, 23_2 M-06) | **Unverified** (API rate-limited); direct-commit evidence in history | R3-M03 |
+| Statutory GST-registration turnover test is an owner ruling (21_1 M01, 23_2 M-04) | **Open (owner ruling)** | Not re-tested |
+| Docs contradict each other (21_1 M02, 21_2 DOC-01) | **Partly open; new drift** | R3-L02 |
+| `pg_dumpall` "revert" is not a reliable restore (23_1 H05) | **Open (R)** | The procedure doc still contains it (lines ~653, 674) |
+| Fresh-bootstrap-breaking `GRANT` reached `main` (23_1 M01) | **Closed (V)** for content; process gap remains | Reverted in `4862665f`; R3-M03 |
+| Health leaks detail and lacks `build_sha` (23_1 M02) | **Open (V)** | E01 |
+| WebAuthn RP ID left at `localhost` in the external recipe (23_1 M03) | **Open (R)** | Compose default is `localhost`; I did not run a passkey ceremony |
+| Breach corpora unloaded (23_1 L02) | **Open (V)** | R3-M05 |
+| `npm audit` high advisories (23_2 H-03) | **Open (V)** | R3-H03 |
+| `mfa_service.py:1027` truthiness (23_2 M-07) | **Not a defect (R)** | R3-I02 |
+| Django 6.1 deferred (21_1 L01); stale census pins in old rung scripts (23_2 M-02) | **Unverified** | Not re-checked |
+
+**Pattern.** Engineering defects are being closed quickly and with tests. What does not close is the *deployment and key-custody* family, which has been reported in at least six consecutive rounds. A rotating cast of auditors cannot fix it. It needs an owner and a dated action.
+
+---
+
+## 7. Regulatory and compliance notes
+
+- **F5 (Verified live):** Box 1–8 and 13 were correct for a mixed SR/ZR/ES/TX scenario. Per-line and per-document 9 % rounding agreed on my test data (0.8991 + 0.0045 → 0.90 vs 0.9036 → 0.90). The response also carries Boxes 9–21 and an `igds_section`. I did not check Box 14–21 labelling against the current IRAS form, so I make no statement on it.
+- **Return schedule:** The due date for the 2026-Q1 return (2026-04-30, one month after period end) is consistent with IRAS's standard rule. Late flags and day counts were correct for the test date.
+- **Missing-period disclosure:** wrong for quarterly filers (R3-M01).
+- **InvoiceNow:** open pending rulings (R3-H02). A locally recorded "filed" or "delivered" state is not an IRAS/Peppol acknowledgement (R3-I03).
+- **Record retention:** the schema direction (RESTRICT FKs, expiry in SG time, legal-hold check) matches a five-year retention intent. Archive completeness is not yet rehearsed (§4.3).
+- **PDPA/privacy:** the live health page and a publicly documented Owner login on a tunnel-exposed host are a data-protection risk if any real personal data is ever entered.
+- This is an engineering review, not legal or tax advice, an IRAS certification or a penetration test.
+
+---
+
+## 8. Remediation plan
+
+| Priority | Action | Acceptance check |
+|---|---|---|
+| P0 (today) | Revoke the Docker PAT; rewrite history; restore the removed 23_5 rows | `gitleaks` on full history is clean; Docker Hub shows the token revoked |
+| P0 | New signing key at deploy; remove the runner fallback; bump `tv`; rotate demo password | Own-token HMAC test against all repo strings: 0 matches |
+| P0 | Cloudflare Access on both hostnames | Unauthenticated request gets the Access challenge |
+| P1 | Production-profile mirror: `DEBUG=False`, `/admin/` off, HTTPS-only + HSTS, `Secure` cookies, enforcing CSP, `HEALTH_DETAIL_TOKEN`, real WebAuthn RP | E01–E09 re-run with expected results inverted |
+| P1 | Fix `get_missing_filing_periods` and add quarterly tests | New pytest cases red-before, green-after; live `deadlines` matches the created return |
+| P1 | `npm audit fix` for `es-toolkit` and `parse5` | `npm audit --audit-level=high` exits 0; `tsc` and Vitest still green |
+| P1 | Tax-owner rulings; implement applicability and InvoiceNow date | Coverage rows for a non-applicable org are `NOT_APPLICABLE`, not overdue |
+| P2 | Hard-require an enrolled factor for filing/amend/F8 outside demo profiles | Live E25 returns the typed enrolment refusal |
+| P2 | Branch protection plus CODEOWNERS on the schema; PG16/17 fresh-load and upgrade-equivalence CI lanes | A deliberately bad `GRANT` PR is blocked |
+| P2 | Load breach corpora; fail readiness when absent outside development | `/health/` shows `loaded:true` |
+| P2 | Clean the demo tenant; align the credential documents | One default org; one documented credential |
+
+---
+
+## 9. Pre-mortem
+
+- **A forged token files a return, and the incident cannot be reconstructed.** R3-C01 and R3-M02 make this possible. Retention and audit tables help, but only if the key is rotated before real data arrives.
+- **A "fixed" report is trusted.** Findings deleted from 23_5 mean a reader may conclude the open Criticals are closed. Restore them.
+- **A quarterly filer reads the wrong outstanding period.** R3-M01. Low blast radius per user but directly affects statutory behaviour.
+- **A schema rung works on a fresh load and fails or drifts on a populated volume.** The history already shows this once. R3-M04 is the guard.
+- **A dependency advisory is exploited in the browser bundle.** R3-H03, if untrusted input reaches the template path.
+
+---
+
+## 10. Verification ledger
+
+| Check | How | Result | Confidence |
+|---|---|---|---|
+| Repo state | `git clone`, `git log`, `git show 73cea861`, `git diff 59b9d2cb HEAD -- database_schema.sql` | HEAD `8f38de9d`; schema v1.2.101; findings deleted from 23_5 | Verified |
+| PAT in tree and history | `grep -rIn`, `git log -S` (value redacted) | Present at the two cited lines, introduced in `4862665f` | Verified |
+| JWT key | Offline HMAC of my own token against six repo-published strings | One match | Verified |
+| Production key gate | Read `production.py:60–73` | Does not reject the published 64-char key | Reasoned |
+| Live security posture | `curl` probes (§5) | As tabulated | Verified |
+| GST F5 numbers | Live scenario, hand-computed expectation | All boxes correct | Verified |
+| Quarterly period bug | Live `deadlines` vs created return; source lines 5163–5192; test file read | Reproduced | Verified |
+| MFA design | Read `mfa_service.py` (replay, lock ladder, recovery digest, step-up) and ran E25 | Sound; privileged factor-less filing allowed in window | Verified (E25), Reasoned (rest) |
+| Web gates | `npm ci`; `tsc --noEmit`; `vitest run`; `npm audit` | exit 0; 1,392/1,392; 2 high advisories | Verified |
+| Schema load | `psql -f database_schema.sql` on PG 15.19 | Refused by the version guard at line 83 | Verified (guard); load Unverifiable |
+| Backend `pytest`, `mypy`, `ruff`, `rls_smoke`, Playwright, `next build` | Not run | — | Unverifiable here |
+| Branch protection | GitHub API call | Rate-limited | Unverifiable |
+
+**Commands to run on a host with Python ≥3.12, PostgreSQL 16/17 and Docker** (I could not run them):
+```
+cd apps/backend && pytest -q && ruff check . && mypy .
+psql -v ON_ERROR_STOP=1 -f apps/backend/database_schema.sql      # fresh load, expect census 48/158
+cd apps/web && npm ci && npm run typecheck && npm run lint && npm run build:server && npx vitest run
+curl -s https://api.github.com/repos/nordeim/ledgersg/branches/main/protection   # with a token
+```
+
+**State left behind by this audit on the live service:** one deactivated organisation `ZZ-AUDIT-R3-<epoch>` containing four approved documents and one `FILED` synthetic return (retained by design); the demo user's default organisation restored to `Demo Organisation`; the demo user logged out. No MFA, password or role setting was changed.
