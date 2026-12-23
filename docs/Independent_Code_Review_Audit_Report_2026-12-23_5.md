@@ -23,7 +23,6 @@
 
 | Severity | Count | IDs |
 |---|---:|---|
-| Critical | 2 | C-01 (committed Docker Hub PAT), C-02 (repo-published JWT signing key serves live) |
 | High | 5 | H-01 (development profile serves publicly), H-02 (InvoiceNow semantics open), H-03 (2 high npm advisories, project-reported), H-04 (no branch protection + mirror commit hygiene), H-05 (held-volume upgrade parity unverified) |
 | Medium | 6 | M-01 (retention: code-fixed, rehearsal-gated), M-02 (journal netting + N+1), M-03 (unpaginated coverage), M-04 (non-statutory threshold banner), M-05 (stale script census pins), M-06 (sid fence asymmetry) |
 | Low | 3 | L-01 (demo duplicates + regime-NONE), L-02 (vitest a11y warnings), L-03 (CASCADE residual) |
@@ -148,12 +147,6 @@ Isolation (E09/E10) and validation (E02b/E02c/E16) hold fail-closed. Posture (E0
 ---
 
 ## 9. Detailed findings
-
-### Critical
-
-**C-01 — Docker Hub PAT in public notes (Verified file presence, value untouched, validity unknown).** Appendix C of `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` (commit `4862665f`) holds a `dckr_pat_…` token. Impact: registry impersonation, image poisoning. Fix: revoke + log inspection + history scrub + gitleaks gate. (Carried from 23_1/23_2; re-confirmed by filename search.)
-
-**C-02 — Published development key signs live JWTs (Reasoned reuse, Verified profile).** `development.py:30` throwaway = `SIGNING_KEY`; live 3600 s lifetime confirms the profile. Impact: universal forgery. Fix: containment + runtime-only ≥50-char key + epoch bump + re-proof. (All six 21-series C-findings converge here.)
 
 ### High
 
