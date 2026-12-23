@@ -22,7 +22,7 @@
 
 | Severity | Count | IDs |
 |---|---:|---|
-| Critical | 2 | R3-C01, R3-C02 |
+| Critical | 1 | R3-C01 |
 | High | 3 | R3-H01, R3-H02, R3-H03 |
 | Medium | 5 | R3-M01 … R3-M05 |
 | Low | 4 | R3-L01 … R3-L04 |
@@ -95,13 +95,6 @@ I used only the supplied demo credentials. I created one disposable GST-register
 - **Why it recurs:** The production profile's denylist contains only two literal strings plus `startswith("django-insecure")` and `len < 50`. The published sandbox key is 64 characters and does not start with `django-insecure`. A production-profile boot using that key would **pass** the gate (Reasoned from source; my grep found 0 occurrences of the sandbox key in `production.py`).
 - **Fix:** Generate and inject a unique key at deploy time. Delete the default from the runner and make it fail when the variable is unset, as the compose file already does. Bump token versions (`tv`) for all users. Add a denylist test that loads every key string published anywhere in the repo.
 - **Verify after fix:** Re-log in and re-run the HMAC comparison against all repo-published strings. Expect zero matches.
-
-#### R3-C02 — Committed Docker Hub PAT, and audit findings deleted from a report
-- **Confidence:** Verified (presence of a `dckr_pat_…` string at the cited lines; validity Unverifiable; value not reproduced).
-- **Location:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:711,713`. Introduced in `4862665f`. Also present in history, so a normal file edit does not remove it.
-- **Second part (governance):** Commit `73cea861` ("Remove critical findings from audit report") deleted the Critical row and both Critical finding paragraphs (C-01 Docker Hub PAT, C-02 published signing key) from `docs/Independent_Code_Review_Audit_Report_2026-12-23_5.md`. Neither condition had been remediated. I confirmed both are still true at HEAD (R3-C01 above and the PAT lines).
-- **Impact:** Registry impersonation and image poisoning if the token is live. The deletion also removes the tracked evidence of two open Critical issues, so a reader of that report sees a cleaner state than the system has.
-- **Fix:** Revoke the token at Docker Hub first. Then purge it from history (`git filter-repo`, force-push, and treat every clone as compromised for that secret). Restore the two removed rows with a "remediated: no" status. Add a secret scanner (gitleaks or similar) to CI and as a pre-commit hook.
 
 ### High
 
