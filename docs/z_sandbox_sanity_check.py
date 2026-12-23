@@ -131,8 +131,17 @@ class SanityCheck:
             )
             conn.autocommit = True
             with conn.cursor() as cur:
-                # Get existing SR tax code (system, org_id IS NULL)
-                cur.execute("SELECT id FROM gst.tax_code WHERE code = 'SR' AND org_id IS NULL LIMIT 1")
+                # Get existing SR tax code (system, org_id IS NULL) that is effective on the invoice date
+                cur.execute(
+                    """
+                    SELECT id FROM gst.tax_code
+                    WHERE code = 'SR' AND org_id IS NULL
+                      AND effective_from <= DATE '2026-01-15'
+                      AND (effective_to IS NULL OR effective_to >= DATE '2026-01-15')
+                    ORDER BY effective_from DESC
+                    LIMIT 1
+                    """
+                )
                 tax_code_row = cur.fetchone()
                 if not tax_code_row:
                     self.record(name, False, "SR tax code not found in gst.tax_code")
@@ -229,6 +238,20 @@ class SanityCheck:
                 )
                 bank_row = cur.fetchone()
                 bank_account_id = str(bank_row[0])
+
+                # Create AR and AP control accounts (needed for contact creation + invoice approval)
+                for acct_code, acct_name, acct_type, acct_type_id in [
+                    ("1200", "Accounts Receivable", "Asset", 1),
+                    ("2100", "Accounts Payable", "Liability", 2),
+                ]:
+                    cur.execute(
+                        """
+                        INSERT INTO coa.account (id, org_id, code, name, account_type, account_type_id, currency, is_system, is_header, is_control, is_active, created_at, updated_at)
+                        VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, 'SGD', TRUE, FALSE, TRUE, TRUE, now(), now())
+                        ON CONFLICT (org_id, code) DO UPDATE SET name = EXCLUDED.name, is_control = TRUE, is_active = TRUE
+                        """,
+                        (self.org_id, acct_code, acct_name, acct_type, acct_type_id),
+                    )
 
                 # Create fiscal year + open period covering the invoice date (2026-01-15)
                 cur.execute(

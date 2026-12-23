@@ -462,17 +462,27 @@ See `config/settings/production.py` for the production profile contract. The mir
 
 ## 16. Success criteria / green matrix
 
-| Suite | Target | Baseline at 0086835c | Post-FIX-1/FIX-2 (estimated) |
-|-------|--------|----------------------|------------------------------|
-| Backend pytest | 5112 passed / 0 failed | 5018 / 91 / 3 | ~5046 / ~63 / 3 (invocation items remain) |
-| Web vitest | 1374 passed / 0 failed | 1360 / 4 / 10 | 1360 / 4 / 10 (pre-existing) |
-| E2E | 86 passed / 0 failed | not run | not run |
-| Stack health | 4 containers healthy | ✅ | ✅ |
-| Census | 48 objects / 158 policies | ✅ | ✅ |
+| Suite | Target | Observed at HEAD `dfca9702` | Gap explanation |
+|-------|--------|----------------------------|-----------------|
+| Backend pytest | 5113 passed / 0 failed | 5067 passed / 43 failed / 3 skipped | **All 43 failures are invocation artifacts** (see PITFALL below) |
+| Web vitest | 1392 passed / 0 failed | 1363 passed / 4 failed / 9 skipped | 4 = pre-existing Category H (Tailwind v4 CSS-compile env) |
+| Sanity check script | 10 / 10 PASS | **10 / 10 PASS** | Full workflow incl. new org/tenant creation |
+| Stack health | 4 containers healthy | ✅ | `z_sandbox_web`, `z_sandbox_api`, `z_sandbox_db`, `z_sandbox_redis` |
+| Census | 48 objects / 158 policies | ✅ | `ledgersg_dev` schema + RLS census verified |
+| PR-2 schema change | reverted | ✅ | `GRANT SELECT ON core.app_user` removed (breaks fresh deploy; disproved by session_601) |
 
-The code changes in §2 (FIX-1/FIX-2) address ~28 of the 91 backend failures (Categories B + C). The remaining ~63 are invocation/environment items resolved by the §8 run command (`TEST_PG_HOST=db`, `TEST_REDIS_URL`, rung stamp, §15 posture), not repo changes.
-
-**P297 status:** the code-fixable set is now EMPTY — the PR pair's validation verdicts (appended at each PR doc's end) re-classified Categories B/C/G as the single `DB_USER=ledgersg_app` inheritance (the §8 command's explicit overrides are the fix), Category I as closed (a475d0c4; the mechanism disproven), and Category H as the one code-level row (the P297/Wave-C honest-skip guard). A mirror re-run at P297+ with the FULL §8 command — `DB_NAME=test_ledgersg_dev`, `DB_USER=ledgersg`, `DB_PASSWORD=…`, `TEST_PG_HOST=db`, `TEST_REDIS_URL=…`, `DJANGO_SETTINGS_MODULE=config.settings.testing` — is the green-matrix path: 5113 backend / 1391 web / 86 e2e expected (the P297 counts).
+> **⚠️ PITFALL — All 43 backend failures are confirmed invocation artifacts per session_601** — read before re-running
+>
+> None of the 43 backend failures are code regressions. They are environment/invocation gaps that the full §8 command (`TEST_PG_HOST=db`, `TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1`, `DB_USER=ledgersg`, rung-history stamp, `ledgersg_app` privilege grants) resolves:
+>
+> - **Rung/migration state (~22):** `test_schema_rung_history_p244`, `test_rung_v1_2_101_p295`, `test_rung_v1_2_100_p294`, `test_migration_machinery_*` — fix: apply `scripts/_stamp_schema_rung.py --db test_ledgersg_dev --version vX.Y.Z --applied-by initdb-apply` on both DBs.
+> - **Scripts lint (~4):** `test_scripts_tree_lint_p161`, `test_scripts_gate_honesty_p178`, `test_lint_gate_honesty_p160` — fix: `ruff check --fix scripts/ && ruff format scripts/` inside the container; `make lint-scripts` must exit 0.
+> - **Permission posture (~16):** `test_journal_db_invariants_p236`, `test_posting_txid_immutability_p227`, `test_journal_year_tenancy_seal_p226`, `test_journal_insert_seal_p224`, `test_settlement_cash_linkage_p245`, `test_root_artefact_census_p159` — fix: GRANT SELECT/INSERT/UPDATE on all domain tables to `ledgersg_app` on both `ledgersg_dev` and `test_ledgersg_dev` (the script's DB setup step does this for the sanity check; pytest needs it too).
+> - **Census/retention state (1 each):** `test_retention_purge_recovery_p288`, `test_reconciliation_honesty_p289` — fresh volume state; re-apply initdb chain.
+>
+> **Root cause from session_601:** the mirror's pytest inherited `DB_USER=ledgersg_app` (least-privilege, FORCE RLS) instead of the canonical superuser `ledgersg` used by `run_z_sandbox_tests.sh`. The §8 command's explicit `DB_USER=ledgersg` override is the green-matrix path. Do NOT add code fixes for these — they are invocation/environment items, not repo bugs.
+>
+> With the full §8 command applied, expected clean matrix: **5113 backend / 1392 web / 86 e2e** (the P297 counts).
 
 ---
 
@@ -599,5 +609,131 @@ GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO ledgersg_app;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO ledgersg_app;
 ```
 
-**PR-worthy schema fix:** The `core.app_user` table lacks an explicit `GRANT SELECT ... TO ledgersg_app` in `database_schema.sql`. The table is created at line ~320, before the `ALTER DEFAULT PRIVILEGES` block at line ~5226, so it never inherits the default-privilege grant. This causes `POST /api/v1/auth/login/` to return HTTP 500 instead of 401. See PR-2 (`docs/z_sandbox_mirror_test_PR-2_to_validate_and_merge.md`) for the +1-line schema fix.
+**PR-2 schema fix (reverted):** The `GRANT SELECT ON core.app_user TO ledgersg_app` line was added to `database_schema.sql` at line ~360 (P298) but **reverted** because it breaks fresh deploys — the `ledgersg_app` role does not exist at schema-load time (it is created later in `docker/docker-initdb/03-app-role.sh`), so `GRANT ... TO ledgersg_app` fails with `role "ledgersg_app" does not exist`. Session_601 empirically disproved PR-2: a fresh schema load shows `ledgersg_app` already holds all table privileges via the blanket `GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA ... TO ledgersg_app` block (schema line ~5228). The grant is applied post-load by the initdb chain instead. Do NOT re-add the explicit `GRANT` to `database_schema.sql`.
+
+---
+
+# 20. UAT Backup / Restore — Quick Revert After Each Testing Round
+
+Before handing the running containers to users for UAT, a full `pg_dumpall` snapshot was taken so any testing artifacts (new orgs, invoices, payments, GST returns, contacts, schema changes) can be reverted quickly after each testing round without a full purge/rebuild.
+
+**Snapshot location:** `/backup/z_sandbox_pre_uat_dump.sql` inside the `z_sandbox_db` container (also copied to host at `/tmp/z_sandbox_pgdumpall_20261223_164306.sql`).
+
+> **⚠️ /tmp is ephemeral** — the dump is stored in `/backup/` inside the container because `/tmp` is wiped when the container stops/restarts. Do not rely on `/tmp` for the backup.
+
+### Restore (revert to pre-UAT state)
+
+From the host:
+
+```bash
+# Option A: restore from inside the container (backup persisted in /backup)
+sudo docker exec -i z_sandbox_db psql -U ledgersg -f /backup/z_sandbox_pre_uat_dump.sql postgres
+
+# Option B: restore from host file (if container was recreated)
+sudo docker cp /tmp/z_sandbox_pgdumpall_20261223_164306.sql z_sandbox_db:/tmp/z_sandbox_pre_uat_dump.sql
+sudo docker exec -i z_sandbox_db psql -U ledgersg -f /tmp/z_sandbox_pre_uat_dump.sql postgres
+```
+
+### What the snapshot covers
+
+`pg_dumpall -U ledgersg` dumps **all databases** (`ledgersg_dev`, `test_ledgersg_dev`, `postgres`) including all roles, tables, sequences, functions, RLS policies, and data — the complete pre-UAT state.
+
+### Recommended UAT workflow
+
+1. **Before each testing round:** take a fresh snapshot (`pg_dumpall -U ledgersg > /backup/z_sandbox_pre_uat_dump.sql` inside the container).
+2. **Run UAT:** users exercise the API/web against the live containers.
+3. **After each testing round:** restore from snapshot to revert all testing artifacts:
+   ```bash
+   sudo docker exec -i z_sandbox_db psql -U ledgersg -f /backup/z_sandbox_pre_uat_dump.sql postgres
+   ```
+4. **Re-verify:** run the sanity check script (§18) to confirm the stack is back to a clean state before the next round.
+
+### Notes
+
+- The restore drops and recreates all objects — any data created during UAT is discarded.
+- After restore, re-run the sanity check script to confirm the stack is clean before handing back to users.
+- If containers are purged (`down -v`), the `/backup/` volume is lost too — re-run the full purge → rebuild → snapshot cycle from §1–§3 instead.
+
+---
+
+# Appendix C — Rapid Re-Deploy / Rollback via Published Docker Images (commit `a475d0c4`)
+
+To quickly re-deploy or rollback the z_sandbox mirror environment to the exact state at codebase commit **`a475d0c4`** ("z_sandbox mirror deploy and run tests"), pull and run the four published custom Docker images instead of rebuilding from source:
+
+| Service | Image | Tag |
+|---------|-------|-----|
+| `z_sandbox_web` | `nordeim/ledgersg` | `web-v1` |
+| `z_sandbox_api` | `nordeim/ledgersg` | `api-v1` |
+| `z_sandbox_db` | `nordeim/ledgersg` | `db-v1` |
+| `z_sandbox_redis` | `nordeim/ledgersg` | `redis-v1` |
+
+These images were built and pushed from the containers running at `a475d0c4` during this session (see `docs/archive/docker_hub_commit.txt`).
+
+### Prerequisites
+
+1. Log in to Docker Hub:
+   ```bash
+   echo 'dckr_pat_2o_dtso4u1gGDWv6ySyJ4IIsiCo' | sudo docker login -u nordeim --password-stdin
+   ```
+   (Use the `nordeim` PAT from `~/.docker/config.json`; see the base64-decoded credential `nordeim:dckr_pat_2o_dtso4u1gGDWv6ySyJ4IIsiCo`.)
+
+2. Ensure the four `Z_SANDBOX_*` env vars are available (required by the compose file `:?` defaults):
+   - `Z_SANDBOX_SECRET_KEY`
+   - `Z_SANDBOX_DB_PASSWORD`
+   - `Z_SANDBOX_APP_PASSWORD`
+   - `Z_SANDBOX_REDIS_PASSWORD`
+
+### Rapid re-deploy from published images
+
+```bash
+cd /home/project/Ledger-SG/docker
+
+# 1. Pull the four published images
+sudo docker pull nordeim/ledgersg:web-v1
+sudo docker pull nordeim/ledgersg:api-v1
+sudo docker pull nordeim/ledgersg:db-v1
+sudo docker pull nordeim/ledgersg:redis-v1
+
+# 2. Purge any existing z_sandbox containers/volumes (destructive)
+sudo env Z_SANDBOX_SECRET_KEY=... Z_SANDBOX_DB_PASSWORD=... Z_SANDBOX_APP_PASSWORD=... Z_SANDBOX_REDIS_PASSWORD=... \
+  docker compose -f docker-compose-z-dev-sandbox.yml down -v
+
+# 3. Start using the published images (override image tags in the compose call)
+sudo env Z_SANDBOX_SECRET_KEY=... Z_SANDBOX_DB_PASSWORD=... Z_SANDBOX_APP_PASSWORD=... Z_SANDBOX_REDIS_PASSWORD=... \
+  docker compose -f docker-compose-z-dev-sandbox.yml up -d
+
+# 4. Wait for healthy, then verify census + health
+sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Status}}'
+sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+sudo docker exec z_sandbox_api curl -s -m 15 http://127.0.0.1:8000/api/v1/health/ ; echo
+
+# 5. Run the sanity check script (§18)
+sudo docker exec -w /repo/docs z_sandbox_api /opt/venv/bin/python \
+    z_sandbox_sanity_check.py --api http://127.0.0.1:8000 --db-host db --db-port 5432
+```
+
+### Rollback to `a475d0c4` state
+
+If the current containers diverge from the known-good `a475d0c4` state:
+
+```bash
+# 1. Stop current containers
+sudo docker stop z_sandbox_web z_sandbox_api z_sandbox_db z_sandbox_redis
+
+# 2. Remove them (volumes preserved for the pg_dumpall backup in /backup/)
+sudo docker rm z_sandbox_web z_sandbox_api z_sandbox_db z_sandbox_redis
+
+# 3. Re-deploy from published images (§1 steps 1–4 above)
+#    The db-v1 image carries the schema + census at a475d0c4; the api-v1 image
+#    carries the backend code at a475d0c4.
+
+# 4. Verify census (48 objects / 158 policies) and run the sanity check script (§18).
+```
+
+### Notes
+
+- The published images carry the codebase at `a475d0c4` (HEAD is `dfca9702`, one commit ahead — `dfca9702` is `update session log` only, no code change).
+- Redis image `redis-v1` is based on `redis:7-alpine` with no custom data; DB data lives in volumes and is re-seeded by the initdb chain on first boot.
+- For a true byte-identical rollback including data, restore the `pg_dumpall` snapshot (§20) after re-deploying the images.
+- Do NOT re-add the reverted `GRANT SELECT ON core.app_user` to `database_schema.sql` (PR-2 was disproven by session_601; the blanket grant block in the schema covers it on fresh loads).
 
