@@ -357,6 +357,13 @@ CREATE TABLE core.app_user (
 COMMENT ON TABLE core.app_user
     IS 'Application user identity. Password hash managed by Django auth system.';
 
+-- P298: the serving role (ledgersg_app) needs SELECT on core.app_user
+-- for the login path (AppUser.objects.filter(email=...) in
+-- auth_service.login_user). The table is created at line 320, before
+-- the ALTER DEFAULT PRIVILEGES block at line 5226, so it does not
+-- inherit the default-privilege grant. Explicit grant here.
+GRANT SELECT ON core.app_user TO ledgersg_app;
+
 CREATE TRIGGER trg_app_user_updated_at
     BEFORE UPDATE ON core.app_user
     FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
