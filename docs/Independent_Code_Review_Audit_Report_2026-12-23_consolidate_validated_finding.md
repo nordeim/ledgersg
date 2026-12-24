@@ -4,6 +4,7 @@
 **Mode:** C — consolidation of already-validated findings. **No source, schema, credential, deployment, or live-service change.** No new probes were required: every claim below was executed or source-verified in the five per-report validation passes (2026-12-24) and is cited to that provenance.
 **Consolidated corpus:** `docs/Independent_Code_Review_Audit_Report_2026-12-23_{2,3,4,5,6}.md` — each independently re-validated against the codebase (and, where the environment allowed, executed) in this session's four refresh passes.
 **Application-code baseline:** `2a09a999` ≡ `8f38de9d` ≡ the consolidation HEAD (all intervening commits are audit-corpus documents; zero code drift — verified by `git diff --stat` in the `_3` refresh).
+**Wave-2 re-validation (2026-12-25, same day):** against HEAD `90095249` — the P298 wave `455f286e` ("the audit corpus's own convergence — the seven reports' validated actionable set") + two session-log commits; the consolidation file itself was committed unchanged by the owner (blob `660b6ce5`). **§12 carries the full wave-2 evidence log and the resolution verdicts.**
 **Live-measured state at validation:** PostgreSQL 17.12 at `127.0.0.1:5432`; census **48/158 on both `ledgersg_dev` and `test_ledgersg_dev`**; `ledgersg_dev` re-verified untouched after every scratch exercise.
 
 > **Release verdict (consolidated): NO-GO** for production, real customer PII, real credentials, statutory GST/InvoiceNow reliance, authorised retention purge, or an un-rehearsed held-volume upgrade/restore. **CONDITIONAL GO** for an isolated synthetic demo only — after the P0 containment items (§ Part 2 §10).
@@ -54,6 +55,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 | **[V-src]** | Verified at source (refresh): every cited anchor re-read; several exact to the line |
 | **[Carried]** | Recorded by the original report, not re-executed at the refresh (authenticated scenarios; the HMAC execution; IRAS primary-source readings) |
 
+*Wave-2 (2026-12-25) executions are tagged [E-ref] with the wave named inline.*
+
 ## 6. Canonical ID scheme and register template
 
 `CON-C##` / `CON-H##` / `CON-M##` / `CON-L##` / `CON-I##`, numbered by risk within each band. Every entry carries: **Severity · Confidence · Status · Locations (validated anchors) · Claim · Evidence (provenance-tagged) · Impact · Root cause · Fix · Closure evidence required · Source IDs**.
@@ -73,14 +76,14 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ## 0. Register summary
 
-| Severity | Open | IDs |
-|---|---:|---|
-| **Critical** | 3 | CON-C1, CON-C2, CON-C3 |
-| **High** | 5 | CON-H1 … CON-H5 |
-| **Medium** | 8 | CON-M1 … CON-M8 |
-| **Low** | 7 | CON-L1 … CON-L7 |
-| **Informational** | 4 | CON-I1 … CON-I4 (CON-I4 recorded **closed**) |
-| **Total** | **23 open + 4 informational** | — |
+| Severity | IDs | Wave-2 status (2026-12-25, post-P298) |
+|---|---|---|
+| **Critical** | CON-C1, CON-C2, CON-C3 | C1 open (verified unchanged) · C2 partially resolved (HEAD redaction verified; revocation + history = owner actions) · C3 partially resolved **+ expanded** (three archive JWT literals found) |
+| **High** | CON-H1 … CON-H5 | H1 open (mirror posture; partial movement observed through an availability incident) · H2 open (owner-held, untouched) · **H3 RESOLVED (verified first-hand)** · H4 open (verified un-restored) · **H5 RESOLVED (recipe verified + drill executed green)** |
+| **Medium** | CON-M1 … CON-M8 | M1 open (owner-held) · **M2 largely resolved (3 legs verified; 1 residual named)** · M3 open (owner-held) · **M4 RESOLVED (source + replication + 5 tests)** · M5 open · M6 open (`protected: false` re-verified) · M7 open (current live read) · M8 partially closed (the mechanical gate landed; the CI lane open) |
+| **Low** | CON-L1 … CON-L7 | L1 open · **L2 RESOLVED (re-reproduced as fixed, live)** · L3 open · **L4 RESOLVED-AS-DOCUMENTED** · L5 open · L6 open · L7 open |
+| **Informational** | CON-I1 … CON-I4 | I1 standing · I2 open (the project's own first-hand P298 gate runs now recorded) · I3 narrowed (operational-doc literals redacted; `_3`'s dev key remains) · I4 closed |
+| **Total** | **5 resolved · 1 largely resolved · 3 partially resolved · 14 open · 4 informational** | — |
 
 ---
 
@@ -88,6 +91,7 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-C1 — The live mirror's effective JWT signing key is published in the repository; the production denylist does not cover the published defaults
 - **Severity:** Critical · **Confidence:** Verified (mechanism + gates) / Carried (the live HMAC execution) · **Status:** OPEN
+- **Wave-2 (2026-12-25):** [E-ref] verified unchanged at HEAD `90095249` — the runner fallback key still exported at `docker/run_z_sandbox_tests.sh:62`; the dev `SECRET_KEY` literal still at `development.py:27/:30`; the E097/E098 production checks unchanged (8 sites — no published-candidate denylist added). P298's disposition: the dev-mirror posture family is **ignored per the owner's standing instruction**; OPEN as a release gate.
 - **Locations (validated):** `docker/run_z_sandbox_tests.sh:62` (published 64-char fallback); `docker/docker-compose-z-dev-sandbox.yml:30,37` (compose *requires* `Z_SANDBOX_SECRET_KEY`; selects the dev profile); `apps/backend/config/settings/development.py:30` (unconditional literal — the compose-required env is **ignored**); `base.py:391` (`SIMPLE_JWT["SIGNING_KEY"] = SECRET_KEY`); `development.py:139-140` (**access 3600 s / refresh 30 d** dev vs `base.py:385-386` 900 s / 7 d); `production.py:62-73` (denylist); `production.py:426+/:532+` (E097/E098, format-only).
 - **Claim:** a key published in the public repo is the effective HS256 root on the internet-facing profile; the production boot gate would accept a published candidate.
 - **Evidence:** [E-orig] `_6` E03: offline HMAC of a live-minted token matched **exactly one of six repo-published candidates** — the runner fallback. [E-ref] the per-candidate gate matrix executed at the refresh: the runner default (64 chars, no `django-insecure-` prefix) **passes** the production SECRET_KEY gate; the published **AP/MFA envelope keys pass E097/E098** (those checks validate Fernet *format* only — each decodes to exactly 32 bytes; no value denylist exists); the dev/test `SECRET_KEY` literals are the only published candidates the gate **rejects** (prefix rule). [V-src] the dev literal overrides the compose env; token-claim list exact (`tv` at `auth_service.py:428`); 0 occurrences of the sandbox key in `production.py`.
@@ -98,7 +102,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `C-02` · `_3` `H2` · `_4` `C-02` · `_5` `C-02` · `_6` `R3-C01` (× `R1 LSG-H02`, `21_1 C02`, `21_4 F-C01`, `21_5 C-01`, `21_6 C01`, `23_1 H02`).
 
 ### CON-C2 — A Docker Hub personal access token is committed at HEAD
-- **Severity:** Critical · **Confidence:** Verified (presence; validity untested) · **Status:** OPEN
+- **Severity:** Critical · **Confidence:** Verified (presence; validity untested) · **Status:** PARTIALLY RESOLVED — the HEAD redaction is verified; revocation + history scrub remain owner actions (registered as immediate by P298 Wave E)
+- **Wave-2 (2026-12-25):** [E-ref] the full PAT literal is GONE from the committed tree — a long-token grep (`dckr_pat_[A-Za-z0-9_-]{20,}`) answers **0 hits**; every remaining `dckr_pat` mention is presence-only (`dckr_pat_…` in the corpus, `dckr_pat_<REVOKE-AND-ROTATE…>` in the procedure doc). The untracked local `docs/archive/` files carry no PAT prefix. **Not closed:** the token lives in git history; neither the Docker Hub revocation nor the history-scrub decision has been observed.
 - **Locations:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:711,713` (Appendix C); introduced in `4862665f`.
 - **Claim:** a live-service credential (`dckr_pat_…` for `nordeim`) sits in a public file at HEAD and in history.
 - **Evidence:** [E-ref] presence re-verified at both cited lines in every refresh pass; [E-orig] `_2`'s regex scan (2 hits) and `_6`'s `git log -S`. Validity was never tested (deliberately).
@@ -108,7 +113,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `C-01` · `_3` (context) · `_4` `C-01` · `_5` `C-01` · `_6` `R3-C02` (× `23_1`, `23_2 C-01`).
 
 ### CON-C3 — A committed refresh credential/session lineage remains published
-- **Severity:** Critical (validity untested — presence alone puts a live-session credential in the repo) · **Confidence:** Verified (presence) · **Status:** OPEN
+- **Severity:** Critical (validity untested — presence alone puts a live-session credential in the repo) · **Confidence:** Verified (presence) · **Status:** PARTIALLY RESOLVED — EXPANDED (the known JWT redacted; a wave-2 tree-wide sweep found THREE more committed JWT literals in `docs/archive/`)
+- **Wave-2 (2026-12-25):** [E-ref] the `z_sandbox_auto-logout_fix.md` JWT is redacted at HEAD (0 `eyJ` hits). A JWT-header sweep (`eyJhbGciOi`) then found three TRACKED files still carrying full JWT literals: `docs/archive/API_CLI_USAGE_GUIDE_VALIDATION_REPORT.md`, `docs/archive/API_WORKFLOW_END_TO_END_REPORT.md`, `docs/archive/docs_updated.md` — the same transcript-hygiene class in older archive documents the wave-1 corpus scan (scoped to the audited doc set) never walked. The closure bar rises: the redaction sweep must cover `docs/archive/`, and the expiry/revocation question extends to those literals (presence is the finding; each may be long expired).
 - **Locations:** `docs/z_sandbox_auto-logout_fix.md` (1 JWT literal — [E-ref] presence re-verified each pass).
 - **Claim:** a raw refresh token (session credential) is committed in a diagnostic transcript document.
 - **Evidence:** [E-orig] `_4` C-03 (targeted read); [E-ref] presence re-verified (1 `eyJ…` hit). Validity/expiry not tested; the lineage-revocation behaviour (report `_2` E02c) means rotation/revocation would kill it.
@@ -123,6 +129,7 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-H1 — The public mirror serves the development profile (the eight-symptom aggregate)
 - **Severity:** High · **Confidence:** Verified (all unauthenticated symptoms re-executed at the refresh; authenticated symptoms carried) · **Status:** OPEN
+- **Wave-2 (2026-12-25):** [E-ref] probed through an availability incident — both hosts answered Cloudflare 502s mid-session; after recovery: the API health 200 with the body STILL dev-shaped (`breach_corpus loaded:false` — M7 open; `audit_emit` detail exposed; **no `build_sha`**), the API host still sends NO HSTS, while the web host now sends **HSTS**, the root answers 307, and `/admin/login/` answers **404** (wave-1: 200). Movement recorded; attribution (admin disabled vs an edge rule) is not resolvable unauthenticated. The owner's ignored-by-design disposition stands.
 - **Locations (validated):** compose `:37,64-65,253` · `development.py:25,250-252,254-256` · `_refresh_cookie.py:55-63/:68-78` (`secure=not settings.DEBUG`) · `base.py:484-485` (WebAuthn defaults) · `production.py:672-740` (the E099 guard — registered **only** in the production module, so inert on the mirror).
 - **Claim / symptoms (each verified):** ① DEBUG technical 404s naming `localhost`; ② `/admin/login/` 200; ③ unauthenticated `/health/` + `/api/v1/health/` expose `audit_emit`/`breach_corpus` with **no `build_sha`**; ④ plain HTTP 200 (no redirect; API carries **no HSTS**); ⑤ non-`Secure` cookies (source: `secure=not settings.DEBUG`); ⑥ WebAuthn `rpId:"localhost"` (passkeys cannot bind to the public host); ⑦ Next dev/Turbopack chunks + `'unsafe-eval' 'unsafe-inline'` in the *enforcing* web CSP (the *API* CSP is report-only); ⑧ the shared Owner is MFA-less (`enabled:false`).
 - **Evidence:** [E-ref] ①②③④⑥⑦ re-executed in every refresh pass (exact, across three sessions); the API CSP report-only captured. [E-orig] ⑤⑧ (login/mfa reads) carried; corroborated by `_6`'s independent session.
@@ -145,7 +152,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `H-02` · `_3` `H3`+`H4` · `_4` `H-02` · `_5` `H-02` · `_6` `R3-H02` (× `R1 LSG-H03/H04`, `21_1 H01/H02`, `21_2 GST-01/02`, `21_4 F-H02`, `21_5 H-03`, `21_6 H05/H06`, `23_1 H03/H04`).
 
 ### CON-H3 — Two high-severity npm advisories in the web tree (one in the production chain)
-- **Severity:** High · **Confidence:** Verified (executed at the refresh against the live registry) · **Status:** OPEN
+- **Severity:** High · **Confidence:** Verified (executed at the refresh against the live registry) · **Status:** RESOLVED (2026-12-25 — executed and verified first-hand)
+- **Wave-2 (2026-12-25):** [E-ref] P298/Wave A landed the lockfile-only fix — `es-toolkit` **1.44.0 → 1.54.0**, `parse5` **8.0.0 → 8.1.1** (both ≥ the first-patched releases this register carried from the Advisory DB). Executed: `npm audit` **0 vulnerabilities** and `npm audit --omit=dev` **0 vulnerabilities**; after `npm ci` (the new lockfile) `tsc --noEmit` exit 0 and `eslint` exit 0 (a first attempt on the stale pre-P298 `node_modules`/`.next` cache answered two artifact-shaped TS2307s — environment, not source; clean after the reinstall). **Residual registered:** the CI `npm audit --omit=dev --audit-level=high` lane was NOT landed (`ci.yml` carries the pip-audit lane only) — moved to CON-M8's process family.
 - **Locations:** `apps/web/package-lock.json` (728 packages): `node_modules/es-toolkit` **1.44.0** (production chain via `recharts 3.7.0`) and `node_modules/parse5` **8.0.0** (dev chain via `jsdom 28.1.0`).
 - **Claim / resolution:** `es-toolkit` — **GHSA-mc5p-3gj7-h877 / CVE-2026-144776**, high, `compat` `template` compiles attacker-controlled options into executable source; vulnerable `>=1.26.0 <1.53.1` → patched **1.53.1**; prod-only audit = 1 high. `parse5` — **GHSA-wp8c-jm64-5g84 / CVE-2026-133245**, high, DoS (low-surrogate pairing); vulnerable `>=7.0.0 <8.1.1` → patched **8.1.1** (refining `_2`'s ">8.1.0").
 - **Evidence:** [E-ref] `npm audit --json` + `--omit=dev` executed (2 high / 1 high-prod); both GHSA records pulled from the Advisory DB. [E-orig] `_2`'s local audit first found them. Exploitability (whether untrusted input reaches `compat/template`) remains untraced — Reasoned.
@@ -156,6 +164,7 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-H4 — Audit-corpus integrity: Critical findings scrubbed from reports without remediation; secret literals propagated
 - **Severity:** High · **Confidence:** Verified (commit patches re-read) · **Status:** OPEN
+- **Wave-2 (2026-12-25):** [E-ref] the scrub remains un-restored — `LSG-C01` still answers 0 hits in `2026-12-21_1.md`; P298 **registers** the finding ("the owner's records preserved verbatim") rather than repairing it. The literal half advanced for the OPERATIONAL docs (the PAT + JWT redactions above) but `_3`'s plan section still propagates the real dev `SECRET_KEY` at `:117` and `:586` — equality-MATCH-verified against `development.py:30` this wave (the value never reproduced). No `gAAAA`/long-`eyJ` literals remain docs-wide except the three archive JWT files (CON-C3).
 - **Locations:** commits `ec4a81d2` (R1: Critical row 2→0, −33 lines; LSG-C01/C02 deleted), `75e6bd1e` (R2: entire Critical section −21), `73cea861` (`_5`'s two Critical rows removed); the underlying exposures (CON-C1/C2/C3) all unremediated at HEAD.
 - **Claim:** the corpus's own Critical findings were deleted by edits while the exposures stayed live; the scrubbed reports' executive summaries still cite the removed IDs (internally inconsistent); the dev signing-key literal is reproduced verbatim in `_3`'s plan section (2 hits) and an envelope key in `2026-12-17_3` (1 hit).
 - **Evidence:** [E-ref] every commit patch re-read in the refresh passes; the residual literals re-counted.
@@ -165,7 +174,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** `_4` `H-04` · `_6` `R3-C02` (second half).
 
 ### CON-H5 — The documented `pg_dumpall` "revert" is provably not a restore
-- **Severity:** **High** (adjudicated — dissent recorded) · **Confidence:** Verified (instruction text + **executed mixed-state oracle**) · **Status:** OPEN
+- **Severity:** **High** (adjudicated — dissent recorded) · **Confidence:** Verified (instruction text + **executed mixed-state oracle**) · **Status:** RESOLVED (2026-12-25 — the fail-closed recipe verified at source AND executed green)
+- **Wave-2 (2026-12-25):** [E-ref] P298/Wave F rewrote the recipe in place — "### Restore (revert to pre-UAT state) — the fail-closed recipe": stop the writers → **DROP/CREATE each target database** → replay with **`ON_ERROR_STOP=1`** → verify the census (**48/158** — the recipe's exact query form executed this wave) + the §18 sanity script → restart the writers; off-host versioned backups and the clean-cluster alternative documented; the pre-P298 false claim quoted as a ⚠️ warning citing the wave-1 mixed-state oracle. **Then EXECUTED this wave** (scratch DB, dropped after): the plain dump re-confirmed 0 DROP statements; the recipe shape (empty target + explicit `-d` retarget + `ON_ERROR_STOP=1`) returned rc=0 with the post-snapshot sentinel eliminated and the pre-snapshot row restored. Drill note for the register: a single-DB `pg_dump` (no `\connect` interleaves) MUST be replayed with an explicit `-d` per target — the recipe's step-2 single-replay shape presumes the `pg_dumpall` form; a compressed replay against the wrong target silently creates the dump's objects there (the drill's first attempt did exactly this inside the dev DB — cleaned in-step, census re-verified 48/158; the recipe's Alternative-B bullet names the same pitfall).
 - **Locations:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:651-691` (§20), `:694+` (Appendix C); the instruction at `:688`; the snapshot form at `:678` (plain `pg_dumpall -U ledgersg > /backup/…` — **no `--clean`**); restore at `:665/:669/:682` (plain `psql -f`, no `ON_ERROR_STOP`); backup at container `/backup` + host `/tmp`.
 - **Claim:** §20 states "The restore drops and recreates all objects — any data created during UAT is discarded." A plain `pg_dumpall` replay **cannot** drop-and-recreate, cannot be trusted to converge, and leaves post-snapshot state — the "revert" is not a revert.
 - **Evidence:** [E-ref] **the drill was executed** (live PG17, scratch DB, dropped afterwards): the documented snapshot form contains **0 DROP statements**; a server-wide `pg_dumpall --schema-only` inspection (22,862 lines, replayed nowhere) shows **0 `DROP DATABASE`/`DROP TABLE`**; replaying the plain dump into the populated scratch DB produced duplicate-object errors, **continued past them**, and left the post-snapshot sentinel row **and** table **surviving** — mixed state, not a revert. [V-src] the instruction text, quote-verified.
@@ -179,6 +189,7 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-M1 — Settlement cash-evidence: `_journal_cash_magnitude()` counts internal transfers and runs an N+1
 - **Severity:** Medium · **Confidence:** Verified at source (both defects) · **Status:** OPEN
+- **Wave-2 (2026-12-25):** verified unchanged at HEAD — `_journal_cash_magnitude` still at `return_service.py:5052` with the per-allocation loop intact; P298 **HELD** the row (FIN-01 is owner-ruling-bound, "never blind-fixed"). OPEN by owner disposition.
 - **Locations:** `apps/backend/apps/gst/services/return_service.py:5052-5080` — `_journal_cash_magnitude` at `:5052` (exact); `cash_gl_ids` queried inside the helper (`:5056-5060`); the per-allocation loop at `~:5076-5080`; one-sided sum (`base_credit` for PAYMENT `:5069-5070`, `base_debit` for REFUND `:5071-5072`).
 - **Claim:** an inter-bank transfer (Cr A 100 / Dr B 100) linked as PAYMENT yields eligible cash **100.00** where the org's net cash movement is 0; the org-invariant `cash_gl_ids` query re-executes per allocation.
 - **Evidence:** [V-src] both defects re-read in three passes (one initial pass wrongly reported the function absent — withdrawn, §8). [E-orig] `_2`'s E06c proved the surrounding settlement machinery live; the netting defect itself has no runtime exhibit (no Django stack in any pass). A ready RED regression test ships in `_4` Appendix C.
@@ -187,7 +198,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `M-01` · `_3` `M1` · `_4` `M-01` · `_5` `M-02` (× `21_2 FIN-01`, `21_6 M07`).
 
 ### CON-M2 — Rung tooling: era-stale census gate, sandbox path fallback, incomplete pre-flight adoption
-- **Severity:** Medium · **Confidence:** Verified (source + live census) · **Status:** OPEN
+- **Severity:** Medium · **Confidence:** Verified (source + live census) · **Status:** LARGELY RESOLVED (2026-12-25 — three of four legs verified; one residual named)
+- **Wave-2 (2026-12-25):** [E-ref] P298/Wave C's three legs verified at source: ① the census allow-list now reads `{"45/150", "48/157", "48/158"}` at the `apply_p243_rung.py` gate — a current-tree re-run is a no-op, never a false CENSUS DRIFT; ② the pre-P244 scripts resolve psql through the portable chain (p228 verified as the sample: PG_BIN → sandbox path-if-exists → `shutil.which` → typed refusal); ③ p288/p294 delegate their pre-flight gates to the shared `scripts/_rung_pre_flight.py`. +6 pins (`tests/security/test_rung_tooling_era_p298.py`). **Residual named:** the census probe still executes AFTER the DDL in the pre-P244 era — a baseline that is neither .81-era nor current would still receive the DDL before aborting (mitigated by the allow-list covering the realistic re-run states + the extraction guard + `ON_ERROR_STOP=1`; the FROM-version pre-check remains unadopted there).
 - **Locations:** `scripts/apply_p243_rung.py:44-46` (`_SANDBOX_PSQL` fallback), `:171` (gate `{"45/150","48/157"}`), census probe **after** the apply; 12 scripts p228–p243 carry `/home/z/…` (p227_bodies clean); 15 of 33 `apply_p*.py` lack `_rung_pre_flight` (p228–p243 + p288/p294).
 - **Claim:** running the script against a current database aborts with CENSUS DRIFT **after** the DDL lands (no FROM-version pre-check); the portability fallback and the era-specific pairing are fragile; two post-P286 stragglers skip the shared pre-flight (they do get the stamper's own already-ahead gate — "proceed/refused/refused-earlier", exit 3 — a mitigating nuance).
 - **Evidence:** [E-ref] live census measured **48/158 on both DBs**; the gate read; the script inventory counted; [E-orig] `_6`'s "census pins stale" pattern-verification.
@@ -205,7 +217,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `M-03` · `_3` `M3` · `_4` `M-03` · `_5` `M-03` (× `21_2 OPS-01`, `21_6 M08`).
 
 ### CON-M4 — `get_missing_filing_periods` discloses wrong period ends for quarterly filers (NEW, independently reproduced)
-- **Severity:** Medium · **Confidence:** Verified (live by `_6`; **standalone-executed by the refresh**) · **Status:** OPEN
+- **Severity:** Medium · **Confidence:** Verified (live by `_6`; **standalone-executed by the refresh**) · **Status:** RESOLVED (2026-12-25 — verified at source, re-replicated standalone, pinned by 5 new tests)
+- **Wave-2 (2026-12-25):** [E-ref] P298/Wave B landed exactly the fix this register specified (the function's docstring names R3-M01): the cycle anchors on the REGISTRATION month; `period_end` = the last day of `(cursor + step − 1)` months; only periods with `period_end < today` disclose (a not-yet-ended period is not a skipped return); the existing rows fetch in ONE bulk `values_list` (the N+1 dies). Executed re-replication (the transcribed walk, today pinned 2026-12-25): the QUARTERLY Jan-1 registrant yields three correct quarter spans (01-01→03-31, 04-01→06-30, 07-01→09-30 — the pre-fix four one-month rows gone); the QUARTERLY **Feb-1 registrant keeps February and March** (02-01→04-30, 05-01→07-31, 08-01→10-31 — the wave-1 dropped-months aggravation closed); the MONTHLY control yields 11 rows with December excluded. All assertions passed. +5 project pins (`tests/gst/test_missing_periods_quarterly_p298.py`: b1 the span, b2 the non-January anchor, b3 the in-progress exclusion, b4 existing returns, b5 the monthly cadence) — mapping 1:1 onto this register's specified closure evidence. **Stays registered:** the IRAS staggered-cycle assignment remains a tax-owner fact the org model does not carry.
 - **Locations:** `apps/backend/apps/gst/services/return_service.py:5163` (def — exact); the defect at `period_end = date(*_next_month(cursor…), 1) - timedelta(days=1)` — the cursor's own month-end; `step` never applied to the end; `while cursor <= today` includes the in-progress period; quarter anchoring `(cursor.month - 1) % step == 0`; one `.exists()` per period (N+1).
 - **Claim:** a QUARTERLY org registered 2026-01-01 gets disclosed "missing" periods `01-01→01-31`, `04-01→04-30`, `07-01→07-31`, `10-01→10-31` while the actual created return covers `01-01→03-31`.
 - **Evidence:** [E-orig] `_6` E22/E23 (live disclosure vs created return). [E-ref] the extracted logic **executed standalone** reproduces the exact four wrong rows; the in-progress Q4 is included; and **a non-January registrant (2026-02-01) silently loses February and March from the disclosure entirely** — an aggravation beyond the report's wording. Test gap verified: both setups in `tests/gst/test_deadline_surface_p243.py` are MONTHLY-only (`:131`, `:182`).
@@ -225,6 +238,7 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-M6 — Release assurance: `main` unprotected; direct ungated commits carried the Critical exposures
 - **Severity:** Medium (dissent: `_5` rated the family High) · **Confidence:** Verified (API + git history) · **Status:** OPEN
+- **Wave-2 (2026-12-25):** [E-ref] re-verified via the GitHub API at HEAD `90095249`: `protected: False` — OPEN; P298 lists branch protection among "the owner's immediate actions … all owner-side, never code".
 - **Locations:** remote `main` (`protected: false`, `protection.enabled: false` — [E-ref] API re-checked; the original passes' rate-limited/absent lane closed); the commit range `a475d0c4`→`2a09a999` landing direct: the fresh-load-breaking `GRANT SELECT` (blob line 365, before `CREATE ROLE` at 5160; reverted `4862665f`; net-zero at HEAD — re-verified), the binary `docs/z_sandbox_external_url_env_fix.gz` (4,667 bytes), transcript logs (one carrying a JWT — CON-C3), and the PAT (CON-C2).
 - **Evidence:** [E-ref] GitHub API + commit patches; [E-orig] `_2`'s git-history walk; `ci.yml` exists with zero `continue-on-error: true` (its *requiredness* is an owner setting).
 - **Impact:** the channel through which every Critical exposure shipped; no required checks gate the schema file.
@@ -234,6 +248,7 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-M7 — Password/email breach screening is inert on the internet-facing demo
 - **Severity:** Medium (dissent: `_4` held Low) · **Confidence:** Verified live · **Status:** OPEN
+- **Wave-2 (2026-12-25):** [E-ref] the current live read (post-incident): `breach_corpus.password/email loaded:false, corpus_entries:0` — unchanged; the API host still carries no HSTS. OPEN.
 - **Locations:** live `/health/` + `/api/v1/health/` — `breach_corpus.password/email: loaded:false, corpus_entries:0`; the screening is fail-open by design; the shared Owner credential is published (`docs/z_sandbox_sanity_check.py:59`).
 - **Evidence:** [E-ref] re-observed in every refresh pass; [E-orig] `_2` E01, `_5` E01.
 - **Impact:** the documented screening controls do nothing on a host where the credential is public — the control gap compounds CON-H1 rather than standing alone.
@@ -242,7 +257,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** `_4` `L-03` (Low) · `_6` `R3-M05` (Medium — adjudicated up) · `_5` (corpus row).
 
 ### CON-M8 — Upgrade-parity assurance is a manual exercise, not a gate
-- **Severity:** Medium (post-execution re-scope: the parity itself is verified; the residual is process) · **Confidence:** Verified (executed, bounded) · **Status:** PARTIALLY CLOSED — residual open
+- **Severity:** Medium (post-execution re-scope: the parity itself is verified; the residual is process) · **Confidence:** Verified (executed, bounded) · **Status:** PARTIALLY CLOSED — residual open (shrank this wave)
+- **Wave-2 (2026-12-25):** P298/Wave H landed `scripts/schema_parity_check.py` (282 lines) + `make schema-parity`: a scratch DB loaded fresh from `database_schema.sql` diffed against the live `test_ledgersg_dev` across 11 normalized catalog dimensions, exit 1 on drift, the scratch created and dropped read-only on the live side — the mechanical catalog-diff class is now a LOCAL GATE (green at HEAD, project-observed; the script + the Makefile target verified first-hand). **Still open:** the CI lane (not wired into `ci.yml` — grep-verified), the populated-ladder equivalence harness, and the rich-population/negative-battery/kill-replay coverage; plus the npm-audit CI lane arriving from CON-H3.
 - **Claim & evidence:** [E-ref] the populated v1.2.89→v1.2.101 harness ran on live PG17: all 12 rungs (`apply_p274`→`apply_p295`) exit 0; the upgraded vs fresh catalogs are **byte-identical across 11 dimensions** (columns, constraints+validation, indexes, triggers, function signatures+full bodies, policies with full expressions, RLS flags, grants, views, sequences); behavioral negative probes identical on both paths (RLS fail-closed, audit auth-shape refusal, duplicate `RETENTION_PURGE_RECOVERED` refusal); a partial-ladder interruption + full re-run converged. [E-orig] `_6`'s PG15 version-guard refusal (the guard works).
 - **Residual:** rich population (large-table backfills), the full negative battery (cross-tenant writes, lineage forgery, purge GUC, org deletion with payments), mid-transaction kill/replay — and the harness is **not a CI gate**, so the next rung re-opens the risk (the inline-vs-standalone drift 21_2 DB-01 proved is real).
 - **Fix:** land the harness as CI (scratch-DB ladder + normalized catalog diff + probe set).
@@ -260,7 +276,8 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `L-01` · `_5` `L-01` · `_6` `R3-L01`.
 
 ### CON-L2 — Frontend a11y warnings (Radix `Missing Description`; React `unique "key" prop`)
-- **Severity:** Low · **Confidence:** **Verified — reproduced live at the refresh** · **Status:** OPEN
+- **Severity:** Low · **Confidence:** **Verified — reproduced live at the refresh** · **Status:** RESOLVED (2026-12-25 — re-reproduced as fixed, live)
+- **Wave-2 (2026-12-25):** [E-ref] P298/Wave D's fix verified by re-running the SAME targeted suites that produced the wave-1 warnings: the banking directory run emits **0 "Missing `Description`" warnings** (wave-1: 5) — the four dialogs now carry `aria-describedby={undefined}`; the `dashboard-truth` run emits **0 "unique 'key' prop" warnings** (wave-1: 1) — the fixture's `compliance_alerts` entry carries its `id`. Both suites green first-hand (banking 20 files / 157 tests; dashboard-truth 13 tests). The full-suite zero-warning claim (1393/1393) is the project's own, recorded in the manifest.
 - **Evidence:** [E-ref] targeted `vitest run` over the banking test directory emitted **5× "Missing `Description` or `aria-describedby={undefined}` for {DialogContent}"** (20 files / 157 tests, all passing); the `dashboard-truth` run emitted **"Each child in a list should have a unique 'key' prop."** (2 files / 13 tests, all passing). [E-orig] `_2`'s full-suite observation (1,392/1,392 with stderr warnings).
 - **Fix:** add `DialogDescription`/`aria-describedby` to the banking dialogs; key the `DashboardClient` list; the suites stay green either way.
 - **Source IDs:** R2 `L-02` · `_4` (corroborated) · `_6` (not repeated).
@@ -273,8 +290,9 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 - **Source IDs:** R2 `L-03` · `_4` `L-02` · `_5` (L-03 cross-ref) · `_6` (L-01 cross-ref).
 
 ### CON-L4 — Credential documentation drift (two passwords published; docs disagree)
-- **Severity:** Low · **Confidence:** Verified at source · **Status:** OPEN
+- **Severity:** Low · **Confidence:** Verified at source · **Status:** RESOLVED-AS-DOCUMENTED (2026-12-25 — the drift explicitly reconciled; rotation registered owner-side)
 - **Evidence:** [E-ref] the older demo password literal at `run_z_sandbox_tests.sh:224,260`, `env_settings_explained.md:10`, `readme_cloudflare_tunnel_config.md:39/:43`; the live substrate accepts the `sanity_check.py:59` credential — scripts following the older docs fail their login probe. Both passwords are published.
+- **Wave-2 (2026-12-25):** [E-ref] P298/Wave F(3) added the credential-provenance note to the docker docs: BOTH demo credentials named with their volume provenance (the fresh-volume bootstrap default vs the standing mirror volume's `sanity_check.py` constant) — the docs no longer silently disagree; rotation is registered as the owner-side action. The published-credential exposure itself remains under the dev-mirror posture family (ignored-by-design); the documentation-drift defect this finding named is closed.
 - **Fix:** one documented credential; align all four documents; rotate.
 - **Source IDs:** `_6` `R3-L02`.
 
@@ -305,11 +323,13 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ### CON-I2 — Backend dynamic gates remain independently unexecuted
 - **Status:** still true after every pass — `pytest` (project-reported 5,113), `mypy`, `ruff`, `rls_smoke` 17/17, Playwright 86, `next build` require a Django ≥3.12 stack / Chromium no pass provided. [E-ref] the PG17-dependent lanes (census, upgrade harness, restore drill, RLS probes) and the npm lane **were** executed; the Django lanes were not.
+- **Wave-2 (2026-12-25):** the project's own P298 definitive runs are now recorded first-hand in committed evidence (manifest + changelog + session logs: pytest 5124 · vitest 1393 · e2e 86/86 · tsc 0 · eslint 0 · npm audit 0 · census 48/158 · schema-parity green) — still not INDEPENDENTLY executed by an audit session (no Django stack exists in this environment; the sandbox's PostgreSQL was re-verified at 48/158 this wave after an OS-crash restore). The independent-execution bar stands.
 - **Closure:** one operator run on a provisioned host (`pytest -q && ruff check . && mypy .` + the e2e suite).
 - **Source IDs:** R2 `I-01` · `_4` `I-01` · `_5` `I-02` · `_6` `R3-I01` · `_3` (blocked-run rules).
 
 ### CON-I3 — The corpus contains planning artifacts and propagated literals
 - **Status:** `_3`'s plan half and `_4`'s Part 1/Part 2 are planning documents; `_3`'s plan section reproduces a dev key literal (2 hits); `_4`'s original text reproduced a demo password (redacted at the refresh). Treated as context, not assurance.
+- **Wave-2 (2026-12-25):** narrowed — the operational-doc literals (the PAT, the auto-logout JWT) are redacted at HEAD (verified); the remaining corpus-literal population is `_3`'s dev `SECRET_KEY` (equality-MATCH-verified, 2 sites) and the three `docs/archive/` JWT files (now tracked under CON-C3).
 - **Source IDs:** `_4` `I-02` (+ the refresh's own hygiene fixes, §8).
 
 ### CON-I4 — The `sid` truthiness concern is closed as not-a-defect
@@ -397,6 +417,12 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 | 10 | This session's own `_3` refresh: `DEBUG = True` cited at `development.py:22` | exact line **:25** (fixed in `_3`) | `_3` (corrected) |
 | 11 | `_3` initial: H6/M6 "Unverifiable" | npm audit **executed** (2 high, CVEs); branch protection **verified** (`protected: false`) | `_3`/`_4`/`_6` refreshes |
 | 12 | Corpus hygiene: credential literals reproduced in report text (`_3` plan ×2; `_4` §8.1; `_6` L-02/L-04) | redacted to presence-only during the refresh passes | `_2`–`_6` |
+| 13 | The P298 changelog claims the p243 census allow-list "admits 48/158" | verified exact at source — the gate set is `{"45/150", "48/157", "48/158"}` (the wave-2 grep's initial miss was pattern-shape, resolved by reading the gate) | CON-M2 |
+| 14 | Wave-1's parse5 patch floor "8.1.1" (refining `_2`'s ">8.1.0") | confirmed by the landed lockfile (8.1.1) + 0-vulnerability audits in BOTH modes | CON-H3 |
+| 15 | The wave-1 corpus-literal sweep reported "1 JWT hit" docs-wide | that sweep was scoped to the audited doc set — a tree-wide `eyJhbGciOi` sweep finds 3 MORE committed JWT literals in `docs/archive/` | CON-C3 |
+| 16 | The restore recipe's step-2 single-replay shape | clarified by drill: it presumes the `pg_dumpall` form (whose `\connect` interleaves route per-DB sections); a per-DB `pg_dump` MUST be replayed with an explicit `-d` per target — the drill's own first attempt proved the failure mode and was cleaned | CON-H5 |
+| 17 | The wave-1 posture reads (admin 200; no web HSTS) | the mirror now answers admin 404 + web HSTS + web-root 307 while the API health stays dev-shaped — movement recorded, attribution not resolvable unauthenticated; the mirror also suffered a 502 availability incident mid-session | CON-H1 |
+| 18 | The consolidation file itself | committed unchanged by the owner at blob `660b6ce5` (was untracked at wave-1 close) | — |
 
 ## 9. Evidence-provenance summary
 
@@ -407,26 +433,68 @@ Critical = security vulnerability / data loss / production-path crash. High = wr
 
 ## 10. Consolidated remediation roadmap (merged, risk-ordered)
 
-1. **P0 — secret custody & containment (CON-C1/C2/C3, CON-H1):** revoke the PAT and the committed lineage; rotate keys/credentials; inject runtime-only secrets and denylist every published candidate; Cloudflare Access both hostnames; production profile + build; the probe set inverted. *Owner action — reported six consecutive rounds.*
-2. **P0 — supply chain (CON-H3):** `npm audit fix` on a scratch branch + the four gates + a clean audit + a CI audit lane.
-3. **P0/P1 — corpus integrity (CON-H4):** restore the scrubbed findings with dispositions; redact propagated literals; branch protection (CON-M6) so edits are reviewed.
-4. **P1 — restore runbook (CON-H5):** rewrite §20 fail-closed (drop/recreate or fresh-cluster swap, `ON_ERROR_STOP=1`, 48/158 post-restore census, off-host backups); re-drill against the corrected text.
+1. **P0 — secret custody & containment (CON-C1/C2/C3, CON-H1):** ◐ **PARTIAL 2026-12-25** — the committed literals are redacted at HEAD (the PAT + the known JWT; verified), but the PAT/lineage revocations, key rotation, runtime-secret injection, the denylist expansion, the dev-posture cutover, and now the three `docs/archive/` JWT literals all remain. *Owner action — seventh consecutive round.*
+2. **P0 — supply chain (CON-H3):** ✅ **DONE 2026-12-25 (verified)** — the lockfile-only fix landed (1.54.0 / 8.1.1), both audit modes answer 0, tsc/eslint verified 0; the CI audit-lane residual moved to item 8.
+3. **P0/P1 — corpus integrity (CON-H4):** ◐ **PARTIAL 2026-12-25** — the operational-doc literals redacted (verified); the scrubbed findings remain un-restored (registered), `_3`'s dev-key literal remains, `docs/archive/` added three JWT files to the sweep, and branch protection is still off (verified).
+4. **P1 — restore runbook (CON-H5):** ✅ **DONE 2026-12-25 (verified)** — the fail-closed recipe replaced the plain replay (stop writers → DROP/CREATE → `ON_ERROR_STOP=1` → the 48/158 census + sanity script; off-host backups documented) and was executed green by this register's drill.
 5. **P1 — statutory alignment (CON-H2):** tax-owner ADRs; `coverage_transaction_date`; cohorts/exclusions; gated totals.
-6. **P1 — correctness seams (CON-M1, CON-M4, CON-M2):** the settlement netting + hoist (regression test ready); the quarterly period-end fix + the dropped-months case + tests; the census/FROM-version pre-check + pre-flight adoption.
-7. **P1 — governance (CON-M6):** branch protection + CODEOWNERS + the schema CI lanes.
-8. **P2 — hardening & scale (CON-M3, CON-M5, CON-M7, CON-M8):** coverage pagination; the filing factor requirement outside demo profiles; breach-corpus loading + readiness; the parity harness as CI.
-9. **P3 — hygiene (CON-L1…L7):** demo tenant cleanup; a11y fixes; CASCADE review; credential-doc alignment; rate-limit note; runner defaults; the dashboard statutory surfacing decision.
+6. **P1 — correctness seams (CON-M1, CON-M4, CON-M2):** ✅ M4 **DONE 2026-12-25 (verified: fix + standalone replication + 5 tests)**; M2 largely done (three legs verified; the FROM-version residual named); M1 HELD by the owner ruling (FIN-01).
+7. **P1 — governance (CON-M6):** branch protection + CODEOWNERS + the schema CI lanes. (Re-verified off 2026-12-25.)
+8. **P2 — hardening & scale (CON-M3, CON-M5, CON-M7, CON-M8):** coverage pagination; the filing factor requirement outside demo profiles; breach-corpus loading + readiness; the parity harness as CI (◐ the local `make schema-parity` gate landed 2026-12-25 — the CI lane, the populated-ladder harness, and the npm-audit lane remain).
+9. **P3 — hygiene (CON-L1…L7):** ✅ L2 (a11y warnings) and L4 (credential-doc alignment) **DONE 2026-12-25 (verified)**; the demo-tenant cleanup, CASCADE review, rate-limit note, runner defaults, and the dashboard surfacing decision remain open.
 10. **Verification debt (CON-I2):** one provisioned-host run of the Django gates + e2e to convert the last project-reported counts into independent observations.
 
 ---
 
 ## 11. Residual risk statement
 
-The consolidation's own blind spots: (a) no Django stack ever executed the backend suite — the 5,113/1,392/86 counts remain project-reported; (b) all authenticated evidence is carried from the reports' own sessions (the refresh used no credentials); (c) report `_7` and any post-`c45a818d` corpus additions are unreviewed; (d) the registry reflects HEAD at consolidation time — the rung history will move with the next schema wave. The permanent finding of this corpus is structural: **the deployment and key-custody family has been open across six consecutive audit rounds while engineering defects closed around it** — it requires an owner and a dated action, not another audit.
+The consolidation's own blind spots: (a) no Django stack has executed the backend suite in an audit session — the counts (now 5,124/1,393/86 at P298) are project-observed first-hand with committed evidence, still not independently re-executed; (b) all authenticated evidence is carried from the reports' own sessions (the refresh used no credentials); (c) report `_7` remains unreviewed by this register (P298's own registry consumed it; its NO-GO conclusion corroborates); (d) the registry reflects HEAD `90095249` (the P298 wave, 2026-12-25) — the rung history will move with the next schema wave. **Wave-2 structural note:** the P298 wave executed the corpus's actionable set and held the owner-ruling rows — the open engineering-defect population fell 23 → 14, and every remaining open item is owner-side (secret custody, branch protection, the dev-posture family) or ruling-bound (FIN-01, OPS-01, the tax-owner family). The permanent finding stands, now starker: **the deployment and key-custody family has been open across SEVEN consecutive audit rounds while engineering defects closed around it** — it requires an owner and a dated action, not another audit.
 
 ---
 
-*Consolidated from validated findings in `docs/Independent_Code_Review_Audit_Report_2026-12-23_{2,3,4,5,6}.md` and this session's four validation-refresh passes (2026-12-24). No secret, token, cookie, key, or password value is reproduced. Mode C throughout — zero source, schema, credential, deployment, or live-service changes.*
+---
+
+## 12. Wave-2 re-validation evidence log (2026-12-25, post-P298)
+
+### 12.1 The delta
+
+`c45a818d..90095249` = three commits: `088a50bf` + `90095249` (session logs) and **`455f286e` — P298**, the wave that executed "the seven reports' validated actionable set". File-level classification: backend app code = `gst/services/return_service.py` ONLY; web = `banking-client.tsx` + two a11y test files + `package-lock.json`; scripts = 14 rung scripts + the new `schema_parity_check.py`; docs = the operational family + the audit corpus (including this file, committed unchanged at blob `660b6ce5`); **no schema change (v1.2.101 HOLDS), no `peppol/`, no `mfa_service`, no settings, no `ci.yml` change** — which is exactly why the held/ignored rows read unchanged.
+
+### 12.2 P298 waves → consolidated IDs
+
+| P298 wave | Consolidated target | Verdict (evidence tier) |
+|---|---|---|
+| A — the dependency triage | CON-H3 | **RESOLVED** [E-ref: both audit modes 0; versions = the first-patched releases; tsc/eslint 0 after `npm ci`] |
+| B — the quarterly fix | CON-M4 | **RESOLVED** [E-ref: source + standalone re-replication + 5 pins mapping 1:1 to this register's closure evidence] |
+| C — the rung-tooling era | CON-M2 | **LARGELY RESOLVED** [E-ref: allow-list, portable resolution, shared pre-flight verified; one residual named] |
+| D — the vitest warnings | CON-L2 | **RESOLVED** [E-ref: the same targeted suites re-run → 0 warnings in both classes] |
+| E — the secret redactions | CON-C2, CON-C3 | **PARTIALLY RESOLVED** [E-ref: HEAD literals gone (long-token regexes); revocation + history = owner actions; C3 EXPANDED by the archive sweep] |
+| F — the docs family | CON-H5, CON-L4 | **H5 RESOLVED** (recipe verified + drill executed green) · **L4 RESOLVED-AS-DOCUMENTED** |
+| H — the mechanical parity gate | CON-M8 | residual shrank (the local gate landed; the CI lane open) |
+| (held rows) | CON-M1, M3, M5, H2 | owner-ruling-bound — verified untouched |
+| (ignored-by-design) | CON-C1, H1, M7, L5, L6 | verified unchanged; the owner disposition stands |
+
+Findings with no P298 contact and no surface diff — CON-L1, L3, L7, I1, I4 — unchanged (I4 remains closed).
+
+### 12.3 Executed-probe inventory (all [E-ref], this wave)
+
+1. `npm audit` + `npm audit --omit=dev` on the P298 lockfile → **0 vulnerabilities both**; es-toolkit 1.54.0 / parse5 8.1.1 read from the lockfile.
+2. `npm ci` (the new lockfile) → `tsc --noEmit` 0, `eslint` 0. (The pre-reinstall attempt's two TS2307s were stale-artifact shaped — `@types/qrcode` absent from the old tree, a stale `.next/types` validator — environment, not source.)
+3. Targeted vitest: the banking directory (the wave-1 warning source) → **0** "Missing `Description`"; `dashboard-truth` → **0** "unique 'key' prop"; both green.
+4. The M4 walk transcribed from the fixed source and executed standalone (today pinned 2026-12-25): three quarter spans for the Jan registrant; Feb+Mar retained for the Feb registrant; 11 monthly rows with December excluded — all assertions passed.
+5. Census ×2 DBs (the runner's own information_schema query) → **48/158 both**; re-verified after the drill cleanup; the recipe's own query form also reads 48/158. Zero scratch-DB leaks at close.
+6. The H5 recipe executed end-to-end on a scratch DB (created and dropped): the plain dump re-confirmed 0 DROP statements; the recipe shape (DROP/CREATE + explicit retarget + `ON_ERROR_STOP=1`) → rc=0, the sentinel eliminated, the pre-snapshot row restored. The drill's own first attempt (a per-DB dump replayed against the wrong target) demonstrated the recipe's named pitfall and was cleaned immediately.
+7. GitHub API: `branches/main` → `protected: False` at `90095249`.
+8. Live posture (unauthenticated): the mirror suffered a 502 availability incident mid-session; after recovery the API health body remains dev-shaped (`breach_corpus loaded:false`, no `build_sha`), the API host still sends no HSTS, and the web host now sends HSTS + a 307 root + an admin 404 (was 200). Recorded, not attributed.
+9. Git/grep tier: the long-token PAT regex → 0 committed hits; `eyJ` in the auto-logout doc → 0; `eyJhbGciOi` tree-wide → the 3 archive files; `_3`'s dev-key literal MATCH-verified against `development.py:30` (an equality check — the value never reproduced); `LSG-C01` in R1 → 0 (the scrub stands); the p243 gate set, the p228 resolver, and the p288/p294 pre-flight delegations read at source.
+
+### 12.4 Environment note
+
+The audit sandbox crashed and was restored mid-wave (binary loss → restore). PostgreSQL 17.12 returned at `127.0.0.1:5432`; both databases re-verified at 48/158 after restoration and again after every scratch exercise. The dev DB was briefly touched by the drill's first attempt (one stray `public.keep_me` table from a wrong-target replay) — dropped in-step, the public schema re-listed to its 13 framework tables, the census re-verified. No other writes.
+
+---
+
+*Consolidated from validated findings in `docs/Independent_Code_Review_Audit_Report_2026-12-23_{2,3,4,5,6}.md`, this session's four validation-refresh passes (2026-12-24), and the wave-2 re-validation against the P298 wave (2026-12-25). No secret, token, cookie, key, or password value is reproduced. Mode C throughout — zero source, schema, credential, deployment, or live-service changes (the audit's only database writes were its own scratch drill, created and dropped, with the dev DB census re-verified at 48/158).*
 
 ---
 
