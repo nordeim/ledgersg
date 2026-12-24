@@ -439,6 +439,45 @@ transitive, closed by the lockfile), and the banking dialogs' Radix `Missing Des
 warning class is closed (`aria-describedby={undefined}` — the description-less form
 dialogs declare themselves).
 
+## P299 Addendum — the disclosure joins the org's own prescribed grid (2026-12-25, session 604)
+
+The standing self-audit of the P298 changeset found the P298 fix's one wrong claim (the
+P299 plan's headline, `docs/REMEDIATION_PLAN_2026-12-25_P299.md`): the P298 Addendum's
+NOTE above said "the org model carries no assigned-cycle field today" — **it does**:
+`Organisation.gst_prescribed_offset_months` (P111/v1.2.19) is the IRAS-assigned
+prescribed accounting period offset (`NULL` = calendar-aligned periods, `0-11` = the
+registrant's quarter anchor month − 1), and the product's own period machinery anchors on
+it (`create_return_periods`, `current_prescribed_period`,
+`last_ended_prescribed_period` — `(m − offset) mod 3 == 0`). The P298 registration-month
+anchor walked a grid the create path never generates for any org whose registration month
+is not itself an anchor month. The P299 correction, consumer-visible:
+
+- **The QUARTERLY cycle anchors on the org's own prescribed grid** — the
+  `gst_prescribed_offset_months` field: a `NULL` offset (the default) walks the CALENDAR
+  grid (Jan→Mar, Apr→Jun, Jul→Sep, Oct→Dec), so a `2026-02-01` registrant with no offset
+  owes its first period `2026-04-01 → 2026-06-30` (February and March are NOT prescribed
+  periods for a calendar-aligned org — the P298 addendum's `2026-02-01 → 2026-04-30`
+  first period was the bug shape); an org with `gst_prescribed_offset_months = 1` walks
+  the Feb/May/Aug/Nov grid (a `2026-01-15` registrant owes `2026-02-01 → 2026-04-30`
+  first — the first offset-grid anchor at-or-after the registration month).
+- **The MONTHLY first period joins the create path's forward anchor** — a day-1
+  registration owes the registration month; a mid-month registration owes the FOLLOWING
+  month (a `2026-01-15` monthly registrant's first period is February — January was
+  never a prescribed period for a mid-month registrant).
+- **The disclosure's grid equals the create path's grid** — pinned by the create-grid
+  parity test (`create_return_periods` from the registration date, then the disclosure
+  names nothing missing; deleting one created row discloses exactly that period). A
+  return row whose `period_start` is on the org's own grid always credits; the
+  in-progress exclusion (`period_end < today`) and the one-bulk-query read are
+  unchanged from P298.
+
+The envelope's shape is unchanged (`missing_periods[] {period_start, period_end,
+filing_frequency}` — the VALUES now ride the org's own prescribed grid). The standing
+tax-owner row that remains: the staggered-cycle ASSIGNMENT for orgs whose offset is
+`NULL` but whose real-world cycle is staggered is a data-entry fact (the settings PATCH
+surface), not a model gap — the org model now carries exactly the IRAS-assigned offset
+field the statutory family always designed.
+
 ## P294 Addendum — the mirror's own isolation (2026-12-23, session 594)
 
 The owner's z-mirror feedback (the post-P293 rebuild: census 48/158 +

@@ -14,10 +14,10 @@ P295), parameterized by rung version and script label:
     from _rung_pre_flight import pre_flight_gate
     verdict = pre_flight_gate(db, psql, env, rung_version, script_label)
 
-p288/p294 keep their inline gates as the reference implementations;
-this module is the canonical shape for future rungs and the 17
-holdouts' adoption (P295/Wave F2). No behavior differs from the p294
-inline shape.
+P299/Wave D (the changeset self-audit's D3): p288/p294 now DELEGATE to
+this module — the inline gates they kept through P295/P298 were retired
+by P298/Wave C, making this module the reference implementation for the
+whole family. No behavior differs from the p294 inline shape.
 
 The verdicts (the P288/P289 typed family):
   "proceed"       — the volume is at/below this rung: the DDL may run;

@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5124/0F/0S — the P298 count; the corpus re-aims with
-every wave), web vitest (1393/1393), the Playwright e2e
+backend pytest (5135/0F/0S — the P299 count; the corpus re-aims with
+every wave), web vitest (1394/1394), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -2865,6 +2865,18 @@ own lessons:
 - **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
 - **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
 - **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.
+
+### P299 session notes (2026-12-25 — the prescribed grid's own disclosure wave, session 604)
+
+- **NO schema rung this wave** (v1.2.101 holds on both live DBs; the census HOLDS 48/158) — every fix is service/test/script/doc level.
+- **The environment PERSISTED across the recycle** (the first session that did NOT need the §8a rebuild: PG17 + Redis stayed up, both DBs loaded at 158 policies, the venv + node_modules intact) — only the dev servers needed restarting for the probe. The recovery cost dropped from the full §3→§15 walk to two daemonized starts.
+- **The changeset self-audit is the highest-value input (the wave's lesson #1)**: the P298 wave's own docstring asserted "the org model does not carry" the IRAS assignment — a 30-second model grep disproves it (`gst_prescribed_offset_months`, P111). The discipline: every fresh-eyes subagent finding is PERSONALLY re-verified at source BEFORE planning (the three-channel mandate); the docstring that justifies a fix is a finding surface of its own.
+- **The parity gate's test-runner fragility (the empirical finding)**: `make schema-parity` false-DRIFTed at census 50/158 after any pytest session — the `--reuse-db` runner creates Django's auth family (`core.auth_group` + `core.auth_group_permissions`, carrying `ledgersg_app` grants via ALTER DEFAULT PRIVILEGES) which the SQL-First file never owns in the app schemas. The durable scope: exclude the `auth_` family from the census AND every table-scoped dimension (the file's own object set, like-for-like). A gate that false-DRIFTs after every test session is a gate nobody trusts.
+- **The demo env's full-reload auth posture (the screenshot lesson)**: the access token lives in memory — a FULL page reload (`agent-browser open`) drops to the login redirect; CLIENT-SIDE navigation (clicking the app's own links) carries the session. Capture the authenticated screenshots through the app's own sidebar/drawer links, never fresh opens. The e2e runner restarts its own backend the canonical way regardless.
+- **The mypy tests ratchet catches new test files immediately** (+6 from an untyped `importlib` helper — the shape: `def _load_module() -> ModuleType` + the `spec is not None`/`spec.loader is not None` guards; the ratchet is 3428 and the count may never grow, so every new test file must be typed at birth).
+- **The behavior-bound pin convention (the Wave B lesson)**: a source-count pin over a file that contains the same literal in its OWN comments is inflated (8 matches, 4 real + 4 comment — deleting every real attribute still passed). The durable pin binds the BEHAVIOR (the console-warning spy over the real dialog opens) or strips comments before counting. The removal drill (delete one attribute → both pins fail → restore) is the pin's own proof.
+- **The 66th consecutive mobile-nav proof** (the 11-point probe at 375×812 through the demo login — same shape as P298). The five-shot screenshot set is md5-verified unique (5/5) — duplicate captures are the failure mode to check for (byte-identical files = the redirect/closed-drawer capture).
+- **The corpus re-pin surface map (this wave's own)**: the status manifest, README (badge, standing gate, the suites intro, the Backend Suite row, the expected-output comment, the npm-test comment, the Frontend row, the Frontend Unit Tests row), AGENTS/PAD (the header status lines + the Key Metrics rows + the Total Passing row), CLAUDE (the Frontend + Backend rows), ledgersg_SKILL.md's project_state re-head, the poster's surfaces (P299 + 5135/1394/6615 + the plan links), both docker lines (the runner's expect lines + README totals + the z-summary refresh row), DEPLOYMENT's two expected lines, the API guide's P299 Addendum, CHANGELOG 3.121.0, the dev-sandbox header count, the Hostinger skill's p110 arithmetic + the two end-state rows, TESTING.md's count, the orchestration script 2.39.0. The historical milestone blocks keep their OWN counts.
 
 ### P298 session notes (2026-12-25 — the audit corpus's own convergence wave, session 602)
 

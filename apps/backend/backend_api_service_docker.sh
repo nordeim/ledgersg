@@ -9,13 +9,22 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.38.0 (P298 — the audit corpus's own convergence, a
+# Version : 2.39.0 (P299 — the prescribed grid's own disclosure, a
 #            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
-#            the seven-report audit wave's actionable set — the
-#            quarterly missing-periods disclosure fix (the deadlines
-#            envelope's missing_periods rows span real quarters for
-#            QUARTERLY filers, the cycle anchors on the registration
-#            month, only ended periods disclose, one bulk query), the
+#            the P298 changeset self-audit's validated set — the
+#            quarterly missing-periods disclosure RE-FIX (the cycle
+#            now anchors on the org's own prescribed grid:
+#            gst_prescribed_offset_months, the P111 IRAS-assigned
+#            offset — NULL = the calendar grid; the first anchor
+#            at-or-after the registration month; the monthly P158
+#            forward anchor — the disclosure's grid now equals the
+#            create path's own grid), the schema-parity gate's exit
+#            contract (the typed psql refusal, the infra/drift exit
+#            split, the PGUSER identifier validation, the loud
+#            scratch-drop failure, the auth_ test-runner residue
+#            scoped out of the census + the table-scoped dimensions),
+#            and the pin re-aims (the banking guard at the BEHAVIOR;
+#            the b2 grid pin; the query-count N-independence pin). The
 #            dependency-security triage (the web tree's es-toolkit/
 #            parse5 lockfile bumps — the backend stack untouched),
 #            the rung-tooling era honesty (apply_p243's census

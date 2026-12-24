@@ -39,11 +39,12 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P298** upstream brief (see the refresh summary) moves the target
-   to **5124 / 1393 / 86** at **v1.2.101** (the audit corpus's own
-   convergence — the seven-report wave: the quarterly missing-periods
-   fix, the dependency-security triage, the rung-tooling era honesty,
-   the vitest warning class, the secret redactions; the code-level
+   the **P299** upstream brief (see the refresh summary) moves the target
+   to **5135 / 1394 / 86** at **v1.2.101** (the prescribed grid's own
+   disclosure — the P298 changeset self-audit's validated set: the
+   quarterly disclosure re-anchored on the org's own prescribed offset
+   grid, the schema-parity gate's exit contract, the pin re-aims;
+   the code-level
    shape the mirror re-validates — the
    owner's z-mirror PR pair validated EMPIRICALLY: PR-2's ALTER DEFAULT
    PRIVILEGES mechanism DISPROVEN by the fresh-load probe [the blanket
@@ -55,11 +56,12 @@ legs manually, triage failures, and never re-derive the workarounds.
    reproducible at the pinned ruff 0.15.2; the mirror PR docs' validation
    verdicts appended at each PR doc's end; NO rung application needed:
    v1.2.101 holds);
-   the **P298** upstream brief (see the refresh summary) moves the target
-   to **5124 / 1393 / 86** at **v1.2.101** (the audit corpus's own
-   convergence — the seven-report wave: the quarterly missing-periods
-   fix, the dependency-security triage, the rung-tooling era honesty,
-   the vitest warning class, the secret redactions; the code-level
+   the **P299** upstream brief (see the refresh summary) moves the target
+   to **5135 / 1394 / 86** at **v1.2.101** (the prescribed grid's own
+   disclosure — the P298 changeset self-audit's validated set: the
+   quarterly disclosure re-anchored on the org's own prescribed offset
+   grid, the schema-parity gate's exit contract, the pin re-aims;
+   the code-level
    shape the mirror re-validates — the
    owner's z-mirror PR pair validated EMPIRICALLY: PR-2's ALTER DEFAULT
    PRIVILEGES mechanism DISPROVEN by the fresh-load probe [the blanket

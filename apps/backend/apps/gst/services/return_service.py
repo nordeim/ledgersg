@@ -5171,17 +5171,26 @@ class GSTReturnService:
         ``period_end`` as the last day of the cursor's OWN month (the
         one-month rows labelled QUARTERLY the audit reproduced live),
         listed the not-yet-ended period (``while cursor <= today``),
-        anchored quarters to calendar months 1/4/7/10 (silently
-        dropping a non-January registration's first months), and ran
-        one ``.exists()`` per period. Now: the cycle anchors on the
-        registration month (the least-assumption staggered-cycle shape —
-        IRAS's own assignment is a tax-owner fact the org model does
-        not carry), ``period_end`` is the last day of
-        ``(cursor + step − 1)`` months, only periods with
-        ``period_end < today`` are disclosed (a not-yet-ended period
-        is not a skipped statutory return — honestly applied to BOTH
-        frequencies), and the existing rows are fetched in ONE bulk
-        query.
+        and ran one ``.exists()`` per period. Now: ``period_end`` is
+        the last day of ``(cursor + step − 1)`` months, only periods
+        with ``period_end < today`` are disclosed (a not-yet-ended
+        period is not a skipped statutory return — honestly applied
+        to BOTH frequencies), and the existing rows are fetched in
+        ONE bulk query.
+
+        P299 (the P298 changeset self-audit's A1/D2 — the prescribed
+        grid's own disclosure): the cycle anchors on the ORG'S OWN
+        prescribed grid — ``gst_prescribed_offset_months`` (P111: the
+        IRAS-assigned prescribed accounting period offset, NULL = the
+        calendar grid), the same anchor as the whole prescribed-grid
+        family (``create_return_periods``, ``current_prescribed_period``,
+        ``last_ended_prescribed_period`` — ``(m − offset) mod 3 == 0``).
+        The P298 registration-month anchor walked a grid the create
+        path never generates (a NULL-offset org registered February
+        read Feb/May/Aug/Nov "missing" forever while its real returns'
+        Apr/Jul/Oct/Jan starts were never credited); the MONTHLY first
+        period joins the create path's P158 forward anchor (a
+        mid-month registration's first period is the FOLLOWING month).
         """
         org = Organisation.objects.filter(id=org_id).first()
         if org is None or not org.gst_registered:
@@ -5199,7 +5208,29 @@ class GSTReturnService:
             )
         )
         missing: list[dict[str, Any]] = []
-        cursor = date(start.year, start.month, 1)
+        if frequency == "QUARTERLY":
+            # P299: the prescribed grid — the create path's own anchor
+            # arithmetic (P111: ``(m − offset) mod 3 == 0``, NULL = the
+            # calendar grid; the first anchor AT-OR-AFTER the
+            # registration month, day-insensitive — the quarterly
+            # branch of ``create_return_periods``).
+            offset = org.gst_prescribed_offset_months
+            m = start.year * 12 + (start.month - 1)
+            steps = (m % 3) if offset is None else ((m - offset) % 3)
+            anchor_m = m if steps == 0 else m + (3 - steps)
+            cursor = date(anchor_m // 12, (anchor_m % 12) + 1, 1)
+        else:
+            # P299: the monthly forward anchor (P158 — the create
+            # path's own first-period arithmetic): a day-1
+            # registration's first period is the registration month;
+            # a mid-month registration's first period is the
+            # FOLLOWING month (the registration month is not a
+            # prescribed period for a mid-month registrant).
+            if start.day == 1:
+                cursor = date(start.year, start.month, 1)
+            else:
+                nxt_year, nxt_month = _next_month(start.year, start.month)
+                cursor = date(nxt_year, nxt_month, 1)
         while True:
             # the period END: the last day of (cursor + step − 1) months
             end_year, end_month = cursor.year, cursor.month + step - 1

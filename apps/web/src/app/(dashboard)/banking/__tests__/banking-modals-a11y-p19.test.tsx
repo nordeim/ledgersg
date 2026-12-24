@@ -44,6 +44,11 @@ vi.mock("@/hooks/use-banking", () => ({
   useBankTransactions: vi.fn(),
   useImportBankTransactions: vi.fn().mockReturnValue({ mutate: vi.fn(), isPending: false }),
   useUnreconcileTransaction: vi.fn().mockReturnValue({ mutate: vi.fn(), isPending: false }),
+  // P299/Wave B: the behavior pin opens the REAL Reconcile dialog —
+  // its form's own hooks join the mock (the P19-era opens never
+  // reached them; the standalone TransactionRow tests cover the rest)
+  useSuggestMatches: vi.fn().mockReturnValue({ data: { results: [], count: 0 }, isLoading: false }),
+  useReconcileTransaction: vi.fn().mockReturnValue({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/use-accounts", () => ({
   useAccounts: vi.fn().mockReturnValue({ data: [], isLoading: false }),
@@ -191,25 +196,92 @@ describe("P19/FE-H2 — the transaction row header is keyboard-operable", () => 
   });
 });
 
-describe("P298/Wave D — the description-less dialogs declare themselves", () => {
+describe("P298/Wave D + P299/Wave B — the description-less dialogs declare themselves", () => {
   // Report 2's L-02 (refresh-reproduced): the banking dialogs emitted
   // Radix "Missing `Description` or `aria-describedby={undefined}` for
   // {DialogContent}" warnings — the P285/A5 sr-only titles fixed the
   // accessible NAME, but the DESCRIPTION half of the contract stayed
   // undeclared. The four form-titled dialogs now carry
   // aria-describedby={undefined} (the Radix-blessed "this dialog has
-  // no description by design" declaration). This is the source-level
-  // regression pin (the design-tokens guard-shape convention): a
-  // revert to the undeclared DialogContent fails it.
+  // no description by design" declaration).
+  //
+  // P299/Wave B (the changeset self-audit's B2 — the pin re-aimed at
+  // the BEHAVIOR): the P298 source-count pin matched the file's OWN
+  // comments (8 matches, 4 real + 4 comment literals — deleting all
+  // four real attributes still passed it). The pins now bind the
+  // behavior the fix actually produces: the console warning stays
+  // dead across all four dialog opens (comment-immune), and the
+  // comment-stripped source count is EXACTLY four.
   const bankingClientSource = readFileSync(
     resolve(__dirname, "../banking-client.tsx"),
     "utf-8",
   );
 
-  it("the four form dialogs carry the aria-describedby declaration", () => {
+  it("opening all four dialogs emits no Radix missing-description warning", async () => {
+    const user = userEvent.setup();
+    mockEmptyBankingData();
+    // one transaction row so the Reconcile flow is reachable
+    vi.mocked(bankingHooks.useBankTransactions).mockReturnValue({
+      data: { results: [TRANSACTION], count: 1 },
+      isLoading: false,
+    } as unknown as ReturnType<typeof bankingHooks.useBankTransactions>);
+
+    const warnSpy = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+
+    try {
+      render(<BankingClient />, { wrapper: createWrapper() });
+
+      // Receive Payment (the payments tab)
+      await user.click(screen.getByRole("tab", { name: /payments/i }));
+      await user.click(screen.getByRole("button", { name: /receive payment/i }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+
+      // Make Payment
+      await user.click(screen.getByRole("button", { name: /make payment/i }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+
+      // Import Statement (the transactions tab)
+      await user.click(screen.getByRole("tab", { name: /transactions/i }));
+      const importButtons = screen.getAllByRole("button", {
+        name: /import statement/i,
+      });
+      await user.click(importButtons[0]);
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+
+      // Reconcile (expand the row, then its Reconcile action)
+      const header = screen.getByRole("button", {
+        name: /INCOMING TRANSFER/i,
+      });
+      await user.click(header);
+      await user.click(screen.getByRole("button", { name: "Reconcile" }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+
+      const radixWarnings = warnSpy.mock.calls.filter((call) =>
+        /Description|aria-describedby/i.test(String(call[0])),
+      );
+      expect(radixWarnings).toEqual([]);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("the comment-stripped source carries exactly four declarations", () => {
+    // strip block comments and line comments BEFORE counting — the
+    // P298 pin counted the file's own comment literals (8 matches,
+    // 4 real + 4 comment), so deleting every real attribute still
+    // passed it (the self-audit's B2).
+    const noComments = bankingClientSource
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
     const count = (
-      bankingClientSource.match(/aria-describedby=\{undefined\}/g) || []
+      noComments.match(/aria-describedby=\{undefined\}/g) || []
     ).length;
-    expect(count).toBeGreaterThanOrEqual(4);
+    expect(count).toBe(4);
   });
 });
