@@ -9,7 +9,28 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.37.0 (P286 — the ratchet's own teeth: the registered
+# Version : 2.38.0 (P298 — the audit corpus's own convergence, a
+#            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
+#            the seven-report audit wave's actionable set — the
+#            quarterly missing-periods disclosure fix (the deadlines
+#            envelope's missing_periods rows span real quarters for
+#            QUARTERLY filers, the cycle anchors on the registration
+#            month, only ended periods disclose, one bulk query), the
+#            dependency-security triage (the web tree's es-toolkit/
+#            parse5 lockfile bumps — the backend stack untouched),
+#            the rung-tooling era honesty (apply_p243's census
+#            allow-list admits the current 48/158 pair; the 11
+#            pre-P244 scripts resolve psql portably; p288/p294
+#            delegate to the shared _rung_pre_flight gate), the
+#            operational-doc secret redactions (the Docker Hub PAT +
+#            the committed refresh JWT — the compose/stack contract
+#            itself unchanged), the fail-closed restore runbook, and
+#            the NEW make schema-parity gate (the fresh-load-vs-live
+#            11-dimension catalog diff). The compose contract
+#            UNCHANGED — no schema rung, no new env knob, no port or
+#            health change; the census pin (48/158) and the health
+#            probe family hold verbatim.)
+#            2.37.0 was P286 — the ratchet's own teeth: the registered
 #            rung family lands as schema v1.2.98 — the six auth-table
 #            DELETE REVOKEs (totp_device, totp_recovery_code,
 #            webauthn_credential, webauthn_challenge,

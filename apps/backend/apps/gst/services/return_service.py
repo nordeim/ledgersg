@@ -5164,7 +5164,25 @@ class GSTReturnService:
         """P243 (ADR-8 arm b): the expected periods with NO return row
         — derived from the org's ``gst_filing_frequency`` +
         ``gst_reg_date`` up to today (the audit's missing-period
-        disclosure)."""
+        disclosure).
+
+        P298 (report ``2026-12-23_6``'s R3-M01, Wave B): the period
+        spans ``step`` months — the pre-fix walk computed
+        ``period_end`` as the last day of the cursor's OWN month (the
+        one-month rows labelled QUARTERLY the audit reproduced live),
+        listed the not-yet-ended period (``while cursor <= today``),
+        anchored quarters to calendar months 1/4/7/10 (silently
+        dropping a non-January registration's first months), and ran
+        one ``.exists()`` per period. Now: the cycle anchors on the
+        registration month (the least-assumption staggered-cycle shape —
+        IRAS's own assignment is a tax-owner fact the org model does
+        not carry), ``period_end`` is the last day of
+        ``(cursor + step − 1)`` months, only periods with
+        ``period_end < today`` are disclosed (a not-yet-ended period
+        is not a skipped statutory return — honestly applied to BOTH
+        frequencies), and the existing rows are fetched in ONE bulk
+        query.
+        """
         org = Organisation.objects.filter(id=org_id).first()
         if org is None or not org.gst_registered:
             return []
@@ -5174,19 +5192,37 @@ class GSTReturnService:
         start = org.gst_reg_date or org.created_at.date()
         today = timezone.localdate()
         step = {"MONTHLY": 1, "QUARTERLY": 3}[frequency]
+        # the ONE bulk fetch (the pre-fix N+1: a per-period .exists())
+        existing: set[date] = set(
+            GSTReturn.objects.filter(org_id=org_id).values_list(
+                "period_start", flat=True
+            )
+        )
         missing: list[dict[str, Any]] = []
         cursor = date(start.year, start.month, 1)
-        while cursor <= today:
-            if step == 1 or (cursor.month - 1) % step == 0:
-                year, month = _next_month(cursor.year, cursor.month)
-                period_end = date(year, month, 1) - timedelta(days=1)
-                if not GSTReturn.objects.filter(org_id=org_id, period_start=cursor).exists():
-                    missing.append(
-                        {
-                            "period_start": cursor,
-                            "period_end": period_end,
-                            "filing_frequency": frequency,
-                        }
-                    )
-            cursor = date(*_next_month(cursor.year, cursor.month), 1)
+        while True:
+            # the period END: the last day of (cursor + step − 1) months
+            end_year, end_month = cursor.year, cursor.month + step - 1
+            while end_month > 12:
+                end_month -= 12
+                end_year += 1
+            nxt_year, nxt_month = _next_month(end_year, end_month)
+            period_end = date(nxt_year, nxt_month, 1) - timedelta(days=1)
+            # a not-yet-ended period is not a missing statutory return
+            if period_end >= today:
+                break
+            if cursor not in existing:
+                missing.append(
+                    {
+                        "period_start": cursor,
+                        "period_end": period_end,
+                        "filing_frequency": frequency,
+                    }
+                )
+            # the next period start: cursor + step months
+            adv_year, adv_month = cursor.year, cursor.month + step
+            while adv_month > 12:
+                adv_month -= 12
+                adv_year += 1
+            cursor = date(adv_year, adv_month, 1)
         return missing

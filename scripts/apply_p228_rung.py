@@ -12,13 +12,37 @@ test_ledgersg_dev (the pytest target — the twin's behavioral gates
 call the function there).
 """
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
-PSQL = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+_SANDBOX_PSQL = (
+    "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+)
+
+
+def _resolve_psql() -> str:
+    """PG_BIN, then the sandbox rootless path, then the PATH's own
+    psql — any host's binary (the family's portability contract;
+    P298/Wave C: the pre-fix hard absolute answered only the author
+    sandbox — report 2026-12-23_2's M-02 class)."""
+    env_bin = os.environ.get("PG_BIN")
+    if env_bin:
+        return env_bin
+    if Path(_SANDBOX_PSQL).exists():
+        return _SANDBOX_PSQL
+    which = shutil.which("psql")
+    if which:
+        return which
+    print("[apply_p228_rung] FAIL: no psql found (set PG_BIN)")
+    sys.exit(1)
+
+
+PSQL = _resolve_psql()
 DBS = ("ledgersg_dev", "test_ledgersg_dev")
 
 ALTER = """

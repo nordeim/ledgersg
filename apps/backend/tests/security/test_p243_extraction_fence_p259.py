@@ -179,15 +179,24 @@ class TestTheP243ExtractionFenceP259:
         # five riders add no table/policy — the era pair 45/150 is
         # the honest post-apply census on a .81 baseline). The gate
         # now admits BOTH pairs; anything else stays drift.
-        m = re.search(r'census not in \{"(\d+/\d+)", "(\d+/\d+)"\}', src)
+        m = re.search(
+            r'census not in \{"(\d+/\d+)", "(\d+/\d+)", "(\d+/\d+)"\}',
+            src,
+        )
+        # P298/Wave C re-aim: the allow-list gained the P285+ current
+        # pair (48/158) — the P298 fix closes the false-DRIFT class a
+        # current-tree re-run hit (report 2026-12-23_2's M-02).
         assert m is not None, (
             "P263 r4: the era-aware census assertion must exist in "
-            "the script (census not in {era, current})"
+            "the script (census not in {era, historical, current})"
         )
-        assert {m.group(1), m.group(2)} == {"45/150", "48/157"}, (
-            f"P263 r4: the census pins read {m.group(1)}/{m.group(2)} — "
-            "the era pair (45/150, a genuine .81 baseline after the "
-            "riders) and the current pair (48/157, the re-run posture) "
+        assert {
+            m.group(1), m.group(2), m.group(3)
+        } == {"45/150", "48/157", "48/158"}, (
+            f"P298 re-aim: the census pins read "
+            f"{m.group(1)}/{m.group(2)}/{m.group(3)} — the era pair "
+            "(45/150), the historical re-run pair (48/157), and the "
+            "P285+ current pair (48/158) "
             "are BOTH honest; anything else is drift"
         )
         # and the era pair is recorded as history in the message

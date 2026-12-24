@@ -34,9 +34,10 @@ import pytest
 REPO = Path(__file__).resolve().parents[4]
 SCRIPTS = REPO / "scripts"
 
-# the 17 ungated siblings (the register's census; p288/p294 keep their
-# inline gates as the battle-tested references, apply_p295 was BORN on
-# the shared module)
+# the 17 gated_databases-shaped siblings (the register's census;
+# P298/Wave C: p288/p294's inline gates BECAME delegations to the
+# shared module — 19 members now ride it; apply_p295 was BORN on the
+# shared module)
 THE_SIBLINGS = (
     "apply_p244_rung.py",
     "apply_p245_rung.py",

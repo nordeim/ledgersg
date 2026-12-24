@@ -63,12 +63,22 @@ class TestTheRungPreflightGate:
 
     def test_c1a_the_gate_precedes_the_ddl(self) -> None:
         """The source pin (the p286 d4 convention): the script reads
-        the ledger BEFORE the DDL and skips on a newer rung."""
+        the ledger BEFORE the DDL and skips on a newer rung.
+        P298/Wave C re-aim: the gate is now the shared-module delegation
+        (scripts/_rung_pre_flight.py — the numeric comparison form
+        `_version_tuple` lives THERE)."""
         src = Path(RUNG_SCRIPT).read_text(encoding="utf-8")
-        assert "_version_tuple" in src, (
+        assert "from _rung_pre_flight import pre_flight_gate" in src, (
+            "P298 re-aim: the gate rides the shared module (the "
+            "inline duplication retired; behavior byte-preserved)"
+        )
+        shared_src = Path(
+            RUNG_SCRIPT
+        ).parent.joinpath("_rung_pre_flight.py").read_text(encoding="utf-8")
+        assert "_version_tuple" in shared_src, (
             "the numeric comparison form (the stamper's own "
             "convention — '1.2.100' > '1.2.99' as tuples, never "
-            "lexical text max)"
+            "lexical text max) lives in the shared gate module"
         )
         gate_at = src.find("_pre_flight_gate")
         assert gate_at != -1, "the pre-flight gate must exist"
@@ -90,11 +100,16 @@ class TestTheRungPreflightGate:
 
     def test_c1b_the_tuple_comparison_is_numeric(self) -> None:
         """The gate's comparison form: '1.2.100' > '1.2.99' as
-        tuples — the lexical text max would answer the opposite."""
+        tuples — the lexical text max would answer the opposite.
+        P298/Wave C re-aim: the comparison lives in the shared gate
+        module (the p288 wrapper delegates to it)."""
         import importlib.util
 
+        shared = (
+            Path(RUNG_SCRIPT).parent / "_rung_pre_flight.py"
+        ).resolve()
         spec = importlib.util.spec_from_file_location(
-            "apply_p288_rung", RUNG_SCRIPT
+            "_rung_pre_flight_p289", str(shared)
         )
         assert spec is not None and spec.loader is not None
         mod = importlib.util.module_from_spec(spec)

@@ -403,6 +403,42 @@ Addendum records them (the one ±1-step TOTP tolerance; the statutory deadline p
 calendar-anniversary window shared by amendment and request; the race-fallback
 fingerprint).
 
+## P298 Addendum — the quarterly missing-periods disclosure (2026-12-25, session 602)
+
+The seven-report audit corpus (`docs/Independent_Code_Review_Audit_Report_2026-12-23_{1..7}.md`)
+converged on ONE consumer-visible product bug (report `_6`'s R3-M01 — the only NEW product-code
+finding of the batch, validated at source and reproduced standalone by the report's own
+execution): `GET /api/v1/{org_id}/gst/returns/deadlines/`'s additive `missing_periods`
+disclosure (the P243 arm) walked the cursor MONTHLY — `period_end` was always the last day of
+the cursor's OWN month, so a QUARTERLY filer's rows read one-month spans (`2026-01-01 →
+2026-01-31`) labelled `QUARTERLY` while the same org's real return covers `2026-01-01 →
+2026-03-31`; the walk also listed the not-yet-ended quarter as "missing", and a non-January
+registration's first months were silently dropped (the 1/4/7/10 anchor). The P298 fix:
+
+- **The QUARTERLY rows span real quarters**: `period_start → period_end` covers exactly three
+  months (`2026-01-01 → 2026-03-31` for a January registrant; the MONTHLY cadence is
+  byte-unchanged — one-month spans).
+- **The cycle anchors on the registration month**: a `2026-02-01` QUARTERLY registrant's
+  first period is `2026-02-01 → 2026-04-30` (February and March are never silently dropped
+  from the disclosure). NOTE: IRAS assigns the staggered quarterly cycle per registration —
+  the registration-month anchor is the least-assumption default; the org model carries no
+  assigned-cycle field today (the tax-owner ruling family's registered open row).
+- **A not-yet-ended period is never "missing"** — honestly applied to BOTH frequencies: only
+  periods with `period_end < today` are disclosed (the pre-fix walk listed the in-progress
+  quarter/month as a skipped statutory return — the penalty-warning surface's false
+  positive).
+- **The bulk read**: the existing rows are fetched in one query (the pre-fix per-period
+  `.exists()` N+1 dies).
+
+The envelope's shape is otherwise byte-unchanged (`rows`, `upcoming_deadlines`,
+`missing_periods[] {period_start, period_end, filing_frequency}`); the standing `overdue`
+flag and the P243 semantics hold. The wave's other consumer-visible touchpoints:
+`apps/web`'s dependency tree moved `es-toolkit` ≥ 1.53.1 and `parse5` ≥ 8.1.1 (the two
+high-severity `npm audit` advisories — GHSA-mc5p-3gj7-h877 / GHSA-wp8c-jm64-5g84 — both
+transitive, closed by the lockfile), and the banking dialogs' Radix `Missing Description`
+warning class is closed (`aria-describedby={undefined}` — the description-less form
+dialogs declare themselves).
+
 ## P294 Addendum — the mirror's own isolation (2026-12-23, session 594)
 
 The owner's z-mirror feedback (the post-P293 rebuild: census 48/158 +

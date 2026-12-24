@@ -14,7 +14,7 @@
 
 PYTHON ?= $(shell if [ -x apps/backend/.venv/bin/python ]; then echo apps/backend/.venv/bin/python; else echo python3; fi)
 
-.PHONY: help substrate-reset substrate-reset-full
+.PHONY: help substrate-reset substrate-reset-full schema-parity
 
 help:
 	@echo "LedgerSG repo-level targets:"
@@ -22,6 +22,20 @@ help:
 	@echo "                             (the GC -> the compactor -> the verification)"
 	@echo "  make substrate-reset-full  the same, with the idempotent bootstrap"
 	@echo "                             prepended (the fresh-DB recovery path)"
+	@echo "  make schema-parity         the P298 mechanical fresh-vs-live catalog"
+	@echo "                             parity gate (a scratch DB loaded from"
+	@echo "                             database_schema.sql diffed against the live"
+	@echo "                             test_ledgersg_dev across 11 normalized"
+	@echo "                             dimensions; needs PGUSER/PGPASSWORD/psql)"
+
+# P298/Wave H — the mechanical schema-parity gate (the audits' M-05
+# residual: the populated-ladder harness was executed green by the
+# validation sessions but was ad-hoc; this is the mechanical half every
+# future wave rides — the inline-vs-standalone rung duplication class
+# the 2026-12-21_2 report's DB-01 proved real answers exit 1 here).
+# Requires the rootless PG stack up (docs/setup_pg_z.sh) + PGUSER/PGPASSWORD.
+schema-parity:
+	$(PYTHON) scripts/schema_parity_check.py
 
 substrate-reset:
 	$(PYTHON) scripts/reset_substrate.py

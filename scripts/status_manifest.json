@@ -1,13 +1,13 @@
 {
-  "backend": 5113,
-  "web_unit": 1392,
+  "backend": 5124,
+  "web_unit": 1393,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 6591,
-  "generated_at": "2026-12-23",
-  "note": "P297 (session 600, the mirror's own truth \u2014 docs/REMEDIATION_PLAN_2026-12-23_P297.md): the owner's z-mirror PR pair validated EMPIRICALLY (every claim tested, not just read) \u2014 PR-2's mechanism DISPROVEN (the blanket GRANT ON ALL TABLES at ~5203 covers app_user on every fresh load; the scratch fresh-load probe measured SELECT+INSERT+UPDATE present, ZERO tables missing SELECT \u2014 the observed gap was the mirror volume's own posture-restore over-revoke; the owner's a475d0c4 grant kept as belt-and-braces, the ~20-tables follow-up DROPPED) + PR-1's Category B root-caused to the api container's inherited DB_USER=ledgersg_app (the compose x-dev-env anchor; the same file errors as the app role and passes 7/7 as the canonical superuser \u2014 the tenant_context fixture NOT adopted, the canonical invocation already documented) + Category C not reproducible at the pinned ruff 0.15.2 (10/10). The P296 changeset self-audit: 0 Critical + 0 High + 1 Medium + 2 Low \u2014 M-1 the PAD status-header badge cell (the P296 re-pin's half-updated status line; fixed + the p233/g7 pin rides the manifest, killing the class) + the Key Metrics header neutralized + the compile engine's honest skip (the mirror's Category H closure: the guarded dynamic import \u2014 an environment where the engine cannot load degrades to a NAMED skip, never a file-level error; the rename drill the behavioral proof). A NO-RUNG wave \u2014 v1.2.101 HOLDS; the census HOLDS 48/158. Backend 5112 + 1 (the g7 badge pin); web 1390 + 2 (the guard-shape pins, 169 files HOLDS); e2e holds 86 (the 64th consecutive mobile-nav no-Tailwind-v4-bug proof: 11/11 live + the compiled contract inside the capture). The badge 6588 -> 6591.",
+  "badge_total": 6603,
+  "generated_at": "2026-12-25",
+  "note": "P298 (session 602, the audit corpus's own convergence — docs/REMEDIATION_PLAN_2026-12-25_P298.md): the seven new independent audit reports (2026-12-23_1..7) validated against HEAD — the actionable set executed, the statutory/owner rows HELD. The waves: (A) the dependency-security triage — es-toolkit 1.44.0 → 1.54.0 + parse5 8.0.0 → 8.1.1 (the two high npm audit advisories, both transitive; the lockfile alone, npm audit 0 high); (B) the quarterly missing-periods fix (report _6's R3-M01 — the batch's one product-code bug): get_missing_filing_periods' periods span step months, the cycle anchors on the registration month, only ended periods disclose, one bulk query; (C) the rung-tooling era honesty — apply_p243's census allow-list admits 48/158, the 11 pre-P244 scripts resolve psql portably, p288/p294 delegate to the shared _rung_pre_flight module; (D) the vitest warning class closed (the four banking dialogs declare aria-describedby={undefined}; the dashboard-truth fixture carries its id); (E) the Docker PAT + the committed refresh JWT redacted from the operational docs (revocation registered as the owner's immediate action); (F) the restore runbook's fail-closed rewrite + the WebAuthn pair joins the external recipe + the credential provenance + the Category-I reconciliation; (H) make schema-parity — the mechanical fresh-vs-live 11-dimension catalog gate. A NO-RUNG wave — v1.2.101 HOLDS; the census HOLDS 48/158. Backend 5113 + 11 (the quarterly family 5 + the rung-tooling pins 6); web 1392 + 1 (the aria guard pin, 169 files HOLDS); e2e holds 86 (the 65th consecutive mobile-nav no-Tailwind-v4-bug proof: 11/11 live). The badge 6591 → 6603.",
   "mypy_tests": 3428,
-  "wave": "P297",
-  "session_log": "session_600"
+  "wave": "P298",
+  "session_log": "session_602"
 }

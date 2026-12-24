@@ -168,7 +168,11 @@ def apply(db: str) -> None:
     # post-apply census; anything else is drift. The pre-P263 shape
     # demanded 48/157 unconditionally — a genuine .81 upgrade aborted
     # on its own census gate (the audit's "block in-place upgrades").
-    if census not in {"45/150", "48/157"}:
+    # P298/Wave C (report 2026-12-23_2's M-02): the pair gains the
+    # CURRENT era's read — 48/158 (the P285 RLS-purge rung's +1
+    # policy); a v1.2.101-tree re-run is the idempotent riders' no-op,
+    # never a false CENSUS DRIFT.
+    if census not in {"45/150", "48/157", "48/158"}:
         print(
             f"[apply_p243_rung] CENSUS DRIFT on {db}: {census} "
             "(the P243 era's 45/150 is the historical FROM-pair a "

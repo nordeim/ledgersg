@@ -454,12 +454,16 @@ function PaymentsTab() {
         >
           <DialogContent
             aria-label="Receive Payment"
+            aria-describedby={undefined}
             className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
             {/* P285/A5 (reports 4 F-M02 note, 6 L02): the sr-only
                 DialogTitle satisfies Radix's accessible-name contract
                 (the form renders its own visual header inside — the
-                warning is gone, the label stays). */}
+                warning is gone, the label stays). P298/Wave D (report
+                2's L-02): aria-describedby={undefined} closes the
+                Description half of the same warning — the form-titled
+                dialogs intentionally carry no description. */}
             <DialogTitle className="sr-only">Receive Payment</DialogTitle>
             <ReceivePaymentForm
               orgId={orgId}
@@ -489,8 +493,12 @@ function PaymentsTab() {
         >
           <DialogContent
             aria-label="Make Payment"
+            aria-describedby={undefined}
             className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            {/* P298/Wave D (report 2's L-02): the description-less
+                dialog declares itself (aria-describedby={undefined})
+                — the Radix warning dies, the sr-only title stays. */}
             <DialogTitle className="sr-only">Make Payment</DialogTitle>
             <MakePaymentForm
               orgId={orgId}
@@ -605,8 +613,12 @@ function BankTransactionsTab() {
         >
           <DialogContent
             aria-label="Import Statement"
+            aria-describedby={undefined}
             className="max-w-lg max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            {/* P298/Wave D (report 2's L-02): the description-less
+                dialog declares itself (aria-describedby={undefined})
+                — the Radix warning dies, the sr-only title stays. */}
             <DialogTitle className="sr-only">Import Statement</DialogTitle>
             <ImportTransactionsForm
               orgId={orgId}
@@ -627,8 +639,12 @@ function BankTransactionsTab() {
         >
           <DialogContent
             aria-label="Reconcile Transaction"
+            aria-describedby={undefined}
             className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none"
           >
+            {/* P298/Wave D (report 2's L-02): the description-less
+                dialog declares itself (aria-describedby={undefined})
+                — the Radix warning dies, the sr-only title stays. */}
             <DialogTitle className="sr-only">
               Reconcile Transaction
             </DialogTitle>

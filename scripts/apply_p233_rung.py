@@ -18,10 +18,34 @@ The census HOLDS at 42/141: a trigger body moves no count.
 """
 
 import os
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-PSQL = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+_SANDBOX_PSQL = (
+    "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
+)
+
+
+def _resolve_psql() -> str:
+    """PG_BIN, then the sandbox rootless path, then the PATH's own
+    psql — any host's binary (the family's portability contract;
+    P298/Wave C: the pre-fix hard absolute answered only the author
+    sandbox — report 2026-12-23_2's M-02 class)."""
+    env_bin = os.environ.get("PG_BIN")
+    if env_bin:
+        return env_bin
+    if Path(_SANDBOX_PSQL).exists():
+        return _SANDBOX_PSQL
+    which = shutil.which("psql")
+    if which:
+        return which
+    print("[apply_p233_rung] FAIL: no psql found (set PG_BIN)")
+    sys.exit(1)
+
+
+PSQL = _resolve_psql()
 DBS = ("ledgersg_dev", "test_ledgersg_dev")
 
 STATEMENTS = """

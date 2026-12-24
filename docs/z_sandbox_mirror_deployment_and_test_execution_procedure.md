@@ -444,6 +444,8 @@ WHERE schemaname IN ('core','coa','gst','journal','invoicing','banking','audit')
 
 **P297 addendum (2026-12-23, the authoring sandbox's empirical validation):** the mechanism claim above is DISPROVEN — the schema's unconditional blanket grant (`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA core, coa, gst, journal, invoicing, banking TO ledgersg_app`, at ~5203, present since the repo's origin) covers `core.app_user` and every other existing table on EVERY fresh load. A scratch fresh-load probe of the current schema file measures ledgersg_app holding SELECT+INSERT+UPDATE on app_user and ZERO tables missing SELECT (the missing-tables query above returns an empty set). The observed gap on this volume came from the Category G repair's own "restore §15 posture" step over-revoking. The owner's explicit grant (a475d0c4) stays as harmless belt-and-braces; the ~20-tables follow-up audit is DROPPED (disproven). See PR-2's validation verdict.
 
+**P298 addendum (2026-12-25):** the a475d0c4 explicit grant was subsequently REVERTED at `4862665f` — the line at schema-line ~365 ran BEFORE `CREATE ROLE ledgersg_app` (~5160), breaking every fresh `ON_ERROR_STOP=1` load (reports `2026-12-23_1`'s LSG-M01 / `_2`'s history audit). HEAD carries NO early grant (the verification table's row is the truth) — and none is needed: the blanket grant's coverage (the fresh-load probe above) stands on every fresh load. The belt-and-braces framing is historical (the P297-era text above); the current posture is the reverted, fresh-load-safe one.
+
 ---
 
 ## 14. Potential pitfalls — and how to add new ones
@@ -465,7 +467,7 @@ This section is a template for the next agent to record new failure classes. Whe
 | F | Settings module | Read-only file system | STATIC_ROOT in read-only checkout | _static_root_present fixture | Invocation | `DJANGO_SETTINGS_MODULE=config.settings.testing` |
 | G | Permission posture | permission denied for schema/table | P297-verified: the same `DB_USER=ledgersg_app` inheritance as row B (the serving role lacks the test-setup privileges by design); a fresh schema load grants the full §15 serving posture (the blanket GRANT ON ALL TABLES at ~5203) — the earlier restore-§15-posture repair on this volume over-revoked | test-DB setup | Invocation | the §8 command's `-e DB_USER=ledgersg`; NEVER run the suite as ledgersg_app |
 | H | Web Tailwind v4 | vitest CSS compile failures | pre-existing env issue | 4 web tests | Out of scope | N/A |
-| I | `ledgersg_app` missing SELECT on `core.app_user` | login returns 500 `internal_error` instead of 401 | P297-verified: the ALTER DEFAULT PRIVILEGES mechanism claim is disproven — the blanket GRANT ON ALL TABLES IN SCHEMA core,… at ~5203 covers app_user on every fresh load (a scratch fresh-load probe measures SELECT+INSERT+UPDATE present, ZERO tables missing SELECT); the observed gap was this volume's own row-G posture-restore over-revoke | `/api/v1/auth/login/` all flows | Closed (a475d0c4 keeps the explicit grant as belt-and-braces; no further grants warranted) | none — rebuild from a clean volume and the fresh-load posture is correct |
+| I | `ledgersg_app` missing SELECT on `core.app_user` | login returns 500 `internal_error` instead of 401 | P297-verified: the ALTER DEFAULT PRIVILEGES mechanism claim is disproven — the blanket GRANT ON ALL TABLES IN SCHEMA core,… at ~5203 covers app_user on every fresh load (a scratch fresh-load probe measures SELECT+INSERT+UPDATE present, ZERO tables missing SELECT); the observed gap was this volume's own row-G posture-restore over-revoke | `/api/v1/auth/login/` all flows | Closed (P298 reconciliation: the a475d0c4 grant was REVERTED at 4862665f — it broke fresh loads (the role postdates the grant site); no grant is needed, the blanket coverage stands; the verification table's "Absent — correctly reverted" is the HEAD truth) | none — rebuild from a clean volume and the fresh-load posture is correct |
 
 **To add a new pitfall:** append a row to this table and a numbered subsection under §13, following the same format (Error → Root cause → Affected tests → Workaround).
 
@@ -656,18 +658,60 @@ Before handing the running containers to users for UAT, a full `pg_dumpall` snap
 
 > **⚠️ /tmp is ephemeral** — the dump is stored in `/backup/` inside the container because `/tmp` is wiped when the container stops/restarts. Do not rely on `/tmp` for the backup.
 
-### Restore (revert to pre-UAT state)
+### Restore (revert to pre-UAT state) — the fail-closed recipe (P298/Wave F)
 
-From the host:
+> **⚠️ The pre-P298 claim "The restore drops and recreates all objects"
+> was WRONG — never replay a plain dump into a populated cluster.** A
+> plain `pg_dumpall` file carries **0 DROP statements** (the
+> 2026-12-23_4 report's executed oracle: replaying the documented
+> form into a populated scratch DB produced duplicate-object errors
+> and CONTINUED, and the post-snapshot sentinel row AND table both
+> SURVIVED — a mixed state presented as a "revert"). `psql` without
+> `ON_ERROR_STOP` continues past every error; the pre-P298 recipe
+> silently left UAT data behind a "successful" restore.
+
+A reliable point-in-time revert must **stop the writers and empty the
+target first** (the databases are the revert unit — the roles and the
+cluster survive):
 
 ```bash
-# Option A: restore from inside the container (backup persisted in /backup)
-sudo docker exec -i z_sandbox_db psql -U ledgersg -f /backup/z_sandbox_pre_uat_dump.sql postgres
+# 0) stop the writers (the api container mutates ledgersg_dev)
+sudo docker stop z_sandbox_api z_sandbox_celery 2>/dev/null || true
 
-# Option B: restore from host file (if container was recreated)
-sudo docker cp /tmp/z_sandbox_pgdumpall_20261223_164306.sql z_sandbox_db:/tmp/z_sandbox_pre_uat_dump.sql
-sudo docker exec -i z_sandbox_db psql -U ledgersg -f /tmp/z_sandbox_pre_uat_dump.sql postgres
+# 1) restore from inside the container (backup persisted in /backup)
+#    DROP-then-CREATE each target database, then replay with
+#    ON_ERROR_STOP=1 — a plain replay into a populated DB is NOT a revert
+sudo docker exec -i z_sandbox_db psql -v ON_ERROR_STOP=1 -U ledgersg \
+  -c "DROP DATABASE IF EXISTS ledgersg_dev;" \
+  -c "DROP DATABASE IF EXISTS test_ledgersg_dev;" \
+  -c "CREATE DATABASE ledgersg_dev OWNER ledgersg;" \
+  -c "CREATE DATABASE test_ledgersg_dev OWNER ledgersg;" postgres
+
+# 2) replay the snapshot's per-database bodies into the EMPTY targets
+#    (a pg_dumpall file interleaves every database; split per DB, or
+#    replay with `psql --set=ON_ERROR_STOP=1` per database section)
+sudo docker exec -i z_sandbox_db psql -v ON_ERROR_STOP=1 -U ledgersg \
+  -f /backup/z_sandbox_pre_uat_dump.sql postgres
+
+# 3) verify the ACTUAL state — never trust the psql exit code alone:
+#    the census pair + the rung row + the sanity script (§18)
+sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
+  "SELECT (SELECT count(*) FROM information_schema.tables
+            WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit'))
+        || '/' || (SELECT count(*) FROM pg_policies)"
+# expect 48/158 — anything else is a partial restore: STOP and investigate
+sudo docker start z_sandbox_api z_sandbox_celery 2>/dev/null || true
+bash docs/z_sandbox_sanity_check.py   # the §18 full reconciliation
 ```
+
+**Alternative A (the clean-cluster restore)**: replay the snapshot into a
+brand-new cluster (fresh volume) and repoint the compose — the cleanest
+form when the UAT damage reached cluster-wide state (roles, settings).
+
+**Alternative B (host file)**: if the container was recreated and the
+volume is gone, `docker cp /tmp/z_sandbox_pgdumpall_….sql` back in —
+then run the same DROP/CREATE + ON_ERROR_STOP replay (never a bare `-f`
+into the live cluster).
 
 ### What the snapshot covers
 
@@ -685,9 +729,21 @@ sudo docker exec -i z_sandbox_db psql -U ledgersg -f /tmp/z_sandbox_pre_uat_dump
 
 ### Notes
 
-- The restore drops and recreates all objects — any data created during UAT is discarded.
-- After restore, re-run the sanity check script to confirm the stack is clean before handing back to users.
-- If containers are purged (`down -v`), the `/backup/` volume is lost too — re-run the full purge → rebuild → snapshot cycle from §1–§3 instead.
+- **A plain-dump replay into a populated cluster is NOT a revert** (the
+  P298/Wave F correction; reports `2026-12-23_1`'s LSG-H05 and `_4`'s
+  M-05 — the executed mixed-state oracle above). The DROP/CREATE +
+  `ON_ERROR_STOP=1` + census-verification shape is the recipe.
+- After restore, re-run the sanity check script to confirm the stack is
+  clean before handing back to users (the §18 reconciliation — the
+  census pair 48/158 first).
+- **Off-host, versioned backups** (the audits' standing ask): the
+  container `/backup` + host `/tmp` pair is ephemeral — copy each
+  snapshot to durable storage (an object store or a mounted host
+  directory) with a timestamped name before each UAT round; run a
+  restore drill on a scratch cluster at least once per release cycle.
+- If containers are purged (`down -v`), the `/backup/` volume is lost
+  too — re-run the full purge → rebuild → snapshot cycle from §1–§3
+  instead (the off-host copy is the only survivor of that class).
 
 ---
 
@@ -708,9 +764,9 @@ These images were built and pushed from the containers running at `a475d0c4` dur
 
 1. Log in to Docker Hub:
    ```bash
-   echo 'dckr_pat_2o_dtso4u1gGDWv6ySyJ4IIsiCo' | sudo docker login -u nordeim --password-stdin
+   echo 'dckr_pat_[REDACTED-P298 — revoke-and-rotate; see the register]' | sudo docker login -u nordeim --password-stdin
    ```
-   (Use the `nordeim` PAT from `~/.docker/config.json`; see the base64-decoded credential `nordeim:dckr_pat_2o_dtso4u1gGDWv6ySyJ4IIsiCo`.)
+   (Use the `nordeim` PAT from `~/.docker/config.json`; see the base64-decoded credential `nordeim:dckr_pat_[REDACTED-P298 — revoke-and-rotate; see the register]`.)
 
 2. Ensure the four `Z_SANDBOX_*` env vars are available (required by the compose file `:?` defaults):
    - `Z_SANDBOX_SECRET_KEY`

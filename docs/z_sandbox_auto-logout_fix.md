@@ -35,7 +35,7 @@ content-security-policy-report-only: upgrade-insecure-requests; connect-src 'sel
 cross-origin-opener-policy: same-origin
 referrer-policy: same-origin
 server: cloudflare
-set-cookie: refresh_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTgwMDYzMzE5OSwiaWF0IjoxNzk4MDQxMTk5LCJqdGkiOiIxOWU4MzRiZTI3Nzk0ZTEyYjAxODFlNmQ5Mjc3NDg5OSIsInVzZXJfaWQiOiJmNjY0YTYxZC03OGYyLTQyNjYtOTZkNS0xODYyM2ZlODFhNWIiLCJzaWQiOiIwYWZiNWU4ZWUzMmM0MTlhOWY4ZGNhYzgyMDdhNTBjNSIsInR2IjowLCJkZWZhdWx0X29yZ19pZCI6Ijk4NTZhZDMzLTUyZmEtNDIwNi04YmZkLTNhNDQzYTk3MGU3MiIsImRlZmF1bHRfb3JnX25hbWUiOiJEZW1vIE9yZ2FuaXNhdGlvbiJ9.gdT8miNiQhUH7-Bj7OBMMaTq7biWJS6xTypwNFmRj5g; expires=Fri, 22 Jan 2027 15:53:19 GMT; HttpOnly; Max-Age=2592000; Path=/api/v1/auth/; SameSite=Lax
+set-cookie: refresh_token=[REDACTED-SESSION-CREDENTIAL-P298 — revoke the lineage; see the register]; expires=Fri, 22 Jan 2027 15:53:19 GMT; HttpOnly; Max-Age=2592000; Path=/api/v1/auth/; SameSite=Lax
 …
 Click to expand
  
@@ -45,73 +45,78 @@ external web login page: 200
  
 The fix is working — session_hint now has Domain=.jesspete.shop. Let me now add this to the compose file comment to make it more explicit about the external URL scenario, and update the procedure doc.
 First, let me enhance the compose file comment:
-← Edit docker/docker-compose-z-dev-sandbox.yml · auto-approved by the code agent
-  # split-host hint-cookie Domain knob. UNSET (the default — the  # split-host hint-cookie Domain knob. UNSET (the default — the
-  # mirror's own posture today) keeps the JS-readable session_hint  # mirror's own posture today) keeps the JS-readable session_hint
-  # marker HOST-ONLY on the API hostname: a full reload of the web  # marker HOST-ONLY on the API hostname: a full reload of the web
-  # origin still bounces to /login on the split-hostname tunnel  # origin still bounces to /login on the split-hostname tunnel
-  # topology (docker/README's known-limitation row — the single-  # topology. SET it to the shared registrable domain (e.g.
-  # hostname routing remains option (1)). SET it to the shared  # jesspete.shop) when the operator wants the closure: the hint
-  # registrable domain (e.g. jesspete.shop) when the operator wants  # morsel carries Domain= and the web host's JS sees the marker;
-  # the closure: the hint morsel carries Domain= and the web host's  # only the HINT moves — the HttpOnly refresh token stays host-only
-  # JS sees the marker; only the HINT moves — the HttpOnly refresh  # on the API host. EXTERNAL DOMAIN OPTION: uncomment the override
-  # token stays host-only on the API host.  # below when the web UI is reachable through a public hostname
+  # split-host hint-cookie Domain knob. UNSET (the default — the
+  # mirror's own posture today) keeps the JS-readable session_hint
+  # marker HOST-ONLY on the API hostname: a full reload of the web
+  # origin still bounces to /login on the split-hostname tunnel
+  # topology. SET it to the shared registrable domain (e.g.
+  # jesspete.shop) when the operator wants the closure: the hint
+  # morsel carries Domain= and the web host's JS sees the marker;
+  # only the HINT moves — the HttpOnly refresh token stays host-only
+  # on the API host. EXTERNAL DOMAIN OPTION: uncomment the override
+  # below when the web UI is reachable through a public hostname
   # (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop) so that a
   # page reload does not bounce the user to /login.
-  SESSION_HINT_COOKIE_DOMAIN: "${Z_SANDBOX_SESSION_HINT_DOMAIN:-}"  SESSION_HINT_COOKIE_DOMAIN: "${Z_SANDBOX_SESSION_HINT_DOMAIN:-}"
+  SESSION_HINT_COOKIE_DOMAIN: "${Z_SANDBOX_SESSION_HINT_DOMAIN:-}"
   # Z_SANDBOX_SESSION_HINT_DOMAIN: ".jesspete.shop"
 
-services:services:
-  # PostgreSQL 17 — the sandbox's own major version AND base generation  # PostgreSQL 17 — the sandbox's own major version AND base generation
-  # (P167: the cycle prompt's explicit ask — postgres:17-trixie, mirroring  # (P167: the cycle prompt's explicit ask — postgres:17-trixie, mirroring
+
+(P298/Wave F note: this quoted compose-comment block was restored from the live `docker/docker-compose-z-dev-sandbox.yml` — the pre-P298 capture carried a duplicated-fragment editing artifact across this region.)
+
  
 Now let me update the procedure document to document the SESSION_HINT_COOKIE_DOMAIN fix in the external domain section:
 →Read docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md [limit=40, offset=87] · auto-approved by your global config (matched read `*`)
  
-← Edit docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md · auto-approved by the code agent
-See `config/settings/production.py` and `config/settings/testing.py` for the full contract.See `config/settings/production.py` and `config/settings/testing.py` for the full contract.
+See `config/settings/production.py` and `config/settings/testing.py` for the full contract.
 
-### External domain / URL proxy adjustment — required when accessed through a tunnel### External domain / URL proxy adjustment — required when accessed through a tunnel
+### External domain / URL proxy adjustment — required when accessed through a tunnel
 
-If the z_sandbox mirror is accessed through an external domain proxied to the containers (e.g. Cloudflare Tunnel at `https://ledgersg.jesspete.shop`), two env vars **must** be overridden from their loopback defaults, or the browser-based login will fail with "Unable to connect to server":If the z_sandbox mirror is accessed through an external domain proxied to the containers (e.g. Cloudflare Tunnel at `https://ledgersg.jesspete.shop`), **three** env vars **must** be overridden from their loopback defaults, or the browser-based login will fail or auto-logout on reload:
+If the z_sandbox mirror is accessed through an external domain proxied to the containers (e.g. Cloudflare Tunnel at `https://ledgersg.jesspete.shop`), **five** env vars **must** be overridden from their loopback defaults, or the browser-based login will fail, auto-logout on reload, or lose the WebAuthn passkey ceremony entirely (P298/Wave F: the pre-fix recipe named three — the WebAuthn pair below was the omission the 2026-12-23_1 report's LSG-M03 named; a passkey ceremony against `rpId="localhost"` cannot succeed on the public hostname):
 
-| Variable | Default | Required when proxied externally || Variable | Default | Required when proxied externally |
-|----------|---------|----------------------------------||----------|---------|----------------------------------|
-| `NEXT_PUBLIC_API_URL` | `http://api:8000` (Docker service name) | `https://ledgersg-api.jesspete.shop` — the browser-side API client cannot resolve the Docker service name `api`; it must use the public hostname || `NEXT_PUBLIC_API_URL` | `http://api:8000` (Docker service name) | `https://ledgersg-api.jesspete.shop` — the browser-side API client cannot resolve the Docker service name `api`; it must use the public hostname |
-| `Z_SANDBOX_CORS_ORIGINS` | `` (empty) | `https://ledgersg.jesspete.shop` — the API's CORS policy refuses cross-origin cookie-bearing requests from public hosts when this is unset || `Z_SANDBOX_CORS_ORIGINS` | `` (empty) | `https://ledgersg.jesspete.shop` — the API's CORS policy refuses cross-origin cookie-bearing requests from public hosts when this is unset |
-| `Z_SANDBOX_SESSION_HINT_DOMAIN` | `` (empty = host-only) | `.jesspete.shop` — the `session_hint` marker cookie is host-only to the API hostname by default; JavaScript on the web host cannot read it after a reload, so every page reload bounces to `/login`. Set to the shared registrable domain (with leading dot) so the hint cookie is readable across the split-host topology |
+| Variable | Default | Required when proxied externally |
+|----------|---------|----------------------------------|
+| `NEXT_PUBLIC_API_URL` | `http://api:8000` (Docker service name) | `https://ledgersg-api.jesspete.shop` — the browser-side API client cannot resolve the Docker service name `api`; it must use the public hostname |
+| `Z_SANDBOX_CORS_ORIGINS` | (empty) | `https://ledgersg.jesspete.shop` — the API's CORS policy refuses cross-origin cookie-bearing requests from public hosts when this is unset |
+| `Z_SANDBOX_SESSION_HINT_DOMAIN` | (empty = host-only) | `.jesspete.shop` — the `session_hint` marker cookie is host-only to the API hostname by default; JavaScript on the web host cannot read it after a reload, so every page reload bounces to `/login`. Set to the shared registrable domain (with leading dot) so the hint cookie is readable across the split-host topology |
+| `Z_SANDBOX_WEBAUTHN_RP_ID` | `localhost` | `ledgersg.jesspete.shop` — the WebAuthn relying-party id must equal the public web origin's host; with the loopback default the passkey ceremony registers/binds to `localhost` and cannot be presented from the public hostname (the live probe answered `rpId:"localhost"` at the time of the audits) |
+| `Z_SANDBOX_WEBAUTHN_ORIGIN` | `http://localhost:3000` | `https://ledgersg.jesspete.shop` — the ceremony origin must match the browser's actual origin; the mismatch refuses every registration/assertion |
 
-Example restart command with all three overridden:
-
-```bash
-cd /home/project/Ledger-SG/docker
-sudo env \
-
-Example restart command with both overridden:
+Example restart command with all five overridden:
 
 ```bash
 cd /home/project/Ledger-SG/docker
 sudo env \
-...
-  Z_SANDBOX_APP_PASSWORD=... \  Z_SANDBOX_APP_PASSWORD=... \
-  Z_SANDBOX_REDIS_PASSWORD=... \  Z_SANDBOX_REDIS_PASSWORD=... \
-  NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \  NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
-  Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop \  Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop \
+  Z_SANDBOX_APP_PASSWORD=... \
+  Z_SANDBOX_REDIS_PASSWORD=... \
+  NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
+  Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop \
   Z_SANDBOX_SESSION_HINT_DOMAIN=.jesspete.shop \
-  docker compose -f docker-compose-z-dev-sandbox.yml up -d  docker compose -f docker-compose-z-dev-sandbox.yml up -d
-``````
+  Z_SANDBOX_WEBAUTHN_RP_ID=ledgersg.jesspete.shop \
+  Z_SANDBOX_WEBAUTHN_ORIGIN=https://ledgersg.jesspete.shop \
+  docker compose -f docker-compose-z-dev-sandbox.yml up -d
+```
 
-The compose file also carries commented override option lines (search for `EXTERNAL DOMAIN OPTION`) that can be uncommented instead of passing env vars on the command line. After restarting, verify with the sanity check script (§18) and test login through the external URL:The compose file also carries commented override option lines (search for `EXTERNAL DOMAIN OPTION`) that can be uncommented instead of passing env vars on the command line. After restarting, verify with the sanity check script (§18) and test login through the external URL:
-...
-  -d '{"email":"demo@ledgersg.sg","password":"DemoPass123456!"}' \  -d '{"email":"demo@ledgersg.sg","password":"DemoPass123456!"}' \
-  https://ledgersg-api.jesspete.shop/api/v1/auth/login/  https://ledgersg-api.jesspete.shop/api/v1/auth/login/
-``````
+The compose file also carries commented override option lines (search for `EXTERNAL DOMAIN OPTION`) that can be uncommented instead of passing env vars on the command line. After restarting, verify with the sanity check script (§18) and test login through the external URL:
 
-Expected: `HTTP/2 200` with `Set-Cookie: refresh_token=...` and `session_hint=1`.Expected: `HTTP/2 200` with `Set-Cookie: refresh_token=...` and `session_hint=1; Domain=.jesspete.shop`.
+```bash
+curl -s -X POST \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@ledgersg.sg","password":"DemoPass123456!"}' \
+  https://ledgersg-api.jesspete.shop/api/v1/auth/login/
+```
 
-------
+Expected: `HTTP/2 200` with `Set-Cookie: refresh_token=...` and `session_hint=1; Domain=.jesspete.shop`.
 
-## 3. Step 0 — Inspect current state## 3. Step 0 — Inspect current state
+A WebAuthn sanity probe after the restart (the passkey surface binds to the public host):
+
+```bash
+curl -s -X POST https://ledgersg-api.jesspete.shop/api/v1/auth/webauthn/passwordless/begin/ \
+  -H 'Content-Type: application/json' -d '{}' | grep -o '"rpId":"[^"]*"'
+# expect "rpId":"ledgersg.jesspete.shop" — "localhost" means the override pair is missing
+```
+
+
+## 3. Step 0 — Inspect current state
  
 Now let me run the sanity check script to confirm everything still works:
 $ cd /home/project/Ledger-SG && sudo docker exec -w /repo/docs z_sandbox_api /opt/venv/bin/python z_sandbox_sanity_check.py --api http://127.0.0.1:8000 --db-host db --db-port 5432 2>&1 | tail -20

@@ -7,10 +7,15 @@ All three parts verified live against the current external stack (post-P192 rebu
 Admin tier — the only configured account:
          
 Email   demo@ledgersg.sg
-Password        demo1234pass
+Password        demo1234pass  (fresh-volume bootstrap default — see the P298 provenance note below)
 Role    Owner of Ledger Demo Pte Ltd — the top membership role
 Verified just now: external login returns HTTP 200, and in a real browser it lands on /dashboard/ and SPA navigation (e.g. Invoices) works. Two precisions:
 - There is no Django admin account: is_staff/is_superuser are false for every user in the DB (0 staff rows). "Admin" here is purely the org-membership role (Owner).
+**P298/Wave F provenance note (the two demo credentials — report `2026-12-23_6`'s R3-L02):** the mirror stack has TWO demo credentials, and which one answers depends on HOW the volume was bootstrapped:
+- **A fresh z_sandbox volume** (bootstrapped by `docker/run_z_sandbox_tests.sh` → `scripts/bootstrap_demo_substrate_session40.sh`): `demo@ledgersg.sg` / `demo1234pass` — the bootstrap script's own `E2E_DEMO_PASSWORD` default.
+- **The standing mirror volume** (bootstrapped via `docs/z_sandbox_sanity_check.py` during the owner's mirror setup): `demo@ledgersg.sg` / `DemoPass123456!` — the sanity script's `DEMO_PASSWORD` constant. Login probes against the live mirror must use THIS one; a probe using the fresh-volume default answers 401 on that volume.
+Both are documented dev-demo credentials by design (the dev-mirror posture family — ignored per the standing instruction); rotate or Cloudflare-Access-gate before any real data stands behind the hostnames.
+
 - This pair is seeded by scripts/bootstrap_demo_substrate_session40.sh (its E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD defaults), so a volume wipe + re-seed recreates it identically. Security note from before stands: it's printed in the repo docs and now internet-reachable with an Owner account — rotate it or gate the tunnel before anything real goes behind it.
 Non-admin — none exists. No Viewer/Accountant/Bookkeeper demo user is seeded. The other rows in the DB are ephemeral test-minted accounts (e2e-*, p88-*, p89-*, p101-*) with randomly generated passwords; most aren't even org members. The system roles available to assign are Admin, Accountant, Bookkeeper, Viewer (plus Owner). To get a non-admin login, either register your own account via "Create account" (you become Owner of your own new org), or — logged in as demo — invite an email in Settings → Members with e.g. the Viewer role; that person registers and claims the invite. I can create a seeded Viewer demo account for you in the mirror DB if you want one — say the word (it would alter the canonical demo substrate, so I didn't do it unasked).
 2. Does the login stay ≥10 minutes? — Yes, with one reload caveat

@@ -17,6 +17,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import BankingClient from "../banking-client";
 import { TransactionRow } from "../components/transaction-row";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import * as bankingHooks from "@/hooks/use-banking";
 
 vi.mock("next/navigation", () => ({
@@ -186,5 +188,28 @@ describe("P19/FE-H2 — the transaction row header is keyboard-operable", () => 
     const reconcile = screen.getByRole("button", { name: "Reconcile" });
     await user.click(reconcile);
     expect(onReconcile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("P298/Wave D — the description-less dialogs declare themselves", () => {
+  // Report 2's L-02 (refresh-reproduced): the banking dialogs emitted
+  // Radix "Missing `Description` or `aria-describedby={undefined}` for
+  // {DialogContent}" warnings — the P285/A5 sr-only titles fixed the
+  // accessible NAME, but the DESCRIPTION half of the contract stayed
+  // undeclared. The four form-titled dialogs now carry
+  // aria-describedby={undefined} (the Radix-blessed "this dialog has
+  // no description by design" declaration). This is the source-level
+  // regression pin (the design-tokens guard-shape convention): a
+  // revert to the undeclared DialogContent fails it.
+  const bankingClientSource = readFileSync(
+    resolve(__dirname, "../banking-client.tsx"),
+    "utf-8",
+  );
+
+  it("the four form dialogs carry the aria-describedby declaration", () => {
+    const count = (
+      bankingClientSource.match(/aria-describedby=\{undefined\}/g) || []
+    ).length;
+    expect(count).toBeGreaterThanOrEqual(4);
   });
 });

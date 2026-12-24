@@ -80,6 +80,28 @@ pytestmark = pytest.mark.django_db
 
 REPO_ROOT = __file__.rsplit("/apps/backend/tests/", 1)[0]
 RUNG_SCRIPT = REPO_ROOT + "/scripts/apply_p288_rung.py"
+
+# P298/Wave C: the p288 gate is now the shared-module delegation — the
+# behavioral rows monkeypatch the SHARED module's subprocess (the
+# wrapper's calls route through _rung_pre_flight's own namespace).
+def _load_shared_gate() -> Any:
+    import importlib.util
+    from pathlib import Path as _Path
+
+    shared = _Path(RUNG_SCRIPT).parent / "_rung_pre_flight.py"
+    spec = importlib.util.spec_from_file_location(
+        "_rung_pre_flight_test", str(shared)
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    import sys
+
+    sys.modules["_rung_pre_flight_test"] = mod
+    # the delegation imports `from _rung_pre_flight import ...` — the
+    # cached name must be the CANONICAL one so the monkeypatch lands
+    sys.modules["_rung_pre_flight"] = mod
+    spec.loader.exec_module(mod)
+    return mod
 STAMPER_SCRIPT = REPO_ROOT + "/scripts/_stamp_schema_rung.py"
 HEALTH_SCRIPT = (
     REPO_ROOT
@@ -879,8 +901,9 @@ class TestTheCopysOwnPin:
         stamp' (the stamper's own twin keeps that; the two gates
         stop sharing a copy that is only true for one of them)."""
         mod = _load_script("apply_p288_rung_p293", RUNG_SCRIPT)
+        shared = _load_shared_gate()
         monkeypatch.setattr(
-            mod,
+            shared,
             "subprocess",
             _psql_fake([
                 (

@@ -44,14 +44,6 @@ STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
 RUNG_VERSION = "1.2.100"
 
 
-def _version_tuple(v: str) -> tuple[int, ...]:
-    """The numeric comparison form (the stamper's own convention,
-    scripts/_stamp_schema_rung.py — '1.2.100' > '1.2.99' as
-    (1,2,100) > (1,2,99), the OPPOSITE of what a text max() would
-    answer)."""
-    return tuple(int(part) for part in v.split("."))
-
-
 _RUNG_DDL = """
 -- P294/D1 (v1.2.100): the banking.payment org FK swap — drop
 -- whatever org FK the volume carries (the fresh load's inline
@@ -146,81 +138,22 @@ def _psql() -> str:
     raise SystemExit(2)
 
 
-def _pre_flight_gate(db: str, psql: str, env: dict[str, str]) -> str:
-    """The ordered-history gate (the P288/P289 family shape): the
-    ledger's versions must parse and none may be newer than this
-    rung; the read failure discriminations are the settled typed
-    verdicts (fresh-boot vs damaged volume vs failed probe)."""
-    args = [psql, "-h", os.environ.get("PGHOST", "127.0.0.1"),
-            "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db,
-            "-tAc",
-            "SELECT version FROM core.schema_rung_history "
-            "ORDER BY applied_at DESC"]
-    proc = subprocess.run(args, env=env, capture_output=True, text=True)
-    if proc.returncode != 0:
-        stderr = proc.stderr or ""
-        is_undefined_relation = (
-            "42P01" in stderr
-            or ("does not exist" in stderr and "relation" in stderr)
-        )
-        if is_undefined_relation:
-            probe = subprocess.run(
-                [psql, "-h", os.environ.get("PGHOST", "127.0.0.1"),
-                 "-U", os.environ.get("PGUSER", "ledgersg"), "-d", db,
-                 "-v", "VERBOSITY=verbose", "-tA", "-c",
-                 "SELECT count(*) FROM pg_namespace "
-                 "WHERE nspname = 'core'"],
-                env=env, capture_output=True, text=True,
-            )
-            core_schema_absent = (
-                probe.returncode == 0
-                and probe.stdout.strip() == "0"
-            )
-            if core_schema_absent:
-                return "fresh-boot"
-            if probe.returncode != 0:
-                print(
-                    f"[apply_p294_rung] {db}: the namespace probe "
-                    f"FAILED ({(probe.stderr or '')[:300]}) — the "
-                    "DDL apply is refused (fail-closed; a failed "
-                    "probe is never permission to classify)"
-                )
-                return "refused"
-            print(
-                f"[apply_p294_rung] {db}: the core schema is present "
-                "but the rung ledger is missing — a DAMAGED held "
-                "volume; the stamper's own refusal shape, never a "
-                "fresh boot"
-            )
-            return "refused"
-        print(
-            f"[apply_p294_rung] {db}: the pre-flight ledger read "
-            f"FAILED (fatal): {stderr[:300]}"
-        )
-        return "refused"
-    versions = [
-        line.strip() for line in proc.stdout.splitlines() if line.strip()
-    ]
-    if not versions:
-        return "proceed"  # an empty ledger: nothing is ahead
-    try:
-        latest = max(versions, key=_version_tuple)
-    except ValueError:
-        bad: list[str] = []
-        for row_v in versions:
-            try:
-                _version_tuple(row_v)
-            except ValueError:
-                bad.append(row_v)
-        raise SystemExit(
-            f"[apply_p294_rung] {db}: the rung ledger carries "
-            f"MALFORMED version rows — {bad!r} — the typed "
-            "refusal (never an unhandled traceback on a statutory "
-            "record)"
-        ) from None
-    if _version_tuple(latest) > _version_tuple(RUNG_VERSION):
-        return "already-ahead"
-    return "proceed"
+def _pre_flight_gate(
+    db: str, psql: str, env: dict[str, str]
+) -> str:
+    """P298/Wave C (report 2026-12-23_2's M-02, the family's shared
+    pre-flight): this inline gate BECAME the shared module —
+    ``scripts/_rung_pre_flight.py`` is the verbatim extraction of the
+    p294 gate (this family's own battle-tested shape), so the inline
+    duplication retires. The verdicts are byte-identical (proceed /
+    fresh-boot / already-ahead / refused — the P289/C1 + P290/D3
+    settled discriminations live in the module)."""
+    sys.path.insert(0, str(REPO / "scripts"))
+    from _rung_pre_flight import pre_flight_gate
+
+    return pre_flight_gate(
+        db, psql, env, RUNG_VERSION, "apply_p294_rung"
+    )
 
 
 def apply(db: str, psql: str, env: dict[str, str]) -> str:

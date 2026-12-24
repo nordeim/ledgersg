@@ -67,6 +67,11 @@ const METRICS = {
   gst_threshold_limit: "SGD 1,000,000.00",
   compliance_alerts: [
     {
+      // P298/Wave D (report 2's L-02): the id is the API shape's own
+      // field (generate_compliance_alerts always mints one) — the
+      // fixture omission made DashboardClient's key={alert.id} bind
+      // undefined and emit the React unique-key warning.
+      id: "alert-gst-filing-due",
       title: "GST filing due",
       message: "The current period's F5 return is due soon.",
       severity: "WARNING",
