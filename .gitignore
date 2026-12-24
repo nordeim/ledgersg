@@ -75,3 +75,5 @@ apps/backend/staticfiles/
 # P226 (LSG9-L02): the z-sandbox runner’s evidence-log artifacts
 # (docker/logs/<stamp>/*.log — complete teed suite output; never committed)
 docker/logs/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

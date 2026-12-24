@@ -1023,7 +1023,7 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 ### H1 — Public mirror serves the development profile
 **Severity:** High
 **Confidence:** **Verified** (live probes re-executed 2026-12-24 + source)
-**Location:** `docker/docker-compose-z-dev-sandbox.yml:37,64-65,253`; `apps/backend/config/settings/development.py:22,250-252`; `apps/backend/apps/core/views/_refresh_cookie.py:55-63,68-78`; live endpoints
+**Location:** `docker/docker-compose-z-dev-sandbox.yml:37,64-65,253`; `apps/backend/config/settings/development.py:25,250-252`; `apps/backend/apps/core/views/_refresh_cookie.py:55-63,68-78`; live endpoints
 **Claim / expected control:** a public deployment should run `config.settings.production`, a production Next build, disabled admin, enforcing CSP, HTTPS redirect, and `Secure` cookies.
 
 **Evidence (re-executed this pass):**
@@ -1035,7 +1035,7 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 - `https://ledgersg.jesspete.shop/` → 307 whose body loads **Turbopack dev chunks** (`react-server-dom-turbopack`, `next-devtools`) — a Next dev build serves the public web root.
 - `/health/` and `/api/v1/health/` → `audit_emit` and `breach_corpus` present, `build_sha` absent (see M8).
 - **Posture refinement:** the API responses carry `content-security-policy-report-only` — the CSP is present but **not enforcing** on the mirror.
-- Source: compose `DJANGO_SETTINGS_MODULE: config.settings.development` (`:37`), `WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN` default to `localhost`/`http://localhost:3000` (`:64-65`), web command `npx next dev -p 3000 -H 0.0.0.0` (`:253`); `development.py` sets `DEBUG = True` (`:22`) and `SECURE_SSL_REDIRECT/SESSION_COOKIE_SECURE/CSRF_COOKIE_SECURE = False` (`:250-252`); both cookies are set `secure=not settings.DEBUG` → non-Secure under the dev profile.
+- Source: compose `DJANGO_SETTINGS_MODULE: config.settings.development` (`:37`), `WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN` default to `localhost`/`http://localhost:3000` (`:64-65`), web command `npx next dev -p 3000 -H 0.0.0.0` (`:253`); `development.py` sets `DEBUG = True` (`:25`) and `SECURE_SSL_REDIRECT/SESSION_COOKIE_SECURE/CSRF_COOKIE_SECURE = False` (`:250-252`); both cookies are set `secure=not settings.DEBUG` → non-Secure under the dev profile.
 
 **Impact:** public exposure of debug behavior, the admin surface, internal health telemetry, non-secure cookies, and a localhost-bound WebAuthn ceremony (passkeys cannot succeed on the public hostname with this RP ID).
 **Root cause:** the public mirror deploys the development compose/profile rather than the production profile.
@@ -1048,7 +1048,7 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 ### H2 — Development keys hardcoded; production denylist incomplete
 **Severity:** High
 **Confidence:** **Verified** (source + predicate re-executed; no token minting performed)
-**Location:** `apps/backend/config/settings/development.py:22-28`; `apps/backend/config/settings/production.py:62-73`; `apps/backend/config/settings/base.py:384-391`; `docker/run_z_sandbox_tests.sh:62`
+**Location:** `apps/backend/config/settings/development.py:30-37`; `apps/backend/config/settings/production.py:62-73`; `apps/backend/config/settings/base.py:384-391`; `docker/run_z_sandbox_tests.sh:62`
 **Claim / expected control:** no published/default key should be usable in production; development keys should be clearly throwaway and never accepted by production.
 
 **Evidence (re-executed this pass):**
