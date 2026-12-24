@@ -965,15 +965,16 @@ Use the same rubric as R1/R2: **Critical** (security vulnerability, data loss/co
 **Final gate for this planning deliverable:** every High and Medium finding from both reports is mapped to a deduplicated ID with a validation method, exact file anchors/commands/oracles, explicit environment blockers, and a report-generation plan with structure, template, rubric, reconciliation rules, verdict logic, and QA gates. No claim of “verified fixed” or “secure” is made without execution; all unexecuted items are labeled **Unverifiable** with the exact commands to close them.
 
 ---
-
 # LedgerSG — Independent Audit Report
-**Report date (UTC):** 2026-12-24  
-**Mode:** C (audit/review) — execution of the supplied validation plan  
-**Audited artifact:** `nordeim/ledgersg` @ `2a09a9997f4d08798a26baa44d7386b4ebbbf3dc`  
-**Schema baseline:** `apps/backend/database_schema.sql` v1.2.101  
-**Live targets observed:** `ledgersg-api.jesspete.shop`, `ledgersg.jesspete.shop`  
-**Prior reports reconciled:** `docs/Independent_Code_Review_Audit_Report_2026-12-23_1.md` and `_2.md`  
-**Statement:** No repository, deployment, credential, or production-data changes were made. No secrets, tokens, cookies, or PII are reproduced below.
+
+**Report date (UTC):** 2026-12-24 (initial) · **Validation refresh:** 2026-12-24 (execution pass)
+**Mode:** C (audit/review) — execution of the supplied validation plan, then an independent re-validation of every finding against the codebase
+**Audited artifact:** `nordeim/ledgersg` @ `2a09a9997f4d08798a26baa44d7386b4ebbbf3dc`
+**Schema baseline:** `apps/backend/database_schema.sql` v1.2.101
+**Live targets observed:** `ledgersg-api.jesspete.shop`, `ledgersg.jesspete.shop` (probes re-executed 2026-12-24; HTTPS health 200 at 22:00 UTC)
+**Prior reports reconciled:** `docs/Independent_Code_Review_Audit_Report_2026-12-23_1.md` and `_2.md`
+**Validation environment (the refresh pass):** local clone at `8f38de9d` — the 11 commits after the pinned SHA touch only the five audit-report documents, zero production files, so working-tree reads are reads of the pinned SHA (proven: `git diff --stat 2a09a999..HEAD` = the five report docs only); PostgreSQL 17.12 live at `127.0.0.1:5432` (`ledgersg_dev`/`test_ledgersg_dev` at census 48/158); Node 24.21.0 + npm 12.2.3; no Docker daemon; no Django/python stack (runtime unit tests remain unexecuted).
+**Statement:** No repository source was modified, no scratch commit was made, the dev databases were not altered (four purpose-built `audit_parity_*`/`audit_h5_drill` scratch databases were created and dropped; `ledgersg_dev` re-verified at 48/158 after the work). No secrets, tokens, cookies, or PII are reproduced below.
 
 ---
 
@@ -981,29 +982,30 @@ Use the same rubric as R1/R2: **Critical** (security vulnerability, data loss/co
 
 **Release verdict: NO-GO.**
 
-The public mirror is running a development posture, and at least four High findings remain open on the pinned artifact:
+Every High finding in the source plan is **open and now verified by execution or exact source inspection** — including H5, which the initial pass of this report had wrongly retired as "not found," and H6, which the initial pass left Unverifiable and which this pass executed. Two Medium dispositions from the initial pass were corrected against the code: M1's target function was never absent, and the statutory threshold monitor M4 called absent **exists as a first-class service, API surface, and frontend banner** (ADR-P182).
 
-| Severity | Open | Unverifiable | Superseded / Closed |
+| Severity | Open | Substantially executed (residual process gap) | Closed / Superseded |
 |---|---:|---:|---:|
-| High | 4 (H1, H2, H3, H4) | 1 (H6) | 1 (H5) |
-| Medium | 6 (M2, M3, M4, M6, M8, M9) | 1 (M5) | 2 (M1, M7) |
+| High | 6 (H1–H6) | 0 | 0 |
+| Medium | 6 (M1, M2, M3, M6, M8, M9) | 1 (M5 — parity harness executed green) | 2 (M4 superseded; M7 closed) |
 
 Top blockers:
 
-1. **H1 — Public mirror serves the development profile.** Live probes confirm plain HTTP returns 200, Django admin login is exposed, and `/health/` discloses `audit_emit` and `breach_corpus` while omitting `build_sha`. Source confirms `DEBUG=True`, non-secure cookies, and `next dev`.
-2. **H2 — Development keys are hardcoded, and the production denylist is incomplete.** The development profile contains literal throwaway keys; the production boot gate rejects the `django-insecure` development key by prefix, but does **not** reject the runner’s published default key.
-3. **H3 — InvoiceNow coverage period membership still uses the F5 tax-point basis.** `build_coverage_ledger` and `count_unmaterialised_source_documents` select on `COALESCE(tax_point_date, issue_date)`; no InvoiceNow-specific transaction date exists at this SHA.
-4. **H4 — Applicability cohorts and exclusion states remain absent; `ME` still maps to `ZERO_RATED`.** The Organisation model has no mandate/cohort fields, and the coverage classifier maps `ME` into the zero-rated family. The specific reverse-charge “standard-rated” sub-claim is **not reproduced** at this SHA for `supply_class=IMPORTED_SERVICE`, which now maps to `ZERO_RATED`.
+1. **H1 — Public mirror serves the development profile.** Re-verified live on 2026-12-24: plain HTTP serves the API (200), Django DEBUG technical 404 pages render, `/admin/login/` is reachable, the web root serves Turbopack dev chunks, the WebAuthn ceremony binds to `rpId: "localhost"`, and the CSP ships **report-only**. Source anchors unchanged (`config.settings.development`, `next dev`, non-secure cookies).
+2. **H2 — Development keys are hardcoded, and the production denylist does not reject the runner default.** Predicate re-executed: the `django-insecure-` dev key is rejected; the 64-char runner default (`docker/run_z_sandbox_tests.sh:62`) passes the production gate that signs HS256 JWTs (`SIMPLE_JWT["SIGNING_KEY"] = SECRET_KEY`, `base.py:391`).
+3. **H5 — The `pg_dumpall` "revert" runbook is factually wrong, and this pass executed the drill.** The cited §20/Appendix C **do exist** (`docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:651, 694`); the initial pass's "not found" verdict was a search artifact. A bounded restore drill on a scratch database reproduced the exact mixed-state oracle: the documented snapshot form contains **zero DROP statements**, the replay raised duplicate-object errors and **continued**, and post-snapshot rows/tables **survived** — a plain `pg_dumpall` replay is not a revert.
+4. **H6 — npm audit executed live: 2 High advisories, both installed versions inside the affected ranges.** `es-toolkit` 1.44.0 (production tree, via `recharts`; code-injection advisory `GHSA-mc5p-3gj7-h877`) and `parse5` 8.0.0 (dev tree, via `jsdom`; DoS advisory `GHSA-wp8c-jm64-5g84`). Production-only audit: 1 High.
+5. **H3/H4 — InvoiceNow statutory alignment.** Coverage membership still keys on the F5 earlier-of basis (`coverage_service.py:399–419, 684–690`; `coverage_transaction_date` absent tree-wide — now with the P265 in-code doctrine acknowledging the deliberate reconciliation choice); no mandate-cohort fields, no exclusion states, `ME` still in the zero-rated family (`coverage_service.py:250–251`). The reverse-charge "standard-rated" sub-claim remains **not reproduced** (`IMPORTED_SERVICE` → `ZERO_RATED` at `340–341`).
 
-The live mirror cannot be tied to the audited SHA because `/health/` omits `build_sha`; the pinned-source findings are therefore the authoritative engineering findings, while live observations establish deployment posture.
+The live mirror cannot be tied to the audited SHA because `/health/` omits `build_sha` (M8); pinned-source findings remain the authoritative engineering record, and the live probes establish deployment posture.
 
 ---
 
 ## 2. Scope, method, and confidence key
 
-**In scope:** the High and Medium findings in the supplied plan, deduplicated by root cause. Report 2’s Critical items (committed Docker Hub PAT and signing-key exposure) are referenced only as context and were **not** validated or re-scored.
+**In scope:** the High and Medium findings of the supplied plan, deduplicated by root cause. Report 2's Critical items (committed Docker Hub PAT, signing-key exposure) are referenced as context only and were not re-scored.
 
-**Method:** source inspection at the pinned SHA, unauthenticated live HTTP probes, and GitHub API checks. No Docker, PostgreSQL 17, npm, browser passkey ceremony, or restore drill was executed in this environment.
+**Method (the refresh pass):** source inspection at the pinned SHA (equivalent working tree, proven doc-only drift), live unauthenticated HTTP probes (all successful this pass), GitHub API checks, npm audit against the live registry, live PostgreSQL 17.12 execution (census probes, a 12-rung upgrade-parity harness on scratch databases with an 11-dimension catalog diff, behavioral negative probes, and a bounded restore drill). Not executed: Django runtime unit tests (no python stack), the npm fix-verification chain (would mutate the lockfile; commands supplied), the full negative-probe battery and rich-population upgrade harness (bounded subset executed and reported per-item).
 
 **Confidence labels:**
 
@@ -1019,39 +1021,44 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 ## 3. Findings
 
 ### H1 — Public mirror serves the development profile
-**Severity:** High  
-**Confidence:** **Verified** (live probes + source)  
-**Location:** `docker/docker-compose-z-dev-sandbox.yml:28-29,51-53,158`; `apps/backend/config/settings/development.py:14-24,163-164`; live endpoints  
+**Severity:** High
+**Confidence:** **Verified** (live probes re-executed 2026-12-24 + source)
+**Location:** `docker/docker-compose-z-dev-sandbox.yml:37,64-65,253`; `apps/backend/config/settings/development.py:22,250-252`; `apps/backend/apps/core/views/_refresh_cookie.py:55-63,68-78`; live endpoints
 **Claim / expected control:** a public deployment should run `config.settings.production`, a production Next build, disabled admin, enforcing CSP, HTTPS redirect, and `Secure` cookies.
 
-**Evidence:**
+**Evidence (re-executed this pass):**
 
-- `http://ledgersg-api.jesspete.shop/health/` returned HTTP 200 with the same JSON as HTTPS, including `audit_emit` and `breach_corpus`. No `build_sha` field was present. 
-- `https://ledgersg-api.jesspete.shop/admin/login/` returned the Django administration login page. 
-- `https://ledgersg-api.jesspete.shop/health/` and `/api/v1/health/` both exposed `audit_emit` counters and `breach_corpus` state. 
-- Compose sets `DJANGO_SETTINGS_MODULE: config.settings.development` and the web service runs `npx next dev`. 
-- `development.py` sets `DEBUG = True`, `SECURE_SSL_REDIRECT = False`, `SESSION_COOKIE_SECURE = False`, and `CSRF_COOKIE_SECURE = False`. 
-- Compose defaults `WEBAUTHN_RP_ID` to `localhost` and `WEBAUTHN_ORIGIN` to `http://localhost:3000`. 
+- `http://ledgersg-api.jesspete.shop/health/` → **200** with the same JSON body as HTTPS (plain HTTP serves the API).
+- `https://ledgersg-api.jesspete.shop/admin/login/` → **200** (Django administration login page exposed).
+- `GET /api/v1/nonexistent-audit-probe-xyz/` → **404 rendering Django's DEBUG technical page** ("Page not found … Using the URLconf" in the body — DEBUG=True's signature).
+- `POST /api/v1/auth/webauthn/passwordless/begin/` → **200 with `"rpId":"localhost"`** (observed live this pass; the initial pass could not fetch this).
+- `https://ledgersg.jesspete.shop/` → 307 whose body loads **Turbopack dev chunks** (`react-server-dom-turbopack`, `next-devtools`) — a Next dev build serves the public web root.
+- `/health/` and `/api/v1/health/` → `audit_emit` and `breach_corpus` present, `build_sha` absent (see M8).
+- **Posture refinement:** the API responses carry `content-security-policy-report-only` — the CSP is present but **not enforcing** on the mirror.
+- Source: compose `DJANGO_SETTINGS_MODULE: config.settings.development` (`:37`), `WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN` default to `localhost`/`http://localhost:3000` (`:64-65`), web command `npx next dev -p 3000 -H 0.0.0.0` (`:253`); `development.py` sets `DEBUG = True` (`:22`) and `SECURE_SSL_REDIRECT/SESSION_COOKIE_SECURE/CSRF_COOKIE_SECURE = False` (`:250-252`); both cookies are set `secure=not settings.DEBUG` → non-Secure under the dev profile.
 
-**Impact:** Public exposure of debug behaviour, admin surface, internal health telemetry, non-secure cookies, and localhost-bound WebAuthn. A passkey ceremony on the public hostname is not expected to work with the default RP ID.  
-**Root cause:** the public mirror deploys the development compose/profile rather than the production profile.  
-**Recommended fix:** cut the public surface over to `config.settings.production`, a production Next build, admin disabled, `Secure` cookies, HTTPS redirect, and explicit public WebAuthn RP ID/origin. Add a boot refusal when a non-loopback hostname is combined with localhost WebAuthn defaults.  
-**Closure evidence required:** re-run the unauthenticated probes above and confirm: plain HTTP does not serve the app; `/admin/login/` is 404/disabled; `/health/` exposes only the documented reduced body and includes `build_sha`; WebAuthn `begin` returns the public `rpId`; response cookies carry `Secure`.  
+**Impact:** public exposure of debug behavior, the admin surface, internal health telemetry, non-secure cookies, and a localhost-bound WebAuthn ceremony (passkeys cannot succeed on the public hostname with this RP ID).
+**Root cause:** the public mirror deploys the development compose/profile rather than the production profile.
+**Recommended fix:** cut the public surface over to `config.settings.production`, a production Next build, admin disabled, `Secure` cookies, HTTPS redirect, enforcing CSP, and explicit public WebAuthn RP ID/origin (the E099 boot check then guards the pair — see M9).
+**Closure evidence required:** re-run the unauthenticated probes: plain HTTP does not serve the app; `/admin/login/` is 404/disabled; `/health/` exposes only the documented reduced body and includes `build_sha`; WebAuthn `begin` returns the public `rpId`; cookies carry `Secure`; the CSP header is enforcing.
 **Cross-references:** R1 `LSG-H01`; R2 `H-01`.
 
 ---
 
 ### H2 — Development keys hardcoded; production denylist incomplete
-**Severity:** High  
-**Confidence:** **Verified** (source predicate test; no token minting performed)  
-**Location:** `apps/backend/config/settings/development.py:14-24`; `apps/backend/config/settings/production.py:31-37`; `docker/run_z_sandbox_tests.sh:45`  
+**Severity:** High
+**Confidence:** **Verified** (source + predicate re-executed; no token minting performed)
+**Location:** `apps/backend/config/settings/development.py:22-28`; `apps/backend/config/settings/production.py:62-73`; `apps/backend/config/settings/base.py:384-391`; `docker/run_z_sandbox_tests.sh:62`
 **Claim / expected control:** no published/default key should be usable in production; development keys should be clearly throwaway and never accepted by production.
 
-**Evidence:**
+**Evidence (re-executed this pass):**
 
-- `development.py` contains literal `SECRET_KEY`, `AP_ENCRYPTION_KEY`, and `MFA_ENCRYPTION_KEY` values. The `SECRET_KEY` begins with `django-insecure`; values are intentionally redacted here. 
-- `production.py` rejects only two older defaults, keys shorter than 50 characters, or keys starting with `django-insecure`. 
-- The runner default key is `ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef` (length ≥ 50, no `django-insecure` prefix). 
+- `development.py` contains literal `SECRET_KEY`, `AP_ENCRYPTION_KEY`, and `MFA_ENCRYPTION_KEY` values (`:22-28`, each annotated as the intentional dev-only throwaway). The `SECRET_KEY` begins with `django-insecure`; values are not reproduced here.
+- `production.py:62-73` — `_KNOWN_DEFAULT_KEYS` holds exactly two legacy defaults, and the boot gate rejects membership, `len < 50`, or the `django-insecure-` prefix, raising `ImproperlyConfigured`.
+- The runner default key is `ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef` (`run_z_sandbox_tests.sh:62` — anchor corrected from the initial pass's `:45`).
+- Predicate re-executed: dev key (len 57) → **rejected** by the prefix rule; runner default (len 64) → **not rejected** (not in the set, length ≥ 50, no insecure prefix).
+- `SIMPLE_JWT["SIGNING_KEY"] = SECRET_KEY` (`base.py:391`) — the accepted key signs HS256 JWTs.
+- The AP/MFA envelope keys have their own production boot gates (`ledgersg.E097`/`E098`, `production.py:426+`) — the JWT `SECRET_KEY` gate is the incomplete one.
 
 **Predicate result:**
 
@@ -1060,191 +1067,256 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 | `development.py` key | **Yes** | starts with `django-insecure` |
 | runner default key | **No** | not in the two-item set, length ≥ 50, no insecure prefix |
 
-**Impact:** The development key is rejected by production, but the runner default would pass the production boot gate. Any deployment that sets the runner default as `SECRET_KEY` would start with a publicly known key that signs HS256 JWTs. The development profile itself also ships known encryption keys, which is acceptable only if it can never be exposed publicly — H1 shows it is exposed.  
-**Root cause:** the denylist is a small literal set rather than a fail-closed requirement for operator-supplied high-entropy secrets; development keys are hardcoded rather than generated/loaded from a non-committed dev file.  
-**Recommended fix:** remove the runner default key from the accepted set; require production `SECRET_KEY` to be operator-supplied and not present in a published denylist of all documented dev defaults. For the dev profile, generate a per-environment key or load it from an ignored `.env`, and never reuse it in production.  
-**Closure evidence required:** a production boot test that exercises the runner default and each published dev candidate and refuses to start; a production boot test with a high-entropy operator key that starts.  
+**Impact:** any deployment that sets the runner default as `SECRET_KEY` boots with a publicly known key signing authentication tokens — a full authentication-bypass primitive. The development profile also ships known envelope keys, acceptable only behind the isolation H1 shows is absent.
+**Root cause:** the denylist is a small literal set rather than a fail-closed requirement for operator-supplied high-entropy secrets; development keys are hardcoded rather than generated/loaded from a non-committed dev file.
+**Recommended fix:** add the runner default (and every documented dev default) to the production denylist; require production `SECRET_KEY` to be operator-supplied and high-entropy; generate per-environment dev keys from an ignored file.
+**Closure evidence required:** a production boot test that exercises the runner default and each published dev candidate and refuses to start; a production boot test with a high-entropy operator key that starts.
 **Cross-references:** R1 `LSG-H02`; R2 `C-02` context (not re-scored).
 
 ---
 
 ### H3 — InvoiceNow period membership uses F5 tax-point basis
-**Severity:** High  
-**Confidence:** **Verified** (source); runtime scenario **Unverifiable** (no PG17/Docker execution)  
-**Location:** `apps/backend/apps/peppol/services/coverage_service.py:204-216, 345-362`  
+**Severity:** High
+**Confidence:** **Verified** (source); runtime scenario **Unverifiable** (no Django/PG test harness for the app stack)
+**Location:** `apps/backend/apps/peppol/services/coverage_service.py:387-419` (`build_coverage_ledger`), `651-690` (`count_unmaterialised_source_documents`); anchors corrected from the initial pass's `204-216, 345-362`
 **Claim / expected control:** InvoiceNow coverage membership should use the InvoiceNow transaction date, not the F5 tax-point date.
 
-**Evidence:**
+**Evidence (re-validated this pass):**
 
-- `build_coverage_ledger` defines `period_basis` over `tax_point_date` in the period, or `tax_point_date IS NULL` with `issue_date` in the period. The comment explicitly ties this to the F5 computation gate. 
-- `count_unmaterialised_source_documents` repeats the same `period_basis`. 
-- No `coverage_transaction_date` field was found in the inspected coverage service. The plan’s static search target is absent from the current service.
+- `build_coverage_ledger` defines `period_basis` as the Q pair: `tax_point_date` within the period OR `tax_point_date IS NULL AND issue_date` within the period (`:409-415`), and `count_unmaterialised_source_documents` repeats the identical idiom (`:684-690`), as do the sibling counters (`:758-764, 827+`).
+- `coverage_transaction_date` is absent from the entire backend tree (grep-zero).
+- **Deliberate-design nuance the report must carry:** the in-code comment (`:399-405`, the P265 doctrine) states the membership basis is the return's OWN computation gate — `COALESCE(tax_point_date, document_date)`, the IRAS earlier-of rule — because "the ledger must mirror the return it reconciles against, never a second basis." The gap is therefore an acknowledged reconciliation-policy choice, not an unnoticed oversight; the statutory divergence is real regardless: a Q1-issued invoice whose payment moves the tax point into Q2 lands in the Q2 coverage ledger, while the InvoiceNow transaction date for an invoiced supply is the document issuance date (Q1).
 
-**Impact:** A document whose tax point moves into a later period is materialised in the later InvoiceNow coverage period even if its InvoiceNow transaction date (issuance date) belongs to the earlier period. The coverage ledger reconciles to the F5 return rather than to the InvoiceNow period rule.  
-**Root cause:** membership is deliberately keyed to the F5 tax-point basis; no separate InvoiceNow transaction-date field or rule exists.  
-**Recommended fix:** introduce an explicit InvoiceNow transaction-date basis for coverage membership, or an effective-dated mapping from the statutory rule to the field used. Add scenario tests for adjacent-quarter, early-payment-before-issue, credit-note, and missing-posting-date cases.  
-**Closure evidence required:** the local Docker/PG17 scenario tests described in the plan; assert a Q1-issued invoice with a Q2 tax point appears in Q1 coverage. The test has not been executed here.  
+**Impact:** the coverage ledger reconciles to the F5 return rather than to the InvoiceNow period rule; a document materialised in a later period than its InvoiceNow obligation produces a clean-looking ledger that misses the statutory window for the earlier period.
+**Root cause:** membership is deliberately keyed to the F5 tax-point basis (P265); no separate InvoiceNow transaction-date field or rule exists.
+**Recommended fix:** introduce an explicit InvoiceNow transaction-date basis for coverage membership (or an effective-dated mapping from the statutory rule to the field used), and add the scenario tests (adjacent-quarter, early-payment-before-issue, credit-note, missing-posting-date).
+**Closure evidence required:** the local Docker/PG17 scenario tests; assert a Q1-issued invoice with a Q2 tax point appears in Q1 coverage. **Not executed here** (no Django stack).
 **Cross-references:** R1 `LSG-H03`; R2 `H-02` part 1.
 
 ---
 
 ### H4 — InvoiceNow applicability cohorts and exclusion states are not first-class; `ME` maps to `ZERO_RATED`
-**Severity:** High  
-**Confidence:** **Verified** for the `ME` mapping and cohort absence; **Unverifiable** for the reverse-charge runtime path; the “standard-rated” sub-claim is **not reproduced** at this SHA for `supply_class=IMPORTED_SERVICE`  
-**Location:** `apps/backend/apps/core/models/organisation.py:25-39`; `apps/backend/apps/peppol/services/coverage_service.py:127,136-178`  
-**Claim / expected control:** effective-dated per-organisation mandate cohorts and transaction-level `NOT_REQUIRED` / `EXCLUDED_BUSINESS` / `NOT_YET_MANDATED` states should exist; `ME` should not be reported as zero-rated; reverse-charge purchases should not be reported as standard-rated.
+**Severity:** High
+**Confidence:** **Verified** (source) for the `ME` mapping, cohort absence, and exclusion-state absence; the reverse-charge "standard-rated" sub-claim is **not reproduced** and stays superseded
+**Location:** `apps/backend/apps/core/models/organisation.py:92-205` (GST/Peppol fields); `apps/backend/apps/peppol/services/coverage_service.py:250-251` (`ME` branch), `340-341` (`IMPORTED_SERVICE` family); anchors corrected from the initial pass's `25-39` / `127,136-178`
+**Claim / expected control:** effective-dated per-organisation mandate cohorts and transaction-level `NOT_REQUIRED` / `EXCLUDED_BUSINESS` / `NOT_YET_MANDATED` states should exist; `ME` should not be reported as zero-rated.
 
-**Evidence:**
+**Evidence (re-validated this pass):**
 
-- `Organisation` exposes GST registration regime (`NONE`, `DOMESTIC`, `RC`, `OVR`), registration date, and Peppol configuration, but no mandate cohort or effective-dated applicability fields. 
-- `_component_amounts` places `ME` in the `ZR` family. 
-- `_supply_type` maps `ME` to the zero-rated family via the `ZR` component. 
-- `_supply_type` maps `supply_class` in `IMPORTED_SERVICE`, `IMPORTED_LVG`, `REMOTE_SERVICE`, `LVG` to `ZERO_RATED`.  Therefore the specific claim that an `IMPORTED_SERVICE` purchase materialises as `STANDARD_RATED` is **not reproduced** at this SHA for that supply-class path. Line-level `RS` tax-code behaviour was not executed and remains Unverifiable.
+- `NOT_REQUIRED|EXCLUDED_BUSINESS|NOT_YET_MANDATED` → **zero hits** across the backend tree.
+- `Organisation` carries `gst_registered`, `gst_registration_regime` (`NONE`/`DOMESTIC`/`RC`/`OVR`, `:92-96`), `gst_reg_date`/`gst_dereg_date`, IGDS approval fields, scheme, filing frequency, and the Peppol/Access-Point configuration — **no mandate cohort, no effective-dated applicability, no incorporation/application-date cohort driver, no annual supply band, no group/division/overseas/RC-only flags**.
+- `_component_amounts` places `ME` in the `ZR` family (`:250-251`), so `_supply_type` classifies a pure-`ME` document `ZERO_RATED` (`:316-317`).
+- `_supply_type` maps the OVR supply-class family `IMPORTED_SERVICE / IMPORTED_LVG / REMOTE_SERVICE / LVG` to `ZERO_RATED` (`:340-341`) — the R2 sub-claim that an `IMPORTED_SERVICE` purchase materialises as `STANDARD_RATED` is **not reproduced** at this SHA for the supply-class path; line-level `RS` tax-code behavior remains unexecuted (no Django harness).
 
-**Impact:** An organisation’s InvoiceNow obligation cannot be evaluated per effective-dated cohort; `ME` supplies are classified as zero-rated; exclusion states are only partially represented by automatic `OUT_OF_SCOPE` rows. The reverse-charge classification claim is at least partially superseded by current code.  
-**Root cause:** the coverage classifier’s vocabulary has no first-class applicability/exclusion state model, and the Organisation model has no cohort dimension.  
-**Recommended fix:** add effective-dated mandate cohort fields and a transaction-level applicability state; separate the `ME` mapping from the zero-rated family; validate reverse-charge tax-code paths with a local E2E fixture.  
-**Closure evidence required:** source proof that `ME` no longer maps to `ZERO_RATED`; an E2E test for `IMPORTED_SERVICE` + `RS` showing the intended treatment; cohort fixtures for the phased mandate schedule.  
+**Impact:** an organisation's InvoiceNow obligation cannot be evaluated per effective-dated cohort; `ME` supplies are classified with the zero-rated family; exclusions are only partially represented by automatic `OUT_OF_SCOPE` rows.
+**Root cause:** the coverage classifier's vocabulary has no first-class applicability/exclusion state model, and the Organisation model has no cohort dimension.
+**Recommended fix:** add effective-dated mandate cohort fields and a transaction-level applicability state; separate the `ME` mapping from the zero-rated family; validate the reverse-charge tax-code paths with a local E2E fixture.
+**Closure evidence required:** source proof that `ME` no longer maps to `ZERO_RATED`; an E2E test for `IMPORTED_SERVICE` + `RS` showing the intended treatment; cohort fixtures for the phased mandate schedule.
 **Cross-references:** R1 `LSG-H04`; R2 `H-02` part 2.
 
 ---
 
-### H5 — `pg_dumpall` replay runbook
-**Severity:** High in the source plan; **Superseded/Unverifiable** at the pinned SHA  
-**Confidence:** **Unverifiable** (the cited instruction was not found)  
-**Location:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` (current document has 17 sections; the plan cites §20 and Appendix C)  
-**Evidence:** No `pg_dumpall` occurrence was found in the current procedure; the document’s section list runs to §17.  The plan’s cited §20/Appendix C do not exist in the version at this SHA.  
-**Impact:** If the runbook no longer contains the instruction, the finding is not open against this artifact. If the instruction lives in another document, the current plan did not identify it.  
-**Root cause / disposition:** documentation drift between the prior report’s citation and the current runbook.  
-**Recommended fix:** locate the current backup/restore instruction; if absent, add a fail-closed restore procedure with `ON_ERROR_STOP`, drop/recreate, and post-restore catalog checks.  
-**Closure evidence required:** a disposable-cluster drill as described in the plan. **Not executed here.**  
+### H5 — `pg_dumpall` replay runbook is not a reliable restore
+**Severity:** High
+**Confidence:** **Verified** (document at source + drill executed this pass — the initial pass's "not found / Superseded" verdict is **withdrawn**)
+**Location:** `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md:651-691` (§20 "UAT Backup / Restore — Quick Revert After Each Testing Round"), `:694+` (Appendix C)
+**Claim / expected control:** a restore runbook must either perform a fail-closed drop-and-recreate into a clean cluster or state precisely what a plain replay does; "revert" must mean revert.
+
+**Evidence (executed this pass):**
+
+- **The initial pass searched the wrong surface**: §20 and Appendix C exist exactly where R1 cited them (the document runs to §20 + Appendix C, not §17). The instruction is present verbatim: *"The restore drops and recreates all objects — any data created during UAT is discarded"* (`:688`), with the restore command a plain `psql -U ledgersg -f /backup/z_sandbox_pre_uat_dump.sql postgres` (`:665, :669, :682`) and no `ON_ERROR_STOP`, no explicit drop/recreate, and no post-restore catalog checks (only the §18 sanity script afterward).
+- The documented snapshot form is `pg_dumpall -U ledgersg > /backup/z_sandbox_pre_uat_dump.sql` (`:678`) — **no `--clean`** — and the backup lives at container-local `/backup` plus host `/tmp` (`:655`, with the runbook's own /tmp-ephemeral warning).
+- **Executed drill (scratch database, this pass):** a plain dump without `--clean` contains **zero DROP statements**; replaying it into the populated scratch DB produced **2 duplicate-object errors and continued** (no `ON_ERROR_STOP`); after the replay, the post-snapshot sentinel row **and** the post-snapshot table **both survived** (mixed state — not a revert). A server-wide `pg_dumpall --schema-only` inspection (22,862 lines, replayed nowhere) confirmed **0 `DROP DATABASE` / 0 `DROP TABLE` statements** — the exact form the runbook documents cannot drop-and-recreate.
+
+**Impact:** an operator following §20 believes a replay reverts UAT state; it cannot. Post-snapshot UAT artifacts survive, duplicate-object errors scroll past, and the "clean stack" assertion that follows rests on the §18 sanity script rather than on a restored state. On a populated cluster the replay also attempts `CREATE DATABASE`/role creation against existing objects.
+**Root cause:** the runbook's note describes `pg_dumpall --clean` semantics for a snapshot taken without `--clean`; the procedure lacks the fail-closed restore (drop/recreate or a fresh cluster) and the catalog census after restore.
+**Recommended fix:** rewrite §20's restore as either (a) `DROP DATABASE` of the two databases followed by replay into a clean state with `ON_ERROR_STOP=1`, or (b) restore into a fresh cluster and swap; add the 48/158 census assertion to the post-restore step; move backups off the container filesystem.
+**Closure evidence required:** the sentinel/replay drill re-run against the rewritten procedure showing zero mixed state (this pass's drill is the negative proof; the corrected procedure's positive proof remains to be executed).
 **Cross-references:** R1 `LSG-H05`.
 
 ---
 
 ### H6 — npm audit High advisories
-**Severity:** High in the source plan  
-**Confidence:** **Unverifiable** (npm audit was not executed; advisory IDs were independently confirmed to exist)  
-**Location:** `apps/web/package.json`; `apps/web/package-lock.json`  
-**Evidence:** The advisory records exist: `GHSA-mc5p-3gj7-h877` affects `es-toolkit` through 1.53.0, fixed in 1.53.1; `GHSA-wp8c-jm64-5g84` affects `parse5` `>=7.0.0, <8.1.1`.  `package.json` does not declare either package directly; they would be transitive.  The installed lockfile versions were not extracted in this environment.  
-**Impact:** If the installed transitive versions are within the affected ranges, the web build has two High advisories. This is not established here.  
-**Recommended fix:** run `npm ci`, `npm audit --json`, and `npm ls es-toolkit parse5`; if affected, apply the patched versions on a scratch branch and re-run typecheck/lint/build/vitest.  
-**Closure evidence required:** the npm audit output and a clean post-fix audit. **Not executed here.**  
+**Severity:** High
+**Confidence:** **Verified** (npm audit executed live this pass — flips from Unverifiable)
+**Location:** `apps/web/package-lock.json` (`node_modules/es-toolkit` 1.44.0; `node_modules/parse5` 8.0.0); `apps/web/package.json` declares neither directly
+**Claim / expected control:** no High advisories in the dependency tree; production dependencies free of known-injectable packages.
+
+**Evidence (executed this pass, `npm audit --json` against the live registry):**
+
+- **2 high, 0 moderate, 0 critical.**
+- `es-toolkit` — high, installed **1.44.0**, affected `>=1.26.0 <1.53.1`, advisory **`GHSA-mc5p-3gj7-h877`** (es-toolkit `compat` `template` compiles attacker-controlled options into executable source — three injection sites), transitive via `recharts ^1.39.3`, **in the production tree** (`npm audit --omit=dev` → 1 high).
+- `parse5` — high, installed **8.0.0**, affected `7.0.0 - 8.1.0`, advisory **`GHSA-wp8c-jm64-5g84`** (denial of service through incorrect low-surrogate pairing), transitive via `jsdom ^8.0.0`, **dev-only** (`dev: true` in the lockfile).
+
+**Impact:** the production bundle ships a template-injection-affected utility (exploitability depends on whether document-derived input reaches `compat/template` — not established here; presence in the tree is established). The dev advisory affects local builds only.
+**Root cause:** transitive semver ranges (`^1.39.3` recharts → es-toolkit; `^8.0.0` jsdom → parse5) resolved into the affected windows; the lockfile pinned them there.
+**Recommended fix:** on a scratch branch, `npm audit fix` (or explicit resolutions to `es-toolkit@>=1.53.1` / `parse5@>=8.1.1`), then `npm run typecheck && npm run lint && npm run build:server && npx vitest run`, and commit the lockfile update. **Not executed here** (would mutate the lockfile; commands supplied for the operator).
+**Closure evidence required:** a clean `npm audit` (0 high) plus the four gates exiting 0 on the scratch branch.
 **Cross-references:** R2 `H-03`.
 
 ---
 
-### M1 — `_journal_cash_magnitude()` netting and N+1
-**Severity:** Medium in the source plan; **Superseded/Unverifiable** at this SHA  
-**Confidence:** **Unverifiable** (the cited function was not found in the pinned tree)  
-**Location:** the plan cites `apps/backend/apps/core/services/return_service.py`; that file is not present at this SHA. The current GST return service is `apps/backend/apps/gst/services/return_service.py`, and `_journal_cash_magnitude` was not found there.  
-**Evidence:** The current GST return service imports `BankAccount` but exposes no `_journal_cash_magnitude` or `cash_gl_ids` function.   
-**Disposition:** the finding cannot be confirmed against the cited artifact. Either the function was removed/refactored, or the report cited a pre-refactor path.  
-**Recommended fix / verification:** if the netting logic still exists under another name, add the inter-bank transfer unit test and `assertNumQueries` constant-query test. **Not executed here.**  
+### M1 — `_journal_cash_magnitude()` does not net opposing bank legs; per-allocation N+1
+**Severity:** Medium
+**Confidence:** **Verified** (source — the initial pass's "function absent" disposition is **withdrawn**)
+**Location:** `apps/backend/apps/gst/services/return_service.py:5052-5074` (`_journal_cash_magnitude`), `:5056-5061` (the in-loop `cash_gl_ids` query), `:5078-5080` (the per-allocation call site) — exactly the lines R2 cited; the file lives under `apps/gst/services/`, and the initial pass's grep simply missed it
+**Claim / expected control:** eligible cash evidence should measure the entry's net cash movement; the cash-GL account set should be resolved once, not per allocation.
+
+**Evidence (re-validated this pass):**
+
+- **Netting:** the function sums `base_credit` (for a `PAYMENT` allocation) or `base_debit` (for `REFUND`) over **all** lines whose account is any bank GL account of the org — it never checks whether the opposing leg is itself a cash account. An inter-bank transfer journaled as Credit Bank A 100 / Debit Bank B 100 and linked to a `PAYMENT` allocation yields eligible = 100 (the credit leg) where the org's net cash movement is 0; the debit leg into Bank B is invisible to the sum.
+- **N+1:** `cash_gl_ids` is computed **inside** the function, which the `linked_rows` loop calls once per allocation (`:5078-5079`) — one `BankAccount` query per allocation for an org-invariant set, trivially hoistable above the loop (plus one `entry.lines.all()` per allocation).
+
+**Impact:** a filed return's `CASH_RECONCILED` state can be reached by counting internal transfers as settlement evidence (the inter-bank case), and every allocation adds queries on the return's reconciliation read.
+**Root cause:** the P274 measured-journal doctrine measures the allocation's own arm (credit/debit by allocation type) but does not exclude counter-legs posted to other cash accounts; the hoisting was never done.
+**Recommended fix:** compute `cash_gl_ids` once per call site; when summing the allocation's arm, exclude lines whose opposite-direction counterpart is also a bank-GL account (or net debit/credit across the cash set first). Add the inter-bank unit test and an `assertNumQueries` constant-query test. **Runtime tests not executed here** (no Django stack).
 **Cross-references:** R2 `M-01`.
 
 ---
 
-### M2 — Stale census and hardcoded paths in migration scripts
-**Severity:** Medium  
-**Confidence:** **Verified** (source)  
-**Location:** `scripts/apply_p243_rung.py:26-27,87-91`  
-**Evidence:**
+### M2 — Era-stale census allow-list and sandbox path fallback in the rung scripts
+**Severity:** Medium
+**Confidence:** **Verified** (source + live-DB census this pass)
+**Location:** `scripts/apply_p243_rung.py:44-46` (`_SANDBOX_PSQL`), `:162-175` (the census gate), `:116-123` (`_CENSUS_SQL`); path census: 23 scripts under `scripts/` contain `/home/z/`
+**Claim / expected control:** rung scripts should resolve tooling portably and refuse to operate on a wrong-baseline database *before* mutating it.
 
-- `_SANDBOX_PSQL` contains `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql`. 
-- The census guard accepts only `{"45/150", "48/157"}` and exits on anything else. 
+**Evidence (re-validated this pass):**
 
-**Impact:** The pre-P244 script hardcodes a sandbox path; on a current v1.2.101 database the census is expected to read `48/158`, which the script treats as drift. This blocks or misreports upgrades on non-sandbox hosts.  
-**Root cause:** path portability was only partially applied; the census allow-list was not updated for later rungs.  
-**Recommended fix:** replace the hardcoded path with `PG_BIN`/`shutil.which`, as the script already partially does; make the census check era-aware or read the expected census from the schema/rung registry.  
-**Closure evidence required:** `python3 scripts/apply_p243_rung.py --resolve-only` on a non-sandbox host; a run against a v1.2.101 database that exits 0 or reports the intended era-aware result.  
+- `_SANDBOX_PSQL = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"` is the middle fallback of `_resolve_psql()` (`PG_BIN` → sandbox path-if-exists → `shutil.which("psql")`) — a portability wart, not a hard dependency.
+- The census gate accepts only `{"45/150", "48/157"}` (`:171`) — the comment (`:165-170`) shows the pair is the rung's **deliberate era encoding** (a genuine v1.2.81 baseline reads 45/150 after the riders; a .82→.83-posture re-run reads 48/157).
+- **Live measurement this pass:** both `ledgersg_dev` and `test_ledgersg_dev` read **48/158** — so running this script against a current database exits the `CENSUS DRIFT` path; equally, the script has **no FROM-version pre-check**, and the census probe runs **after** the apply (the code's own comment names the "failed the census AFTER the commit" shape), so a wrong-baseline DB receives the DDL before the gate fires.
+- **Inventory this pass:** 33 `apply_p*.py` scripts; **18** adopt `_rung_pre_flight`; **15 do not** — the 13 pre-P244 scripts (p227–p243) **plus two stragglers: `apply_p288_rung.py` (v1.2.99) and `apply_p294_rung.py` (v1.2.100)**.
+
+**Impact:** on non-sandbox hosts the path fallback silently degrades to PATH discovery (acceptable) but the census pairing only fits its own era; without a FROM-version gate the failure mode is post-apply (the audit's interrupted-run shape). The two post-P286 stragglers skip the shared ordered-history pre-flight the family otherwise standardises on.
+**Root cause:** era-specific expectations hard-coded per script and a pre-flight convention adopted incompletely.
+**Recommended fix:** read the expected census pair (and the expected FROM rung) from the schema/rung registry or the script header metadata; move the census probe before any DDL; adopt `_rung_pre_flight` in p288/p294.
+**Closure evidence required:** `--resolve-only` on a non-sandbox host plus a wrong-baseline run refusing **before** mutation.
 **Cross-references:** R2 `M-02`.
 
 ---
 
 ### M3 — Coverage position response is unpaginated
-**Severity:** Medium  
-**Confidence:** **Verified** (source); benchmark **Unverifiable**  
-**Location:** `apps/backend/apps/peppol/views.py:157-200`; `coverage_service.py` `coverage_position`  
-**Evidence:** `InvoiceNowCoverageView.get` calls `coverage_position(org, gst_return)` and returns the full `position`; no `parse_limit_offset` or slicing is applied. The sibling `PeppolTransmissionLogView` has the additive pagination contract.   
-**Impact:** A period with a large coverage ledger returns the full row set in one response, with payload and response-time growth proportional to document count.  
-**Root cause:** the coverage GET predates or was omitted from the pagination rollout.  
-**Recommended fix:** add `limit`/`offset` to the coverage GET with an additive envelope, preserving the current no-limit shape for existing callers.  
-**Closure evidence required:** a seeded 10k-row benchmark with and without pagination. **Not executed here.**  
+**Severity:** Medium
+**Confidence:** **Verified** (source); benchmark **Unverifiable**
+**Location:** `apps/backend/apps/peppol/views.py:345-418` (`InvoiceNowCoverageView.get`; anchor corrected from the initial pass's `157-200`); `apps/backend/apps/peppol/services/coverage_service.py:1566+` (`coverage_position`)
+**Claim / expected control:** list-shaped responses should carry the additive pagination contract the sibling surfaces already have.
+
+**Evidence (re-validated this pass):** the GET calls `coverage_position(org, gst_return)` and returns the full `position` — no `parse_limit_offset`, no slicing. `coverage_position` builds an unbounded `rows` list (append-per-ledger-row, no cap) and returns `{"rows": rows, ...}`. The sibling `PeppolTransmissionLogView` already rides `parse_limit_offset`/`page_envelope` (`views.py:58,82,111`).
+
+**Impact:** payload and latency grow with the period's document count; a large coverage ledger returns in one response.
+**Root cause:** the coverage GET predates or was omitted from the pagination rollout.
+**Recommended fix:** add `limit`/`offset` with the additive envelope, preserving the current no-limit shape for existing callers; benchmark at 10k rows before/after.
+**Closure evidence required:** the seeded benchmark. **Not executed here.**
 **Cross-references:** R2 `M-03`.
 
 ---
 
-### M4 — Dashboard threshold indicator is non-statutory
-**Severity:** Medium in the source plan; **Verified open as a product/regulatory gap, label is honest**  
-**Confidence:** **Verified** (source)  
-**Location:** `apps/backend/apps/reporting/services/dashboard_service.py:110-117`  
-**Evidence:** The response explicitly labels the basis `"gst_threshold_basis": "rolling_sales_non_statutory"` and comments that this is the rolling-12-month sales trend, not the IRAS statutory taxable-turnover determination.  No statutory calendar-year retrospective/prospective monitor was found in the inspected service.  
-**Impact:** The UI/API does not misrepresent the indicator as a statutory verdict, but the product still lacks the statutory threshold monitor. This is primarily a product/regulatory gap, not a misleading-code defect.  
-**Root cause:** the statutory monitor was intentionally deferred; the label is the honesty mitigation.  
-**Recommended fix:** retain the honest label; add the statutory monitor as a separate service with explicit evidence provenance.  
-**Closure evidence required:** a product decision and statutory monitor tests. **Not executed here.**  
+### M4 — Dashboard threshold indicator: honest label verified; the "missing statutory monitor" claim is superseded
+**Severity:** ~~Medium~~ → **Closed / Superseded with a Low residual** (re-classified this pass)
+**Confidence:** **Verified** (source, both halves)
+**Location:** `apps/backend/apps/reporting/services/dashboard_service.py:226-235` (the honest basis label; anchor corrected from the initial pass's `110-117`); `apps/backend/apps/gst/services/turnover_monitor_service.py` (the statutory monitor); `apps/backend/apps/gst/urls.py:152-163`; `apps/web/src/app/(dashboard)/reports/reports-client.tsx:691-704`
+**Claim / expected control (R2's framing):** the dashboard presents a threshold indicator that is not the IRAS statutory test, and no statutory monitor exists.
+
+**Evidence (re-validated this pass):**
+
+- **Label honesty — verified:** `dashboard_service.py:234` returns `"gst_threshold_basis": "rolling_sales_non_statutory"` beside the comment "this threshold read is the ROLLING-12-month sales trend, not the IRAS statutory taxable-turnover determination," and the frontend renders the matching callout ("A non-statutory rolling sales view — IRAS uses the …", `dashboard-client.tsx:368-370`, pinned by `rolling-sales-card-p277.test.tsx`).
+- **Statutory monitor — exists (the R2/initial-pass claim is disproven at HEAD):** `gst/services/turnover_monitor_service.py` implements the P182/ADR-P182 statutory basis — the **completed calendar year strictly > S$1m** drives `CRITICAL` (with the 30-January application-window deadline), the **operator's evidenced forecast** drives `WARNING`, the rolling run-rate is explicitly "DISCLOSED INFORMATION (never a statutory driver)," and capital-asset sales are excluded with disclosure. It is wired to the API (`turnover-status/`, `turnover-snapshots/` + `record_snapshot` via `GSTTurnoverSnapshotsView`, `gst/views.py:1361-1365`) and surfaced in the web UI (`reports-client.tsx:691-704` renders the `turnover-monitor-banner`, tested by `turnover-banner.test.tsx`), with monthly beat snapshots (`record_all_org_snapshots`).
+
+**Impact / residual (Low):** the dashboard *card* rides the rolling basis while the statutory verdict lives on the Reports page's banner — a product-linkage choice, both honestly labeled. No code defect remains from R2's M-04.
+**Disposition:** **Superseded** — the statutory monitor the finding called absent exists end-to-end; the honesty half of the finding is confirmed as already mitigated.
 **Cross-references:** R2 `M-04`.
 
 ---
 
-### M5 — Populated multi-rung upgrade parity
-**Severity:** Medium  
-**Confidence:** **Unverifiable** (no Docker/PG17 execution)  
-**Location:** upgrade path v1.2.89 → v1.2.101  
-**Evidence:** The plan’s required harness was not executed. The 48/158 census is not evidence of catalog parity.  
-**Impact / residual risk:** fresh-path and upgraded-path catalogs may diverge in constraints, triggers, RLS, grants, or rung metadata. The absence of a run is not evidence of parity.  
-**Recommended fix / verification:** execute the plan’s upgrade harness and catalog diff, including negative app-role probes and interrupted-apply cases. **Not executed here.**  
+### M5 — Populated multi-rung upgrade parity (v1.2.89 → v1.2.101)
+**Severity:** Medium (now a process-gap finding — the parity itself was executed green this pass)
+**Confidence:** **Verified (executed, bounded scope)** — flips from Unverifiable
+**Location:** the upgrade path v1.2.89 (`git d3f75a3d`) → v1.2.101; harness executed on live PostgreSQL 17.12
+**Claim / expected control:** the upgraded path must produce the same catalog and behavior as the fresh path.
+
+**Evidence (executed this pass on four scratch databases, since dropped):**
+
+- Loaded the v1.2.89 schema (from `git d3f75a3d`) into `audit_parity_upgrade` (+ test twin), minimally populated (1 org / 1 user / 1 membership); census **48/157**.
+- Applied all **12 rung scripts in sequence** (`apply_p274` → `apply_p295`): **every script exit 0**, rung history stamped v1.2.90 … v1.2.101, final census **48/158**.
+- **Re-run idempotence exercised:** an earlier partial ladder (p274–p280, first DB only) followed by a schema load into the test twin and a **full re-run** reconciled cleanly — the pre-flight skipped the already-ahead DB and completed the pair, converging to the identical final catalog.
+- **Catalog parity — diff exit 0 (byte-identical)** across 11 dimensions between upgraded and fresh: columns (type/nullable/default/precision), constraints (definition **and** `convalidated`), indexes (full `indexdef`), triggers (full `pg_get_triggerdef`), function signatures **and full bodies** (`pg_get_functiondef`, both digest- and text-compared), RLS policies (full `qual`/`with_check`), RLS flags (`relrowsecurity`/`relforcerowsecurity`), role table grants, views (definitions), sequences.
+- **Behavioral negative probes — identical results on both paths:** as the app role with no tenant GUC → 0 org rows (fail-closed); with the scratch-org GUC → 1 row; `audit.append_event` auth-shape violation refused with the **same error** on both; duplicate `RETENTION_PURGE_RECOVERED` completion → first emit lands, second refuses on `uq_event_log_recovery_completes` (the v1.2.101 rung's own guard) on both.
+
+**Not covered (the residual):** rich population (large-table backfills under rung DDL), the full negative battery (cross-tenant writes, posting lineage forgery, immutable-return mutation, purge GUC, org deletion with payments), and a mid-transaction kill/replay. Absence of these is **not** evidence of parity for them.
+**Disposition:** the core parity question for v1.2.89→v1.2.101 is **executed green** at catalog level plus a behavioral subset; the finding survives as a **process gap** — this harness is manual, not a CI gate, so the next rung re-opens the risk.
+**Recommended fix:** land the harness (scratch-DB ladder + catalog diff + probe set) as a CI job or a `make` target so every future rung proves parity mechanically.
 **Cross-references:** R2 `M-05`.
 
 ---
 
-### M6 — Unprotected `main`; commit hygiene
-**Severity:** Medium  
-**Confidence:** **Verified** (GitHub API)  
-**Location:** `main` branch protection  
-**Evidence:** The branch API reports `"protected": false` and `"protection": {"enabled": false, ...}`.   
-**Impact:** `main` can receive direct pushes without required checks or review. The plan’s history checks (early grant regression, binary/log artifacts) were not fully executed in this environment.  
-**Root cause:** branch protection is disabled.  
-**Recommended fix:** enable branch protection with required status checks and review; audit the history for the early-grant regression and binary/log artifacts.  
-**Closure evidence required:** `gh api repos/nordeim/ledgersg/branches/main/protection` returning an enabled configuration.  
+### M6 — Unprotected `main`; early-grant regression history; binary artifact
+**Severity:** Medium
+**Confidence:** **Verified** (GitHub API re-executed + git history this pass)
+**Location:** remote `main` branch protection; commits `a475d0c4` (add), `4862665f` (revert); `docs/z_sandbox_external_url_env_fix.gz`
+**Claim / expected control:** `main` requires review and required checks; no net early grant; no unreviewed binary artifacts.
+
+**Evidence (re-executed this pass):**
+
+- `GET repos/nordeim/ledgersg/branches/main` → **`"protected": false`**, `"protection": {"enabled": false, …}`.
+- Git history: `a475d0c4` added `GRANT SELECT ON core.app_user TO ledgersg_app;` (+7 lines to `database_schema.sql`); `4862665f` reverted it (−7); **current HEAD carries no net early grant** — the regression exists in history only.
+- Binary artifact: `docs/z_sandbox_external_url_env_fix.gz` (8 KB gzip) is tracked; presence noted, contents not reproduced (redaction discipline).
+
+**Impact:** direct pushes to `main` bypass review and CI gates — the exact channel through which the early grant shipped and was reverted.
+**Recommended fix:** enable branch protection (required status checks incl. the CI lanes, review requirement); decide and document the fate of the tracked `.gz`.
+**Closure evidence required:** the branch API returning an enabled protection configuration.
 **Cross-references:** R1 `LSG-M01`; R2 `M-06`.
 
 ---
 
 ### M7 — S-L2 replay sweep and `sid` truthiness asymmetry
-**Severity:** Medium in the source plan; **Closed/Superseded** at this SHA  
-**Confidence:** **Verified** (source)  
-**Location:** `apps/backend/apps/core/services/auth_service.py:311-316`  
-**Evidence:** The refresh path now reads `sid = refresh.get("sid")` and gates on `if sid is not None`, explicitly documenting that a presented falsy `sid` is a real lineage claim and that only a missing key keeps stock semantics.  No `sid` truthiness gate was found in the inspected `mfa_service.py` region.  
-**Disposition:** the asymmetry described by the source report is not present in the inspected auth path. The concurrency/replay-sweep race was not dynamically tested.  
-**Recommended fix / verification:** if a bounded sweep without advisory lock remains, add a two-connection race test; otherwise close as source-verified. **Not executed here.**  
+**Severity:** ~~Medium~~ → **Closed** (defense-in-depth consistency nit remains)
+**Confidence:** **Verified** (source; the initial pass's evidence statement corrected)
+**Location:** `apps/backend/apps/core/services/auth_service.py:563-570` (the refresh-side fence), `:419,834` (the only sid mint sites), `:1161-1163` (`_SWEEP_RECHECK_PASSES = 3`); `apps/backend/apps/core/services/mfa_service.py:1027`
+**Claim / expected control (R2's framing):** the step-up path's `if not sid` gate diverges from the refresh path's `is not None` fence, and the bounded sweep may leave a replay window.
+
+**Evidence (re-validated this pass — correcting the initial pass):**
+
+- The refresh path reads `sid = refresh.get("sid")` and gates `if sid is not None` (`:563-570`, P292/D1: a *presented falsy* sid is a real lineage claim whose fence the logout writes; only a **missing** key keeps stock semantics). The sweep's decoder applies the same `is not None` shape (`_decode_lineage_sid`, P290/D4).
+- **The initial pass stated "no `sid` truthiness gate was found in the inspected `mfa_service.py` region" — that is wrong: `mfa_service.py:1027` is exactly `if not sid:`**, the step-up path's requirement. The asymmetry therefore exists — but in the **fail-closed direction**: the step-up refuses every falsy sid (including `""`) with `step_up_sid_missing`, which is *stricter* than the refresh path's semantics, never looser.
+- **No reachable falsy-mint path:** the only sid mints are `uuid4().hex` (`:419`) and the lineage carry-forward (`:834`) — a falsy sid cannot be minted by the platform.
+- The S-L2 sweep is a bounded 3-pass fixed point (`_SWEEP_RECHECK_PASSES = 3`), and the residue ("a rotation committing after the final pass") is **explicitly REGISTERED by design** (P288/C) with the `SessionRevoke` fence and the access-token TTL named as the standing guarantees — a documented residual, not an unhandled defect.
+
+**Disposition:** **Closed.** The predicate asymmetry is real but benign-by-construction (fail-closed on the mfa side; unreachable falsy-mint); aligning the step-up wording with the refresh fence is an optional consistency polish, not a security fix. The sweep residue stays a registered residual.
 **Cross-references:** R2 `M-07`.
 
 ---
 
 ### M8 — Deployment provenance and public health detail
-**Severity:** Medium  
-**Confidence:** **Verified** (live)  
-**Location:** live `/health/` and `/api/v1/health/`  
-**Evidence:** Both endpoints expose `audit_emit` and `breach_corpus` and omit `build_sha`.  Compose documents `LEDGERSG_BUILD_SHA` as the provenance source when set.   
-**Impact:** The public cannot verify which commit is deployed; internal telemetry is disclosed. This directly compounds H1.  
-**Root cause:** the mirror runs without `Z_SANDBOX_BUILD_SHA` and without the health-detail token gate.  
-**Recommended fix:** set `Z_SANDBOX_BUILD_SHA` at deploy time and set `HEALTH_DETAIL_TOKEN` so the public body shrinks to the documented reduced shape.  
-**Closure evidence required:** a live `/health/` response containing `build_sha` and not containing `audit_emit`/`breach_corpus` in the unauthenticated body.  
+**Severity:** Medium
+**Confidence:** **Verified** (live, re-executed this pass)
+**Location:** live `/health/` and `/api/v1/health/`; `apps/backend/config/urls.py:63-83` (`_build_provenance`); `docker/docker-compose-z-dev-sandbox.yml:70,75-80`
+**Claim / expected control:** the public health body carries deploy provenance and omits internal telemetry.
+
+**Evidence (re-executed this pass):** both endpoints return `version: "1.0.0"`, `audit_emit` counters, and `breach_corpus` state, with **no `build_sha`**. Source: `build_sha` rides `LEDGERSG_BUILD_SHA` only when set (`urls.py:80-83`), and the compose maps it from `Z_SANDBOX_BUILD_SHA` **defaulting to empty** (`:80`); `HEALTH_DETAIL_TOKEN` likewise defaults empty (`:70`), so the detail-gated reduced body never engages.
+
+**Impact:** the deployed artifact cannot be tied to a commit; internal telemetry is public. Directly compounds H1.
+**Recommended fix:** set `Z_SANDBOX_BUILD_SHA` at deploy time; set `HEALTH_DETAIL_TOKEN` so the unauthenticated body shrinks to the documented reduced shape.
+**Closure evidence required:** a live `/health/` containing `build_sha` and neither `audit_emit` nor `breach_corpus` unauthenticated.
 **Cross-references:** R1 `LSG-M02`.
 
 ---
 
 ### M9 — External deployment recipe leaves WebAuthn at localhost defaults
-**Severity:** Medium  
-**Confidence:** **Verified** (source); passkey ceremony **Unverifiable**  
-**Location:** `docker/docker-compose-z-dev-sandbox.yml:49-53`; external restart docs referenced by the plan  
-**Evidence:** The compose defaults resolve `WEBAUTHN_RP_ID=localhost` and `WEBAUTHN_ORIGIN=http://localhost:3000` unless explicitly overridden.  The public mirror’s live WebAuthn `begin` endpoint could not be fetched in this environment, so the actual `rpId` was not observed.  
-**Impact:** A public hostname deployment that omits the WebAuthn overrides will fail passkey ceremonies; the mirror’s external recipe does not make the override mandatory.  
-**Root cause:** the defaults are loopback-safe but not deployment-safe; the external recipe treats the overrides as optional.  
-**Recommended fix:** add a startup check that refuses to boot when a non-loopback hostname is combined with localhost WebAuthn RP settings; document the override in the minimal external recipe.  
-**Closure evidence required:** a live `passwordless/begin` response showing the public `rpId`, and a successful browser passkey ceremony. **Not executed here.**  
+**Severity:** Medium
+**Confidence:** **Verified** (source + external recipe + **live `rpId` observed this pass** — the live half flips from Unverifiable); the recommended boot check **already exists** (correction)
+**Location:** `docker/docker-compose-z-dev-sandbox.yml:64-65`; `docs/z_sandbox_auto-logout_fix.md:80-95`; `apps/backend/config/settings/production.py:672-740` (`check_webauthn_rp_pair`, `ledgersg.E099`)
+**Claim / expected control:** a public deployment must bind the passkey ceremony to the public host; the recipe must make the overrides mandatory; a boot guard should refuse the localhost posture.
+
+**Evidence (this pass):**
+
+- Compose defaults: `WEBAUTHN_RP_ID: "${Z_SANDBOX_WEBAUTHN_RP_ID:-localhost}"`, `WEBAUTHN_ORIGIN: "${Z_SANDBOX_WEBAUTHN_ORIGIN:-http://localhost:3000}"`.
+- **Live:** `POST /api/v1/auth/webauthn/passwordless/begin/` returned **`"rpId":"localhost"`** on the public hostname — a passkey ceremony cannot succeed there.
+- The external recipe's minimal override list (`z_sandbox_auto-logout_fix.md:80-95`: `NEXT_PUBLIC_API_URL`, `Z_SANDBOX_CORS_ORIGINS`, `Z_SANDBOX_SESSION_HINT_DOMAIN` + the two passwords) **omits** both WebAuthn knobs.
+- **Correction to the initial pass's recommendation:** the startup guard **already exists** — `check_webauthn_rp_pair` (`ledgersg.E099`) refuses three shapes: a localhost/dot-less RP id, a non-https/localhost origin, and a split-brain pair (origin host ≠ RP id). It is registered **only in the production settings module** ("the dev/test settings files never register this check"), so it cannot fire on the dev-profile mirror — the guard is inert exactly where the mirror lives, by design.
+
+**Impact:** any operator following the external recipe deploys a broken passkey surface; the E099 guard would catch it only after the H1 cutover to the production profile.
+**Recommended fix:** add both WebAuthn knobs to the external recipe's minimal required list (the E099 guard then verifies them at boot); after the H1 cutover, confirm the live `rpId` is the public host and a real browser ceremony succeeds.
+**Closure evidence required:** a live `passwordless/begin` response showing the public `rpId`, and a successful browser passkey ceremony (**ceremony not executed here** — no browser).
 **Cross-references:** R1 `LSG-M03`.
 
 ---
@@ -1253,21 +1325,21 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 
 | Finding | Check | Method | Result | Confidence |
 |---|---|---|---|---|
-| H1 | Plain HTTP, admin, health detail, dev settings | Live GET + source | Plain HTTP 200; admin login exposed; `audit_emit`/`breach_corpus` exposed; `DEBUG=True`; `next dev` | Verified |
-| H2 | Dev keys and denylist predicate | Source + predicate evaluation | Dev key rejected by prefix; runner default **not rejected** | Verified |
-| H3 | Period basis and transaction-date field | Source search | `period_basis` uses `tax_point_date`/`issue_date`; no `coverage_transaction_date` | Verified (source) |
-| H4 | Cohort fields, `ME` mapping, RC mapping | Source | No cohort fields; `ME` → `ZERO_RATED`; `IMPORTED_SERVICE` → `ZERO_RATED` | Verified (source); runtime Unverifiable |
-| H5 | `pg_dumpall` instruction | Document search | Not found in current 17-section procedure | Unverifiable / Superseded |
-| H6 | npm advisories | External advisory lookup; npm not run | Advisory IDs exist; installed versions not extracted | Unverifiable |
-| M1 | `_journal_cash_magnitude` | Source search | Function absent from cited/current paths | Unverifiable / Superseded |
-| M2 | Hardcoded path and census guard | Source | `/home/z/...` path; guard only `45/150`, `48/157` | Verified |
-| M3 | Coverage GET pagination | Source | No limit/offset on coverage GET | Verified (source); benchmark Unverifiable |
-| M4 | Dashboard basis label | Source | Label `rolling_sales_non_statutory` present | Verified |
-| M5 | Upgrade parity | Not run | No Docker/PG17 execution | Unverifiable |
-| M6 | Branch protection | GitHub API | `protected: false`; protection disabled | Verified |
-| M7 | `sid` truthiness | Source | `if sid is not None` in auth service | Verified (closed at source) |
-| M8 | Health provenance | Live GET | No `build_sha`; telemetry exposed | Verified |
-| M9 | WebAuthn defaults | Compose source | Defaults resolve to localhost | Verified (source); ceremony Unverifiable |
+| H1 | Plain HTTP, admin, DEBUG 404, WebAuthn rpId, dev chunks, health detail | Live GET/POST ×6 + source | All live probes re-executed and confirmed; CSP is report-only | **Verified** |
+| H2 | Dev keys and denylist predicate | Source + predicate executed | Dev key rejected by prefix; runner default (len 64) **not rejected**; `SIGNING_KEY = SECRET_KEY` | **Verified** |
+| H3 | Period basis and transaction-date field | Source (grep + read) | `period_basis` = F5 earlier-of at `:409-415/:684-690`; `coverage_transaction_date` absent; P265 deliberate-design comment present | **Verified** (source); scenario Unverifiable |
+| H4 | Cohort fields, `ME` mapping, RC mapping | Source | No cohort/exclusion vocabulary; `ME`→`ZR` `:250-251`; `IMPORTED_SERVICE`→`ZERO_RATED` `:340-341` (RC sub-claim not reproduced) | **Verified** (source) |
+| H5 | `pg_dumpall` runbook + restore drill | Document read + **executed drill** | §20/Appendix C exist (`:651/:694`); snapshot form has **0 DROP statements**; replay → duplicate-object errors, continued, post-snapshot data survived | **Verified** (executed) |
+| H6 | npm advisories | **`npm audit` executed** | 2 high: `es-toolkit` 1.44.0 (prod, GHSA-mc5p-3gj7-h877), `parse5` 8.0.0 (dev, GHSA-wp8c-jm64-5g84); prod-only audit 1 high | **Verified** (executed) |
+| M1 | `_journal_cash_magnitude` | Source read at `gst/services/return_service.py:5052-5074` | Function **exists** (initial pass wrong); one-sided sum, per-allocation `cash_gl_ids` query | **Verified** (source); unit tests Unverifiable |
+| M2 | Census guard + paths + pre-flight inventory | Source + **live census** | Guard `{45/150, 48/157}`; live DBs read **48/158**; 15 scripts lack `_rung_pre_flight` (incl. p288/p294) | **Verified** |
+| M3 | Coverage GET pagination | Source | No limit/offset on coverage GET (`views.py:345-418`); unbounded `rows` | **Verified** (source); benchmark Unverifiable |
+| M4 | Threshold label + statutory monitor | Source (backend + frontend) | Honest label verified; **statutory monitor exists** (service + API + banner) | **Verified** — finding superseded |
+| M5 | Upgrade parity v1.2.89→v1.2.101 | **Executed harness** (12 rungs, catalog diff, probes) | All rungs exit 0; catalog **byte-identical** (11 dimensions); probes identical; residuals named | **Verified** (executed, bounded) |
+| M6 | Branch protection + grant history + artifacts | GitHub API + git history | `protected: false`; grant added `a475d0c4` / reverted `4862665f`; no net grant; `.gz` tracked | **Verified** |
+| M7 | `sid` truthiness + sweep | Source | `mfa_service.py:1027` `if not sid` **exists** (fail-closed); no falsy-mint path; 3-pass sweep residue REGISTERED | **Verified** — closed |
+| M8 | Health provenance | Live GET ×2 + source | No `build_sha`; `audit_emit`/`breach_corpus` public; knobs default empty | **Verified** |
+| M9 | WebAuthn defaults + recipe + boot check | Compose source + doc + **live begin** | Live `rpId:"localhost"`; overrides absent from the recipe; **E099 guard exists**, dev-profile-exempt | **Verified**; ceremony Unverifiable |
 
 ---
 
@@ -1275,43 +1347,43 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 
 | Source ID | Current ID | Disposition | Evidence basis |
 |---|---|---|---|
-| R1 `LSG-H01` | H1 | **Open** | Live dev posture |
-| R1 `LSG-H02` | H2 | **Open** | Source denylist gap |
-| R1 `LSG-H03` | H3 | **Open** | Source period basis |
-| R1 `LSG-H04` | H4 | **Open (partial)** | `ME` mapping and cohort gap; RC sub-claim not reproduced |
-| R1 `LSG-H05` | H5 | **Superseded / Unverifiable** | Cited instruction not found in current runbook |
-| R1 `LSG-M01` | M6 | **Open** | Branch protection disabled |
-| R1 `LSG-M02` | M8 | **Open** | Health provenance gap |
-| R1 `LSG-M03` | M9 | **Open** | Localhost WebAuthn defaults |
+| R1 `LSG-H01` | H1 | **Open** | Live dev posture re-verified |
+| R1 `LSG-H02` | H2 | **Open** | Source denylist gap + predicate |
+| R1 `LSG-H03` | H3 | **Open** | Source period basis (P265 nuance added) |
+| R1 `LSG-H04` | H4 | **Open (partial)** | `ME` mapping + cohort gap; RC sub-claim not reproduced |
+| R1 `LSG-H05` | H5 | **Open** — initial pass's Superseded verdict **withdrawn** | §20/Appendix C exist; drill executed (mixed state) |
+| R1 `LSG-M01` | M6 | **Open** | Branch protection disabled (re-verified) |
+| R1 `LSG-M02` | M8 | **Open** | Health provenance gap (re-verified) |
+| R1 `LSG-M03` | M9 | **Open** | Localhost WebAuthn defaults (live `rpId` observed) |
 | R2 `H-01` | H1 | **Open** | Same root cause as R1 |
 | R2 `C-02` | H2 | **Context only** | Critical item not re-scored |
 | R2 `H-02` part 1 | H3 | **Open** | Same root cause as R1 |
 | R2 `H-02` part 2 | H4 | **Open (partial)** | Same root cause as R1; RC sub-claim superseded |
-| R2 `H-03` | H6 | **Unverifiable** | Advisory IDs exist; npm not executed |
-| R2 `M-01` | M1 | **Superseded / Unverifiable** | Function absent at pinned tree |
-| R2 `M-02` | M2 | **Open** | Source confirmed |
+| R2 `H-03` | H6 | **Open** | Executed: 2 high advisories, versions in range |
+| R2 `M-01` | M1 | **Open** — initial pass's Superseded verdict **withdrawn** | Function exists at the cited lines; both defects source-verified |
+| R2 `M-02` | M2 | **Open** | Source + live census; inventory sharpened |
 | R2 `M-03` | M3 | **Open** | Source confirmed |
-| R2 `M-04` | M4 | **Open (product gap)** | Honest label; statutory monitor absent |
-| R2 `M-05` | M5 | **Unverifiable** | Dynamic harness not run |
-| R2 `M-06` | M6 | **Open** | Branch protection disabled |
-| R2 `M-07` | M7 | **Closed / Superseded** | Auth path uses `sid is not None` |
+| R2 `M-04` | M4 | **Superseded / Closed** | Statutory monitor exists end-to-end; label honesty confirmed; Low residual |
+| R2 `M-05` | M5 | **Partially closed** | Harness executed green (catalog + probe subset); residual is the missing CI gate |
+| R2 `M-06` | M6 | **Open** | Branch protection disabled (re-verified) |
+| R2 `M-07` | M7 | **Closed** | Asymmetry benign-by-construction; evidence corrected |
 | R2 `M-08` | — | Covered by M8 | Same provenance/health root cause |
 
 ---
 
 ## 6. Architecture and control assessment
 
-**Authentication / MFA.** The MFA service uses `pyotp`, a persisted anti-replay counter, device-scoped lockout, and a unified ±1-step tolerance. The refresh path’s `sid` handling is now fail-closed for presented falsy values. The public mirror’s admin login and development cookies are the dominant authentication-posture issue (H1).
+**Authentication / MFA.** The MFA service rides `pyotp` with a persisted anti-replay counter, device-scoped lockout, and the unified ±1-step tolerance; the step-up path fail-closes on any falsy sid (`mfa_service.py:1027`). The refresh path's lineage fence treats presented falsy sids as real claims (`auth_service.py:563-570`). The public mirror's exposed admin login and development cookies remain the dominant authentication-posture issue (H1), and the runner-default JWT key gap (H2) is the dominant secrets issue.
 
-**Tenant isolation / RLS.** The schema declares shared-schema multi-tenancy with RLS. The upgrade-parity harness was not run, so fresh-vs-upgraded RLS policy parity remains unverified (M5). The current source includes RLS-aware `set_config` seams in the auth/MFA paths.
+**Tenant isolation / RLS.** The schema declares shared-schema multi-tenancy with RLS; this pass **executed** the fail-closed probe on live PG17 (no GUC → 0 rows; scratch-org GUC → 1 row) **on both the upgraded and fresh catalogs**, and the full policy expressions diffed byte-identical across the 12-rung upgrade (M5). Fresh-vs-upgraded RLS parity for v1.2.89→v1.2.101 is no longer an open question at catalog level.
 
-**Schema / migration integrity.** The pinned schema is v1.2.101. The `apply_p243_rung.py` script still hardcodes a sandbox path and an era-specific census allow-list (M2). Multi-rung upgrade parity is unverified (M5).
+**Schema / migration integrity.** The pinned schema is v1.2.101; the live dev databases match (48/158 on both). The rung family's pre-flight adoption is incomplete (15 of 33 scripts, incl. two post-P286 stragglers — M2), and the parity harness that this pass ran manually does not yet exist as a CI gate (M5's residual).
 
-**Retention / audit.** The health endpoint exposes audit-emit counters publicly (H1/M8). No retention or purge defect was validated in this pass.
+**Retention / audit.** The health endpoints expose audit-emit counters and breach-corpus state publicly (H1/M8). The audit emit guards (auth-shape entity binding, org derivation) behave **identically** on the upgraded and fresh paths (executed probe, M5).
 
-**GST / InvoiceNow.** The coverage service reconciles to the F5 tax-point basis (H3), classifies `ME` as zero-rated (H4), and lacks mandate-cohort fields (H4). The dashboard threshold label is honestly non-statutory (M4).
+**GST / InvoiceNow.** The coverage ledger reconciles to the F5 earlier-of basis by documented design (H3, P265 doctrine), `ME` sits in the zero-rated family (H4), cohort fields are absent (H4), and the statutory registration threshold monitor **exists end-to-end** — calendar-year CRITICAL, evidenced-forecast WARNING, capital-asset exclusion, API endpoints, frontend banner (M4 superseded).
 
-**Frontend supply chain.** The web package depends on Next 16.4.6 and a large dependency tree. The two High advisory IDs are confirmed to exist; installed versions were not verified (H6).
+**Frontend supply chain.** Two High advisories confirmed live, one in the production tree (`es-toolkit` via recharts) and one dev-only (`parse5` via jsdom); the fix chain is a lockfile update away (H6).
 
 ---
 
@@ -1319,25 +1391,26 @@ The live mirror cannot be tied to the audited SHA because `/health/` omits `buil
 
 This is an engineering assessment, **not tax or legal advice**.
 
-- **InvoiceNow period rule:** the coverage ledger’s membership basis is the F5 tax-point basis, not the InvoiceNow transaction date (H3). The plan’s statutory premise is that an invoiced supply’s InvoiceNow transaction date is the document issuance date. The code does not implement that separate basis.
-- **Applicability:** the Organisation model has no effective-dated mandate cohort, and coverage rows have no first-class `NOT_REQUIRED` / `EXCLUDED_BUSINESS` / `NOT_YET_MANDATED` states (H4). This prevents a per-organisation, per-period applicability determination.
-- **`ME` treatment:** `ME` is grouped with `ZR`/`ZP` in the zero-rated family (H4). Whether that is statutorily correct was not re-adjudicated here; the engineering finding is that the classifier does not distinguish the `ME` identity from zero-rated.
-- **Reverse charge:** the `supply_class=IMPORTED_SERVICE` path now maps to `ZERO_RATED` at this SHA (H4). The source report’s “standard-rated” claim was not reproduced for that path; line-level `RS` behaviour was not executed.
-
-No IRAS primary-source retrieval was performed in this environment; any tax-owner ruling should be re-checked against the current IRAS guidance before remediation is finalised.
+- **InvoiceNow period rule:** coverage membership keys on the F5 earlier-of tax point; the code's own P265 comment states the deliberate reconciliation doctrine. Under the IRAS InvoiceNow requirement, an invoiced supply's transaction date is the document issuance date, so the two bases diverge exactly when a payment or early posting moves the tax point across a period boundary. The engineering gap (no transaction-date basis) stands; adjudicating the intended compliance posture is the tax owner's call.
+- **Applicability:** no effective-dated mandate cohort and no transaction-level exclusion state exist (H4). The phased 2025–2031 mandate schedule cannot be expressed by the current model.
+- **`ME` treatment:** `ME` is grouped with `ZR`/`ZP` in the zero-rated family (`coverage_service.py:250`). The statutory correctness of that grouping was not re-adjudicated here; the engineering finding is that the classifier does not distinguish the `ME` identity from zero-rated.
+- **Reverse charge:** the `supply_class=IMPORTED_SERVICE` path maps to `ZERO_RATED` at this SHA (`:340-341`); R2's "standard-rated" sub-claim was **not reproduced**. Line-level `RS` tax-code behavior remains unexecuted.
+- **Registration threshold:** the statutory monitor implements the completed-calendar-year test with the evidenced prospective forecast and capital-asset exclusion (ADR-P182) — the M4 "absent monitor" claim is retired; the residual is a UI-linkage choice.
+- No IRAS primary-source retrieval was performed in this pass; the two prior passes' primary-source citations are carried as recorded, and any tax-owner ruling should re-check the current IRAS guidance before remediation is finalised.
 
 ---
 
 ## 8. Deployment and security posture
 
-- **Mirror profile:** development settings, Django admin reachable, plain HTTP serving, non-secure cookies, `next dev` (H1). **Verified.**
-- **Health/provenance:** public health exposes internal telemetry and omits `build_sha` (H1/M8). **Verified.**
-- **WebAuthn:** compose defaults to localhost RP ID/origin (M9). **Verified at source; live ceremony unverified.**
-- **Secrets:** development keys are hardcoded; production denylist does not reject the runner default (H2). **Verified at source.**
-- **Branch protection:** `main` is unprotected (M6). **Verified.**
-- **Frontend advisories:** advisory IDs exist; installed versions not verified (H6). **Unverifiable.**
+- **Mirror profile:** development settings, Django admin reachable, plain HTTP serving, non-secure cookies, `next dev` Turbopack chunks, report-only CSP (H1). **Verified (re-executed).**
+- **Health/provenance:** public health exposes internal telemetry and omits `build_sha` on both endpoints (H1/M8). **Verified (re-executed).**
+- **WebAuthn:** compose defaults to localhost RP ID/origin; the **live ceremony serves `rpId:"localhost"`**; the E099 production boot guard exists but is dev-profile-exempt; the external recipe omits the overrides (M9). **Verified; ceremony Unverifiable.**
+- **Secrets:** development keys hardcoded; production denylist passes the runner default (H2). **Verified (predicate executed).**
+- **Branch protection:** `main` is unprotected (M6). **Verified (re-executed).**
+- **Restore posture:** the §20 "revert" is a plain-dump replay that provably leaves mixed state (H5). **Verified (drill executed).**
+- **Frontend advisories:** 2 high, one production-tree (H6). **Verified (executed).**
 
-The live mirror cannot be tied to the audited SHA because `build_sha` is absent. Until that is fixed, live probes establish posture but not artifact identity.
+The live mirror still cannot be tied to the audited SHA because `build_sha` is absent; live probes establish posture, pinned-source findings establish the engineering record.
 
 ---
 
@@ -1345,45 +1418,77 @@ The live mirror cannot be tied to the audited SHA because `build_sha` is absent.
 
 | Gap | Why unverified | Exact verification step |
 |---|---|---|
-| H3 InvoiceNow scenario | No Docker/PG17 execution | Run the plan’s Q1/Q2 scenario tests in the dev compose stack |
-| H4 reverse-charge E2E | No local E2E execution | Create `IMPORTED_SERVICE` + `RS` purchase in Docker; assert coverage `supply_type` |
-| H5 restore drill | Instruction not found; no disposable cluster | Locate current runbook; execute the sentinel/replay drill |
-| H6 npm audit | npm not run | `cd apps/web && npm ci && npm audit --json && npm ls es-toolkit parse5` |
-| M1 netting/N+1 | Function absent at pinned tree | Re-locate the current implementation; add inter-bank and `assertNumQueries` tests |
-| M3 benchmark | No seeded PG17 | Seed 1k/10k/50k coverage rows; measure latency and payload |
-| M5 upgrade parity | No Docker/PG17 | Execute the v1.2.89→v1.2.101 catalog diff and negative probes |
-| M9 passkey ceremony | No browser | Run a real passkey ceremony against the public hostname |
+| H3 InvoiceNow scenario | No Django/pytest stack | Run the Q1/Q2 scenario tests in the dev compose stack (build_coverage_ledger against a Q1-issued, Q2-tax-point invoice) |
+| H4 reverse-charge E2E | No local E2E execution | Create an `IMPORTED_SERVICE` + `RS` purchase in Docker; assert the coverage `supply_type` |
+| H5 corrected-procedure drill | The runbook rewrite is pending | Re-run this pass's sentinel/replay drill against the corrected §20 (expect zero mixed state) |
+| H6 fix chain | Would mutate the lockfile | On a scratch branch: `npm audit fix && npm run typecheck && npm run lint && npm run build:server && npx vitest run && npm audit` |
+| M1 runtime tests | No Django stack | Inter-bank-transfer unit test + `assertNumQueries` on `return_service.py:5052` |
+| M3 benchmark | No seeded PG17 app data | Seed 1k/10k/50k coverage rows; measure latency/payload with and without pagination |
+| M5 full battery | Bounded subset executed | Rich-population upgrade, full negative-probe battery, mid-transaction kill/replay; then land the harness as CI |
+| M9 passkey ceremony | No browser | Run a real passkey ceremony against the public hostname after the H1 cutover |
 
 ---
 
 ## 10. Remediation plan (risk-ordered)
 
-1. **Cut the public mirror to production posture (H1, M8).** Use `config.settings.production`, production Next build, admin disabled, HTTPS redirect, `Secure` cookies, `HEALTH_DETAIL_TOKEN`, and `Z_SANDBOX_BUILD_SHA`. Closure: live probes and `build_sha` present.
-2. **Close the key/denylist gap (H2).** Remove the runner default from accepted production keys; require operator-supplied secrets; generate or ignore dev keys. Closure: boot tests for rejected candidates and accepted high-entropy key.
-3. **Add an InvoiceNow transaction-date basis (H3).** Separate coverage membership from the F5 tax-point basis; add scenario tests. Closure: Q1/Q2 scenario tests.
-4. **Add applicability cohorts and exclusion states (H4).** Add effective-dated Organisation cohort fields and transaction-level applicability; re-adjudicate `ME` and reverse-charge mappings. Closure: cohort fixtures and E2E tests.
-5. **Fix migration-script portability and census guard (M2).** Remove the hardcoded path and era-stale allow-list. Closure: non-sandbox `--resolve-only` and v1.2.101 census run.
-6. **Paginate coverage position (M3).** Add additive `limit`/`offset`. Closure: 10k-row benchmark.
-7. **Enable branch protection (M6).** Require checks and review. Closure: GitHub API shows enabled protection.
-8. **Require WebAuthn overrides in the external recipe (M9).** Add a boot refusal for non-loopback hostname + localhost RP ID. Closure: live `rpId` and ceremony.
-9. **Run the remaining dynamic verifications (H5, H6, M1, M5).** Resolve or reclassify each based on executed evidence.
-10. **Product decision on the statutory threshold monitor (M4).** Keep the honest label; add the monitor separately if required.
+1. **Cut the public mirror to production posture (H1, M8, M9).** `config.settings.production`, production Next build, admin disabled, HTTPS redirect, `Secure` cookies, enforcing CSP, `HEALTH_DETAIL_TOKEN`, `Z_SANDBOX_BUILD_SHA`, and the public WebAuthn pair (the E099 guard then verifies it at boot). Closure: the H1 probe set comes back clean and `build_sha` appears.
+2. **Close the key/denylist gap (H2).** Denylist the runner default and every documented dev default; require operator-supplied high-entropy production secrets. Closure: boot tests for rejected candidates and an accepted high-entropy key.
+3. **Rewrite the §20 restore as a fail-closed procedure (H5).** Drop/recreate (or fresh-cluster swap) with `ON_ERROR_STOP=1`, the 48/158 census after restore, and off-container backup storage. Closure: the drill re-run shows zero mixed state.
+4. **Patch the frontend advisories (H6).** Scratch-branch `npm audit fix` + the four gates + a clean audit. Closure: `npm audit` 0 high with gates green.
+5. **Add the InvoiceNow transaction-date basis (H3)** and **cohort/exclusion model (H4)** with the scenario tests; re-adjudicate `ME` with the tax owner.
+6. **Fix M1's netting + hoist** with the two unit tests; **M2's FROM-version pre-check + pre-flight adoption (p288/p294)**; **M3's additive pagination** with the benchmark.
+7. **Enable branch protection (M6).** Closure: the API shows an enabled configuration.
+8. **Land the M5 parity harness as CI** so every future rung proves fresh-vs-upgraded parity mechanically (this pass's harness is the working reference).
+9. **Product decision on the M4 residual** (whether the dashboard card should ride the statutory monitor's verdict); the statutory monitor itself needs no remediation.
 
 ---
 
 ## 11. Appendices
 
 ### A. Severity rubric
-Used the rubric from the reports under test: Critical = security vulnerability/data loss/production crash; High = wrong common-path behaviour, missing critical error handling, or release-blocking control gap; Medium = edge-case bug, scale/perf issue, or missing important test; Low = style/consistency; Informational = suggestion or verification limitation.
+Critical = security vulnerability/data loss/production crash; High = wrong common-path behaviour, missing critical error handling, or release-blocking control gap; Medium = edge-case bug, scale/perf issue, or missing important test; Low = style/consistency; Informational = suggestion or verification limitation. Verification limitations are not inflated into product defects (M5's residual is a process gap; M4's residual is a product choice).
 
 ### B. Command index
-- Source probes: raw GitHub URLs at the pinned SHA for the files cited in each finding.
-- Live probes: `GET http://ledgersg-api.jesspete.shop/health/`, `GET https://ledgersg-api.jesspete.shop/health/`, `GET https://ledgersg-api.jesspete.shop/admin/login/`, `GET https://ledgersg.jesspete.shop/`.
-- GitHub API: `GET https://api.github.com/repos/nordeim/ledgersg/branches/main` (protection status).
-- Advisory lookup: `GHSA-mc5p-3gj7-h877`, `GHSA-wp8c-jm64-5g84`.
+- Source probes: local working tree at `8f38de9d` (doc-only drift from `2a09a999`, proven by `git diff --stat 2a09a999..HEAD`).
+- Live probes: `GET http(s)://ledgersg-api.jesspete.shop/health/`, `GET /admin/login/`, `GET /api/v1/nonexistent-audit-probe-xyz/`, `POST /api/v1/auth/webauthn/passwordless/begin/`, `GET https://ledgersg.jesspete.shop/`.
+- GitHub API: `GET https://api.github.com/repos/nordeim/ledgersg/branches/main`.
+- npm: `npm audit --json` and `npm audit --omit=dev --json` (2026-12-24 registry).
+- PostgreSQL: census probes on `ledgersg_dev`/`test_ledgersg_dev` (48/158); the M5 scratch harness (12 rungs + 11-dimension catalog diff + negative probes); the H5 sentinel/replay drill. All scratch databases dropped; the dev databases re-verified untouched (48/158) after the work.
 
 ### C. Artifact manifest
-This report was produced from source inspection and live unauthenticated probes only. No scratch files were created. No secrets are included.
+Probe outputs were captured in session temp storage (`/tmp/opencode/`) and are not committed. No repository file was modified; no scratch commit exists. The four scratch databases (`audit_parity_upgrade`, `audit_parity_upgrade_test`, `audit_parity_fresh`, `audit_parity_fresh_test`, `audit_h5_drill`) were created and dropped.
 
 ### D. Redaction statement
-Development key values, tokens, cookies, and any credential material are redacted or described by property only. The report does not reproduce the committed Docker Hub PAT or signing-key material referenced by Report 2’s Critical items.
+Development key values, tokens, cookies, and any credential material are described by property only (length, prefix class, rejection predicate). The committed Docker Hub PAT and signing-key material referenced by Report 2's Critical items are not reproduced. The tracked `docs/z_sandbox_external_url_env_fix.gz` is noted by presence and size, contents not reproduced.
+
+### E. Corrections register (this pass vs the initial pass)
+
+| Item | Initial pass said | This pass found | Effect |
+|---|---|---|---|
+| H5 | §20/Appendix C "not found"; finding Superseded | Both exist at `:651/:694`; instruction verbatim; drill executed | **Re-opened High** |
+| H6 | Advisory IDs exist; npm not run; Unverifiable | npm audit executed: 2 high, versions in range | **Verified High** |
+| M1 | Function absent; Superseded/Unverifiable | Function exists at `gst/services/return_service.py:5052-5074`; both defects verified | **Re-opened Medium** |
+| M4 | "No statutory monitor was found" | Monitor exists end-to-end (service/API/banner, ADR-P182) | **Superseded/Closed** |
+| M5 | Unverifiable | Harness executed: parity green, residuals named | **Partially closed** |
+| M7 | "No `sid` truthiness gate found in mfa_service" | Gate exists at `mfa_service.py:1027` — fail-closed; closed verdict stands | Evidence corrected, disposition unchanged |
+| M9 | Live `rpId` not observed; boot check proposed as a fix | Live `rpId:"localhost"` observed; E099 guard already exists (dev-profile-exempt) | Live half Verified; recommendation corrected |
+| Line anchors | Several stale (`views.py:157-200`, `dashboard_service.py:110-117`, `run_z_sandbox_tests.sh:45`, `coverage_service.py:204-216`) | Corrected in place (`views.py:345-418`, `dashboard_service.py:226-235`, `run_z_sandbox_tests.sh:62`, `coverage_service.py:399-419/684-690`) | Citations aligned |
+
+---
+
+Validation complete. The report docs/Independent_Code_Review_Audit_Report_2026-12-23_3.md has been updated (the only modified file; the planning sections are preserved intact, the audit-report section is rewritten with executed evidence).
+What I validated and found
+Environment unlocked more than the report assumed — the local PG 17.12 server, live npm registry, and reachable public mirror let me execute checks the initial pass had to leave Unverifiable. Since the 11 commits after the pinned SHA touch only audit docs, working-tree reads are reads of the pinned SHA.
+Three initial-pass verdicts were wrong and are corrected
+Finding	Initial pass said	Executed/verified reality
+H5 (pg_dumpall runbook)	"§20/Appendix C not found" → Superseded	Both exist (runbook lines 651/694). Executed the sentinel/replay drill on a scratch DB: the documented snapshot form contains 0 DROP statements, the replay raised duplicate-object errors and continued, and post-snapshot data survived — mixed state, not a revert. Re-opened High
+M1 (_journal_cash_magnitude)	"Function absent" → Superseded	Exists at gst/services/return_service.py:5052-5074 (exactly R2's cited lines). One-sided sum (inter-bank transfers count as settlement) + per-allocation cash_gl_ids N+1, both source-verified. Re-opened Medium
+M4 (statutory threshold)	"No statutory monitor found"	The monitor exists end-to-end — turnover_monitor_service.py (ADR-P182: calendar-year CRITICAL, evidenced-forecast WARNING), turnover-status/snapshots API endpoints, and a frontend banner with tests. Superseded/Closed (honest-label half verified)
+Flips from Unverifiable → Verified by execution
+- H6: live npm audit — 2 high: es-toolkit 1.44.0 (production tree via recharts, code-injection GHSA-mc5p-3gj7-h877) and parse5 8.0.0 (dev via jsdom, DoS).
+- M5: ran the full 12-rung upgrade harness (v1.2.89→v1.2.101 on scratch DBs) — all rungs exit 0, and the catalog is byte-identical across 11 dimensions; behavioral probes identical on both paths. Residual: the harness isn't a CI gate.
+- H1/M8/M9 live probes: all re-executed — plain HTTP 200, DEBUG 404 pages, rpId:"localhost" (previously unobserved), Turbopack dev chunks, report-only CSP, telemetry without build_sha.
+- M2: live census reads 48/158 on both DBs (the guard would fire); sharpened the inventory — 15 of 33 rung scripts lack _rung_pre_flight, including two post-P286 stragglers (p288/p294).
+- M9 correction: the proposed boot check already exists (E099, production.py:672-740) but is dev-profile-exempt by design — the real fix is the recipe + the H1 cutover.
+Verdict unchanged, now stronger
+NO-GO stands with 6 open High (H1–H6) and 6 open Medium; M4 superseded, M7 closed (with its evidence corrected — the if not sid gate does exist at mfa_service.py:1027 and is fail-closed). All stale line anchors were corrected in place, and a corrections register (Appendix E) documents every initial-pass error. No repository source, dev database, or scratch commit was left behind — the four scratch databases were dropped and ledgersg_dev re-verified at 48/158.
