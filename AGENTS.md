@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.124.0
+> **Version**: 3.125.0
 > **Last Updated**: 2026-12-23
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P302: pytest 5140 · vitest 1394 (169 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · make schema-parity green (the auth_-scoped 11 dimensions) · badge 6620 · schema v1.2.101 · census 48/158.
+> the live truth). At P303: pytest 5140 · vitest 1394 (169 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · make schema-parity green (the auth_-scoped 11 dimensions) · badge 6620 · schema v1.2.101 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation

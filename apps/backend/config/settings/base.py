@@ -842,9 +842,11 @@ def check_schema_rung_ledger(
         if not isinstance(version, str):
             continue
         parts = version.split(".")
-        # P301/A2 + P302/A: the guard follows the family's own
-        # canonical doctrine (the stamper's ``_is_canonical_tuple``
-        # in ``scripts/_stamp_schema_rung.py``) CLAUSE-FOR-CLAUSE:
+        # P301/A2 + P302/A + P303/A: the guard follows the family's
+        # own canonical doctrine (the stamper's
+        # ``_is_canonical_triplet`` in ``scripts/_stamp_schema_rung.py``
+        # — the name corrected at P303; the P301/P302 prose had called
+        # it ``_is_canonical_tuple``) CLAUSE-FOR-CLAUSE:
         # ASCII digits (a superscript row '1.2.²' passes bare
         # ``isdigit()`` then raises at ``int('²')`` OUTSIDE the SQL
         # try/except — crashing the check registry against the

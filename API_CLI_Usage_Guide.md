@@ -7615,6 +7615,36 @@ The P145 filing-gate triplet, the recovery-code shape, and every other consumer-
   entry is case/space/dash-insensitive; the TOTP code fields are the
   strict 6-digit shape.
 
+## P303 Addendum — the doctrine's true name + the census class's completion (2026-12-25, session 612)
+
+The P303 wave (`docs/REMEDIATION_PLAN_2026-12-25_P303.md`) was a pure DOC-SIDE
+wave over the P302 changeset self-audit's findings — two operator-visible notes:
+
+- **The E111 doctrine's reference name is corrected.** The family's canonical
+  doctrine function is `_is_canonical_triplet` (`scripts/_stamp_schema_rung.py:93`)
+  — the P301/P302 prose (including this guide's two prior addendums, now
+  corrected in place) had called it `_is_canonical_tuple`, a name that does not
+  exist anywhere in the source. The clause content of every prior statement was
+  accurate (the isascii + isdigit + no-leading-zero shape, verified
+  clause-for-clause); only the reference drifted. Nothing behavioral changed —
+  the guard, its pins, and the E111 verdicts are byte-identical.
+- **DEPLOYMENT §4b's fresh-host verification census is re-derived live.** The
+  table-census expect is now `48` (47 product tables + the 1 domain view
+  `audit.org_event_log`; the rung chain: +`core.schema_rung_history` [P244],
+  +`gst.invoicenow_coverage_document` [P249], +`core.session_revoke` [P251,
+  v1.2.86 — the census 47/154 → 48/157]) and the money-column expect is now
+  `73` (the numeric(19,4) columns across the 48 objects — re-measured on both
+  databases; the pre-rung-chain era count was 48). Both queries adopt the
+  `auth_`-excluding form (`AND table_name NOT LIKE 'auth\_%'`): a
+  pytest-touched volume carries `core.auth_group`/`core.auth_group_permissions`
+  residue and the unfiltered form reads 50, false-alarming "partial load". The
+  same scoping rides the §12 restore verification and the
+  TROUBLESHOOT_HF_SPACE diagnostic sites — the census class closes completely.
+  An operator walking §4b on a fresh v1.2.101 host should expect **48** on the
+  first query, **73** on the second, `0` audit INSERT policies, and the
+  `{"search_path=pg_catalog, audit, public}` proconfig — all four verified
+  live this wave.
+
 ## P302 Addendum — the guard's own completion (2026-12-25, session 610)
 
 The P302 wave (`docs/REMEDIATION_PLAN_2026-12-25_P302.md`) closed the P301
@@ -7623,7 +7653,9 @@ two operator-visible notes:
 
 - **The E111 parse guard now matches the stamper's canonical doctrine
   clause-for-clause.** The P301 `isascii() and isdigit()` alignment was partial:
-  `_is_canonical_tuple` ALSO rejects a part of length > 1 that starts with `0`.
+  `_is_canonical_triplet` (the doctrine function's real name — the P301/P302
+  prose had called it `_is_canonical_tuple`; corrected at P303) ALSO rejects a
+  part of length > 1 that starts with `0`.
   A DB-reachable row `'1.2.0101'` still passed the P301 guard, parsed
   `int('0101')` → 101, and the tuple (1, 2, 101) EQUATED the file header
   v1.2.101 — the check answered `[]` and masked drift (the same false-silent
@@ -7632,7 +7664,7 @@ two operator-visible notes:
   boot-safely, and a ledger holding ONLY that shape answers the honest "none
   (no readable rung rows)" warning (pinned by the t5 pin, RED-first). The
   operator takeaway: only well-formed ASCII triplets WITHOUT leading zeros
-  count as rung rows — the full `_is_canonical_tuple` contract.
+  count as rung rows — the full `_is_canonical_triplet` contract.
 - **The mirror procedure's census queries adopt the auth_-excluding form.** The
   restore recipe's step-3 verification and the rebuild/post-restore census sites
   in `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` now
@@ -7652,7 +7684,9 @@ guard — two operator-visible notes:
 
 - **The boot check's malformed-row class widened to the stamper's own canonical
   doctrine.** The ledger-side parse now guards with `part.isascii() and
-  part.isdigit()` (the `_is_canonical_tuple` shape): a `core.schema_rung_history`
+  part.isdigit()` (the `_is_canonical_triplet` shape — the doctrine function's
+  real name; the P301/P302 prose had called it `_is_canonical_tuple`, corrected
+  at P303): a `core.schema_rung_history`
   version row written with unicode digit shapes — a superscript `'1.2.²'` (crashed
   the check registry on the pre-P301 tree) or an Arabic-Indic `'1.2.١٠١'` (parsed
   numeric-equal and masked drift with a false silent) — is now a MALFORMED row,

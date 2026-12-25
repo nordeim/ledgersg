@@ -663,9 +663,12 @@ DROP SCHEMA
 
 **Diagnostic Commands:**
 ```bash
-# Check table count
+# Check table count (the auth_-excluding form — the P299 scoping
+# precedent: a migrate-run volume carries core.auth_group/
+# core.auth_group_permissions residue and the unfiltered form reads 50
+# vs the expected 48)
 sudo -u user /usr/lib/postgresql/17/bin/psql -h localhost -d ledgersg_dev -c \
-  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
 
 # Check schema version table
 sudo -u user /usr/lib/postgresql/17/bin/psql -h localhost -d ledgersg_dev -c \
@@ -689,7 +692,7 @@ sudo -u user /usr/lib/postgresql/17/bin/psql -h localhost -d ledgersg_dev -c \
 ```bash
 # In entrypoint.sh:
 TABLE_COUNT=$(sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d ${DB_NAME} -t -c \
-  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');" 2>/dev/null | tr -d ' ' || echo "0")
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';" 2>/dev/null | tr -d ' ' || echo "0")
 
 if [ -z "$TABLE_COUNT" ] || [ "$TABLE_COUNT" -eq "0" ]; then
     echo "  → Applying database schema (first run)..."

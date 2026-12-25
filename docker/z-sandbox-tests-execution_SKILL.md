@@ -39,17 +39,19 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P302** upstream brief (see the refresh summary) moves the target
-   to **5140 / 1394 / 86** at **v1.2.101** (the mirror's arithmetic
-   made honest — the P300 changeset self-audit's validated set + the
-   owner's 2026-12-25 z-mirror rebuild round's repo-side residue: the
-   runner's backend expect-lines re-aimed at the manifest (the p178
-   count-parity doctrine, the owner's unprivileged-leg repairs kept
-   intact), the E111 parse guard's isascii doctrine alignment (the
-   superscript and Nd shapes join the malformed class, +2 pins), the
-   archive tier's second-residue redaction, and the b3 prose honesty;
-   the code-level shape the mirror re-validates — NO rung
-   application needed: v1.2.101 holds);
+   the **P303** upstream brief (see the refresh summary) — the target
+   HOLDS at **5140 / 1394 / 86** at **v1.2.101** (the doctrine's true
+   name + the census class's completion — the P302 changeset
+   self-audit's validated set: the doctrine function's real name
+   _is_canonical_triplet restored across the living surfaces (the
+   P301/P302 prose had propagated the wrong name), DEPLOYMENT's
+   census expects re-derived live (the table census 46 → 48 with the
+   full rung chain; the money-column count 48 → 73) and its queries
+   adopt the auth_-excluding form, the TROUBLESHOOT_HF_SPACE sibling
+   sites scoped the same, and the z-sandbox SKILL's own P302 brief
+   parenthetical re-aimed; a DOC-SIDE wave — no code change, NO rung
+   application needed: v1.2.101 holds; the P302 code-level change
+   [the leading-zero clause] re-validates at the next mirror run);
    the **P296** upstream brief (see the refresh summary) moves the target
    to **5112 / 1390 / 86** at **v1.2.101** (the seam's own completeness —
    a NO-RUNG wave, NO rung application needed: the emit catch's own

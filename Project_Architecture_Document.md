@@ -1,11 +1,11 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.124.0
+> **Version**: 3.125.0
 > **Last Updated**: 2026-12-23
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.
-> At P302: pytest 5140 · vitest 1394 (169 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · make schema-parity green · badge 6620 · schema v1.2.101 · census 48/158.
+> At P303: pytest 5140 · vitest 1394 (169 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · make schema-parity green · badge 6620 · schema v1.2.101 · census 48/158.
 > (P297 in-step: the badge cell was the P296 re-pin's one miss — the
 > counts flipped, this cell stayed 6565; the p233/g7 pin now rides the
 > manifest, killing the class.)

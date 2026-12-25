@@ -5,7 +5,7 @@ the runner itself — this module pins the CHECK side of the wave).
 
 P302/A (the guard's own completion): the fresh-eyes pass over the
 P301 changeset found the alignment PARTIAL — the stamper's
-``_is_canonical_tuple`` ALSO rejects the leading-zero shape
+``_is_canonical_triplet`` ALSO rejects the leading-zero shape
 (``len(part) > 1 and part.startswith("0")``), so a DB-reachable row
 ``'1.2.0101'`` still passed the P301 guard, parsed
 ``int('0101')`` → 101 → the tuple (1, 2, 101) EQUATED the file
@@ -23,9 +23,11 @@ THE PARSE-GUARD GAP (A2, the fresh-eyes F1): the P300 repair aligned
 the boot check's comparison with the numeric-tuple doctrine but its
 ledger-side guard is ``all(part.isdigit() for part in parts)`` —
 LOOSER than the family's own canonical shape (``scripts/
-_stamp_schema_rung.py``'s ``_is_canonical_tuple`` guards with
+_stamp_schema_rung.py``'s ``_is_canonical_triplet`` guards with
 ``part.isascii() and part.isdigit()``, its own comment naming
-"unicode digits" as the rejected class). Two reachable shapes the
+"unicode digits" as the rejected class; the P303/A name correction —
+the P301/P302 prose had called it ``_is_canonical_tuple``). Two
+reachable shapes the
 loose guard mishandles (the column is ``version VARCHAR(20)`` with no
 format CHECK, so both are DB-reachable):
 

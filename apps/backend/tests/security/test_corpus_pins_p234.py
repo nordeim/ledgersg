@@ -107,7 +107,12 @@ class TestCorpusPinsP234:
         carries the CURRENT brief's figures at the CURRENT schema
         version — the P233 label with the P232 figures (the
         internally-contradictory shape) fails; the schema version is
-        pinned to the schema header's own line."""
+        pinned to the schema header's own line. P303 re-aim: the
+        verb accepts BOTH forms — "moves the target to" (the
+        count-changing waves) and "the target HOLDS at" (the
+        counts-HOLD doc-side waves, P303 the first: a hold wave
+        that wrote "moves to" would itself be the overstatement
+        class the wave polices)."""
         schema_text = (
             REPO / "apps" / "backend" / "database_schema.sql"
         ).read_text(encoding="utf-8")
@@ -118,7 +123,8 @@ class TestCorpusPinsP234:
         text = Z_SANDBOX_SKILL.read_text(encoding="utf-8")
         sentence = re.search(
             r"the (?:\*\*)?P(\d+)(?:\*\*)? upstream brief.*?"
-            r"moves the target\s+to \*\*(\d+) / (\d+) / (\d+)\*\*"
+            r"(?:moves the target\s+to|the target\s+HOLDS\s+at) \*\*"
+            r"(\d+) / (\d+) / (\d+)\*\*"
             r" at \*\*v(\d+\.\d+\.\d+)\*\*",
             text,
             re.DOTALL,

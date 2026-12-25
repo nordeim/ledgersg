@@ -9,25 +9,23 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.42.0 (P302 — the guard's own completion, a
-#            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
-#            the P301 changeset self-audit's validated set + the
-#            owner's post-P301 audit landing's feedback rows — the
-#            E111 parse guard's leading-zero clause (the P301 isascii
-#            alignment was partial: the stamper's canonical tuple also
-#            rejects a part of length > 1 starting with '0' — a
-#            DB-reachable '1.2.0101' row parsed numeric-equal to the
-#            file header and masked drift with a false silent; the
-#            clause joins the guard verbatim, +1 pin, RED-first),
-#            the prose-honesty rows (the b3 docstring's inverted
-#            month-set corrected, the refresh summary's session-log
-#            row relabeled, the z-sandbox SKILL's P301 parenthetical
-#            de-duplicated, the Hostinger arithmetic fossil
-#            re-derived, the sweep wording scoped to docs/archive),
-#            and the wave-3 register's row-22 feedback (the mirror
-#            procedure's census queries adopt the auth_-excluding
-#            form — a pytest-touched volume reads 50 unfiltered and
-#            false-alarms partial restore, verified live 50 vs 48).
+# Version : 2.43.0 (P303 — the doctrine's true name + the census
+#            class's completion, a DOC-SIDE wave [v1.2.101 holds; the
+#            census holds 48/158; no test bytes]: the P302 changeset
+#            self-audit's validated set + the owner's post-P302 mirror
+#            landing (session_611 — the tunnel-hang Category R fix in
+#            next.config.ts' allowedDevOrigins, the class-Q §18
+#            sanity-check fix) — the doctrine function's real name
+#            restored across the living surfaces (_is_canonical_
+#            triplet, never the _is_canonical_tuple the P301/P302
+#            prose propagated), DEPLOYMENT's census expects re-derived
+#            live (the table census 46 -> 48 with the full rung chain;
+#            the money-column count 48 -> 73, re-measured on both
+#            databases) with its queries adopting the auth_-excluding
+#            form, the TROUBLESHOOT_HF_SPACE sibling sites scoped the
+#            same, and the z-sandbox SKILL's upstream brief re-aimed;
+#            the counts all HOLD (backend 5140, web 1394, e2e 86,
+#            badge 6620).
 #            The compose contract UNCHANGED — no schema rung, no new
 #            env knob, no port or health change; the census pin
 #            (48/158) and the health probe family hold verbatim.)
