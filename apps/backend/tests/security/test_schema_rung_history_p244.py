@@ -24,6 +24,7 @@ import os
 import re
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 from uuid import uuid4
 
 import psycopg
@@ -223,16 +224,54 @@ class TestTheLedgerTableP244:
         """The boot gate: the aligned tree answers no E111; a trailed
         ledger (the held-volume posture — the volume's newest row is
         older than the file's header) answers E111 naming the rung
-        gap."""
-        from config.settings.base import check_lifecycle_window_bounds  # noqa: F401
+        gap.
 
-        # the aligned arm (both live DBs seeded at the current rung)
+        P300/A2 re-aim: this pin's aligned arm was VACUOUS since its
+        P244 birth — the filter ``endswith("schema_rung_drift")``
+        never matched the check's real id ``ledgersg.E111`` (a
+        tautology that masked the A1 lexical-max false warning the
+        moment v1.2.100 landed). The filter now matches the real id;
+        the live test DB's ledger holds the TRAP shape (BOTH the
+        1.2.99 and the 1.2.101 rows — the post-P294 fully-runged
+        posture), so the aligned arm genuinely discriminates the
+        lexical-max defect; the drifted arm (the docstring's own
+        promise, never written until now) stubs a trailed ledger and
+        asserts the warning names the TRUE newest rung."""
+        from config.settings.base import check_schema_rung_ledger
+
+        # the aligned arm (the live test DB — the trap shape: its
+        # ledger holds BOTH 1.2.99 and 1.2.101 rows; the lexical text
+        # max would read '1.2.99' and false-fire)
         results = dj_checks.run_checks()
         e111 = [
             r for r in results
-            if getattr(r, "id", "").endswith("schema_rung_drift")
+            if getattr(r, "id", "") == "ledgersg.E111"
         ]
         assert not e111, f"the aligned tree answers no E111: {e111}"
+
+        # the drifted arm — the stubbed trailed ledger carrying the
+        # trap interlude (its true newest is 1.2.100, numerically
+        # drifted vs the file's 1.2.101, while 1.2.99 is the
+        # lexically-taller non-newest row): the warning must name the
+        # TRUE newest, never the lexical text max's answer
+        with mock.patch("django.db.connection") as mock_conn:
+            cursor = mock_conn.cursor.return_value.__enter__.return_value
+            cursor.fetchall.return_value = [
+                ("1.2.94",), ("1.2.95",), ("1.2.99",), ("1.2.100",),
+            ]
+            trailed = check_schema_rung_ledger()
+        assert trailed and len(trailed) == 1, (
+            f"the trailed ledger answers exactly one E111 warning: "
+            f"{trailed}"
+        )
+        msg = str(getattr(trailed[0], "msg", trailed[0]))
+        assert "1.2.100" in msg, (
+            f"the warning names the true newest: {msg}"
+        )
+        assert "1.2.99" not in msg, (
+            f"the warning never names the lexically-taller non-newest "
+            f"row: {msg}"
+        )
 
     def test_a7_the_census_moves_on_a_fresh_load(self) -> None:
         """The census row: the FRESH-LOAD count (the p110 canonical

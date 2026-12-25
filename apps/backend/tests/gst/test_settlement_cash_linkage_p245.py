@@ -76,7 +76,7 @@ def _payment(org: Organisation, amount: Decimal, currency: str = "SGD") -> Payme
     )
     gl = Account.objects.create(
         id=uuid.uuid4(), org=org,
-        code=f"{int(uuid.uuid4().hex[:3], 16):04d}",
+        code=f"{int(uuid.uuid4().hex[:7], 16):08d}",
         name=f"Bank GL {uuid.uuid4().hex[:6]}",
         account_type="ASSET",
     )
@@ -242,7 +242,7 @@ class TestTheLinkServiceP245:
             currency="SGD",
             gl_account=_Acc.objects.create(
                 id=uuid.uuid4(), org=test_organisation,
-                code=f"{int(uuid.uuid4().hex[:3], 16):04d}",
+                code=f"{int(uuid.uuid4().hex[:7], 16):08d}",
                 name=f"Txn GL {uuid.uuid4().hex[:6]}",
                 account_type="ASSET",
             ),

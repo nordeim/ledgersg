@@ -39,12 +39,14 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P299** upstream brief (see the refresh summary) moves the target
-   to **5135 / 1394 / 86** at **v1.2.101** (the prescribed grid's own
-   disclosure — the P298 changeset self-audit's validated set: the
-   quarterly disclosure re-anchored on the org's own prescribed offset
-   grid, the schema-parity gate's exit contract, the pin re-aims;
-   the code-level
+   the **P300** upstream brief (see the refresh summary) moves the target
+   to **5137 / 1394 / 86** at **v1.2.101** (the boot gate's own
+   arithmetic — the P299 changeset self-audit's validated set + the
+   landed update report's one actionable expansion: the E111 rung-drift
+   boot check's lexical-max repair (the numeric-tuple doctrine), the
+   a6 boot pin's honest filter + drifted arm, the CON-C3 archive-tier
+   JWT redactions, the b3 clock re-anchor, the parity gate's exit-
+   precedence doc + the auth_-premise guard pin; the code-level
    shape the mirror re-validates — the
    owner's z-mirror PR pair validated EMPIRICALLY: PR-2's ALTER DEFAULT
    PRIVILEGES mechanism DISPROVEN by the fresh-load probe [the blanket
@@ -56,12 +58,14 @@ legs manually, triage failures, and never re-derive the workarounds.
    reproducible at the pinned ruff 0.15.2; the mirror PR docs' validation
    verdicts appended at each PR doc's end; NO rung application needed:
    v1.2.101 holds);
-   the **P299** upstream brief (see the refresh summary) moves the target
-   to **5135 / 1394 / 86** at **v1.2.101** (the prescribed grid's own
-   disclosure — the P298 changeset self-audit's validated set: the
-   quarterly disclosure re-anchored on the org's own prescribed offset
-   grid, the schema-parity gate's exit contract, the pin re-aims;
-   the code-level
+   the **P300** upstream brief (see the refresh summary) moves the target
+   to **5137 / 1394 / 86** at **v1.2.101** (the boot gate's own
+   arithmetic — the P299 changeset self-audit's validated set + the
+   landed update report's one actionable expansion: the E111 rung-drift
+   boot check's lexical-max repair (the numeric-tuple doctrine), the
+   a6 boot pin's honest filter + drifted arm, the CON-C3 archive-tier
+   JWT redactions, the b3 clock re-anchor, the parity gate's exit-
+   precedence doc + the auth_-premise guard pin; the code-level
    shape the mirror re-validates — the
    owner's z-mirror PR pair validated EMPIRICALLY: PR-2's ALTER DEFAULT
    PRIVILEGES mechanism DISPROVEN by the fresh-load probe [the blanket

@@ -76,7 +76,7 @@ def _payment(org: Organisation) -> Any:
     gl = Account.objects.create(
         id=_uuid.uuid4(),
         org=org,
-        code=f"{int(_uuid.uuid4().hex[:3], 16):04d}",
+        code=f"{int(_uuid.uuid4().hex[:7], 16):08d}",
         name=f"Bank GL {_uuid.uuid4().hex[:6]}",
         account_type="ASSET",
     )

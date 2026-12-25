@@ -46,8 +46,8 @@ Password: testpass123
 {
   "user": { "id": "ee2cdc44-...", "email": "test@example.com" },
   "tokens": {
-    "access": "eyJhbGciOiJIUzI1NiIs...",
-    "refresh": "eyJhbGciOiJIUzI1NiIs...",
+    "access": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
+    "refresh": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
     "access_expires": "2026-03-08T10:44:53.193537"
   }
 }

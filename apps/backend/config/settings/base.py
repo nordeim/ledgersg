@@ -781,12 +781,27 @@ def check_schema_rung_ledger(
     app_configs: object = None, **kwargs: object
 ) -> list[Any]:
     """P244 (v1.2.83): E111 — the rung-drift gate. The durable
-    migration ledger's MAX(version) must match the schema file's
+    migration ledger's newest version must match the schema file's
     header version; a trailed ledger (the held-volume posture: the
     file moved, the volume did not) answers a WARNING naming the
     apply script. Fail-open at the check layer: a missing table (the
     pre-v1.2.83 volume, the scratch-DB first boot) answers a HINT,
-    never a crash."""
+    never a crash.
+
+    P300/A1: the newest-version computation is the NUMERIC-TUPLE
+    doctrine (the stamper's own ``_version_tuple`` shape —
+    ``scripts/_stamp_schema_rung.py:86``), never the lexical
+    ``SELECT max(version)`` text max the check was born with: a
+    fully-runged volume holding BOTH '1.2.99' and '1.2.101' rows
+    answers '1.2.99' lexically ('9' > '1' at the patch position) and
+    the check false-fired "the ledger trails the file" on every
+    volume that had received all rungs since v1.2.100 landed (P294)
+    — the exact class the P294 a2-probe fix documented for the
+    probe side ("the stamper's own _version_tuple doctrine exists
+    for exactly this"); this check was the family's missed member.
+    Malformed ledger rows are skipped boot-safely (the never-crash
+    clause); an empty/unparseable ledger keeps the warning posture
+    — a file at the current rung over an empty ledger IS drift."""
     import re as _re
     from pathlib import Path as _Path
 
@@ -799,14 +814,15 @@ def check_schema_rung_ledger(
     if header is None:
         return []
     file_version = header.group(1)
+    file_vt = tuple(int(part) for part in file_version.split("."))
     try:
         from django.db import connection as _connection
 
         with _connection.cursor() as _cur:
             _cur.execute(
-                "SELECT max(version) FROM core.schema_rung_history"
+                "SELECT version FROM core.schema_rung_history"
             )
-            row = _cur.fetchone()
+            rows = _cur.fetchall()
     except Exception:  # noqa: BLE001 — the boot gate must never crash the check registry: a missing table (the pre-rung volume) is a HINT, any introspection failure the same
         return [
             _p243_checks.Info(
@@ -820,13 +836,27 @@ def check_schema_rung_ledger(
                 "the schema file.",
             )
         ]
-    ledger_version = (row or [None])[0]
-    if ledger_version == file_version:
-        return []
+    parseable: list[tuple[tuple[int, ...], str]] = []
+    for row in rows:
+        version = row[0] if row else None
+        if not isinstance(version, str):
+            continue
+        parts = version.split(".")
+        if len(parts) == 3 and all(part.isdigit() for part in parts):
+            parseable.append((tuple(int(p) for p in parts), version))
+    if parseable:
+        ledger_vt, ledger_version = max(
+            parseable, key=lambda pair: pair[0]
+        )
+        if ledger_vt == file_vt:
+            return []
+        newest = repr(ledger_version)
+    else:
+        newest = "none (no readable rung rows)"
     return [
         _p243_checks.Warning(
             f"The schema rung ledger trails the schema file: the "
-            f"database's newest recorded rung is {ledger_version!r} "
+            f"database's newest recorded rung is {newest} "
             f"while the tree's schema file is v{file_version} (the "
             f"held-volume posture — the volume has not received the "
             f"newer rung).",

@@ -138,21 +138,49 @@ class TestQuarterlyMissingPeriodsP298:
     def test_b3_the_in_progress_period_is_not_missing(
         self, test_organisation: Organisation
     ) -> None:
-        """Pins the invariant (the P298 self-audit's B1: this pin
-discriminates only when the walk's cursor lands on a
-calendar-quarter month — Jan/Apr/Jul/Oct, 4 of 12 months — the P298
-wave's own RED observation rode one of them; in the other 8 it
-passes the unfixed tree): a period that has not yet ENDED is never
-listed as a missing statutory return (the pre-fix ``while cursor <=
-today`` named the still-open quarter)."""
-        # register exactly one full quarter before today: the current
-        # quarter is in progress, the previous ones are missing.
-        months_back = 4
-        reg = TODAY - timedelta(days=months_back * 30)
+        """Pins the invariant: a period that has not yet ENDED is
+never listed as a missing statutory return (the pre-fix ``while
+cursor <= today`` named the still-open quarter).
+
+P300/C1 re-aim: the P298 birth's registration (TODAY − 120 days
+floored) left this pin VACUOUS on the current clock — under the
+P299 anchor a NULL-offset org registered 2026-08 walks its first
+period 2026-10-01→2026-12-31 (not yet ended) → ``missing == []`` →
+the assertion loop never ran (a no-op implementation passed it),
+and the comment "the previous ones are missing" was factually
+false (the org owed nothing). The re-anchor is CLOCK-RELATIVE and
+lands on the CURRENT MONTH'S OWN residue class mod 3: the
+pre-fix walk's cursor grid (anchored on the registration month,
+stepping 3) then necessarily CONTAINS the current month, so the
+still-open quarter is listed on EVERY clock month — the P298
+birth's own 4-of-12 discrimination (the B1 row) widened to
+12-of-12 — while under the P299 anchor the same registration's
+disclosure is non-empty on every clock month (the first calendar
+anchor at-or-after the registration is always the registration's
+NEXT month for this residue class, so the first period's end is
+~4-6 months before today — the loop is non-vacuous always, and
+the ``assert missing`` guard makes a vacuous pass a FAILURE, the
+C1 defect's own shape)."""
+        # land on the CURRENT month's own residue class mod 3, ~7+
+        # months back: the pre-fix walk's cursor grid then contains
+        # the current month (the still-open quarter is listed on every
+        # clock month), while the P299 calendar-grid disclosure stays
+        # non-empty (the first period ends ~4-6 months before today)
+        months_back = 7
+        reg = TODAY - timedelta(days=months_back * 31)
         reg = date(reg.year, reg.month, 1)
+        while reg.month % 3 != TODAY.month % 3:
+            prev_month = reg.month - 1 or 12
+            prev_year = reg.year - (reg.month == 1)
+            reg = date(prev_year, prev_month, 1)
         _make_quarterly_org(test_organisation, reg)
         missing = GSTReturnService.get_missing_filing_periods(
             org_id=UUID(str(test_organisation.id))
+        )
+        assert missing, (
+            "the re-anchored registration owes ENDED periods on "
+            "every clock month — the pin's loop must run (a vacuous "
+            "pass is the C1 defect itself)"
         )
         for row in missing:
             assert row["period_end"] < TODAY, (

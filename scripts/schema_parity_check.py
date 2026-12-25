@@ -23,7 +23,13 @@ touching the live databases — read-only on them).
 Exit contract: 0 = parity; 1 = drift (the dimensions named); 2 = a
 probe/infrastructure failure (the comparison itself could not run —
 including a failed fresh schema load: a partial load is infra, not
-drift, and a leaked scratch database never rides a green PARITY). The
+drift, and a leaked scratch database never rides a green PARITY).
+P300/D1: the precedence in the both-fail case — a FAILED
+scratch-drop answers exit 2 even when drift was already found
+(the infra bucket outranks the drift verdict: the drift message
+still prints, but the exit code reports the leak — a CI consumer
+keyed on 1 = drift re-checks the output, never trusts a possibly
+leaked run). The
 full v1.2.89→ladder replay harness stays REGISTERED as the
 CI-lane follow-up (it was executed green by the audits' validation
 sessions; the scratch-pair + catalog-diff shape here is the same
@@ -180,7 +186,8 @@ def _psql() -> str:
     print(
         "[schema_parity] FAIL: no psql binary found (set PG_BIN to "
         "the psql executable; a directory or a non-existent path is "
-        "the typed refusal)"
+        "the typed refusal)",
+        file=sys.stderr,
     )
     raise SystemExit(2)
 
@@ -196,7 +203,8 @@ def _validated_user() -> str:
             "[schema_parity] FAIL: PGUSER "
             f"{user!r} is not a bare SQL identifier (letters, digits, "
             "underscore; must start with a letter or underscore) — the "
-            "typed refusal"
+            "typed refusal",
+            file=sys.stderr,
         )
         raise SystemExit(2)
     return user

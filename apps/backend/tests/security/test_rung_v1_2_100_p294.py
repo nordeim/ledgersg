@@ -134,7 +134,7 @@ class TestThePaymentRestrictP294:
             currency="SGD",
             gl_account=Account.objects.create(
                 org=org,
-                code=f"{int(__import__('uuid').uuid4().hex[:3], 16):04d}",
+                code=f"{int(__import__('uuid').uuid4().hex[:7], 16):08d}",
                 name=f"P294 Bank GL {__import__('uuid').uuid4().hex[:6]}",
                 account_type="ASSET",
             ),

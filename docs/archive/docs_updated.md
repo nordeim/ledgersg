@@ -1833,12 +1833,12 @@ $ curl -s -X POST "http://localhost:8000/api/v1/auth/login/" \
     "created_at": "2026-03-08T00:51:16.075645+08:00"
   },
   "tokens": {
-    "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzcyOTQwNTkzLCJpYXQiOjE3NzI5MzY5OTMsImp0aSI6ImI1OGZiZWZjZTlmYzRiYTliM2YzZTQ5YWYzZTJhZjAyIiwidXNlcl9pZCI6ImVlMmNkYzQ0LTUwM2YtNDg2NC05YTM2LTAwNWRmMTQ4ZTY1MCIsImRlZmF1bHRfb3JnX2lkIjoiNjVhYmJjZDYtNjEyOS00MWVmLTgyZWQtOWU4NGEzNDQyYzdmIiwiZGVmYXVsdF9vcmdfbmFtZSI6IlRlc3QgT3JnYW5pc2F0aW9uIn0.A5MKTg_aGm5Mjg2aqesus_GTJigu07Au2DiDWDM_Dn0",
+    "access": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
 …
 Click to expand
 Thinking: Excellent! Login works. Now I have a valid access token. Let me extract the token and test some of the workflow steps. Let me also note the organisation ID from the token: `65abbcd6-6129-41ef-82ed-9e84a3442c7
 # Set token and org ID for testing
-$ export TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzcyOTQwNTkzLCJpYXQiOjE3NzI5MzY5OTMsImp0aSI6ImI1OGZiZWZjZTlmYzRiYTliM2YzZTQ5YWYzZTJhZjAyIiwidXNlcl9pZCI6ImVlMmNkYzQ0LTUwM2YtNDg2NC05YTM2LTAwNWRmMTQ4ZTY1MCIsImRlZmF1bHRfb3JnX2lkIjoiNjVhYmJjZDYtNjEyOS00MWVmLTgyZWQtOWU4NGEzNDQyYzdmIiwiZGVmYXVsdF9vcmdfbmFtZSI6IlRlc3QgT3JnYW5pc2F0aW9uIn0.A5MKTg_aGm5Mjg2aqesus_GTJigu07Au2DiDWDM_Dn0" && export ORG_ID="65abbcd6-6129-41ef-82ed-9e84a3442c7f" && echo "Token and Org ID set"
+$ export TOKEN="[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]" && export ORG_ID="65abbcd6-6129-41ef-82ed-9e84a3442c7f" && echo "Token and Org ID set"
 Token and Org ID set
 
 ---
@@ -1855,7 +1855,7 @@ $ curl -s http://localhost:8000/api/v1/health/ 2>&1
 $ curl -s -X POST "http://localhost:8000/api/v1/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{"email": "test@example.com", "password": "testpass123"}' | jq -r '.tokens.access' 2>/dev/null
-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzcyOTQ5ODE3LCJpYXQiOjE3NzI5NDYyMTcsImp0aSI6IjMzNmFkMWU5MjBlYTQxYzk4YWYxMDYzMzIxMmFjODU1IiwidXNlcl9pZCI6ImVlMmNkYzQ0LTUwM2YtNDg2NC05YTM2LTAwNWRmMTQ4ZTY1MCIsImRlZmF1bHRfb3JnX2lkIjoiNjVhYmJjZDYtNjEyOS00MWVmLTgyZWQtOWU4NGEzNDQyYzdmIiwiZGVmYXVsdF9vcmdfbmFtZSI6IlRlc3QgT3JnYW5pc2F0aW9uIn0.3k6SSn82QZj3yftMGM19st2VjXIzVh42uZbf1EQASxU
+[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]
 
 ---
 

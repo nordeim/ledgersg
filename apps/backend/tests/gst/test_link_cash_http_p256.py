@@ -108,7 +108,7 @@ def _payment(org: Organisation, amount: Decimal) -> Payment:
     gl = Account.objects.create(
         id=uuid_mod.uuid4(),
         org=org,
-        code=f"{int(uuid_mod.uuid4().hex[:3], 16):04d}",
+        code=f"{int(uuid_mod.uuid4().hex[:7], 16):08d}",
         name=f"Bank GL {uuid_mod.uuid4().hex[:6]}",
         account_type="ASSET",
     )

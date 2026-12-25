@@ -129,7 +129,7 @@ def _cash_journal(
     cash_gl = Account.objects.create(
         id=uuid_mod.uuid4(),
         org=org,
-        code=f"{int(uuid_mod.uuid4().hex[:3], 16):04d}",
+        code=f"{int(uuid_mod.uuid4().hex[:7], 16):08d}",
         name=f"Cash GL {uuid_mod.uuid4().hex[:6]}",
         account_type="ASSET",
     )
@@ -148,7 +148,7 @@ def _cash_journal(
     other_gl = Account.objects.create(
         id=uuid_mod.uuid4(),
         org=org,
-        code=f"{int(uuid_mod.uuid4().hex[:3], 16):04d}",
+        code=f"{int(uuid_mod.uuid4().hex[:7], 16):08d}",
         name=f"Other GL {uuid_mod.uuid4().hex[:6]}",
         account_type="LIABILITY",
     )
@@ -211,14 +211,14 @@ def _non_cash_journal(org: Organisation, user: AppUser, amount: Decimal) -> Any:
     ar_gl = Account.objects.create(
         id=uuid_mod.uuid4(),
         org=org,
-        code=f"{int(uuid_mod.uuid4().hex[:3], 16):04d}",
+        code=f"{int(uuid_mod.uuid4().hex[:7], 16):08d}",
         name=f"AR GL {uuid_mod.uuid4().hex[:6]}",
         account_type="ASSET",
     )
     revenue_gl = Account.objects.create(
         id=uuid_mod.uuid4(),
         org=org,
-        code=f"{int(uuid_mod.uuid4().hex[:3], 16):04d}",
+        code=f"{int(uuid_mod.uuid4().hex[:7], 16):08d}",
         name=f"Revenue GL {uuid_mod.uuid4().hex[:6]}",
         account_type="INCOME",
     )

@@ -7614,3 +7614,33 @@ The P145 filing-gate triplet, the recovery-code shape, and every other consumer-
 - Recovery codes minted from new enrolments are 128-bit (32 hex chars);
   entry is case/space/dash-insensitive; the TOTP code fields are the
   strict 6-digit shape.
+
+## P300 Addendum — the boot gate's own arithmetic (2026-12-25, session 606)
+
+The standing self-audit of the P299 changeset found the boot gate's own missed family
+member (the P300 plan's headline, `docs/REMEDIATION_PLAN_2026-12-25_P300.md`): the
+`manage.py check` rung-drift gate (`ledgersg.E111`) computed the ledger's newest rung
+with `SELECT max(version)` — the VARCHAR **lexical** max. A volume that had received
+ALL rungs (both `1.2.99` and `1.2.100`/`1.2.101` rows in `core.schema_rung_history`)
+answered `'1.2.99'` lexically (`'9' > '1'` at the patch position), so the check
+**false-fired** "the schema rung ledger trails the schema file" on every fully-runged
+database since v1.2.100 landed — observed live on both dev databases at P300. The
+repair joins the stamper's own `_version_tuple` doctrine (the numeric-tuple
+comparison), operator-visible:
+
+- **A fully-runged volume boots SILENT** — `manage.py check` answers no E111 when the
+  ledger's numeric-newest rung equals the schema file's header version (the false
+  warning on aligned volumes is gone).
+- **A truly-trailed volume names the TRUE newest rung** — the held-volume warning now
+  renders the numeric max (e.g. `1.2.100`), never the lexically-taller non-newest row
+  (`1.2.99`) that a mixed history also carries. The hint (the apply script or the
+  schema-file reload) is unchanged.
+- **An empty or unparseable ledger keeps the warning posture** (a file at the current
+  rung over an empty ledger IS drift — the message says "no readable rung rows");
+  malformed rows are skipped boot-safely, never a crash of the check registry.
+
+The wave's other surfaces are operator-invisible at the API/CLI layer: the CON-C3
+archive-tier JWT redactions (docs-only; revocation and the git-history scrub remain
+owner-side actions), the b3 clock re-anchor (a test-internal pin), and the
+schema-parity gate's exit-precedence doc (a script-contract clarification: a failed
+scratch-drop keeps answering exit 2 alongside any drift verdict).

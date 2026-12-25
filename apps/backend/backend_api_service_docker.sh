@@ -9,7 +9,30 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.39.0 (P299 — the prescribed grid's own disclosure, a
+# Version : 2.40.0 (P300 — the boot gate's own arithmetic, a
+#            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
+#            the P299 changeset self-audit's validated set — the
+#            E111 rung-drift boot check's LEXICAL-MAX repair (the
+#            numeric-tuple doctrine, the stamper's own shape: a
+#            fully-runged volume holding BOTH 1.2.99 and 1.2.101
+#            rows answered '1.2.99' lexically and the check
+#            false-fired "the ledger trails the file" on every
+#            volume that had received all rungs since v1.2.100 —
+#            the P294 a2-probe fix's own missed family member;
+#            the a6 boot pin's vacuous endswith filter re-aimed at
+#            the real check id with the drifted arm it never had),
+#            the CON-C3 archive-tier redaction (the landed update
+#            report's expansion — 9 committed JWT literals across
+#            3 docs/archive/ files redacted at HEAD; revocation +
+#            history scrub stay owner-side), the b3 clock re-anchor
+#            (the pin's 4-of-12 discrimination widened to 12-of-12
+#            + the non-vacuity guard), and the parity gate's
+#            doc-truth tail (the drift-vs-leaked-scratch exit
+#            precedence documented; the refusal prints join stderr).
+#            The compose contract UNCHANGED — no schema rung, no new
+#            env knob, no port or health change; the census pin
+#            (48/158) and the health probe family hold verbatim.)
+# Version : 2.39.0 was P299 — the prescribed grid's own disclosure, a
 #            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
 #            the P298 changeset self-audit's validated set — the
 #            quarterly missing-periods disclosure RE-FIX (the cycle

@@ -88,8 +88,8 @@ The API_CLI_Usage_Guide.md is **95% accurate** with the actual backend implement
     "created_at": "2026-03-02T10:00:00Z"
   },
   "tokens": {
-    "access": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
-    "refresh": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
+    "access": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
+    "refresh": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
     "access_expires": "2026-03-02T10:15:00Z"
   }
 }
@@ -107,8 +107,8 @@ The API_CLI_Usage_Guide.md is **95% accurate** with the actual backend implement
     "created_at": "2026-03-08T00:51:16.075645+08:00"
   },
   "tokens": {
-    "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "access": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
+    "refresh": "[REDACTED-SESSION-CREDENTIAL-P300 — revoke the lineage; see the register]",
     "access_expires": "2026-03-08T06:15:00.000000"
   }
 }
