@@ -21,6 +21,18 @@ SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 _SANDBOX_PSQL = (
     "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
 )
+# P306/Wave B — the FROM-aware era gate's single source of truth (the
+# CON-M2 FROM-version residual's closure; the adoption trap honored —
+# this era's genuine pre-v1.2.83 baselines are NEVER refused). The
+# v1.2.72 access-revocation rung HOLDS the census at 42/141 (the
+# schema file's own P229 block comment).
+RUNG_VERSION = "1.2.72"
+FROM_PAIRS = ((42, 141),)
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
 
 
 def _resolve_psql() -> str:
@@ -59,7 +71,18 @@ def main() -> None:
     import os
 
     password = os.environ.get("PGPASSWORD", "postgres")
-    for db in DBS:
+    # P306/Wave B — the FROM-aware era gate (the CON-M2 residual's
+    # closure): the wrong-baseline volume aborts BEFORE the DDL; the
+    # ledger-bearing volume answers the typed already-ahead skip
+    # (exit 3). The constants block above carries this rung's census
+    # chain.
+    dbs = era_gated_databases(
+        list(DBS), PSQL,
+        {"PGPASSWORD": password, "PATH": "/usr/bin:/bin"},
+        "127.0.0.1", "postgres",
+        RUNG_VERSION, "apply_p229_rung", FROM_PAIRS,
+    )
+    for db in dbs:
         proc = subprocess.run(
             [
                 PSQL,
@@ -83,7 +106,7 @@ def main() -> None:
             sys.exit(1)
         print(f"[p229-rung] applied to {db}")
     # the truth probes: the column + the grant shape, both DBs
-    for db in DBS:
+    for db in dbs:
         proc = subprocess.run(
             [
                 PSQL,

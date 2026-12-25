@@ -37,7 +37,28 @@ statements = [
     extract_function("gst.compute_f5_return"),
 ]
 
-for db in ("ledgersg_dev", "test_ledgersg_dev"):
+# P306/Wave B — the FROM-aware era gate (the CON-M2 FROM-version
+# residual's closure; the adoption trap honored — this era's genuine
+# pre-v1.2.83 baselines are NEVER refused). The v1.2.70 read-time
+# function-bodies rung HOLDS the census at 42/141 (the schema file's
+# own era chain — function bodies move neither the object nor the
+# policy count). The gate rides this script's OWN connection contract
+# (PSQL/DB_HOST/ENV — the era's heterogeneous auth, per the design
+# audit's wiring note).
+RUNG_VERSION = "1.2.70"
+FROM_PAIRS = ((42, 141),)
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
+
+_gated = era_gated_databases(
+    ["ledgersg_dev", "test_ledgersg_dev"], PSQL, ENV,
+    DB_HOST, "ledgersg",
+    RUNG_VERSION, "apply_p227_bodies", FROM_PAIRS,
+)
+for db in _gated:
     for stmt in statements:
         proc = subprocess.run(
             [PSQL, "-h", DB_HOST, "-U", "ledgersg", "-d", db,
@@ -50,4 +71,4 @@ for db in ("ledgersg_dev", "test_ledgersg_dev"):
         name = stmt.split("(")[0].replace("CREATE OR REPLACE FUNCTION ", "")
         print(f"[ok] {db}: {name} re-applied")
 
-print("BOTH live databases now carry the v1.2.70 function bodies")
+print(f"{len(_gated)} gated live database(s) now carry the v1.2.70 function bodies")

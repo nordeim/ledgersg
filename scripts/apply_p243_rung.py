@@ -41,6 +41,20 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA_FILE = REPO / "apps" / "backend" / "database_schema.sql"
 
+# P306/Wave B — the FROM-aware era gate's single source of truth
+# (the CON-M2 FROM-version residual's closure; the adoption trap
+# honored — the pre-P244 family NEVER refuses a genuine pre-v1.2.83
+# baseline). FROM_PAIRS: this rung's era census pairs (the schema
+# file's own rung-comment chain): the v1.2.82 riders HOLD the census
+# at 45/150 — the FROM-pair AND the post-pair are the same shape.
+RUNG_VERSION = "1.2.82"
+FROM_PAIRS = ((45, 150),)
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
+
 _SANDBOX_PSQL = (
     "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
 )
@@ -206,6 +220,23 @@ if __name__ == "__main__":
     if "--resolve-only" in sys.argv:
         _resolve_only()
         sys.exit(0)
-    for name in DBS:
+    # P306/Wave B — the FROM-aware era gate: the wrong-baseline volume
+    # aborts BEFORE the DDL (the register's own demand); the
+    # ledger-bearing volume answers the typed already-ahead skip.
+    _env = dict(os.environ)
+    if "PGPASSWORD" not in _env:
+        print(
+            "[apply_p243_rung] FAIL: PGPASSWORD must ride the process "
+            "environment (never a literal in a script — ADR-13)"
+        )
+        sys.exit(1)
+    _dbs = era_gated_databases(
+        list(DBS), PSQL, _env, HOST, USER,
+        RUNG_VERSION, "apply_p243_rung", FROM_PAIRS,
+    )
+    for name in _dbs:
         apply(name)
-    print("[apply_p243_rung] done — both live databases carry the v1.2.82 riders")
+    print(
+        f"[apply_p243_rung] done — {len(_dbs)} gated live database(s) "
+        "carry the v1.2.82 riders"
+    )

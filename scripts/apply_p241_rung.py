@@ -24,6 +24,21 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA_FILE = REPO / "apps" / "backend" / "database_schema.sql"
 
+# P306/Wave B — the FROM-aware era gate's single source of truth
+# (the CON-M2 FROM-version residual's closure; the adoption trap
+# honored). FROM_PAIRS (the schema file's own rung-comment chain):
+# a genuine v1.2.79 baseline awaiting this rung reads 44/147; the
+# volume that already carries this rung reads 45/150 (ONE table +
+# THREE policies — "the census moves 44/147 → 45/150", the register's
+# third object move).
+RUNG_VERSION = "1.2.80"
+FROM_PAIRS = ((44, 147), (45, 150))
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
+
 _SANDBOX_PSQL = (
     "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
 )
@@ -108,13 +123,35 @@ def apply(db: str) -> None:
     census = probe.stdout.strip()
     # P260: the live family pair (the P241 era's 45/150 is the
     # historical FROM-pair, not the live assertion)
-    if census != "48/157":
-        print(f"[apply_p241_rung] CENSUS DRIFT on {db}: {census} (expected 48/157)")
+    # P306/Wave B (the fresh-eyes design audit's HIGH #1): the gate
+    # widens to the p243 treatment — the era FROM-pair (45/150), the
+    # P298-era tree (48/157), AND the current tree (48/158 — the
+    # P285 RLS-purge rung's +1 policy). The pre-P306 shape demanded
+    # 48/157 STRICTLY: the current-tree re-run ran the DDL then
+    # aborted on its own gate (the CON-M2 class live at p241).
+    if census not in {"45/150", "48/157", "48/158"}:
+        print(
+            f"[apply_p241_rung] CENSUS DRIFT on {db}: {census} "
+            "(45/150 the era FROM-pair; 48/157 the P298-era tree; "
+            "48/158 the current tree)"
+        )
         sys.exit(1)
     print(f"[apply_p241_rung] {db}: v1.2.80 rung applied, census MOVES to {census}")
 
 
 if __name__ == "__main__":
-    for name in DBS:
+    # P306/Wave B — the FROM-aware era gate: the wrong-baseline volume
+    # aborts BEFORE the DDL; the ledger-bearing volume answers the
+    # typed already-ahead skip. The gate rides the script's own auth
+    # contract (the ledgersg user + its own PGPASSWORD literal).
+    _env = dict(os.environ, PGPASSWORD="ledgersg_secret_to_change")
+    _dbs = era_gated_databases(
+        list(DBS), PSQL, _env, "127.0.0.1", "ledgersg",
+        RUNG_VERSION, "apply_p241_rung", FROM_PAIRS,
+    )
+    for name in _dbs:
         apply(name)
-    print("[apply_p241_rung] done — both live databases carry the v1.2.80 rung")
+    print(
+        f"[apply_p241_rung] done — {len(_dbs)} gated live database(s) "
+        "carry the v1.2.80 rung"
+    )

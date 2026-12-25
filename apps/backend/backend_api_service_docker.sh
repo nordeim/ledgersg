@@ -9,7 +9,7 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.45.0 (P305 — the capture-side's own doctrine + the
+# Version : 2.46.0 (P306 — the writer's own doctrine + the era's own
 #            mirror's own arithmetic, a NO-RUNG wave [v1.2.101 holds;
 #            the census holds 48/158]: the P304 changeset self-audit's
 #            validated set + the owner's post-P304 landing (session_

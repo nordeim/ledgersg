@@ -50,6 +50,20 @@ def _resolve_psql() -> str:
 
 PSQL = _resolve_psql()
 DBS = ("ledgersg_dev", "test_ledgersg_dev")
+# P306/Wave B — the FROM-aware era gate's single source of truth (the
+# CON-M2 FROM-version residual's closure; the adoption trap honored —
+# this era's genuine pre-v1.2.83 baselines are NEVER refused).
+# The v1.2.78 settlement-allocation ledger rung MOVES the census
+# 42/141 → 43/144 (ONE table + THREE policies): the FROM-pair AND
+# the post-pair both ride FROM_PAIRS (the awaiting baseline and the
+# idempotent re-run shape).
+RUNG_VERSION = "1.2.78"
+FROM_PAIRS = ((42, 141), (43, 144))
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
 
 STATEMENTS = """
 -- the P239 v1.2.78 rung (idempotent — the apply_p236 pattern)
@@ -195,6 +209,21 @@ def apply(db: str) -> None:
 
 
 if __name__ == "__main__":
-    for name in DBS:
+    # P306/Wave B — the FROM-aware era gate (the CON-M2 FROM-version
+    # residual's closure; the adoption trap honored — the pre-P244
+    # family NEVER refuses a genuine pre-v1.2.83 baseline). The
+    # wrong-baseline volume aborts BEFORE the DDL; the ledger-bearing
+    # volume answers the typed already-ahead skip (exit 3). The gate
+    # rides the script's own auth contract (the ledgersg user + its
+    # own PGPASSWORD literal).
+    _env = dict(os.environ, PGPASSWORD="ledgersg_secret_to_change")
+    _dbs = era_gated_databases(
+        list(DBS), PSQL, _env, "127.0.0.1", "ledgersg",
+        RUNG_VERSION, "apply_p239_rung", FROM_PAIRS,
+    )
+    for name in _dbs:
         apply(name)
-    print("[apply_p239_rung] done — both live databases carry the v1.2.78 rung")
+    print(
+        f"[apply_p239_rung] done — {len(_dbs)} gated live database(s) "
+        "carry the v1.2.78 rung"
+    )

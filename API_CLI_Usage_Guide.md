@@ -7649,6 +7649,55 @@ wave over the P302 changeset self-audit's findings — two operator-visible note
   `{"search_path=pg_catalog, audit, public}` proconfig — all four verified
   live this wave.
 
+## P306 Addendum — the writer's own doctrine + the era's own gate (2026-12-26, session 618)
+
+The P306 wave (`docs/REMEDIATION_PLAN_2026-12-26_P306.md`) closed two
+doctrine rows — one operator-visible note each:
+
+- **The STAMPER's header read joined the E111 family.** The P305 wave
+  widened the CHECK's capture; the WRITER still captured a PREFIX:
+  `scripts/_stamp_schema_rung.py`'s `_header_version()` read
+  `Version:\s+(\d+\.\d+\.\d+)` — a hand-edited 4-part file header
+  `'1.2.101.1'` truncated to the canonical `'1.2.101'`, PASSED
+  `_is_canonical_triplet` (the truncated prefix IS canonical), and the
+  ledger row was stamped with the phantom value (the fresh-eyes audit of
+  the P305 changeset found it — the writer-side twin of the exact class
+  P305 declared complete). The capture now sees the SAME full
+  dotted-digit run and the read boundary answers the typed refusal
+  naming the raw value for every non-canonical shape (4-part,
+  trailing-dot, 2-part, Nd, leading-zero); the canonical capture is
+  byte-identical (+5 RED-first pins: t1 the 4-part refusal, t2 the
+  trailing-dot, t3 the canonical control, t4 the live file's
+  single-canonical-site census — the F2 anchoring rider, t5 the loose
+  shapes).
+- **The 13 pre-P244 era apply scripts gained a FROM-aware pre-flight
+  gate** (`scripts/_rung_pre_flight.py`'s new
+  `era_pre_flight_gate`/`era_gated_databases` — the CON-M2
+  FROM-version residual's closure, the P305-registered doctrine-class
+  row). The era scripts (`apply_p227_bodies.py` + `apply_p228`–`p243`,
+  rungs v1.2.70–v1.2.82) previously re-ran their DDL unconditionally
+  and checked a POST-apply census allow-list — a wrong-baseline volume
+  received the DDL BEFORE the census aborted. The FROM-aware gate:
+  a ledger-bearing volume answers the typed already-ahead skip (any
+  ledger-bearing volume is ≥ v1.2.83 > any era rung; the live drill
+  observed the typed exit 3 on all 13 scripts against the current
+  tree); a pre-ledger volume (core schema present + the ledger absent —
+  the exact state the shared gate REFUSES as damaged, the P305-documented
+  adoption trap) proceeds with its census FROM-pair pre-checked BEFORE
+  the DDL — a genuine pre-.83 baseline is never refused, and a
+  wrong-baseline volume now aborts before mutation. `apply_p241_rung`'s
+  own census allow-list widened to the p243 treatment
+  ({"45/150","48/157","48/158"}; +36 tests). No API surface, endpoint,
+  or serializer changed.
+
+The wave's other surfaces are operator-invisible: the corpus re-pin
+(backend 5143 → 5184, badge 6623 → 6664), the F3/F4 doc-precision
+riders (the mobile-nav 11/11 label re-aim on the status lines; the
+P305 CHANGELOG entry's trailing-dot mechanism clause corrected
+in-step), and the 7-cell census-drift correction family
+(DEPLOYMENT/AGENTS/CLAUDE — the "47/151" cells re-aimed to the schema
+file's own rung-comment chain).
+
 ## P305 Addendum — the capture-side's own doctrine (2026-12-25, session 616)
 
 The P305 wave (`docs/REMEDIATION_PLAN_2026-12-25_P305.md`) completed the E111

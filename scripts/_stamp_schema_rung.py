@@ -29,7 +29,21 @@ SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 
 
 def _header_version() -> str:
-    m = re.search(r"Version:\s+(\d+\.\d+\.\d+)", SCHEMA.read_text(encoding="utf-8"))
+    # P306/A (the P305 changeset self-audit's fresh-eyes F1 — the
+    # writer-side completion): the capture sees the FULL dotted-digit
+    # run — the SAME widened form the check side carries at P305 —
+    # and the read boundary enforces the canonical triplet BEFORE any
+    # value flows downstream. The pre-P306 shape captured a PREFIX:
+    # a hand-edited 4-part header '1.2.101.1' truncated to the
+    # canonical '1.2.101', PASSED _is_canonical_triplet (the
+    # truncated prefix IS canonical), and the ledger row was stamped
+    # with the phantom value — the writer-side twin of the exact
+    # truncation class P305 closed on the check side (the trailing-
+    # dot '1.2.101.' shape truncated the same way). The canonical
+    # capture is byte-identical — '1.2.101' stamps exactly as before.
+    m = re.search(
+        r"Version:\s+(\d+(?:\.\d+)*\.?)", SCHEMA.read_text(encoding="utf-8")
+    )
     if m is None:
         # P292/C2 (L-A): the bare assert was a developer-shaped
         # traceback on an operator-facing statutory script — the
@@ -39,7 +53,22 @@ def _header_version() -> str:
             "is unparseable — the typed refusal (never an unhandled "
             "traceback on a statutory record)"
         )
-    return m.group(1)
+    version = m.group(1)
+    if not _is_canonical_triplet(version):
+        # P306/A: the NON-canonical capture answers the typed refusal
+        # naming the raw value — never a truncated canonical prefix
+        # stamped as the phantom current version (the P292/C2 +
+        # P293/A2 refusal family this boundary already answers for
+        # the unparseable shape; the 4-part / trailing-dot / 2-part /
+        # Nd / leading-zero shapes all land HERE now)
+        raise SystemExit(
+            f"[_stamp_schema_rung] the schema file's VERSION header "
+            f"reads {version!r} — not the canonical N.N.N triplet "
+            "(three plain dot-separated integers). The writer never "
+            "stamps a truncated prefix of a hand-edited header — the "
+            "typed refusal"
+        )
+    return version
 
 
 def _psql_args() -> list[str]:

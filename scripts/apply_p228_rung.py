@@ -20,6 +20,20 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
+
+# P306/Wave B — the FROM-aware era gate's single source of truth (the
+# CON-M2 FROM-version residual's closure; the adoption trap honored —
+# this era's genuine pre-v1.2.83 baselines are NEVER refused). The
+# v1.2.71 stored-OOS rung HOLDS the census at 42/141 (the v1.2.54-era
+# stable count — the schema file's own P228 block comment).
+RUNG_VERSION = "1.2.71"
+FROM_PAIRS = ((42, 141),)
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
+
 _SANDBOX_PSQL = (
     "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
 )
@@ -62,8 +76,25 @@ def extract_twin() -> str:
 
 
 def main() -> None:
+    # P306/Wave B — the FROM-aware era gate: a wrong-baseline volume
+    # aborts BEFORE the DDL (the register's own demand); the
+    # ledger-bearing volume answers the typed already-ahead skip
+    # (exit 3). The gate rides this script's own auth contract — the
+    # DDL leg's own hardcoded postgres/postgres pair (matching the
+    # design audit's wiring note: the gate probes the SAME auth the
+    # DDL leg would use, never a divergent env read).
+    dbs = era_gated_databases(
+        list(DBS),
+        PSQL,
+        {"PGPASSWORD": "postgres", "PATH": "/usr/bin:/bin"},
+        "127.0.0.1",
+        "postgres",
+        RUNG_VERSION,
+        "apply_p228_rung",
+        FROM_PAIRS,
+    )
     body = extract_twin()
-    for db in DBS:
+    for db in dbs:
         for label, stmt in (("ALTER", ALTER), ("twin body", body)):
             proc = subprocess.run(
                 [

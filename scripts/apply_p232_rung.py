@@ -48,6 +48,16 @@ def _resolve_psql() -> str:
 
 PSQL = _resolve_psql()
 DBS = ("ledgersg_dev", "test_ledgersg_dev")
+# P306/Wave B — the FROM-aware era gate's single source of truth (the
+# CON-M2 FROM-version residual's closure; the adoption trap honored —
+# this era's genuine pre-v1.2.83 baselines are NEVER refused). the v1.2.74 F8-creation-route rung HOLDS the census at 42/141 (the schema file's own P232 block comment).
+RUNG_VERSION = "1.2.74"
+FROM_PAIRS = ((42, 141),)
+
+# P306/Wave B (the p244/p245 idiom): the sibling-module import rides
+# the sys.path bootstrap so runpy.run_path from any cwd resolves it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _rung_pre_flight import era_gated_databases  # noqa: E402
 
 STATEMENTS = """
 -- the P232 v1.2.74 rung (idempotent)
@@ -131,7 +141,17 @@ def main() -> None:
     password = os.environ.get(
         "PGPASSWORD", "ledgersg_secret_to_change"
     )
-    for db in DBS:
+    # P306/Wave B — the FROM-aware era gate: the wrong-baseline volume
+    # aborts BEFORE the DDL; the ledger-bearing volume answers the
+    # typed already-ahead skip (exit 3). The gate rides this script's
+    # own auth contract (the ledgersg user + its own password posture).
+    dbs = era_gated_databases(
+        list(DBS), PSQL,
+        {"PGPASSWORD": password, "PATH": "/usr/bin:/bin"},
+        "127.0.0.1", "ledgersg",
+        RUNG_VERSION, "apply_p232_rung", FROM_PAIRS,
+    )
+    for db in dbs:
         proc = subprocess.run(
             [
                 PSQL,
@@ -158,7 +178,7 @@ def main() -> None:
     # the post-apply verification: the trigger's evidence-append
     # clause, the widened CHECK, and exactly ONE FK on the lineage
     # column — on BOTH databases
-    for db in DBS:
+    for db in dbs:
         verify = subprocess.run(
             [
                 PSQL,
