@@ -1,13 +1,13 @@
 {
-  "backend": 5140,
-  "web_unit": 1394,
-  "e2e": 86,
-  "e2e_always": 15,
-  "e2e_gated": 71,
-  "badge_total": 6620,
-  "generated_at": "2026-12-25",
-  "note": "P303 (session 612, the doctrine's true name + the census class's completion): the P302 changeset self-audit (the standing mandate — a fresh-eyes subagent pass + a personal source verification of every finding over commit eb7d3617) + the owner's post-P302 mirror landing (42c5931e — session_611, the z-mirror tunnel-hang round: the Category R allowedDevOrigins fix, the class-Q sanity-check fix, the mirror test summary — all validated at HEAD). The fresh-eyes register: the CODE clean (the 14-shape equivalence probe over the guard; the t5 pin reproduced RED live on the pre-P302 tree; the full suite re-run 5140/5140); the actionable residue all doc-side. Wave A: the doctrine function's NAME corrected — _is_canonical_triplet (the real name at scripts/_stamp_schema_rung.py:93), never the _is_canonical_tuple the P301/P302 prose propagated into 10+ surfaces; corrected in the living surfaces (the guard's comment, the t5 module docstring, the API guide's three sites, the dev-sandbox SKILL's lesson row); the era-locked history stays immutable (the F5-class certification-copy doctrine). Wave B: the census class's completion — DEPLOYMENT's stale expects re-derived live (the §4b table census 46 -> 48 with the full rung chain: +P244 ledger +P249 coverage +P251 logout-scoping rungs; the §4b money-column count 48 -> 73, re-measured live; the §4 prose re-aimed from the v1.2.33 era to the v1.2.101 shape with the framework-table truth: django_*/token_blacklist_* in public, the auth_* family in core), the §4b + §12 restore queries adopt the auth_-excluding form, and the registered TROUBLESHOOT_HF_SPACE sites scoped the same. Wave C: the z-sandbox SKILL's P302 upstream brief's parenthetical re-aimed to the P302 changeset's actual content (the off-by-one-wave lag closed) + the refresh summary's duplicated session-609 clause collapsed. A NO-RUNG wave — v1.2.101 HOLDS; the census HOLDS 48/158; every fix doc/comment-level except ONE corpus pin re-aim (the p234 target-sentence verb accepts the counts-HOLD form). Backend holds 5140; web holds 1394 (169 files; no web surface change); e2e holds 86 (the 70th consecutive mobile-nav no-Tailwind-v4-bug proof: 11/11 live). The badge 6620 HOLDS.",
-  "mypy_tests": 3428,
-  "wave": "P303",
-  "session_log": "session_612"
+ "backend": 5142,
+ "web_unit": 1394,
+ "e2e": 86,
+ "e2e_always": 15,
+ "e2e_gated": 71,
+ "badge_total": 6622,
+ "generated_at": "2026-12-25",
+ "note": "P304 (session 614, the file-side's own doctrine + the audit's own honesty): the P303 changeset self-audit (the standing mandate \u2014 a fresh-eyes subagent pass + a personal source verification of every finding over commit c408efb4) + the owner's post-P303 landing (e91e06e0 \u2014 session_613 + the consolidation register's wave-4 re-validation \u00a714, all validated at HEAD). The fresh-eyes register: the P303 code changes genuinely comment-only; the residue all doc-precision \u2014 F1 the prior note's Wave C sentence described an intermediate state as the committed end state (the brief was replaced wholesale by the re-pin, not parenthetically re-aimed); F2 four 'no test bytes'/'byte-identical' overstatements (the living sites qualified at P304); F3 the prior log's '12/12' count was the p233+p234 pair, not the two touched files (which carry 8 \u2014 both counts reproduced live this session); F5 the dev-sandbox SKILL's P303 notes block sat one position too low in the newest-first ladder (moved above the P302 block); F6 DEPLOYMENT's expect line carried THREE duplicated clauses (the P293, p215, and p199 wave-ledger labels \u2014 all collapsed). Wave A (the code side \u2014 the P303-registered file-side F6 row dispositioned): the E111 file-side header read joins the family's canonical triplet doctrine \u2014 the parsed header passes the same isascii + isdigit + no-leading-zero guard the ledger rows pass; a malformed FILE header (leading-zero '1.2.0101', Arabic-Indic '1.2.\u0661\u0660\u0661') answers the new malformed-header WARNING arm instead of the numeric-equal false silent (both shapes reproduced live before the fix; +2 pins t6/t7, RED-first observed). Wave B (the doc side): the F1/F2/F5/F6 residue closed as above. A NO-RUNG wave \u2014 v1.2.101 HOLDS; the census HOLDS 48/158. Backend 5140 -> 5142 (the two file-side pins); web holds 1394 (169 files; no web surface change); e2e holds 86 (the 71st consecutive mobile-nav no-Tailwind-v4-bug proof: 11/11 live). The badge 6620 -> 6622.",
+ "mypy_tests": 3428,
+ "wave": "P304",
+ "session_log": "session_614"
 }

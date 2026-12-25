@@ -39,19 +39,18 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P303** upstream brief (see the refresh summary) — the target
-   HOLDS at **5140 / 1394 / 86** at **v1.2.101** (the doctrine's true
-   name + the census class's completion — the P302 changeset
-   self-audit's validated set: the doctrine function's real name
-   _is_canonical_triplet restored across the living surfaces (the
-   P301/P302 prose had propagated the wrong name), DEPLOYMENT's
-   census expects re-derived live (the table census 46 → 48 with the
-   full rung chain; the money-column count 48 → 73) and its queries
-   adopt the auth_-excluding form, the TROUBLESHOOT_HF_SPACE sibling
-   sites scoped the same, and the z-sandbox SKILL's own P302 brief
-   parenthetical re-aimed; a DOC-SIDE wave — no code change, NO rung
-   application needed: v1.2.101 holds; the P302 code-level change
-   [the leading-zero clause] re-validates at the next mirror run);
+   the **P304** upstream brief (see the refresh summary) moves the target
+   to **5142 / 1394 / 86** at **v1.2.101** (the file-side's own doctrine +
+   the audit's own honesty — the P303 changeset self-audit's validated set:
+   the E111 file-side header read joins the family's canonical triplet
+   doctrine [+2 pins, RED-first — a malformed FILE header now answers the
+   malformed-header warning arm, never the numeric-equal false silent
+   both shapes of which this session reproduced live], the P303-registered
+   F6 row dispositioned by the doctrine pass; the doc-honesty residue
+   [the manifest-note misdescription class, the overstated "no test bytes"
+   sites qualified, the SKILL ladder's newest-first order restored, the
+   DEPLOYMENT expect line's three duplicated clauses collapsed]; a
+   NO-RUNG wave: v1.2.101 holds, the census HOLDS 48/158);
    the **P296** upstream brief (see the refresh summary) moves the target
    to **5112 / 1390 / 86** at **v1.2.101** (the seam's own completeness —
    a NO-RUNG wave, NO rung application needed: the emit catch's own

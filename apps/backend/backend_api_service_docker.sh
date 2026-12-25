@@ -9,23 +9,24 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.43.0 (P303 — the doctrine's true name + the census
-#            class's completion, a DOC-SIDE wave [v1.2.101 holds; the
-#            census holds 48/158; no test bytes]: the P302 changeset
-#            self-audit's validated set + the owner's post-P302 mirror
-#            landing (session_611 — the tunnel-hang Category R fix in
-#            next.config.ts' allowedDevOrigins, the class-Q §18
-#            sanity-check fix) — the doctrine function's real name
-#            restored across the living surfaces (_is_canonical_
-#            triplet, never the _is_canonical_tuple the P301/P302
-#            prose propagated), DEPLOYMENT's census expects re-derived
-#            live (the table census 46 -> 48 with the full rung chain;
-#            the money-column count 48 -> 73, re-measured on both
-#            databases) with its queries adopting the auth_-excluding
-#            form, the TROUBLESHOOT_HF_SPACE sibling sites scoped the
-#            same, and the z-sandbox SKILL's upstream brief re-aimed;
-#            the counts all HOLD (backend 5140, web 1394, e2e 86,
-#            badge 6620).
+# Version : 2.44.0 (P304 — the file-side's own doctrine + the
+#            audit's own honesty, a NO-RUNG wave [v1.2.101 holds; the
+#            census holds 48/158]: the P303 changeset self-audit's
+#            validated set + the owner's post-P303 landing (session_
+#            613 + the consolidation register's wave-4 section 14) —
+#            THE CODE SIDE: the E111 file-side header read joins the
+#            family's canonical triplet doctrine (the parsed header
+#            passes the same isascii + isdigit + no-leading-zero
+#            guard the ledger rows pass; a malformed FILE header
+#            answers the new malformed-header warning arm, never the
+#            numeric-equal false silent — both shapes reproduced
+#            live before the fix; +2 pins t6/t7, RED-first); the
+#            doc-honesty residue (the manifest-note misdescription
+#            class, the overstated "no test bytes" sites — including
+#            the P303 header above, qualified here — the notes-ladder
+#            order, the DEPLOYMENT expect line's three duplicated
+#            clauses collapsed); backend 5140 -> 5142, web 1394 and
+#            e2e 86 hold, badge 6620 -> 6622.
 #            The compose contract UNCHANGED — no schema rung, no new
 #            env knob, no port or health change; the census pin
 #            (48/158) and the health probe family hold verbatim.)

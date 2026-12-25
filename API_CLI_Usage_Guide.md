@@ -7627,7 +7627,11 @@ wave over the P302 changeset self-audit's findings — two operator-visible note
   exist anywhere in the source. The clause content of every prior statement was
   accurate (the isascii + isdigit + no-leading-zero shape, verified
   clause-for-clause); only the reference drifted. Nothing behavioral changed —
-  the guard, its pins, and the E111 verdicts are byte-identical.
+  the guard's verdicts are unchanged (the P303-era "byte-identical" wording was
+  itself an overstatement of the same class this entry polices: the wave did
+  re-word the guard's own comment, the t5 module docstring, and the p234 pin's
+  verb alternation — comment/prose bytes, zero behavior bytes; qualified at
+  P304).
 - **DEPLOYMENT §4b's fresh-host verification census is re-derived live.** The
   table-census expect is now `48` (47 product tables + the 1 domain view
   `audit.org_event_log`; the rung chain: +`core.schema_rung_history` [P244],
@@ -7644,6 +7648,30 @@ wave over the P302 changeset self-audit's findings — two operator-visible note
   first query, **73** on the second, `0` audit INSERT policies, and the
   `{"search_path=pg_catalog, audit, public}` proconfig — all four verified
   live this wave.
+
+## P304 Addendum — the file-side's own doctrine (2026-12-25, session 614)
+
+The P304 wave (`docs/REMEDIATION_PLAN_2026-12-25_P304.md`) completed the E111
+family's doctrine alignment on its last unaligned surface — one
+operator-visible note:
+
+- **The boot check's file-side header read now guards a malformed schema-file
+  header the same way the ledger-side guard rejects malformed rows.** The check
+  (`ledgersg.E111`) parses the schema file's `Version:` header through the
+  family's canonical triplet doctrine (three ASCII-digit parts, no leading
+  zeros): a header hand-edited to a leading-zero (`'1.2.0101'`) or
+  Arabic-Indic (`'1.2.١٠١'`) shape — both previously parsed numeric-equal to
+  `(1, 2, 101)` and equated a canonical ledger, answering the false-silent
+  `[]` — now answers a WARNING naming the non-canonical header and the
+  hand-edit-past-the-stamper's-gate path it surfaces, with the re-stamp remedy
+  in its hint. The clean path is unchanged: a canonical header over a
+  canonical ledger still answers silent (re-observed live by the boot check
+  at v1.2.101). No API surface, endpoint, or serializer changed — the wave's
+  only behavioral surface is the check-registry warning arm (+2 RED-first
+  pins in `tests/security/test_e111_file_header_p304.py`; backend
+  5140 → 5142). The P303-era "byte-identical" wording in the prior addendum
+  was itself qualified this wave (see the P303 entry above) — the guard's
+  verdicts unchanged then, the comment/prose bytes not.
 
 ## P302 Addendum — the guard's own completion (2026-12-25, session 610)
 

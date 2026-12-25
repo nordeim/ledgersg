@@ -801,7 +801,18 @@ def check_schema_rung_ledger(
     for exactly this"); this check was the family's missed member.
     Malformed ledger rows are skipped boot-safely (the never-crash
     clause); an empty/unparseable ledger keeps the warning posture
-    — a file at the current rung over an empty ledger IS drift."""
+    — a file at the current rung over an empty ledger IS drift.
+
+    P304/A: the FILE-side header read joins the same canonical
+    doctrine (the clause-for-clause symmetry on the family's last
+    unaligned surface) — a header that is not a canonical triplet
+    (a leading-zero or Unicode-digit shape, parsed from a hand-edit
+    past the stamper's gate) answers the malformed-header WARNING
+    below instead of parsing numeric-equal and equating the ledger
+    (the false-silent class this family closed on the row side at
+    P301/P302; both shapes reproduced live before this clause
+    landed). A canonical header over a canonical ledger still
+    answers silent."""
     import re as _re
     from pathlib import Path as _Path
 
@@ -814,7 +825,49 @@ def check_schema_rung_ledger(
     if header is None:
         return []
     file_version = header.group(1)
-    file_vt = tuple(int(part) for part in file_version.split("."))
+    file_parts = file_version.split(".")
+    # P304/A: the file-side read joins the family's canonical
+    # doctrine (the clause-for-clause symmetry on its last unaligned
+    # surface — the P301/P302 ledger-side clauses, the P303/A name
+    # correction, and now the FILE-side guard). The threat model
+    # differs from the ledger side (the file is repo-controlled and
+    # the stamper gates the header through ``_is_canonical_triplet``
+    # at stamp time — a malformed header means a hand-edit past the
+    # gate), but the family's own never-false-silent doctrine
+    # governs BOTH sides: a leading-zero header ``'1.2.0101'``
+    # parsed ``int('0101')`` → 101 → the tuple EQUATED a canonical
+    # ledger → the check answered ``[]`` (the exact masking class
+    # the ledger-side guard rejects); an Arabic-Indic (Nd) header
+    # ``'1.2.١٠١'`` parsed numeric-equal the same way (Python's
+    # ``re`` ``\d`` matches the Nd category). Both reproduced live
+    # before this clause landed. A malformed header now answers the
+    # warning arm below — the hand-edit surfaced, never equated.
+    if not (
+        len(file_parts) == 3
+        and all(
+            part.isascii()
+            and part.isdigit()
+            and not (len(part) > 1 and part.startswith("0"))
+            for part in file_parts
+        )
+    ):
+        return [
+            _p243_checks.Warning(
+                f"The schema file's own header version "
+                f"{file_version!r} is not the canonical triplet "
+                f"shape (the stamper's doctrine: three ASCII-digit "
+                f"parts, no leading zeros) — the rung-drift gate "
+                f"refuses to equate a non-canonical header (a "
+                f"hand-edit past the stamper's gate) and answers "
+                f"this warning instead of the false-silent "
+                f"comparison.",
+                id="ledgersg.E111",
+                hint="Restore the canonical header (re-stamp the "
+                "rung via scripts/_stamp_schema_rung.py or reload "
+                "the file from a clean tree).",
+            )
+        ]
+    file_vt = tuple(int(part) for part in file_parts)
     try:
         from django.db import connection as _connection
 
