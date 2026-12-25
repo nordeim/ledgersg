@@ -15,12 +15,17 @@
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
 #      append_event bogus-organisation refusal) — the LSG8-M09 class.
-#   3. Runs the backend suite (5137) from the MOUNTED tree
+#   3. Runs the backend suite (5135) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
+#      The pytest leg runs UNPRIVILEGED (-u 65534: the chmod-000
+#      unreadability rows p288-a2c/p289-a4a/p292-a4 answer DID NOT
+#      RAISE as root — class M of the 2026-12-25 mirror-rebuild round,
+#      docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md
+#      §13; root reads through mode-000 files).
 #   4. Runs the web suite (1394) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
@@ -36,8 +41,8 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P300 matrix — the session_606 form at the manifest counts):
-#   backend pytest 5137 passed · vitest 1394 passed · e2e 86 passed
+# EXPECTED (P294 matrix — the session_594 form at the manifest counts):
+#   backend pytest 5135 passed · vitest 1394 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -341,7 +346,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql && echo "  p244 psql shim ready ($(psql --version | head -1))"'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 5137 passed)"
+  log "backend suite — pytest from /repo/apps/backend (expect 5135 passed)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -351,12 +356,23 @@ if [ "$RUN_BACKEND" = 1 ]; then
   # tests honour — exported explicitly so the lane no longer rides the
   # loopback forwarder alone (the forwarder stays for the psql-shim
   # rung gates; a manual docker-exec run now inherits a working host).
+  # -u 65534 + HOME + the nobody-owned cache dir (class M, the
+  # 2026-12-25 mirror-rebuild round): the three chmod-000 unreadability
+  # rows (p288 a2c, p289 a4a, p292 a4) require an UNPRIVILEGED reader —
+  # as root the "unreadable" fixture stays readable and the rows answer
+  # DID NOT RAISE (verified live: all three pass as nobody, fail as
+  # root). The cache dir is created + chowned here so a prior root-owned
+  # /tmp/ruff-cache can never block the unprivileged run.
+  sudo docker exec z_sandbox_api sh -c \
+    'mkdir -p /tmp/ruff-cache-nobody && chown 65534:65534 /tmp/ruff-cache-nobody'
   set +e
-  sudo docker exec -w /repo/apps/backend \
+  sudo docker exec -u 65534:65534 \
+    -w /repo/apps/backend \
+    -e HOME=/tmp \
     -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg \
     -e DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
     -e DJANGO_SETTINGS_MODULE=config.settings.testing \
-    -e RUFF_CACHE_DIR=/tmp/ruff-cache \
+    -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
     -e TEST_PG_HOST=127.0.0.1 \
     z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tee "$LOG_DIR/backend-pytest.log" | tail -3
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}

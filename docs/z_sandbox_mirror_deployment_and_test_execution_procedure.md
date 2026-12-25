@@ -6,6 +6,10 @@
 
 **Reference mirror run (this procedure's baseline):** HEAD `0086835c` on `main`, rebuild + verify + test executed 2026-12-23. All four containers healthy, census 48 domain objects / 158 RLS policies on `ledgersg_dev`.
 
+**Reference mirror run #2 (the 2026-12-25 mirror-rebuild round, HEAD `90095249`):** full purge → rebuild → verify → test cycle on a fresh volume. All four containers healthy, census 48/158 on BOTH databases, the split-host tunnel topology (the auto-logout fix) captured from the live containers BEFORE the purge and re-applied at `up` — tunnel login `HTTP/2 200` with `session_hint=1; Domain=.jesspete.shop`. Backend **5124 passed / 0 failed / 0 skipped** (after the §8a environment-repair runbook + the unprivileged invocation; 14m17s), web **1393 passed / 0 failed (169 files)**, sanity check **10/10**. The raw FIRST run of the backend suite — §8's command alone, before the runbook — answered **43 failed / 5078 passed / 3 skipped**, decomposed into six NEW environment classes (J–O, §13): the §16 "the §8 command resolves all 43" claim is superseded at this HEAD — `DB_USER=ledgersg` was correctly applied and 43 still failed.
+
+**Reference mirror run #3 (the Dockerfile-repair verification, HEAD `1c66a39b`, 2026-12-25):** the registered follow-up IMPLEMENTED — `docker/z-sandbox-backend.Dockerfile` now bakes git (class L), the `/home/z/…/psql` symlink (class K), the `/usr/bin/psql` vacate (class N), and `ENV RUFF_CACHE_DIR` (class K-cache). A fresh api container from the repaired image — ZERO manual container repairs — answered the P299 re-aimed suite at **5135 passed / 0 failed / 0 skipped** (13m42s), needing only the repo's own loopback forwarder (R1, one `docker exec -d` line), the host `.venv` shim (R4), and the unprivileged invocation (class M). Note the count re-aim: P299 moved the manifest 5124 → **5135** backend / 1393 → **1394** web.
+
 ---
 
 ## Table of Contents
@@ -18,6 +22,7 @@
 6. [Step 3 — Verify stack health and census](#6-step-3-verify-stack-health-and-census)
 7. [Step 4 — Initialize dev and test databases](#7-step-4-initialize-dev-and-test-databases)
 8. [Step 5 — Run the backend test suite](#8-step-5-run-the-backend-test-suite)
+8a. [The environment-repair runbook — re-apply after ANY container recreate](#8a-the-environment-repair-runbook-re-apply-after-any-container-recreate)
 9. [Step 6 — Run the web test suite](#9-step-6-run-the-web-test-suite)
 10. [Step 7 — Run the e2e suite (optional)](#10-step-7-run-the-e2e-suite-optional)
 11. [Individual service checks](#11-individual-service-checks)
@@ -134,6 +139,15 @@ sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Image}}\t{
 
 Expected baseline output: four containers `z_sandbox_web`, `z_sandbox_api`, `z_sandbox_redis`, `z_sandbox_db`, all `Up`/`healthy`.
 
+**Capture the live external-domain overrides BEFORE purging (the 2026-12-25 lesson):** the split-host tunnel env vars (the auto-logout fix — §2's external-domain table) exist ONLY in the running containers' environment: they are passed at `up` time and are NOT persisted in the compose file. A bare `down -v` followed by the baseline `up` silently reverts the auto-logout fix — every reload through the tunnel bounces to `/login` again. Record them now and re-apply them at every `up` (§5):
+
+```bash
+sudo docker exec z_sandbox_api env | grep -iE "SESSION_HINT_COOKIE_DOMAIN|CORS_ALLOWED_ORIGINS|WEBAUTHN_RP_ID|WEBAUTHN_ORIGIN"
+sudo docker exec z_sandbox_web env | grep -iE "NEXT_PUBLIC_API_URL"
+```
+
+The 2026-12-25 live capture (re-applied at rebuild): `NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop` (web), `Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop` and `Z_SANDBOX_SESSION_HINT_DOMAIN=.jesspete.shop` (api). **Known gap observed in the live deployment:** the WebAuthn pair sat at its loopback defaults (`WEBAUTHN_RP_ID=localhost`) — the P298/Wave F five-var recipe is NOT fully applied on the live stack; a passkey ceremony against the public hostname will fail (LSG-M03). If passkeys matter for this deployment, also pass `Z_SANDBOX_WEBAUTHN_RP_ID=ledgersg.jesspete.shop` and `Z_SANDBOX_WEBAUTHN_ORIGIN=https://ledgersg.jesspete.shop` at `up`.
+
 ---
 
 ## 4. Step 1 — Purge existing containers, network, volumes
@@ -172,6 +186,21 @@ sudo env \
   Z_SANDBOX_DB_PASSWORD=ledgersg_secret_to_change \
   Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION \
   Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password \
+  docker compose -f docker-compose-z-dev-sandbox.yml up --build --wait
+```
+
+If Step 0 captured external-domain overrides, append them to this invocation (at minimum the auto-logout-fix trio: `NEXT_PUBLIC_API_URL`, `Z_SANDBOX_CORS_ORIGINS`, `Z_SANDBOX_SESSION_HINT_DOMAIN`) — otherwise the rebuild silently reverts the tunnel topology. The 2026-12-25 rebuild used:
+
+```bash
+cd /home/project/Ledger-SG/docker
+sudo env \
+  Z_SANDBOX_SECRET_KEY=ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef \
+  Z_SANDBOX_DB_PASSWORD=ledgersg_secret_to_change \
+  Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION \
+  Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password \
+  NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
+  Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop \
+  Z_SANDBOX_SESSION_HINT_DOMAIN=.jesspete.shop \
   docker compose -f docker-compose-z-dev-sandbox.yml up --build --wait
 ```
 
@@ -239,34 +268,122 @@ sudo docker exec -w /repo/scripts z_sandbox_api python _stamp_schema_rung.py --d
 
 ## 8. Step 5 — Run the backend test suite
 
-Run inside the `z_sandbox_api` container with the **testing settings profile** and container-network DSNs. The compose environment sets `DJANGO_SETTINGS_MODULE=config.settings.development`, which must be overridden for pytest, otherwise `STATIC_ROOT` points at the read-only `/repo` checkout and the `_static_root_present` fixture fails with `OSError: Read-only file system`.
+Run inside the `z_sandbox_api` container in **TWO phases**. The compose environment sets `DJANGO_SETTINGS_MODULE=config.settings.development`, which must be overridden for pytest, otherwise `STATIC_ROOT` points at the read-only `/repo` checkout and the `_static_root_present` fixture fails with `OSError: Read-only file system`.
+
+**Phase 1 — apply the §8a environment-repair runbook FIRST.** The 2026-12-25 round proved the invocation below ALONE leaves **43 failed / 3 skipped** even with every env override correct (classes J–O, §13) — the repairs are not optional, and they do not survive any container recreate. **On images rebuilt after the 2026-12-25 Dockerfile repair, the runbook shrinks to two steps:** start the repo's forwarder (R1 — one `docker exec -d` line) and confirm the host `.venv` shim (R4) — R2/R3/R5 are baked and no-op; verified: a fresh container from the repaired image answered 5135/0/0 with zero manual container repairs.
+
+**Phase 2 — the invocation, as the UNPRIVILEGED user** (uid 65534 — the container's default root breaks the chmod-000 unreadability rows, class M; verified: the three affected rows pass as `nobody`, fail as root):
 
 ```bash
-sudo docker exec \
+sudo docker exec z_sandbox_api sh -c 'mkdir -p /tmp/ruff-cache-nobody && chown 65534:65534 /tmp/ruff-cache-nobody'
+sudo docker exec -u 65534:65534 \
+  -e HOME=/tmp \
   -e DJANGO_SETTINGS_MODULE=config.settings.testing \
   -e DB_NAME=test_ledgersg_dev \
   -e DB_USER=ledgersg \
   -e DB_PASSWORD=ledgersg_secret_to_change \
   -e TEST_PG_HOST=db \
   -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
+  -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
   -w /repo/apps/backend \
   z_sandbox_api \
   /opt/venv/bin/python -m pytest -q
 ```
 
-Timeout: allow up to 20 minutes (5112 tests). Output written to a log file is recommended for failure triage:
+Timeout: allow up to 20 minutes (5124 tests; the 2026-12-25 green run took 14m17s). Output written to a log file is recommended for failure triage:
 
 ```bash
-sudo docker exec ... /opt/venv/bin/python -m pytest -q > /tmp/backend_pytest.log 2>&1; echo "EXIT=$?"; tail -6 /tmp/backend_pytest.log
+sudo docker exec -u 65534:65534 -e HOME=/tmp -e DJANGO_SETTINGS_MODULE=config.settings.testing \
+  -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg -e DB_PASSWORD=ledgersg_secret_to_change \
+  -e TEST_PG_HOST=db -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
+  -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody -w /repo/apps/backend z_sandbox_api \
+  /opt/venv/bin/python -m pytest -q > /tmp/backend_pytest.log 2>&1; echo "EXIT=$?"; tail -6 /tmp/backend_pytest.log
 ```
 
-Expected baseline (post-FIX-1/FIX-2 from the PR doc): near 5112 passed / 0 failed. The raw mirror run at `0086835c` without code fixes gave **5018 passed, 91 failed, 3 skipped** — see §13 for the failure breakdown and workarounds.
+Expected baseline at `90095249` (post-runbook): **5124 passed / 0 failed / 0 skipped** — the P298 manifest count, observed exactly on 2026-12-25. Without the runbook the same invocation answers **43 failed / 5078 passed / 3 skipped** (the 3 skips are the psql-absent self-skip guards — §13's closing note). On a volume's FIRST-EVER suite run, class O's two residue-dependent rows may fail once — the second consecutive run covers them (the P51 discipline). Historical: the raw mirror run at `0086835c` without code fixes gave **5018 passed, 91 failed, 3 skipped** — see §13 for that round's breakdown.
 
 Pitfalls (all hit this round):
 - **`DJANGO_SETTINGS_MODULE` left at `development`** → `STATIC_ROOT` read-only error in `_static_root_present`. Fix: override to `config.settings.testing`.
 - **`TEST_PG_HOST` unset** → psycopg defaults to `127.0.0.1`, which inside the container has no server. Fix: `TEST_PG_HOST=db`.
 - **`TEST_REDIS_URL` unset** → defaults to `redis://localhost:6379/1` (no password); inside the container Redis requires the mirror password. Fix: set `TEST_REDIS_URL` with the password.
 - **`DB_NAME` unset** → defaults to `test_ledgersg_dev` (correct), but if a `.env` leaks `DB_NAME=ledgersg_dev` the suite retargets the dev DB. The testing settings read `DB_NAME` from the environment only (P62 doctrine) — keep it explicit.
+
+---
+
+## 8a. The environment-repair runbook — re-apply after ANY container recreate
+
+**Why this exists (the 2026-12-25 round's core finding):** the suite carries five families of authoring-sandbox assumptions the container does not satisfy by default — hardcoded loopback DSNs, hardcoded tool paths, a missing `git` binary, root-bypassed file permissions, and psql resolvable on PATH. §8's command alone answers 43 failed / 3 skipped; with the five repairs below it answers the full green matrix. **The durable fix was IMPLEMENTED 2026-12-25 in `docker/z-sandbox-backend.Dockerfile`** (the P273 ripgrep precedent): git (R3), the `/home/z/…/psql` link (R2's first half), the `/usr/bin/psql` vacate (R2's second half), and `ENV RUFF_CACHE_DIR=/tmp/ruff-cache` (R5) are all BUILD-TIME now. On a rebuilt image the per-recreate remainder is exactly: start the repo's own forwarder (R1 — one line), confirm the host `.venv` shim (R4), and run the suite unprivileged (class M). **On PRE-REPAIR images** the repairs below live only in the container's writable layer (and one on the host) — a `down`, `up --force-recreate`, or container restart WIPES them (R1's daemon dies with the container; `/tmp` is lost on recreate); re-apply after ANY recreate. The manual forms remain below for pre-repair images and as the classes' reference.
+
+> **Repairs interact — apply ALL FIVE, then re-run the failing subset, never single tests.** R1 (forwarder) UNMASKS class N: with the forwarder up, a PATH-resolvable psql actually CONNECTS and `test_d2c` gets an auth-failure rc=1 instead of its required typed rc=2 "psql not found" — R2's PATH-move is required BECAUSE R1 exists. The 2026-12-25 triage loop (43 → 7 → 0 over the 19-file failing subset, ~3 min per pass) is the efficient shape.
+
+### R1 — the loopback forwarder: 127.0.0.1:5432 → db:5432 AND 127.0.0.1:6379 → redis (fixes class J, 20 rows)
+
+The p236/p226/p227/p224/p245 families hardcode `host=localhost port=5432` DSN literals at module level — `TEST_PG_HOST=db` never reaches them. Nothing listens on the api container's loopback 5432 (or 6379). **The repo's OWN forwarder bridges both** (`docker/z-sandbox-loopback-forwarder.py`, mounted read-only at `/repo/docker/` in the api container; the 6379 leg injects the Redis AUTH from `Z_SANDBOX_REDIS_PASSWORD`, so the hardcoded no-auth `redis://localhost:6379/1` test URLs also work):
+
+```bash
+sudo docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password \
+  z_sandbox_api python3 /repo/docker/z-sandbox-loopback-forwarder.py
+# verify (bounded wait — the P225 lesson: a flat sleep races the bind):
+for i in $(seq 1 15); do
+  sudo docker exec z_sandbox_api python3 -c "import socket; socket.create_connection(('127.0.0.1',6379),timeout=2).close()" 2>/dev/null \
+    && echo "forwarder listening (5432+6379)" && break; sleep 1
+done
+```
+
+(2026-12-25 correction: this runbook's first edition embedded an ad-hoc 5432-only relay written to /tmp — the repo already shipped the better artifact above. Use it; one `docker exec -d` line, no heredoc, and the script itself survives recreates via the /repo mount.) If `z_sandbox_api` restarts, re-run the same `docker exec -d` line — the daemon dies with the container.
+
+### R2 — psql: satisfy the hardcoded path AND vacate PATH (fixes class K's psql half, 12 rows + the 3 self-skip guards; class N, 1 row)
+
+> **IMAGE-BAKED (2026-12-25):** on images rebuilt from the repaired `docker/z-sandbox-backend.Dockerfile`, both contracts ship at build — verify with the two check lines below and skip the manual move (it remains for pre-repair images).
+
+Two contracts in tension: the p244/p263/p285/p286/p287 family invokes psql at the absolute authoring-sandbox path `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql`, while `test_d2c` requires that psql NOT be findable on a sanitized PATH (`shutil.which` must answer None). The Debian api image ships psql on PATH (`/usr/bin/psql` is a `pg_wrapper` symlink; the REAL binary is `/usr/lib/postgresql/17/bin/psql`). Satisfy both — move the real binary off PATH and symlink the hardcoded path at it:
+
+```bash
+sudo docker exec z_sandbox_api sh -c '
+mkdir -p /opt/psql-bin
+mv /usr/lib/postgresql/17/bin/psql /opt/psql-bin/psql   # the REAL binary
+rm -f /usr/bin/psql                                      # the pg_wrapper symlink
+mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin
+ln -sf /opt/psql-bin/psql /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql
+# verify both contracts:
+command -v psql || echo "gone from PATH"                 # must print: gone from PATH
+env PGPASSWORD=ledgersg_secret_to_change /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql \
+  -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc "SELECT 1;"   # must print: 1
+'
+```
+
+The `z_sandbox_db` container is NOT touched — its `psql`/`pg_isready` stay where the health contracts read them.
+
+### R3 — install git (fixes class L, 1 row)
+
+> **IMAGE-BAKED (2026-12-25):** the repaired Dockerfile's apt block ships git — the per-run `apt-get install` (which `run_z_sandbox_tests.sh` also does) no-ops on rebuilt images.
+
+`test_root_artefact_census_p159` shells `git ls-files` (the image DOES carry `/repo/.git` — only the binary is missing):
+
+```bash
+sudo docker exec z_sandbox_api sh -c 'apt-get update -qq && apt-get install -y -qq git && git --version'
+```
+
+### R4 — host-side `apps/backend/.venv` symlink (fixes class K's ruff-venv half, 3 rows)
+
+The lint gates p160/p178 invoke `BACKEND/.venv/bin/ruff` — a path that must exist **on the host**, because `/repo` is the host repo bind-mounted read-only (`../:/repo:ro`). The container's real venv is `/opt/venv`; a host-side symlink (gitignored — verified) resolves in-container to it:
+
+```bash
+ln -sfn /opt/venv /home/project/Ledger-SG/apps/backend/.venv
+# verify from inside the container:
+sudo docker exec z_sandbox_api /repo/apps/backend/.venv/bin/ruff --version   # ruff 0.15.2
+```
+
+The symlink dangles on the host itself — harmless (the host runs its own native venv elsewhere). If the host ever builds a REAL venv at that path, remove the symlink first so it does not shadow.
+
+### R5 — RUFF_CACHE_DIR (fixes class K's cache half, 1 row)
+
+`/repo` is read-only; ruff dies writing `/repo/.ruff_cache` (`os error 30`). **IMAGE-BAKED (2026-12-25):** the repaired Dockerfile carries `ENV RUFF_CACHE_DIR=/tmp/ruff-cache`, so every `docker exec` inherits it. For the unprivileged invocation keep an explicit nobody-owned dir (a root-owned cache dir would block a later `nobody` run): `-e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody` (already in §8's Phase-2 command). The lint-gate tests inherit `os.environ`, so it propagates.
+
+### What is NOT a repair (self-healing)
+
+- **Class M (chmod-000 unreadability, 3 rows)** — fixed by the Phase-2 `-u 65534:65534` invocation itself (root reads through mode-000; the unprivileged user does not).
+- **Class O (fresh-volume residue dependency, 2 rows — `test_rung_v1_2_101_p295` d1c/d1d)** — the rows assume at least one committed organisation row in the test DB (the P226 class); a volume's FIRST-EVER suite run has none and fails them; the second consecutive run passes (run-1's committed substrate is the residue). The P51 two-consecutive-runs discipline covers them — no repair.
 
 ---
 
@@ -282,6 +399,8 @@ Timeout: allow up to 15 minutes (1374 tests across 169 files).
 
 Baseline at `0086835c`: **1360 passed, 4 failed, 10 skipped**. The 4 failures are pre-existing Tailwind v4 CSS-compile environment issues (identical before and after rebuild) — out of scope for this procedure.
 
+**2026-12-25 update (HEAD `90095249`, fresh rebuild): 1393 passed / 0 failed (169 files, 200s) — Category H CLEARED.** The 4 Tailwind CSS-compile failures did not recur on this image build; the class is environment-dependent, not deterministic (single-observation caveat). The manifest count (P298: 1393 / 169 files) is the observed number.
+
 Pitfall: `npx vitest run` may fail if `node_modules` is stale after an image rebuild; the image build step should reinstall, but if the web container was reused, force `npm ci` inside the container first.
 
 ---
@@ -296,6 +415,11 @@ E2E_API_URL=http://127.0.0.1:8000 npx playwright test --workers=1
 ```
 
 Expected: 86 tests (15 always + 71 backend-gated), all passing against the live stack. Serial contract (`--workers=1`) is required — do not parallelize e2e against the mirror.
+
+**2026-12-25 addendum (HEAD `90095249`) — the split-host tunnel posture INVALIDATES the browser e2e lane:**
+
+- **The structural constraint:** with the external-domain overrides applied (the auto-logout fix — `NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop`, `session_hint Domain=.jesspete.shop`), a host-launched browser visiting `http://localhost:3000` CANNOT read the session-hint cookie (it is scoped to `.jesspete.shop`) — every page reload bounces to `/login`, BY DESIGN of the split-host topology. The 71 backend-gated browser specs are therefore invalid against THIS deployment posture; a full e2e run requires the loopback posture (a deployment built WITHOUT the external overrides). The CI `e2e-live` lane remains the authoritative gate for this class.
+- **Host-tooling observations (secondary, this host):** `apps/web/node_modules/.bin/playwright` is a dangling symlink and the ESM loader errors with `Received protocol 'bun:'` (a host shim artifact) — do not misdiagnose these as deployment failures. The playwright config's `webServer` block would also spawn a second `npm run dev` on :3000, conflicting with the container's web service.
 
 ---
 
@@ -349,6 +473,8 @@ All failures below were observed in the mirror run at HEAD `0086835c` and are do
 **Affected tests:** `test_reminder_rls_p177`, `test_settlement_cash_linkage_p245`, `test_beat_rls_discovery_p174` (4), `test_journal_insert_seal_p224::test_t11`, etc. (~10 tests).
 
 **Workaround:** Run pytest with `TEST_PG_HOST=db`. This is an invocation fix, not a code change (defaulting to `db` would break local dev where Postgres is at `127.0.0.1`).
+
+**2026-12-25 addendum (HEAD `90095249`):** `TEST_PG_HOST=db` is necessary but NOT sufficient — the p236/p226/p227/p224/p245/p244-`_live` families hardcode `host=localhost` DSN literals at module level and never read the env var (20 of that round's 43 failures). The complete fix is §8a's R1 forwarder. See Category J.
 
 ### Category B — RLS / tenant context
 **Error:** `psycopg.errors.InsufficientPrivilege: new row violates row-level security policy for table "role"` (and similar for other TenantModel tables)
@@ -415,6 +541,8 @@ Or re-run the initdb chain against the test DB.
 
 **Workaround:** Out of scope for this procedure. Documented so the next agent does not treat it as a regression.
 
+**2026-12-25 addendum (HEAD `90095249`):** CLEARED — the fresh image rebuild answered **1393 passed / 0 failed (169 files)**; the 4 CSS-compile failures did not recur. The class is environment-dependent (identical before and after the 2026-12-23 rebuild, absent on the 2026-12-25 one) — single-observation caveat, do not delete the category.
+
 ### Category I — `ledgersg_app` missing SELECT on `core.app_user` (login 500)
 **Error:** `POST /api/v1/auth/login/` returns `HTTP 500 {"error":{"code":"internal_error","message":"An internal server error occurred"}}` for both wrong credentials and non-existent emails — instead of `401 invalid_credentials`.
 
@@ -446,6 +574,67 @@ WHERE schemaname IN ('core','coa','gst','journal','invoicing','banking','audit')
 
 **P298 addendum (2026-12-25):** the a475d0c4 explicit grant was subsequently REVERTED at `4862665f` — the line at schema-line ~365 ran BEFORE `CREATE ROLE ledgersg_app` (~5160), breaking every fresh `ON_ERROR_STOP=1` load (reports `2026-12-23_1`'s LSG-M01 / `_2`'s history audit). HEAD carries NO early grant (the verification table's row is the truth) — and none is needed: the blanket grant's coverage (the fresh-load probe above) stands on every fresh load. The belt-and-braces framing is historical (the P297-era text above); the current posture is the reverted, fresh-load-safe one.
 
+### Categories from the 2026-12-25 mirror-rebuild round (HEAD `90095249`) — classes J–O
+
+The 2026-12-25 round re-ran the full cycle on a purged volume. With the §8 command correctly applied (`DB_USER=ledgersg` — the session_601 pitfall's own prescription), the suite still answered **43 failed / 5078 passed / 3 skipped**. All 43 decompose into the six classes below — none is a code regression; every fix is invocation/environment-side (the §8a runbook). The per-class affected-test lists are exhaustive (parsed from the run's failure log, not estimated).
+
+### Category J — Hardcoded loopback DSNs (20 rows)
+**Error:** `psycopg.OperationalError: connection to server at "127.0.0.1", port 5432 failed: Connection refused`
+
+**Root cause:** the raw-connection test families hardcode their DSNs as module-level literals — `_DSN = "host=localhost port=5432 dbname=test_ledgersg_dev user=ledgersg password=…"` (test_journal_db_invariants_p236) and the same shape across the family — so `TEST_PG_HOST=db` (Category A's fix) never reaches them. Nothing listens on the api container's loopback 5432.
+
+**Affected tests (20):** `test_journal_db_invariants_p236` (b1, b1c, b2, b2c, b3, b3c, b3d), `test_journal_year_tenancy_seal_p226` (control, n4, n5), `test_posting_txid_immutability_p227` (all 3), `test_journal_insert_seal_p224` (t11), `test_settlement_cash_linkage_p245` (a1), `test_schema_rung_history_p244` (a1, a3, a4, a5 — the `_live()` reads), `test_migration_machinery_p285` (f4b — the stamper's loopback DSN reached through the PATH-found psql).
+
+**Workaround:** §8a's R1 forwarder (invocation fix — defaulting the DSNs to `db` in code would break local dev).
+
+### Category K — Authoring-sandbox tool paths + the read-only /repo (16 rows)
+**Error:** three distinct signatures — (a) `FileNotFoundError: '/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql'`, (b) `FileNotFoundError: '/repo/apps/backend/.venv/bin/ruff'`, (c) ruff `os error 30 (Read-only file system)` writing `/repo/.ruff_cache`.
+
+**Root cause:** the psql-invoking families (p244, p263, p285, p286, p287) and the lint gates (p160, p161, p178) reference the AUTHORING sandbox's absolute paths; `/repo` is the host repo bind-mounted `:ro` (`../:/repo:ro`), so ruff can neither find a venv nor write its cache in-tree.
+
+**Affected tests (16):** psql path (12): `test_schema_rung_history_p244` (a2, a7), `test_migration_runner_p263` (f5a, f5b), `test_migration_machinery_p285` (f3b), `test_migration_machinery_tail_p286` (c1, c1b, c2b, c3b), `test_migration_machinery_visibility_p287` (b1, b1b, b6). ruff venv path (3): `test_lint_gate_honesty_p160` (both rows), `test_scripts_gate_honesty_p178`. ruff cache (1): `test_scripts_tree_lint_p161`.
+
+**Workaround:** §8a's R2 (psql move + symlink), R4 (host-side `.venv` symlink), R5 (`RUFF_CACHE_DIR`).
+
+### Category L — Missing git binary (1 row)
+**Error:** `FileNotFoundError: [Errno 2] No such file or directory: 'git'`
+
+**Root cause:** `test_root_artefact_census_p159` shells `git ls-files` from the repo root; the api image ships no git (the image DOES carry `/repo/.git` — only the binary is missing).
+
+**Affected tests (1):** `test_root_artefact_census_p159::test_every_root_entry_is_known`.
+
+**Workaround:** §8a's R3 (`apt-get install -y git` in the api container).
+
+### Category M — Root execution reads through mode-000 (3 rows)
+**Error:** `Failed: DID NOT RAISE CommandError` (p288, p289); `AssertionError: the unreadable final lands in the errors arm … assert 0 == 1` (p292).
+
+**Root cause:** the three rows chmod a file/directory to `000` and require the read to FAIL; the suite ran as root inside the container, and root reads through mode-000 — the "unreadable" row stays readable, so no error is raised and the errors arm stays empty. The authoring sandbox runs the suite unprivileged, so the rows are green there by environment, not by code.
+
+**Affected tests (3):** `test_retention_purge_recovery_p288::test_a2c_an_unreadable_row_never_aborts_the_walk`, `test_reconciliation_honesty_p289::test_a4a_a_permission_walled_final_answers_unverifiable`, `test_the_verdicts_evidence_p292::test_a4_the_unreadable_finals_sibling_is_not_debris`.
+
+**Workaround:** run the suite unprivileged — §8 Phase 2's `-u 65534:65534` (`nobody`). Verified: all three pass as `nobody`, fail as root. **2026-12-25 (post-run):** `docker/run_z_sandbox_tests.sh`'s pytest leg now carries the same invocation (its `-u 65534` + `HOME=/tmp` + a nobody-owned ruff cache) — the orchestrator path and this manual path are aligned; verified end-to-end through the orchestrator itself (`--skip-build --skip-up --backend-only` → `backend: PASS`, 5135/0/0).
+
+### Category N — psql on PATH breaks the missing-psql contract (1 row)
+**Error:** `AssertionError: the missing-psql shape must answer the typed exit 2 (got rc=1; stdout='…the pre-flight ledger read FAILED…')`
+
+**Root cause:** `test_d2c` sanitizes the environment (`PATH=/usr/bin:/bin`, `PG_BIN=/nonexistent/psql-binary`) and requires the applier to answer the TYPED exit-2 "psql not found". The Debian api image ships psql findable on PATH, so the applier's `shutil.which` fallback finds a real binary and CONNECTS instead — answering rc=1 (a ledger-read refusal) whether or not the R1 forwarder is up (without it: connection refused; with it: `password authentication failed`).
+
+**Affected tests (1):** `test_rung_v1_2_100_p294::test_d2c_the_missing_psql_answers_the_typed_refusal`.
+
+**Workaround:** §8a's R2 moves psql OFF the api container's PATH (the absolute `/home/z` path still works for the class-K families). NOTE: R2's PATH-move is required BECAUSE R1 exists — the repairs interact; apply all five.
+
+### Category O — Fresh-volume committed-residue dependency (2 rows)
+**Error:** `Failed: the fixture must guarantee at least one org` (d1c); `IndexError: list index out of range` at `org_id = anchor[0][0]` (d1d).
+
+**Root cause:** the two rows read `SELECT id FROM core.organisation LIMIT 1` through Django's own connection and assume at least one COMMITTED organisation row exists in the test DB — the P226 residue class. A volume's FIRST-EVER suite run has no committed residue (TestCase rollback leaves nothing behind), so the rows fail once; every subsequent run passes (the first run's committed substrate is the residue).
+
+**Affected tests (2):** `test_rung_v1_2_101_p295::test_d1c_the_duplicate_completion_refuses`, `test_rung_v1_2_101_p295::test_d1d_the_non_recovery_action_coexists`.
+
+**Workaround:** none needed — self-healing on the second consecutive run (the P51 two-consecutive-runs discipline).
+
+### The 3 skipped rows of the raw first run — also environment, not code
+The raw run's `3 skipped` are the `Path(psql).exists()` self-skip guards defaulting to the same `/home/z/…/psql` path: `test_apply_family_alignment_p295::test_f1b_the_wrapper_answers_the_all_ahead_exit_3` and `test_f1c_the_wrapper_proceeds_on_a_newer_rung`, and `test_rung_v1_2_100_p294::test_d2d_the_stamper_accepts_the_binary_path_convention`. They SKIPPED before §8a's R2 (path absent) and ran green after it — the runbook turns 43F/3S into 0F/0S.
+
 ---
 
 ## 14. Potential pitfalls — and how to add new ones
@@ -468,6 +657,13 @@ This section is a template for the next agent to record new failure classes. Whe
 | G | Permission posture | permission denied for schema/table | P297-verified: the same `DB_USER=ledgersg_app` inheritance as row B (the serving role lacks the test-setup privileges by design); a fresh schema load grants the full §15 serving posture (the blanket GRANT ON ALL TABLES at ~5203) — the earlier restore-§15-posture repair on this volume over-revoked | test-DB setup | Invocation | the §8 command's `-e DB_USER=ledgersg`; NEVER run the suite as ledgersg_app |
 | H | Web Tailwind v4 | vitest CSS compile failures | pre-existing env issue | 4 web tests | Out of scope | N/A |
 | I | `ledgersg_app` missing SELECT on `core.app_user` | login returns 500 `internal_error` instead of 401 | P297-verified: the ALTER DEFAULT PRIVILEGES mechanism claim is disproven — the blanket GRANT ON ALL TABLES IN SCHEMA core,… at ~5203 covers app_user on every fresh load (a scratch fresh-load probe measures SELECT+INSERT+UPDATE present, ZERO tables missing SELECT); the observed gap was this volume's own row-G posture-restore over-revoke | `/api/v1/auth/login/` all flows | Closed (P298 reconciliation: the a475d0c4 grant was REVERTED at 4862665f — it broke fresh loads (the role postdates the grant site); no grant is needed, the blanket coverage stands; the verification table's "Absent — correctly reverted" is the HEAD truth) | none — rebuild from a clean volume and the fresh-load posture is correct |
+
+| J | Hardcoded loopback DSNs | `Connection refused` at 127.0.0.1:5432 | module-level `_DSN` literals (`host=localhost`) never read `TEST_PG_HOST`; nothing listens on the api container's loopback | 20 rows (p236×7, p226×3, p227×3, p224 t11, p245 a1, p244×4, p285 f4b) | Invocation | §8a R1 forwarder (127.0.0.1:5432 → db:5432) |
+| K | Authoring-sandbox tool paths + ro `/repo` | `FileNotFoundError` `/home/z/…/psql` / `.venv/bin/ruff`; ruff EROFS cache write | absolute authoring-sandbox paths hardcoded in the psql + lint-gate families; `/repo` is `../:/repo:ro` | 16 rows (12 psql-path, 3 venv-ruff, 1 ruff-cache) | Invocation | §8a R2 + R4 + R5 |
+| L | Missing git binary | `FileNotFoundError: 'git'` | api image ships no git (`/repo/.git` IS present) | p159 census (1) | Invocation | §8a R3 apt-get install git |
+| M | Root reads through mode-000 | `DID NOT RAISE CommandError` / empty errors arm | the chmod-000 unreadability rows need an unprivileged reader; the container runs root by default | p288 a2c, p289 a4a, p292 a4 (3) | Invocation | §8 Phase 2 `-u 65534:65534` |
+| N | psql on PATH breaks d2c | rc=1 ledger-read refusal instead of the typed rc=2 | Debian image ships psql on PATH; `shutil.which` finds it under the sanitized PATH | p294 d2c (1) | Invocation | §8a R2 PATH-move (required BECAUSE R1 exists — repairs interact) |
+| O | Fresh-volume committed-residue dependency | `the fixture must guarantee at least one org` / `IndexError` | the rows assume committed org rows in the test DB (P226 class); a volume's first-ever run has none | p295 d1c, d1d (2) | Self-healing | the second consecutive run passes (P51 discipline) |
 
 **To add a new pitfall:** append a row to this table and a numbered subsection under §13, following the same format (Error → Root cause → Affected tests → Workaround).
 
@@ -521,6 +717,22 @@ See `config/settings/production.py` for the production profile contract. The mir
 >
 > With the full §8 command applied, expected clean matrix: **5113 backend / 1392 web / 86 e2e** (the P297 counts).
 
+> **2026-12-25 addendum (HEAD `90095249`) — the session_601 prescription is NECESSARY but NOT SUFFICIENT; superseded by classes J–O (§13):** with the full §8 command correctly applied (`DB_USER=ledgersg` et al., exactly as this block prescribes), the raw suite still answered **43 failed / 5078 passed / 3 skipped** — and the measured decomposition is NOT this block's rung/permission breakdown: 20 loopback-DSN hardcodes (J), 16 authoring-sandbox tool-path rows (K), 1 missing-git row (L), 3 root-execution chmod rows (M), 1 psql-on-PATH row (N), 2 fresh-volume residue rows (O). The green matrix is reached by §8's two-phase shape — the §8a environment-repair runbook + the unprivileged `-u 65534:65534` invocation. The manifest count is now **5124** (P298), not 5113. Do NOT code-fix any of these — they remain invocation/environment items, not repo bugs.
+
+### Observed green matrix — 2026-12-25 round (HEAD `90095249`, §8a runbook applied)
+
+| Suite | Result |
+|---|---|
+| Backend pytest (unprivileged invocation) | **5124 passed / 0 failed / 0 skipped** (14m17s) |
+| Backend pytest raw first run (§8 command alone, pre-runbook) | 43 failed / 5078 passed / 3 skipped — classes J–O (§13) |
+| Web vitest | **1393 passed / 0 failed (169 files, 200s)** — Category H cleared |
+| Sanity check script | 10/10 PASS (fresh volume, no manual grants) |
+| Census | 48 objects / 158 policies, both databases |
+| Stack | 4 containers healthy |
+| Tunnel login | `HTTP/2 200`, `session_hint=1; Domain=.jesspete.shop` |
+| e2e | not run — structurally invalid against the split-host posture (§10 addendum) |
+| **Backend pytest — image-contract verification (2026-12-25, HEAD `1c66a39b`, repaired image, ZERO manual container repairs)** | **5135 passed / 0 failed / 0 skipped** (13m42s) — the P299 count; only R1 (repo forwarder, one line) + R4 (host shim) + `-u 65534` applied |
+
 ---
 
 ## 17. Quick-reference command card
@@ -531,6 +743,11 @@ cd /home/project/Ledger-SG/docker
 # 0. Inspect
 git rev-parse --short HEAD
 sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+
+# 0a. Capture the live external-domain overrides BEFORE purge (they exist only in the
+#     containers' env — a bare down -v + baseline up silently reverts the auto-logout fix)
+sudo docker exec z_sandbox_api env | grep -iE "SESSION_HINT_COOKIE_DOMAIN|CORS_ALLOWED_ORIGINS|WEBAUTHN_RP_ID|WEBAUTHN_ORIGIN"
+sudo docker exec z_sandbox_web env | grep -iE "NEXT_PUBLIC_API_URL"
 
 # 1. Purge (destructive)
 sudo env Z_SANDBOX_SECRET_KEY=... Z_SANDBOX_DB_PASSWORD=... Z_SANDBOX_APP_PASSWORD=... Z_SANDBOX_REDIS_PASSWORD=... \
@@ -546,8 +763,16 @@ sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT coun
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
 sudo docker exec z_sandbox_api curl -s -m 15 http://127.0.0.1:8000/api/v1/health/ ; echo
 
-# 5. Backend tests
-sudo docker exec -e DJANGO_SETTINGS_MODULE=config.settings.testing -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg -e DB_PASSWORD=ledgersg_secret_to_change -e TEST_PG_HOST=db -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 -w /repo/apps/backend z_sandbox_api /opt/venv/bin/python -m pytest -q
+# 5. Backend tests — TWO PHASES (see §8 + §8a; the repairs are WIPED by any container recreate)
+#    Phase 1: apply the §8a runbook (R1 forwarder, R2 psql, R3 git, R4 host .venv symlink, R5 RUFF_CACHE_DIR)
+#    Phase 2: run UNPRIVILEGED (root breaks the chmod-000 rows — class M):
+sudo docker exec z_sandbox_api sh -c 'mkdir -p /tmp/ruff-cache-nobody && chown 65534:65534 /tmp/ruff-cache-nobody'
+sudo docker exec -u 65534:65534 -e HOME=/tmp -e DJANGO_SETTINGS_MODULE=config.settings.testing \
+  -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg -e DB_PASSWORD=ledgersg_secret_to_change \
+  -e TEST_PG_HOST=db -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
+  -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody -w /repo/apps/backend z_sandbox_api \
+  /opt/venv/bin/python -m pytest -q
+# forwarder restart after an api-container restart: sudo docker exec -d z_sandbox_api /opt/venv/bin/python /tmp/tcp_forward.py
 
 # 6. Web tests
 sudo docker exec -w /repo/apps/web z_sandbox_web npx vitest run
@@ -622,6 +847,8 @@ python3 docs/z_sandbox_sanity_check.py --api http://127.0.0.1:8000
 | List GST returns | PASS | 0 returns listed |
 
 **Result: PASS — all 10 sanity-check steps succeeded.**
+
+**2026-12-25 re-confirmation (HEAD `90095249`, fresh volume):** 10/10 PASS on a freshly purged + rebuilt volume with NO manual grants pre-applied — the script's own DB-setup step sufficed, re-confirming the P297 blanket-grant coverage finding (the grant block below remains unnecessary on fresh loads).
 
 **Database privileges required for `ledgersg_app`:** The script reveals permission gaps that must be granted on both `ledgersg_dev` and `test_ledgersg_dev` before the sanity check can pass. These grants are applied by the script's DB setup step, but for a fresh mirror they may need to be pre-applied:
 
