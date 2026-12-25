@@ -812,7 +812,21 @@ def check_schema_rung_ledger(
     (the false-silent class this family closed on the row side at
     P301/P302; both shapes reproduced live before this clause
     landed). A canonical header over a canonical ledger still
-    answers silent."""
+    answers silent.
+
+    P305/A: the CAPTURE-side completion (the P304 changeset
+    self-audit's fresh-eyes F1 row) — the regex now captures the
+    FULL dotted-digit run, so a 4-part hand-edited header
+    ``'1.2.101.1'`` reaches the guard whole (the old
+    ``(\\d+\\.\\d+\\.\\d+)`` capture took only the ``'1.2.101'``
+    PREFIX, passed the guard clause-for-clause, and equated the
+    ledger — the truncation false-silent, reproduced live on this
+    check by the P305 session's own probe). The guard's
+    ``len(parts) == 3`` clause carries the verdict for the first
+    time on this surface (it was tautological under the 3-group
+    capture); a 2-part header answers the warning too (the old
+    None-silent). The canonical capture is byte-identical —
+    ``'1.2.101'`` over a canonical ledger still answers ``[]``."""
     import re as _re
     from pathlib import Path as _Path
 
@@ -820,7 +834,7 @@ def check_schema_rung_ledger(
     if not schema.exists():
         return []
     header = _re.search(
-        r"Version:\s+(\d+\.\d+\.\d+)", schema.read_text(encoding="utf-8")
+        r"Version:\s+(\d+(?:\.\d+)*\.?)", schema.read_text(encoding="utf-8")
     )
     if header is None:
         return []
@@ -842,6 +856,12 @@ def check_schema_rung_ledger(
     # ``re`` ``\d`` matches the Nd category). Both reproduced live
     # before this clause landed. A malformed header now answers the
     # warning arm below — the hand-edit surfaced, never equated.
+    # P305/A: the capture-side completion — the widened capture
+    # ``\d+(?:\.\d+)*\.?`` hands the guard the FULL dotted run:
+    # the ``len(file_parts) == 3`` clause is now the load-bearing
+    # discriminator (the 4-part truncation escape and the 2-part
+    # None-silent both land in the warning arm instead of the
+    # equated silent).
     if not (
         len(file_parts) == 3
         and all(

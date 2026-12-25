@@ -3,8 +3,8 @@ Proceeding with the full rebuild using --no-cache to guarantee P304's base.py ch
 Phase 1 — Purge existing containers, network, volumes
 
 
-$ cd /home/project/Ledger-SG && export Z_SANDBOX_SECRET_KEY="ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef" && export Z_SANDBOX_DB_PASSWORD="ledgersg_secret_to_change"
-&& export Z_SANDBOX_APP_PASSWORD="CHANGE_ME_IN_PRODUCTION" && export Z_SANDBOX_REDIS_PASSWORD="ledgersg_redis_dev_password" && sudo -E docker compose -f
+$ cd /home/project/Ledger-SG && export Z_SANDBOX_SECRET_KEY="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" && export Z_SANDBOX_DB_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]"
+&& export Z_SANDBOX_APP_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" && export Z_SANDBOX_REDIS_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" && sudo -E docker compose -f
 docker/docker-compose-z-dev-sandbox.yml down -v 2>&1 && echo "=== Post-purge verification ===" && sudo docker ps -a --format "table {{.Names}}\t{{.Status}}" | grep -i z_sandbox || echo "no
 z_sandbox containers" && sudo docker volume ls --format "{{.Name}}" 2>&1 | grep -i z_sandbox || echo "no z_sandbox volumes" (timeout 60s)
 
@@ -23,10 +23,10 @@ Phase 2 — Rebuild + start with --no-cache and tunnel trio
 
 
 $ cd /home/project/Ledger-SG/docker && sudo env \
-  Z_SANDBOX_SECRET_KEY="ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef" \
-  Z_SANDBOX_DB_PASSWORD="ledgersg_secret_to_change" \
-  Z_SANDBOX_APP_PASSWORD="CHANGE_ME_IN_PRODUCTION" \
-  Z_SANDBOX_REDIS_PASSWORD="ledgersg_redis_dev_password" \
+  Z_SANDBOX_SECRET_KEY="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_DB_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_APP_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_REDIS_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
   NEXT_PUBLIC_API_URL="https://ledgersg-api.jesspete.shop" \
   Z_SANDBOX_CORS_ORIGINS="https://ledgersg.jesspete.shop" \
   Z_SANDBOX_SESSION_HINT_DOMAIN=".jesspete.shop" \
@@ -43,10 +43,10 @@ Phase 2 (retry) — Force image rebuild without cache, then start
 
 
 $ cd /home/project/Ledger-SG/docker && sudo env \
-  Z_SANDBOX_SECRET_KEY="ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef" \
-  Z_SANDBOX_DB_PASSWORD="ledgersg_secret_to_change" \
-  Z_SANDBOX_APP_PASSWORD="CHANGE_ME_IN_PRODUCTION" \
-  Z_SANDBOX_REDIS_PASSWORD="ledgersg_redis_dev_password" \
+  Z_SANDBOX_SECRET_KEY="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_DB_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_APP_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_REDIS_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
   NEXT_PUBLIC_API_URL="https://ledgersg-api.jesspete.shop" \
   Z_SANDBOX_CORS_ORIGINS="https://ledgersg.jesspete.shop" \
   Z_SANDBOX_SESSION_HINT_DOMAIN=".jesspete.shop" \
@@ -67,10 +67,10 @@ Phase 2 (continued) — Start the stack
 
 
 $ cd /home/project/Ledger-SG/docker && sudo env \
-  Z_SANDBOX_SECRET_KEY="ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef" \
-  Z_SANDBOX_DB_PASSWORD="ledgersg_secret_to_change" \
-  Z_SANDBOX_APP_PASSWORD="CHANGE_ME_IN_PRODUCTION" \
-  Z_SANDBOX_REDIS_PASSWORD="ledgersg_redis_dev_password" \
+  Z_SANDBOX_SECRET_KEY="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_DB_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_APP_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
+  Z_SANDBOX_REDIS_PASSWORD="[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]" \
   NEXT_PUBLIC_API_URL="https://ledgersg-api.jesspete.shop" \
   Z_SANDBOX_CORS_ORIGINS="https://ledgersg.jesspete.shop" \
   Z_SANDBOX_SESSION_HINT_DOMAIN=".jesspete.shop" \
@@ -145,12 +145,12 @@ P304 fully landed: P304/A found (2 occurrences), old naive parse gone (0), new c
 Phase 4 — §8a environment-repair runbook
 
 
-$ echo "=== R1: start loopback forwarder ===" && sudo docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password z_sandbox_api python3
+$ echo "=== R1: start loopback forwarder ===" && sudo docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] z_sandbox_api python3
 /repo/docker/z-sandbox-loopback-forwarder.py && echo "forwarder started" && echo "" && echo "=== R1: verify forwarder listening ===" && for i in $(seq 1 15); do sudo docker exec
 z_sandbox_api python3 -c "import socket; socket.create_connection(('127.0.0.1',6379),timeout=2).close()" 2>/dev/null && echo "forwarder listening (5432+6379)" && break; sleep 1; done &&
 echo "" && echo "=== R4: host-side .venv shim ===" && ln -sfn /opt/venv /home/project/Ledger-SG/apps/backend/.venv && sudo docker exec z_sandbox_api /repo/apps/backend/.venv/bin/ruff
 --version && echo "" && echo "=== R2 (image-baked): verify both contracts ===" && sudo docker exec z_sandbox_api sh -c 'command -v psql || echo "gone from PATH" ; env
-PGPASSWORD=ledgersg_secret_to_change /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc "SELECT 1;"' (timeout 60s)
+PGPASSWORD=[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc "SELECT 1;"' (timeout 60s)
 
 ... (7 earlier lines, ctrl+o to expand)
 ruff 0.15.2
@@ -168,7 +168,7 @@ Phase 4 (continued) — R2 manual psql move
 
 $ sudo docker exec z_sandbox_api sh -c 'mkdir -p /opt/psql-bin && mv /usr/lib/postgresql/17/bin/psql /opt/psql-bin/psql && rm -f /usr/bin/psql && mkdir -p
 /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sf /opt/psql-bin/psql /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql' && echo "=== Verify R2 contracts ===" && sudo
-docker exec z_sandbox_api sh -c 'command -v psql || echo "gone from PATH" ; env PGPASSWORD=ledgersg_secret_to_change /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql -h 127.0.0.1
+docker exec z_sandbox_api sh -c 'command -v psql || echo "gone from PATH" ; env PGPASSWORD=[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql -h 127.0.0.1
 -U ledgersg -d ledgersg_dev -tAc "SELECT 1;"' (timeout 15s)
 
 === Verify R2 contracts ===
@@ -188,9 +188,9 @@ $ cd /home/project/Ledger-SG && echo "=== Create nobody-owned ruff cache ===" &&
   -e DJANGO_SETTINGS_MODULE=config.settings.testing \
   -e DB_NAME=test_ledgersg_dev \
   -e DB_USER=ledgersg \
-  -e DB_PASSWORD=ledgersg_secret_to_change \
+  -e DB_PASSWORD=[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] \
   -e TEST_PG_HOST=db \
-  -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
+  -e TEST_REDIS_URL=redis://:[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]@redis:6379/1 \
   -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
   -w /repo/apps/backend \
   z_sandbox_api \
@@ -212,9 +212,9 @@ $ cd /home/project/Ledger-SG && echo "=== Create nobody-owned ruff cache ===" &&
    -e DJANGO_SETTINGS_MODULE=config.settings.testing \
    -e DB_NAME=test_ledgersg_dev \
    -e DB_USER=ledgersg \
-   -e DB_PASSWORD=ledgersg_secret_to_change \
+   -e DB_PASSWORD=[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] \
    -e TEST_PG_HOST=db \
-   -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
+   -e TEST_REDIS_URL=redis://:[REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed]@redis:6379/1 \
    -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
    -w /repo/apps/backend \
    z_sandbox_api \
@@ -222,7 +222,7 @@ $ cd /home/project/Ledger-SG && echo "=== Create nobody-owned ruff cache ===" &&
 
 ---
 
- Phase 9 gate PASS: demo1234pass verified via check_password on the live row.
+ Phase 9 gate PASS: [REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] verified via check_password on the live row.
 
  ────────────────────────────────────────────────────────────────────────────────
 
@@ -251,7 +251,7 @@ $ cd /home/project/Ledger-SG && echo "=== Create nobody-owned ruff cache ===" &&
  ├───────┼─────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼────────────┤
  │ 8     │ Tunnel login via agent-browser              │ Login → dashboard renders → Ctrl+R reload stays authenticated            │ ✅ PASS    │
  ├───────┼─────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────┼────────────┤
- │ 9     │ Demo password verification                  │ demo1234pass → check_password() = True on live row                       │ ✅ PASS    │
+ │ 9     │ Demo password verification                  │ [REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] → check_password() = True on live row                       │ ✅ PASS    │
  └───────┴─────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────┴────────────┘
 
  Key Details
@@ -262,7 +262,7 @@ $ cd /home/project/Ledger-SG && echo "=== Create nobody-owned ruff cache ===" &&
  Web: 1394/0/0 across 169 files in 196s — matches manifest exactly.
 
  Tunnel: agent-browser navigated to https://ledgersg.jesspete.shop/login, registered demo@ledgersg.sg via API, verified email via /api/v1/auth/verify-email/confirm/, logged in with
- demo1234pass, dashboard rendered with full navigation, Ctrl+R reload stayed authenticated.
+ [REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed], dashboard rendered with full navigation, Ctrl+R reload stayed authenticated.
 
  Demo user: Registered fresh on the purged volume (no pre-seeded substrate). Email verified via API. Password verified via Django check_password.
 
@@ -281,7 +281,7 @@ $ cd /home/project/Ledger-SG && echo "=== Create nobody-owned ruff cache ===" &&
  - Backend: 5142/0/0 ✅
  - Web: 1394/0/0 ✅
  - Tunnel login: verified working ✅
- - Demo password: demo1234pass ✅
+ - Demo password: [REDACTED-DEV-DEFAULT-P305 — the published repo dev default; never a live credential — no revocation owed] ✅
  - P304 base.py E111 canonical-triplet fix: deployed ✅
 
  The stack is left running per the procedure doc's convention.

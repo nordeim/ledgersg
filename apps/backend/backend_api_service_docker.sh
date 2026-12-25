@@ -9,24 +9,27 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.44.0 (P304 — the file-side's own doctrine + the
-#            audit's own honesty, a NO-RUNG wave [v1.2.101 holds; the
-#            census holds 48/158]: the P303 changeset self-audit's
-#            validated set + the owner's post-P303 landing (session_
-#            613 + the consolidation register's wave-4 section 14) —
-#            THE CODE SIDE: the E111 file-side header read joins the
-#            family's canonical triplet doctrine (the parsed header
-#            passes the same isascii + isdigit + no-leading-zero
-#            guard the ledger rows pass; a malformed FILE header
-#            answers the new malformed-header warning arm, never the
-#            numeric-equal false silent — both shapes reproduced
-#            live before the fix; +2 pins t6/t7, RED-first); the
-#            doc-honesty residue (the manifest-note misdescription
-#            class, the overstated "no test bytes" sites — including
-#            the P303 header above, qualified here — the notes-ladder
-#            order, the DEPLOYMENT expect line's three duplicated
-#            clauses collapsed); backend 5140 -> 5142, web 1394 and
-#            e2e 86 hold, badge 6620 -> 6622.
+# Version : 2.45.0 (P305 — the capture-side's own doctrine + the
+#            mirror's own arithmetic, a NO-RUNG wave [v1.2.101 holds;
+#            the census holds 48/158]: the P304 changeset self-audit's
+#            validated set + the owner's post-P304 landing (session_
+#            615 + the register's wave-5 section 15 + the z-mirror
+#            rebuild log — the mirror validated P304 end-to-end at
+#            5142/1394, the re-aim row closed on the feedback) —
+#            THE CODE SIDE: the E111 capture-side completion (the
+#            header regex now sees the FULL dotted-digit run, so a
+#            4-part hand-edit '1.2.101.1' reaches the guard whole
+#            instead of truncating to the equated '1.2.101' prefix —
+#            the false silent reproduced live on the check function
+#            before the fix; +1 pin t8 RED-first + the t6/t7
+#            hardening: the arm's id/level assertions + the Nd
+#            value-naming); the doc side (the committed mirror
+#            rebuild log's 27 published dev-default values redacted
+#            per the P301 marker pattern — the CON-C3 archive-tier
+#            doctrine; the manifest's byte format restored; the
+#            Hostinger arithmetic row's range label re-aimed);
+#            backend 5142 -> 5143, web 1394 and e2e 86 hold, badge
+#            6622 -> 6623.
 #            The compose contract UNCHANGED — no schema rung, no new
 #            env knob, no port or health change; the census pin
 #            (48/158) and the health probe family hold verbatim.)

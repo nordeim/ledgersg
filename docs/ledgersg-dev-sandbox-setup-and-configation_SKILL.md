@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5142/0F/0S — the P304 count; the corpus re-aims with
+backend pytest (5143/0F/0S — the P305 count; the corpus re-aims with
 every wave), web vitest (1394/1394), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2745,6 +2745,8 @@ own lessons:
    asserts the column + the grant shape on each; the census HOLDS at
    42/141 (a column and REVOKEs move neither count).
 
+> (Era note, P305/F6: the P231–P236 segment below predates the newest-first ladder convention — era-locked ascending, left in its landed order.)
+
 ### P231 session notes (2026-12-16 — the F7-supersession wave)
 
 - The schema rung **v1.2.73** (the F7 amendment-request lifecycle) applied to BOTH live DBs via `python3 scripts/apply_p231_rung.py` (the apply_p229 precedent — idempotent ADD COLUMN/DROP CONSTRAINT/CREATE UNIQUE INDEX/ guarded FK; the verify pass prints `3 columns, 2 partial uniques, 0 old constraint` on each DB).
@@ -2816,6 +2818,8 @@ own lessons:
 - **The mid-run re-pin contamination class**: re-pinning version pins in test files WHILE the full suite is running leaves the running session carrying the OLD imports against the NEW schema — the affected files fail in that run for the wrong reason, and CONCURRENT pytest runs (a second suite while the first runs) contend at the flush (transaction=True teardown timeouts). Never touch test files or run a second DB-hitting process while the full suite runs.
 - **The 53rd consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links) — executed pre-wave, no Tailwind v4 bug.
 
+> (Era note, P305/F6: the P293–P290 segment below predates the newest-first ladder convention — era-locked, left in its landed order; the P298+ rung below it is where the newest-first convention starts.)
+
 ### P293 session notes (2026-12-22 — the seam's own completeness wave, session 592)
 
 - **NO schema rung this wave** (v1.2.99 holds on both live DBs; the census HOLDS 48/158 — the canonical information_schema.tables + GLOBAL pg_policies probe shape, NOT a pg_tables/schema-filtered variant: pg_tables excludes views and a schema-filtered pg_policies undercounts — the ad-hoc variant answers 47/158 and a phantom "no core.schema_rung" until the right probe shape runs; the canonical helper lives in tests/core/test_break_glass_backstop_p242.py's `_census()`).
@@ -2869,6 +2873,16 @@ own lessons:
 - **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
 - **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
 - **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.
+
+### P305 session notes (2026-12-25 — the capture-side's own doctrine + the mirror's own arithmetic, session 616)
+
+- **The FULL workspace reset (the fifth recycle's first full rebuild)**: this recycle wiped the repo, the venv, node_modules, AND Redis — only the PG data dir survived (partially: its EMPTY subdirectories `pg_notify/pg_tblspc/pg_logical/{snapshots,mappings}` were gone, and `pg_ctl` refused to start with "could not open directory pg_notify"). The recovery: re-create the missing subdirectories (`mkdir -p pg_notify pg_stat pg_stat_tmp pg_serial pg_snapshots pg_twophase pg_commit_ts pg_dynshmem pg_replslot pg_tblspc pg_logical/snapshots pg_logical/mappings`, all chmod 700) → `pg_ctl start` → the databases, roles, AND the demo substrate were all intact (login 200 with no re-bootstrap). The lesson: a recycled rootless PG data dir needs its empty subdirectories re-created before it will start; check `pg_ctl`'s stderr for which one is missing next.
+- **NO schema rung — a NO-RUNG counts wave** (v1.2.101 holds; the census HOLDS 48/158; backend 5142 → **5143** [+1 the capture-side pin t8, RED-first, + the t6/t7 hardening], web 1394 / e2e 86 HOLD, badge 6622 → **6623**). The wave's code side: the E111 capture-side completion — the header regex now captures the FULL dotted-digit run (`\d+(?:\.\d+)*\.?`), so a 4-part hand-edit '1.2.101.1' reaches the guard whole (the old 3-group capture truncated it to the equated '1.2.101' prefix — the false silent reproduced live on the check function before the fix).
+- **The z-mirror rebuild feedback (the owner's `--no-cache` round)**: the mirror validated P304 end-to-end (5142/1394/48-158, the P304/A marker present in the container, the tunnel login green) — the z-mirror re-aim row CLOSES on the received feedback. The committed rebuild log's 27 published dev-default values were redacted per the P301 marker pattern (the CON-C3 archive-tier doctrine's newest member — the register's §15.2 pre-commit catch, committed by the owner, dispositioned at HEAD by this wave).
+- **The CON-M2 re-validation trap**: adopting the shared `_rung_pre_flight` verbatim into the pre-P244 apply scripts would REFUSE genuine pre-v1.2.82 baselines (the gate reads "core schema present + no rung-ledger table" as a DAMAGED volume → refused → exit 1) — breaking the exact .81 upgrade path those scripts serve. The correct shape is a FROM-aware variant (a pre-.82 volume PROCEEDS with its census FROM-pair pre-checked BEFORE the DDL). Registered for the next doctrine-class pass — never adopt the shared gate mechanically into the era scripts.
+- **The corpus re-pin surface map (this wave's own — a counts wave)**: the status manifest (5143/1394/86/6623/session_616 + the P305 note + the F4 byte-format restoration: the 2-space indent + the trailing newline), the runner expect-lines (three 5142→5143 sites), AGENTS/PAD (version cell 3.126.0 → 3.127.0 + the At-P305 status line), CHANGELOG 3.127.0, README (badge URL + the suite rows + the arithmetic breakdown), TESTING.md, the refresh summary (counts row + session-log row), the z-sandbox SKILL (the P305 brief — "moves the target to 5143"), the orchestration script 2.45.0, ledgersg_SKILL's project_state (2.81.0), the API guide's P305 Addendum, the poster (the badge tile + the sprint label + the plan links + the meta description + the prov lines), the Hostinger rows (the F7 range label P245→P305), the docker family headers. The historical milestone blocks keep their OWN counts.
+- **The e2e-contention class (this session's own transient)**: the first `npm run test:e2e:full` run failed 29 specs (all from `mfa.spec.ts` onward — every login bounced to `/login/?redirect=`) because it ran CONCURRENTLY with the full pytest baseline AND the vitest baseline — the three-way resource contention broke the login flows' client-side timing. The isolated re-run answered 86/86 clean in 6.7m. The lesson: the e2e full runner needs the machine to itself — never launch it while pytest or vitest suites are running (the P227 lesson's e2e sibling).
+- **The 72nd consecutive mobile-nav proof** (the 11-point probe at 375×812 through a freshly minted pair): the hamburger aria-label flip, the drawer opens with the 8-link nav set, the computed `transition-property: transform, translate, visibility`, the link navigation with auto-close (to /reports/), Escape, the backdrop coordinate click, the X button, unmounted-after-close, zero console/page errors — 11/11, no Tailwind v4 bug. The five-shot set (`login/dashboard/reports-p305.png` at 1280×720 + `p305-mobile-dashboard/nav-open.png` at 375×812) PIL-verified 5/5, md5-unique.
 
 ### P304 session notes (2026-12-25 — the file-side's own doctrine + the audit's own honesty, session 614)
 

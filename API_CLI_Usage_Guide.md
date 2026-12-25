@@ -7649,6 +7649,37 @@ wave over the P302 changeset self-audit's findings — two operator-visible note
   `{"search_path=pg_catalog, audit, public}` proconfig — all four verified
   live this wave.
 
+## P305 Addendum — the capture-side's own doctrine (2026-12-25, session 616)
+
+The P305 wave (`docs/REMEDIATION_PLAN_2026-12-25_P305.md`) completed the E111
+family's capture side — one operator-visible note:
+
+- **The boot check's file-side header capture now sees the FULL dotted-digit
+  run.** The P304 file-side guard was doctrine-aligned, but its REGEX
+  (`Version:\s+(\d+\.\d+\.\d+)`) captured only a 3-group PREFIX: a
+  hand-edited 4-part header `'1.2.101.1'` truncated to `'1.2.101'`, passed
+  the guard clause-for-clause, and equated a canonical ledger — answering the
+  false-silent `[]` (reproduced live on the check function by the wave's own
+  probe before the fix; the fresh-eyes audit of the P304 changeset found it).
+  The widened capture (`\d+(?:\.\d+)*\.?`) hands the guard the whole
+  token, so the `len(parts) == 3` clause finally carries the verdict: a
+  4-part header answers the malformed-header WARNING naming the raw full
+  header; a 2-part header (`'1.2'`) answers it too (the old None-silent); a
+  trailing-dot shape lands in the warning via its empty 4th part. The clean
+  path is byte-identical — a canonical `'1.2.101'` header over a canonical
+  ledger still answers silent (re-observed live by the boot check; +1
+  RED-first pin t8 + the t6/t7 hardening: the arm's id/level and the Nd
+  value-naming now pinned; backend 5142 → 5143). No API surface, endpoint,
+  or serializer changed. The wave's other surfaces are operator-invisible:
+  the committed z-mirror rebuild log's 27 published dev-default values
+  redacted per the archive-tier marker doctrine (the register's §15.2
+  pre-commit catch dispositioned; the mirror's own arithmetic validated the
+  P304 tree end-to-end at 5142/1394/48-158 — the z-mirror re-aim row closed
+  on the received feedback), and the CON-M2 FROM-version residual
+  re-validated and registered (13 pre-P244 apply scripts, the
+  DDL-before-census ordering; the naive shared-gate adoption trap named —
+  the next doctrine-class pass's row).
+
 ## P304 Addendum — the file-side's own doctrine (2026-12-25, session 614)
 
 The P304 wave (`docs/REMEDIATION_PLAN_2026-12-25_P304.md`) completed the E111

@@ -39,18 +39,21 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P304** upstream brief (see the refresh summary) moves the target
-   to **5142 / 1394 / 86** at **v1.2.101** (the file-side's own doctrine +
-   the audit's own honesty — the P303 changeset self-audit's validated set:
-   the E111 file-side header read joins the family's canonical triplet
-   doctrine [+2 pins, RED-first — a malformed FILE header now answers the
-   malformed-header warning arm, never the numeric-equal false silent
-   both shapes of which this session reproduced live], the P303-registered
-   F6 row dispositioned by the doctrine pass; the doc-honesty residue
-   [the manifest-note misdescription class, the overstated "no test bytes"
-   sites qualified, the SKILL ladder's newest-first order restored, the
-   DEPLOYMENT expect line's three duplicated clauses collapsed]; a
-   NO-RUNG wave: v1.2.101 holds, the census HOLDS 48/158);
+   the **P305** upstream brief (see the refresh summary) moves the target
+   to **5143 / 1394 / 86** at **v1.2.101** (the capture-side's own doctrine +
+   the mirror's own arithmetic — the P304 changeset self-audit's validated
+   set: the E111 capture-side completion [+1 pin t8, RED-first — the header
+   regex now sees the FULL dotted-digit run, so a 4-part hand-edit
+   '1.2.101.1' answers the malformed-header warning arm naming the raw
+   full header instead of truncating to the equated '1.2.101' prefix;
+   the false silent reproduced live on the check function; the t6/t7
+   pins hardened with the arm's id/level + the Nd value-naming], the
+   z-mirror rebuild feedback [the mirror validated P304 end-to-end at
+   5142/1394/48-158 — the re-aim row closed], the committed rebuild
+   log's 27 published dev-default values redacted per the P301 marker
+   pattern, the CON-M2 FROM-version residual re-validated and
+   registered [13 scripts; the naive shared-gate adoption trap named];
+   a NO-RUNG wave: v1.2.101 holds, the census HOLDS 48/158);
    the **P296** upstream brief (see the refresh summary) moves the target
    to **5112 / 1390 / 86** at **v1.2.101** (the seam's own completeness —
    a NO-RUNG wave, NO rung application needed: the emit catch's own
