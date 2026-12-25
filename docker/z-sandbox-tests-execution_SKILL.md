@@ -39,44 +39,17 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P301** upstream brief (see the refresh summary) moves the target
-   to **5139 / 1394 / 86** at **v1.2.101** (the boot gate's own
-   arithmetic — the P299 changeset self-audit's validated set + the
-   landed update report's one actionable expansion: the E111 rung-drift
-   boot check's lexical-max repair (the numeric-tuple doctrine), the
-   a6 boot pin's honest filter + drifted arm, the CON-C3 archive-tier
-   JWT redactions, the b3 clock re-anchor, the parity gate's exit-
-   precedence doc + the auth_-premise guard pin; the code-level
-   shape the mirror re-validates — the
-   owner's z-mirror PR pair validated EMPIRICALLY: PR-2's ALTER DEFAULT
-   PRIVILEGES mechanism DISPROVEN by the fresh-load probe [the blanket
-   GRANT ON ALL TABLES covers every existing table; zero tables missing
-   SELECT on a fresh load; the owner's a475d0c4 grant kept as
-   belt-and-braces], PR-1's Category B root-caused to the api container's
-   inherited DB_USER=ledgersg_app [the canonical superuser invocation
-   passes 7/7; the tenant_context fixture not adopted], Category C not
-   reproducible at the pinned ruff 0.15.2; the mirror PR docs' validation
-   verdicts appended at each PR doc's end; NO rung application needed:
-   v1.2.101 holds);
-   the **P301** upstream brief (see the refresh summary) moves the target
-   to **5139 / 1394 / 86** at **v1.2.101** (the boot gate's own
-   arithmetic — the P299 changeset self-audit's validated set + the
-   landed update report's one actionable expansion: the E111 rung-drift
-   boot check's lexical-max repair (the numeric-tuple doctrine), the
-   a6 boot pin's honest filter + drifted arm, the CON-C3 archive-tier
-   JWT redactions, the b3 clock re-anchor, the parity gate's exit-
-   precedence doc + the auth_-premise guard pin; the code-level
-   shape the mirror re-validates — the
-   owner's z-mirror PR pair validated EMPIRICALLY: PR-2's ALTER DEFAULT
-   PRIVILEGES mechanism DISPROVEN by the fresh-load probe [the blanket
-   GRANT ON ALL TABLES covers every existing table; zero tables missing
-   SELECT on a fresh load; the owner's a475d0c4 grant kept as
-   belt-and-braces], PR-1's Category B root-caused to the api container's
-   inherited DB_USER=ledgersg_app [the canonical superuser invocation
-   passes 7/7; the tenant_context fixture not adopted], Category C not
-   reproducible at the pinned ruff 0.15.2; the mirror PR docs' validation
-   verdicts appended at each PR doc's end; NO rung application needed:
-   v1.2.101 holds);
+   the **P302** upstream brief (see the refresh summary) moves the target
+   to **5140 / 1394 / 86** at **v1.2.101** (the mirror's arithmetic
+   made honest — the P300 changeset self-audit's validated set + the
+   owner's 2026-12-25 z-mirror rebuild round's repo-side residue: the
+   runner's backend expect-lines re-aimed at the manifest (the p178
+   count-parity doctrine, the owner's unprivileged-leg repairs kept
+   intact), the E111 parse guard's isascii doctrine alignment (the
+   superscript and Nd shapes join the malformed class, +2 pins), the
+   archive tier's second-residue redaction, and the b3 prose honesty;
+   the code-level shape the mirror re-validates — NO rung
+   application needed: v1.2.101 holds);
    the **P296** upstream brief (see the refresh summary) moves the target
    to **5112 / 1390 / 86** at **v1.2.101** (the seam's own completeness —
    a NO-RUNG wave, NO rung application needed: the emit catch's own

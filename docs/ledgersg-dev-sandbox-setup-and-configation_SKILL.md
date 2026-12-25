@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5139/0F/0S — the P301 count; the corpus re-aims with
+backend pytest (5140/0F/0S — the P302 count; the corpus re-aims with
 every wave), web vitest (1394/1394), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -301,9 +301,13 @@ export PGPASSWORD=ledgersg_secret_to_change
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev      -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 
-# the verification (DEPLOYMENT §4's own numbers):
+# the verification (DEPLOYMENT §4's own numbers; the auth_-excluding
+# form — a pytest-touched volume carries the --reuse-db residue
+# `core.auth_group`/`core.auth_group_permissions` and the unfiltered
+# form reads 50, false-alarming the fresh-load check — the P299
+# parity-gate scoping precedent, the wave-3 register's row 22):
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc \
-  "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+  "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
 # 48 (47 product tables + the 1 domain view — P91's derivation + the P244 ledger rung + the P249 coverage rung + the P251 logout-scoping rung)
 # account-security token tables; P102 adds core.consent_record;
 # P104 adds core.pdpa_breach_log; P136 adds core.totp_device +
@@ -2865,6 +2869,18 @@ own lessons:
 - **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
 - **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
 - **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.
+
+### P302 session notes (2026-12-25 — the guard's own completion wave, session 610)
+
+- **NO schema rung this wave** (v1.2.101 holds on both live DBs; the census HOLDS 48/158) — the one code change is check-level (the E111 parse guard's clause).
+- **The environment survived the recycle AGAIN** (PG17 + Redis + both dev servers + the venv/node_modules all alive at session start — the second consecutive cheap posture; `pg_isready`/`redis-cli` are just off-PATH: the PG bin dir is `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin` and the Redis server lives at `/home/z/redis/root/usr/bin/` with NO redis-cli binary — probe Redis via a TCP `PING` in Python, or just trust the Django health endpoint's cache-backed `healthy`).
+- **The partial-alignment lesson (the wave's headline — the third E111 iteration)**: P300 fixed the comparison (numeric tuple), P301 aligned the character class (isascii+isdigit), P302 completed the doctrine (the leading-zero clause) — each wave found the guard CLOSER to `_is_canonical_tuple` but still short of it. The durable lesson: when aligning a guard to a canonical doctrine, diff the guard AGAINST the doctrine clause-for-clause and fix the WHOLE delta in one wave — do not trust that "aligned on the reported finding" means "aligned" (the P301 module docstring itself claimed "the one-line family alignment" while the leading-zero clause was still missing; the fresh-eyes pass caught the overstatement). The probe pattern: stub the ledger with a row that PASSES the current guard but FAILS the doctrine, and check whether the verdict is the false silent `[]`.
+- **The `make schema-parity` invocation trap**: the Makefile lane does not carry the PG env contract — a bare `make schema-parity` can hang/timeout. Run the gate directly with the env exported: `PGUSER=ledgersg PGPASSWORD=ledgersg_secret_to_change PGHOST=127.0.0.1 PGPORT=5432 .venv/bin/python ../../scripts/schema_parity_check.py` (completes in <20s, PARITY ×11).
+- **The wave-3 register's feedback is actionable repo-side (the first bidirectional round)**: the consolidation register's §13/§8-row-22 refinement (the recipe's census form is auth_-sensitive) is a doc-level fix THIS wave could land without touching the mirror itself — the z-mirror rebuild stays the owner's, but the procedure doc's verification queries are repo-side. The live verification shape: run the OLD form and the NEW form against the pytest-touched test DB (50 vs 48 — the false-alarm demo is its own evidence).
+- **The register-API seam for the mobile-nav mint ceremony**: the register endpoint requires `full_name` besides email/password/organisation_name — a 400 with the field list answers the omission; the verify token extraction is the P289 quoted-printable `=3D` normalization (re-read `/tmp/backend.log` AFTER the register POST; `verify-email\?token=([A-Za-z0-9_-]{20,})` on the NORMALIZED text; confirm via `/api/v1/auth/verify-email/confirm/`).
+- **The drawer-probe selector traps**: `aside a:visible` is NOT a valid querySelector (use `[...querySelectorAll('aside a')].filter(a => a.offsetParent !== null)`); the aside's FIRST `button` is the LOG-OUT button, not the X — the drawer's X IS the toggle itself (aria-label flips to "Close navigation" when open; clicking it closes: rect.x → -256). An accidental Log-out click bounces to `/login` — just re-login and re-derive the element refs.
+- **The 69th consecutive mobile-nav proof** (the 11-point probe at 375×812 through a freshly minted pair — the register + verify-email ceremony): the toggle, the drawer DOM class `transition-[transform,translate,visibility]`, rect.x 0/-256, the computed `transition-property: transform, translate, visibility`, 9 visible anchors, body overflow hidden/visible, Escape, backdrop, X, link navigation with auto-close — 11/11, no Tailwind v4 bug. The five-shot screenshot set is PIL-verified 5/5 (md5-unique; the login shot needs `cookies clear` + reload).
+- **The corpus re-pin surface map (this wave's own)**: the status manifest (5140/1394/86/6620/session_610 + the P302 note), the runner expect-lines (three `5139`→`5140` sites), the poster (8 surfaces: P302 + the figures block + the prov + the foot-prov + the sprint tile + the stat-note + the badge tile + the meta description), AGENTS/PAD (header + Key Metrics + Total Passing + the expected-output banner), README (badge URL + suite rows), CLAUDE (Backend row), TESTING.md (count), DEPLOYMENT (expected line), the Hostinger skill (the p110 arithmetic row + the §11 manifest row + the end-state row — THREE rows this wave, the p213 pin set), the dev-sandbox header count + this notes block, the refresh summary (counts row + session-log row), the z-sandbox SKILL (the latest brief), the docker README totals, the API guide's P302 Addendum, CHANGELOG 3.124.0, the orchestration script 2.42.0, ledgersg_SKILL's project_state. The historical milestone blocks keep their OWN counts.
 
 ### P301 session notes (2026-12-25 — the mirror's arithmetic made honest wave, session 608)
 

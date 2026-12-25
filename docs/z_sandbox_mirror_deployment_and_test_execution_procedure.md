@@ -219,16 +219,22 @@ Run all checks in parallel:
 sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
 
 # 2. Domain-object census on ledgersg_dev (expected: 48)
+#    (auth_-excluding form — a pytest-touched volume carries the
+#    --reuse-db residue `core.auth_group`/`core.auth_group_permissions`
+#    and the unfiltered form would false-alarm 50 vs 48 "partial restore";
+#    the P299 parity-gate scoping precedent, per the wave-3 register's row 22)
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
-  "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+  "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
 
 # 3. RLS policy census on ledgersg_dev (expected: 158)
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM pg_policies;"
 
 # 4. Same census on test_ledgersg_dev (expected: 48 / 158)
+#    (the same auth_-excluding form — the pytest residue lands on THIS
+#    database's volume in practice)
 sudo docker exec z_sandbox_db psql -U ledgersg -d test_ledgersg_dev -tAc \
-  "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+  "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
 sudo docker exec z_sandbox_db psql -U ledgersg -d test_ledgersg_dev -tAc \
   "SELECT count(*) FROM pg_policies;"
 
@@ -759,7 +765,7 @@ sudo env Z_SANDBOX_SECRET_KEY=... Z_SANDBOX_DB_PASSWORD=... Z_SANDBOX_APP_PASSWO
 
 # 3. Verify health + census
 sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
-sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
 sudo docker exec z_sandbox_api curl -s -m 15 http://127.0.0.1:8000/api/v1/health/ ; echo
 
@@ -922,9 +928,13 @@ sudo docker exec -i z_sandbox_db psql -v ON_ERROR_STOP=1 -U ledgersg \
 
 # 3) verify the ACTUAL state — never trust the psql exit code alone:
 #    the census pair + the rung row + the sanity script (§18)
+#    (auth_-excluding form: a dump taken off a pytest-touched volume
+#    carries the --reuse-db residue and the unfiltered form would
+#    false-alarm 50/158 "partial restore" — the wave-3 register's row 22)
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
   "SELECT (SELECT count(*) FROM information_schema.tables
-            WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit'))
+            WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')
+              AND table_name NOT LIKE 'auth\_%')
         || '/' || (SELECT count(*) FROM pg_policies)"
 # expect 48/158 — anything else is a partial restore: STOP and investigate
 sudo docker start z_sandbox_api z_sandbox_celery 2>/dev/null || true
@@ -1022,7 +1032,7 @@ sudo env Z_SANDBOX_SECRET_KEY=... Z_SANDBOX_DB_PASSWORD=... Z_SANDBOX_APP_PASSWO
 
 # 4. Wait for healthy, then verify census + health
 sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Status}}'
-sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
 sudo docker exec z_sandbox_api curl -s -m 15 http://127.0.0.1:8000/api/v1/health/ ; echo
 
 # 5. Run the sanity check script (§18)
@@ -1057,9 +1067,9 @@ sudo docker rm z_sandbox_web z_sandbox_api z_sandbox_db z_sandbox_redis
 
 Confirmed — the current commit for the schema file is correct.
 Verification results:
-Check	Result
-git diff --stat apps/backend/database_schema.sql	Empty — working tree matches HEAD (no uncommitted changes)
-GRANT SELECT ON core.app_user TO ledgersg_app; in HEAD	Absent — correctly reverted
-HEAD commit	4862665f
+Check   Result
+git diff --stat apps/backend/database_schema.sql        Empty — working tree matches HEAD (no uncommitted changes)
+GRANT SELECT ON core.app_user TO ledgersg_app; in HEAD  Absent — correctly reverted
+HEAD commit     4862665f
 The PR-2 schema change (GRANT SELECT ON core.app_user TO ledgersg_app; at line ~360) is not present in the committed codebase. As session_601 established, this grant was a disproven fix — the ledgersg_app role doesn't exist at schema-load time (it's created later in docker/docker-initdb/03-app-role.sh), so the GRANT would fail on fresh deploys. The blanket GRANT ALL PRIVILEGES ON ALL TABLES ... TO ledgersg_app block (schema line ~5228) covers the privilege post-load instead.
 Both HEAD and the working tree correctly exclude the reverted P298/PR-2 grant line.

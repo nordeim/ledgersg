@@ -151,7 +151,7 @@ and the comment "the previous ones are missing" was factually
 false (the org owed nothing). The re-anchor is CLOCK-RELATIVE and
 lands on the CURRENT MONTH'S OWN residue class mod 3, ~7+ months
 back, while under the P299 anchor the same registration's disclosure is
-non-empty on every clock month (the first period's end is ~4-6
+non-empty on every clock month (the first period's end is ~5-7
 months before today — the loop is non-vacuous always, and the
 ``assert missing`` guard makes a vacuous pass a FAILURE, the
 C1 defect's own shape).
@@ -165,10 +165,12 @@ the clock months sharing the grid's residue class name the
 still-open quarter under the reverted walk); the 12-of-12 claims
 belong to the two verified invariants instead: (i) the HEAD walk's
 disclosure is NON-EMPTY on every clock month (the first period
-ends ~4-6 months before today; the registration month is ITSELF a
-calendar anchor on the 4 residue-matching clock months {Mar, Jun,
-Sep, Dec} and one month earlier on the rest — never the blanket
-"always the NEXT month" the P300 prose claimed), and (ii) the
+ends ~5-7 months before today; the anchor arithmetic
+``steps = m % 3`` puts the registration month ITSELF as the first
+calendar anchor on the residue-0 clock months {Jan, Apr, Jul, Oct},
+ONE month later (the NEXT month) on {Mar, Jun, Sep, Dec}, and TWO
+months later on {Feb, May, Aug, Nov} — the anchor is always
+AT-OR-AFTER the registration month, never earlier), and (ii) the
 guard-REMOVAL drill on the HEAD grid (deleting the period_end <
 today filter) lists the still-open quarter on every clock month —
 the 12-of-12 discrimination; its RED row on this clock is the
@@ -178,7 +180,7 @@ filter excludes it, so the "2026-12-01→2026-12-31" row the P300
 prose named is not emittable by the reverted walk either)."""
         # land on the CURRENT month's own residue class mod 3, ~7+
         # months back: the HEAD walk's disclosure stays non-empty
-        # (the first period ends ~4-6 months before today) and the
+        # (the first period ends ~5-7 months before today) and the
         # guard-removal drill on the HEAD grid lists the still-open
         # quarter on every clock month (the 12-of-12 invariant; the
         # pre-P298 CALENDAR-anchored walk's own discrimination stays

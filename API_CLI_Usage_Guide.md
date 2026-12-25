@@ -7615,6 +7615,35 @@ The P145 filing-gate triplet, the recovery-code shape, and every other consumer-
   entry is case/space/dash-insensitive; the TOTP code fields are the
   strict 6-digit shape.
 
+## P302 Addendum — the guard's own completion (2026-12-25, session 610)
+
+The P302 wave (`docs/REMEDIATION_PLAN_2026-12-25_P302.md`) closed the P301
+alignment's own gap and actioned the wave-3 register's census-scoping feedback —
+two operator-visible notes:
+
+- **The E111 parse guard now matches the stamper's canonical doctrine
+  clause-for-clause.** The P301 `isascii() and isdigit()` alignment was partial:
+  `_is_canonical_tuple` ALSO rejects a part of length > 1 that starts with `0`.
+  A DB-reachable row `'1.2.0101'` still passed the P301 guard, parsed
+  `int('0101')` → 101, and the tuple (1, 2, 101) EQUATED the file header
+  v1.2.101 — the check answered `[]` and masked drift (the same false-silent
+  class the Arabic-Indic shape carried). The leading-zero clause joins the
+  guard verbatim; a leading-zero row is now a MALFORMED row, skipped
+  boot-safely, and a ledger holding ONLY that shape answers the honest "none
+  (no readable rung rows)" warning (pinned by the t5 pin, RED-first). The
+  operator takeaway: only well-formed ASCII triplets WITHOUT leading zeros
+  count as rung rows — the full `_is_canonical_tuple` contract.
+- **The mirror procedure's census queries adopt the auth_-excluding form.** The
+  restore recipe's step-3 verification and the rebuild/post-restore census sites
+  in `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` now
+  filter `table_name NOT LIKE 'auth\_%'`: a volume touched by the pytest
+  `--reuse-db` runner carries `core.auth_group`/
+  `core.auth_group_permissions` residue and the unfiltered form reads 50 vs the
+  expected 48 — a false "partial restore" alarm (verified live: 50 unfiltered
+  vs 48 filtered on the touched test DB). An operator re-verifying a
+  pytest-touched volume should expect 48 domain objects on BOTH the filtered
+  probe and the recipe's step-3.
+
 ## P301 Addendum — the mirror's arithmetic made honest (2026-12-25, session 608)
 
 The P301 wave (`docs/REMEDIATION_PLAN_2026-12-25_P301.md`) closed the owner's

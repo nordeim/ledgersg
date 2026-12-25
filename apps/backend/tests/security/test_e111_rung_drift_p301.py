@@ -3,6 +3,18 @@ isascii() clause the family's own stamper carries) + the owner's
 mirror-rebuild round's expect-lines residue (the p178 row, fixed in
 the runner itself — this module pins the CHECK side of the wave).
 
+P302/A (the guard's own completion): the fresh-eyes pass over the
+P301 changeset found the alignment PARTIAL — the stamper's
+``_is_canonical_tuple`` ALSO rejects the leading-zero shape
+(``len(part) > 1 and part.startswith("0")``), so a DB-reachable row
+``'1.2.0101'`` still passed the P301 guard, parsed
+``int('0101')`` → 101 → the tuple (1, 2, 101) EQUATED the file
+header v1.2.101 → the check answered ``[]`` — the FALSE SILENT
+(the same masking class t4 closes for the Nd shape). The t5 pin
+lands RED-first (observed live by the session's own probe: the
+``('1.2.0101',)``-only ledger answered ``[]`` on the pre-P302
+tree); the clause joins the guard verbatim from the stamper.
+
 The wave's register (the plan:
 ``docs/REMEDIATION_PLAN_2026-12-25_P301.md`` — the P300 changeset
 self-audit's validated set + the owner's round's repo-side residue):
@@ -97,4 +109,37 @@ class TestTheE111ParseGuardDoctrineP301:
             f"the warning names the honest empty-parseable posture — "
             f"the Nd row was skipped as malformed, never parsed as a "
             f"numeric-equal tuple that masks drift: {msg}"
+        )
+
+    def test_t5_the_leading_zero_row_joins_the_malformed_class_p302(
+        self,
+    ) -> None:
+        """P302/A (the guard's completion): a stubbed ledger holding
+        ONLY the leading-zero shape ``('1.2.0101',)`` answers the
+        "none (no readable rung rows)" warning posture — the row is
+        malformed under the stamper's FULL doctrine (the
+        ``len(part) > 1 and part.startswith("0")`` clause), never the
+        tuple (1, 2, 101) that numerically equates the file header
+        v1.2.101 and masks the empty-ledger drift. RED on the
+        pre-P302 tree: the P301 guard (isascii + isdigit alone)
+        passed ``'0101'``, parsed ``int('0101')`` → 101 → the check
+        answered the false SILENT ``[]`` — observed live by the
+        session's own probe before this pin landed.
+        """
+        from config.settings.base import check_schema_rung_ledger
+
+        with mock.patch("django.db.connection") as mock_conn:
+            cursor = mock_conn.cursor.return_value.__enter__.return_value
+            cursor.fetchall.return_value = [("1.2.0101",)]
+            verdict = check_schema_rung_ledger()
+        assert verdict and len(verdict) == 1, (
+            f"the leading-zero-only ledger answers exactly one E111 "
+            f"warning (the malformed-row posture, the empty-parseable "
+            f"arm — the FULL doctrine's clause): {verdict}"
+        )
+        msg = str(getattr(verdict[0], "msg", verdict[0]))
+        assert "none (no readable rung rows)" in msg, (
+            f"the warning names the honest empty-parseable posture — "
+            f"the leading-zero row was skipped as malformed, never "
+            f"parsed as a numeric-equal tuple that masks drift: {msg}"
         )

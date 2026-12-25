@@ -842,19 +842,28 @@ def check_schema_rung_ledger(
         if not isinstance(version, str):
             continue
         parts = version.split(".")
-        # P301/A2: the ASCII-digits clause joins the family's own
-        # canonical doctrine (the stamper's ``_is_canonical_tuple`` —
-        # ``scripts/_stamp_schema_rung.py``, its comment naming "unicode
-        # digits" as the rejected class): a superscript row ('1.2.²')
-        # passes bare ``isdigit()`` then raises at ``int('²')`` OUTSIDE
-        # the SQL try/except — crashing the check registry against the
-        # never-crash clause — and an Arabic-Indic row ('1.2.١٠١')
-        # PARSES numeric-equal (int('١٠١') → 101), masking drift with a
-        # false silent; both shapes are malformed rows here — skipped
-        # boot-safely, like every other malformed shape above.
+        # P301/A2 + P302/A: the guard follows the family's own
+        # canonical doctrine (the stamper's ``_is_canonical_tuple``
+        # in ``scripts/_stamp_schema_rung.py``) CLAUSE-FOR-CLAUSE:
+        # ASCII digits (a superscript row '1.2.²' passes bare
+        # ``isdigit()`` then raises at ``int('²')`` OUTSIDE the SQL
+        # try/except — crashing the check registry against the
+        # never-crash clause; an Arabic-Indic row '1.2.١٠١' parses
+        # numeric-equal — a false-silent drift mask) AND no leading
+        # zero unless the part is exactly '0' (a row '1.2.0101'
+        # parses int('0101') → 101 → the tuple EQUATES the file
+        # header — the same masking class the Nd shape closed at
+        # P301); every rejected shape is a malformed row here —
+        # skipped boot-safely, like every other malformed shape
+        # above.
         if (
             len(parts) == 3
-            and all(part.isascii() and part.isdigit() for part in parts)
+            and all(
+                part.isascii()
+                and part.isdigit()
+                and not (len(part) > 1 and part.startswith("0"))
+                for part in parts
+            )
         ):
             parseable.append((tuple(int(p) for p in parts), version))
     if parseable:
