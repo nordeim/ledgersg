@@ -641,6 +641,21 @@ The 2026-12-25 round re-ran the full cycle on a purged volume. With the §8 comm
 ### The 3 skipped rows of the raw first run — also environment, not code
 The raw run's `3 skipped` are the `Path(psql).exists()` self-skip guards defaulting to the same `/home/z/…/psql` path: `test_apply_family_alignment_p295::test_f1b_the_wrapper_answers_the_all_ahead_exit_3` and `test_f1c_the_wrapper_proceeds_on_a_newer_rung`, and `test_rung_v1_2_100_p294::test_d2d_the_stamper_accepts_the_binary_path_convention`. They SKIPPED before §8a's R2 (path absent) and ran green after it — the runbook turns 43F/3S into 0F/0S.
 
+### Categories from the 2026-12-25 tunnel-hang round — class R
+
+(Restored from the round's working copy per the P302-wave editorial split — the compact canonical form; the detailed narrative also lives in the `allowedDevOrigins` comment at the fix site.)
+
+### Category R — Next 16's dev-origin protection vs the tunnel host (the silent unhydrated hang)
+**Error:** through the tunnel, `https://ledgersg.jesspete.shop/dashboard/` loads its shell (the server-rendered spinner + the toaster region) and HANGS forever — no client mount, zero API requests, no console errors. The same container via `http://localhost:3000/` boots perfectly (the localhost browser even calls the external API with passing CORS preflights). The backend is NOT the suspect: tunnel login → `/auth/me/` → the orgs list → dashboard metrics all stay 200 and fast.
+
+**Root cause:** Next 16's dev server blocks cross-origin dev-resource requests from origins not in `allowedDevOrigins` (next.config.ts). The web container's log names it exactly: `⚠ Blocked cross-origin request to Next.js dev resource /_next/hmr from "ledgersg.jesspete.shop"` — plus `/_next/webpack-hmr` (the HMR websocket) and `/__nextjs_font` (the 403 font). With the HMR handshake blocked, the app never hydrates: the server-rendered spinner sits forever, the AuthProvider never mounts, no fetch ever fires. Same-origin chunks still load (script tags carry no Origin header), so the network log looks healthy — the silent-hang signature that reads deceptively like a backend outage. The repo had carried `allowedDevOrigins: ["127.0.0.1"]` since P16; the tunnel host was never in it.
+
+**First probe when the signature appears:** `sudo docker logs z_sandbox_web 2>&1 | grep -i Blocked` — the dev server names the blocked origin itself.
+
+**Fix (2026-12-25, applied at source):** `apps/web/next.config.ts` → `allowedDevOrigins: ["127.0.0.1", "ledgersg.jesspete.shop"]`, with the finding documented in the config comment. A code/config fix, not an env knob (the web dev server runs from the IMAGE tree `/app`, not `/repo`): repo edit + the rebuilt/baked web image. **⚠ Before any web-image rebuild, verify the tree's `next.config.ts` carries the tunnel host — a tree without it reproduces the hang on the tunnel origin.** Dev-only — production builds ignore `allowedDevOrigins`.
+
+**Verification (agent-browser through the tunnel):** /dashboard/ hydrates → the /login redirect → UI login → dashboard renders; a full reload stays authenticated (the auto-logout fix's contract holds); fresh anonymous sessions correctly land on /login.
+
 ---
 
 ## 14. Potential pitfalls — and how to add new ones
@@ -670,6 +685,7 @@ This section is a template for the next agent to record new failure classes. Whe
 | M | Root reads through mode-000 | `DID NOT RAISE CommandError` / empty errors arm | the chmod-000 unreadability rows need an unprivileged reader; the container runs root by default | p288 a2c, p289 a4a, p292 a4 (3) | Invocation | §8 Phase 2 `-u 65534:65534` |
 | N | psql on PATH breaks d2c | rc=1 ledger-read refusal instead of the typed rc=2 | Debian image ships psql on PATH; `shutil.which` finds it under the sanitized PATH | p294 d2c (1) | Invocation | §8a R2 PATH-move (required BECAUSE R1 exists — repairs interact) |
 | O | Fresh-volume committed-residue dependency | `the fixture must guarantee at least one org` / `IndexError` | the rows assume committed org rows in the test DB (P226 class); a volume's first-ever run has none | p295 d1c, d1d (2) | Self-healing | the second consecutive run passes (P51 discipline) |
+| R | Next 16 dev-origin protection vs the tunnel host | the tunnel /dashboard/ shell loads then hangs forever — no client mount, zero API calls, no console errors | the dev server blocks `/_next/hmr` + `/_next/webpack-hmr` + `/__nextjs_font` from hosts not in `allowedDevOrigins` → the HMR handshake dies → the app never hydrates | the whole tunnel web origin | Fixed at source | `allowedDevOrigins: ["127.0.0.1", "ledgersg.jesspete.shop"]` in next.config.ts (2026-12-25) — repo + baked image; VERIFY the tree carries it before any web rebuild; probe: `docker logs z_sandbox_web \| grep -i Blocked`; verified end-to-end via agent-browser |
 
 **To add a new pitfall:** append a row to this table and a numbered subsection under §13, following the same format (Error → Root cause → Affected tests → Workaround).
 

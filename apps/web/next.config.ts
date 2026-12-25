@@ -39,7 +39,15 @@ const nextConfig: NextConfig = {
   // P16/FE-L1: Next 16's dev-origin protection silently blocks dev
   // chunks for the 127.0.0.1 origin (the documented trap in
   // docs/Tailwind-V4-Validation-Report.md) — allow both dev origins.
-  allowedDevOrigins: ["127.0.0.1"],
+  // 2026-12-25 (the tunnel-hang round's live find): the Cloudflare-tunnel
+  // hostname MUST be allowlisted too — the dev server answered
+  //   "⚠ Blocked cross-origin request to Next.js dev resource /_next/hmr
+  //    from 'ledgersg.jesspete.shop'"
+  // and the blocked HMR handshake left the app UNHYDRATED: the server-
+  // rendered spinner sat forever (no client mount, zero API calls, no
+  // console errors — the silent-hang signature). Same-origin chunks still
+  // load, so the failure is easy to misread as a backend problem.
+  allowedDevOrigins: ["127.0.0.1", "ledgersg.jesspete.shop"],
 
   // Image optimization: disabled for static, enabled for server
   images: {

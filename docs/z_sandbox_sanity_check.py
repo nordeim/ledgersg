@@ -190,14 +190,29 @@ class SanityCheck:
                 user_row = cur.fetchone()
                 user_id = str(user_row[0])
 
-                # Create membership (Owner role)
+                # Create membership (Owner role). is_default is conditional:
+                # uq_user_organisation_one_default (partial unique, one
+                # default per user) silently swallowed the WHOLE row via the
+                # blanket ON CONFLICT DO NOTHING when the user already had a
+                # default (the 2026-12-25 validation round's live find — on
+                # a bootstrap-substrate volume every org-scoped step 403'd
+                # with no membership row). The conflict target narrows to the
+                # (user_id, org_id) key — the honest re-run idempotence —
+                # while the default conflict class no longer eats the row.
                 cur.execute(
                     """
                     INSERT INTO core.user_organisation (id, user_id, org_id, role_id, is_default, accepted_at, accepted_by, created_at, updated_at)
-                    VALUES (gen_random_uuid(), %s, %s, %s, TRUE, now(), %s, now(), now())
-                    ON CONFLICT DO NOTHING
+                    VALUES (
+                        gen_random_uuid(), %s, %s, %s,
+                        NOT EXISTS (
+                            SELECT 1 FROM core.user_organisation
+                            WHERE user_id = %s AND is_default
+                        ),
+                        now(), %s, now(), now()
+                    )
+                    ON CONFLICT (user_id, org_id) DO NOTHING
                     """,
-                    (user_id, self.org_id, role_id, user_id),
+                    (user_id, self.org_id, role_id, user_id, user_id),
                 )
 
                 # Create revenue account (4000 Sales Revenue)
