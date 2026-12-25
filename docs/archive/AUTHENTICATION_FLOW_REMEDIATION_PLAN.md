@@ -225,8 +225,8 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     "created_at": "2026-01-01T00:00:00Z"
   },
   "tokens": {
-    "access": "eyJ0eXAiOiJKV1QiLCJhbGc...",
-    "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc...",
+    "access": "[REDACTED-SESSION-CREDENTIAL-P301 — see the register; placeholder class]",
+    "refresh": "[REDACTED-SESSION-CREDENTIAL-P301 — see the register; placeholder class]",
     "access_expires": "2026-03-07T12:15:00Z"
   }
 }

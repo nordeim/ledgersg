@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5137/0F/0S — the P300 count; the corpus re-aims with
+backend pytest (5139/0F/0S — the P301 count; the corpus re-aims with
 every wave), web vitest (1394/1394), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2865,6 +2865,17 @@ own lessons:
 - **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
 - **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
 - **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.
+
+### P301 session notes (2026-12-25 — the mirror's arithmetic made honest wave, session 608)
+
+- **NO schema rung this wave** (v1.2.101 holds on both live DBs; the census HOLDS 48/158) — every fix is check/test/script/doc level.
+- **The environment SURVIVED the recycle this time** (PG17 + Redis both up at session start — the cheap posture, no recovery needed; the services kept their data and the venv/node_modules intact).
+- **The owner's mirror-rebuild feedback landed as a repo-side DRIFT row (the wave's headline lesson)**: the owner's 2026-12-25 round (its 43F/3S observation at the P299 tree, all six classes J–O invocation-side, all fixed by the owner inside `docker/`) left the runner's backend expect-lines reverted to 5135 OFF the HEAD manifest — the p178 count-parity gate RED as the baseline's ONLY failure. The response shape: re-aim the COUNTS ONLY (the owner's `-u 65534` unprivileged pytest leg, `HOME=/tmp`, the nobody-owned ruff cache, and the image-side bakes stay untouched — never revert the owner's invocation repairs); the p178 doctrine (expect lines track the manifest) is the arbiter. When acting on mirror-rebuild feedback, separate the owner's invocation findings (theirs, already fixed) from the repo-side drift a round's commit can leave behind (ours, close it).
+- **The isascii parse-guard lesson (the fresh-eyes F1)**: `str.isdigit()` accepts UNICODE digits — a superscript `'²'` passes the guard then crashes `int()`, and an Arabic-Indic `'١٠١'` parses numeric-equal. Any version/code parse that feeds `int()` rides the stamper's own canonical shape (`part.isascii() and part.isdigit()`); the crash lands OUTSIDE the SQL try/except that wraps only the query — a never-crash clause must cover the whole parse, not just the SQL.
+- **The archive sweep's completeness lesson (the fresh-eyes F2)**: a tree-wide "ZERO residue" QA-gate claim is only as true as the sweep's FILE scope — the P300 wave redacted the 3 files the auditor named but left 5 placeholder shapes in 2 more `docs/archive/` files the report never named. The durable gate claim names the sweep's own scope honestly, or the sweep covers the whole tier (this wave's re-run answers ZERO for real).
+- **The b3 prose-honesty lesson (the fresh-eyes F3)**: a comment that misdescribes WHICH invariant the pin discriminates (12-of-12 vs 4-of-12, the walk's anchor shape, the drill's actual RED row) is a latent-confusion generator for the next wave — the simulation that verified the pin's SUBSTANCE also corrected its PROSE. Comment-only fixes keep the behavior byte-identical (the file re-runs 9/9 unchanged).
+- **The 68th consecutive mobile-nav proof** (the 11-point probe at 375×812 through a freshly minted pair — the register + verify-email ceremony with the quoted-printable `=3D` normalization; the login shot still needs `cookies clear` + reload). The five-shot screenshot set is PIL-verified 5/5 (md5-unique).
+- **The corpus re-pin surface map (this wave's own)**: the status manifest (5139/1394/86/6619/session_608 + the P301 note), the runner expect-lines (p178's doctrine — the wave's own A1), the poster (P301 + 5137→5139 + the badge 6,619 ×4 + the stat-note 5,139 + both plan links + the meta description + the data-n tile), AGENTS/PAD (header status lines + Key Metrics + Total Passing rows), README (badge URL + the 6,619 prose), CLAUDE (Backend row), TESTING.md (count), DEPLOYMENT (expected line), the Hostinger skill (three end-state rows), the dev-sandbox header count, the refresh summary (counts row + session-log row), the z-sandbox SKILL (the two `**5139 / 1394 / 86**` rows + the two `the **P301** upstream brief` sentences), the API guide's P301 Addendum, CHANGELOG 3.123.0, the orchestration script 2.41.0. The historical milestone blocks keep their OWN counts.
 
 ### P300 session notes (2026-12-25 — the boot gate's own arithmetic wave, session 606)
 

@@ -149,23 +149,41 @@ period 2026-10-01→2026-12-31 (not yet ended) → ``missing == []`` →
 the assertion loop never ran (a no-op implementation passed it),
 and the comment "the previous ones are missing" was factually
 false (the org owed nothing). The re-anchor is CLOCK-RELATIVE and
-lands on the CURRENT MONTH'S OWN residue class mod 3: the
-pre-fix walk's cursor grid (anchored on the registration month,
-stepping 3) then necessarily CONTAINS the current month, so the
-still-open quarter is listed on EVERY clock month — the P298
-birth's own 4-of-12 discrimination (the B1 row) widened to
-12-of-12 — while under the P299 anchor the same registration's
-disclosure is non-empty on every clock month (the first calendar
-anchor at-or-after the registration is always the registration's
-NEXT month for this residue class, so the first period's end is
-~4-6 months before today — the loop is non-vacuous always, and
-the ``assert missing`` guard makes a vacuous pass a FAILURE, the
-C1 defect's own shape)."""
+lands on the CURRENT MONTH'S OWN residue class mod 3, ~7+ months
+back, while under the P299 anchor the same registration's disclosure is
+non-empty on every clock month (the first period's end is ~4-6
+months before today — the loop is non-vacuous always, and the
+``assert missing`` guard makes a vacuous pass a FAILURE, the
+C1 defect's own shape).
+
+P301/C1 prose honesty (the fresh-eyes simulation's findings — the
+prose fixed, the pinned behavior byte-identical): the pre-P298 walk
+was CALENDAR-anchored (the 1/4/7/10 grid the P298-era docstring
+names), so the residue-class re-anchor does NOT widen THAT walk's
+discrimination (it stays 4-of-12, the P298 birth's own bound — only
+the clock months sharing the grid's residue class name the
+still-open quarter under the reverted walk); the 12-of-12 claims
+belong to the two verified invariants instead: (i) the HEAD walk's
+disclosure is NON-EMPTY on every clock month (the first period
+ends ~4-6 months before today; the registration month is ITSELF a
+calendar anchor on the 4 residue-matching clock months {Mar, Jun,
+Sep, Dec} and one month earlier on the rest — never the blanket
+"always the NEXT month" the P300 prose claimed), and (ii) the
+guard-REMOVAL drill on the HEAD grid (deleting the period_end <
+today filter) lists the still-open quarter on every clock month —
+the 12-of-12 discrimination; its RED row on this clock is the
+still-open quarter 2026-10-01→2026-12-31 (a quarterly grid's
+cursor months never include December itself — the (month − 1) % 3
+filter excludes it, so the "2026-12-01→2026-12-31" row the P300
+prose named is not emittable by the reverted walk either)."""
         # land on the CURRENT month's own residue class mod 3, ~7+
-        # months back: the pre-fix walk's cursor grid then contains
-        # the current month (the still-open quarter is listed on every
-        # clock month), while the P299 calendar-grid disclosure stays
-        # non-empty (the first period ends ~4-6 months before today)
+        # months back: the HEAD walk's disclosure stays non-empty
+        # (the first period ends ~4-6 months before today) and the
+        # guard-removal drill on the HEAD grid lists the still-open
+        # quarter on every clock month (the 12-of-12 invariant; the
+        # pre-P298 CALENDAR-anchored walk's own discrimination stays
+        # 4-of-12 — the drill's RED row is the still-open quarter
+        # 2026-10-01→2026-12-31)
         months_back = 7
         reg = TODAY - timedelta(days=months_back * 31)
         reg = date(reg.year, reg.month, 1)

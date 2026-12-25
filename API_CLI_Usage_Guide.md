@@ -7615,6 +7615,29 @@ The P145 filing-gate triplet, the recovery-code shape, and every other consumer-
   entry is case/space/dash-insensitive; the TOTP code fields are the
   strict 6-digit shape.
 
+## P301 Addendum — the mirror's arithmetic made honest (2026-12-25, session 608)
+
+The P301 wave (`docs/REMEDIATION_PLAN_2026-12-25_P301.md`) closed the owner's
+2026-12-25 z-mirror rebuild round's repo-side residue and hardened the E111 parse
+guard — two operator-visible notes:
+
+- **The boot check's malformed-row class widened to the stamper's own canonical
+  doctrine.** The ledger-side parse now guards with `part.isascii() and
+  part.isdigit()` (the `_is_canonical_tuple` shape): a `core.schema_rung_history`
+  version row written with unicode digit shapes — a superscript `'1.2.²'` (crashed
+  the check registry on the pre-P301 tree) or an Arabic-Indic `'1.2.١٠١'` (parsed
+  numeric-equal and masked drift with a false silent) — is now a MALFORMED row,
+  skipped boot-safely exactly like the `NULL`/`'1.2.x'`/`bytes` shapes. The
+  operator takeaway is unchanged: only well-formed ASCII triplets count as rung
+  rows; anything else leaves the honest warning posture.
+- **The z-sandbox runner's expected counts track the manifest again.** The
+  mirror-rebuild round's commit had reverted `docker/run_z_sandbox_tests.sh`'s
+  backend expect-lines to the P299-tree count off the HEAD manifest (the p178
+  count-parity gate red); the three lines re-joined
+  `scripts/status_manifest.json` (backend 5139 at P301) while the owner's
+  unprivileged pytest invocation repairs stay untouched. An operator running the
+  mirror suite should expect the manifest's counts — never a hand-copied number.
+
 ## P300 Addendum — the boot gate's own arithmetic (2026-12-25, session 606)
 
 The standing self-audit of the P299 changeset found the boot gate's own missed family

@@ -842,7 +842,20 @@ def check_schema_rung_ledger(
         if not isinstance(version, str):
             continue
         parts = version.split(".")
-        if len(parts) == 3 and all(part.isdigit() for part in parts):
+        # P301/A2: the ASCII-digits clause joins the family's own
+        # canonical doctrine (the stamper's ``_is_canonical_tuple`` —
+        # ``scripts/_stamp_schema_rung.py``, its comment naming "unicode
+        # digits" as the rejected class): a superscript row ('1.2.²')
+        # passes bare ``isdigit()`` then raises at ``int('²')`` OUTSIDE
+        # the SQL try/except — crashing the check registry against the
+        # never-crash clause — and an Arabic-Indic row ('1.2.١٠١')
+        # PARSES numeric-equal (int('١٠١') → 101), masking drift with a
+        # false silent; both shapes are malformed rows here — skipped
+        # boot-safely, like every other malformed shape above.
+        if (
+            len(parts) == 3
+            and all(part.isascii() and part.isdigit() for part in parts)
+        ):
             parseable.append((tuple(int(p) for p in parts), version))
     if parseable:
         ledger_vt, ledger_version = max(

@@ -464,15 +464,15 @@ curl -X POST http://localhost:8000/api/v1/auth/login/ \
 {
   "user": { "id": "uuid", "email": "...", "full_name": "..." },
   "tokens": {
-    "access": "eyJ...",
-    "refresh": "eyJ...",
+    "access": "[REDACTED-SESSION-CREDENTIAL-P301 — see the register; placeholder class]",
+    "refresh": "[REDACTED-SESSION-CREDENTIAL-P301 — see the register; placeholder class]",
     "access_expires": "2026-03-08T10:15:00Z"
   }
 }
 
 # Use access token for API calls
 curl -X GET http://localhost:8000/api/v1/{orgId}/accounts/ \
-  -H "Authorization: Bearer eyJ..."
+  -H "Authorization: Bearer [REDACTED-SESSION-CREDENTIAL-P301 — see the register; placeholder class]"
 ```
 
 ---

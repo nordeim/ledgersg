@@ -9,7 +9,31 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.40.0 (P300 — the boot gate's own arithmetic, a
+# Version : 2.41.0 (P301 — the mirror's arithmetic made honest, a
+#            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
+#            the P300 changeset self-audit's validated set + the
+#            owner's 2026-12-25 z-mirror rebuild round's repo-side
+#            residue — the p178 count-parity closure (the owner's
+#            round had reverted the runner's backend expect-lines to
+#            the P299-tree count off the HEAD manifest; the lines
+#            re-aimed at the manifest, the owner's unprivileged
+#            pytest leg + image-side bakes untouched), the E111
+#            parse guard's doctrine alignment (the ledger-side
+#            isdigit was looser than the stamper's own isascii
+#            doctrine — a superscript row crashed the check registry
+#            outside the never-crash clause and an Arabic-Indic row
+#            parsed numeric-equal masking drift; both shapes now
+#            malformed, skipped boot-safely), the archive tier's
+#            second residue (5 eyJ placeholders across 2 more
+#            docs/archive/ files redacted — the tree-wide scan
+#            answers ZERO for real), and the b3 re-anchor's prose
+#            honesty (the pre-P298 walk named calendar-anchored, the
+#            12-of-12 claims scoped to their two verified
+#            invariants; comment-only, behavior byte-identical).
+#            The compose contract UNCHANGED — no schema rung, no new
+#            env knob, no port or health change; the census pin
+#            (48/158) and the health probe family hold verbatim.)
+# Version : 2.40.0 was P300 — the boot gate's own arithmetic, a
 #            NO-RUNG wave [v1.2.101 holds; the census holds 48/158]:
 #            the P299 changeset self-audit's validated set — the
 #            E111 rung-drift boot check's LEXICAL-MAX repair (the

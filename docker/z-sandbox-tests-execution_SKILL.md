@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P300** upstream brief (see the refresh summary) moves the target
-   to **5137 / 1394 / 86** at **v1.2.101** (the boot gate's own
+   the **P301** upstream brief (see the refresh summary) moves the target
+   to **5139 / 1394 / 86** at **v1.2.101** (the boot gate's own
    arithmetic — the P299 changeset self-audit's validated set + the
    landed update report's one actionable expansion: the E111 rung-drift
    boot check's lexical-max repair (the numeric-tuple doctrine), the
@@ -58,8 +58,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    reproducible at the pinned ruff 0.15.2; the mirror PR docs' validation
    verdicts appended at each PR doc's end; NO rung application needed:
    v1.2.101 holds);
-   the **P300** upstream brief (see the refresh summary) moves the target
-   to **5137 / 1394 / 86** at **v1.2.101** (the boot gate's own
+   the **P301** upstream brief (see the refresh summary) moves the target
+   to **5139 / 1394 / 86** at **v1.2.101** (the boot gate's own
    arithmetic — the P299 changeset self-audit's validated set + the
    landed update report's one actionable expansion: the E111 rung-drift
    boot check's lexical-max repair (the numeric-tuple doctrine), the
