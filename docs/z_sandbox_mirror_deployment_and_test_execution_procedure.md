@@ -32,6 +32,8 @@
 15. [Production deployment — env parameters to set or change](#15-production-deployment-env-parameters)
 16. [Success criteria / green matrix](#16-success-criteria-green-matrix)
 17. [Quick-reference command card](#17-quick-reference-command-card)
+18. [Recovering from a Docker daemon restart](#18-recovering-from-a-docker-daemon-restart)
+19. [Rapid data recovery — the pg_dumpall snapshot protocol](#19-rapid-data-recovery--the-pg_dumpall-snapshot-protocol)
 
 ---
 
@@ -1089,3 +1091,137 @@ GRANT SELECT ON core.app_user TO ledgersg_app; in HEAD  Absent — correctly rev
 HEAD commit     4862665f
 The PR-2 schema change (GRANT SELECT ON core.app_user TO ledgersg_app; at line ~360) is not present in the committed codebase. As session_601 established, this grant was a disproven fix — the ledgersg_app role doesn't exist at schema-load time (it's created later in docker/docker-initdb/03-app-role.sh), so the GRANT would fail on fresh deploys. The blanket GRANT ALL PRIVILEGES ON ALL TABLES ... TO ledgersg_app block (schema line ~5228) covers the privilege post-load instead.
 Both HEAD and the working tree correctly exclude the reverted P298/PR-2 grant line.
+
+---
+
+## 18. Recovering from a Docker daemon restart
+
+**2026-12-26 addendum** — exercised live this round (daemon restart + `docker system prune -f`, then a full external-URL sanity pass). The failure surface is exactly ONE repair; everything else self-heals.
+
+### What survives a daemon restart (no action needed)
+
+| Item | Why it survives | Verified |
+|------|-----------------|----------|
+| All 4 containers | `restart: unless-stopped` — the daemon brings them back on boot; healthchecks re-report healthy within ~1 min | 2026-12-26 live |
+| Both volumes (`pgdata`, `redisdata`) | Daemon restarts never touch volumes; `docker system prune -f` does NOT remove volumes (that needs `--volumes`) | 2026-12-26 live |
+| §8a R2 (the psql move) | Lives in the container's **writable layer** — survives restarts; only container *recreation* wipes it | 2026-12-26 live |
+| §8a R4 (the host `.venv` shim) | Host-side symlink — untouched by Docker entirely | 2026-12-26 live |
+| `/backup/` dumps (see §19) | Writable layer of the db container — survives restarts and `prune -f` | 2026-12-26 live |
+| Data (users, sessions, demo substrate) | On the pgdata volume | 2026-12-26 live |
+
+### What dies — and the one-line recovery
+
+**The §8a R1 loopback forwarder** (`docker exec -d` daemons are children of the container's process tree; a daemon restart — or ANY `docker stop`/`restart` of the api container — kills them):
+
+```bash
+# re-apply (and verify) — REQUIRED before any pytest run; NOT required for serving/UAT:
+sudo docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password \
+  z_sandbox_api python3 /repo/docker/z-sandbox-loopback-forwarder.py
+for i in $(seq 1 15); do
+  sudo docker exec z_sandbox_api python3 -c "import socket; socket.create_connection(('127.0.0.1',6379),timeout=2).close()" 2>/dev/null \
+    && echo "forwarder listening (5432+6379)" && break; sleep 1
+done
+```
+
+Note: a `docker stop z_sandbox_api` (e.g. for a §19 restore) kills the forwarder by the same mechanism — re-apply it after `docker start`.
+
+### `docker system prune -f` interactions
+
+- Running containers: NOT removed (prune only takes *stopped* containers).
+- Volumes: NOT removed without `--volumes`.
+- **Build cache: REMOVED** — the next `docker compose build` re-downloads/rebuilds every layer (the pip install layer included; ~1–2 min slower, byte-identical result). Not a correctness risk.
+- The Cloudflare tunnel: host-side, unaffected by the Docker daemon.
+
+### Post-restart verification (one pass)
+
+```bash
+sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Status}}'   # 4x healthy
+curl -s -m 15 -w '\nHTTP %{http_code}\n' https://ledgersg-api.jesspete.shop/api/v1/health/   # 200
+curl -s -m 15 -o /dev/null -D - https://ledgersg.jesspete.shop/ 2>&1 | grep -iE '^HTTP|^location'   # 307 -> /dashboard
+```
+Then one UI login through the tunnel (demo user) + a Ctrl+R reload-stays-authenticated check — the full drill was executed 2026-12-26 and passed end to end.
+
+---
+
+## 19. Rapid data recovery — the pg_dumpall snapshot protocol
+
+**2026-12-26 addendum** — the full restore drill (snapshot → drop → replay → db restart → external sanity) was executed live this round and passed end to end. This section is the canonical protocol.
+
+### The snapshot convention (per UAT round)
+
+The db container carries `/backup/` (its writable layer — survives daemon restarts and `prune -f`, dies on container *recreation*):
+
+```bash
+# take a fresh snapshot after each UAT round (~seconds, ~2.6 MB):
+STAMP=$(date +%Y%m%d_%H%M%S)
+sudo docker exec z_sandbox_db sh -c "pg_dumpall -U ledgersg > /backup/z_sandbox_pg_dumpall_${STAMP}.sql"
+# refresh the stable name the runbook restores from:
+sudo docker exec z_sandbox_db cp /backup/z_sandbox_pg_dumpall_${STAMP}.sql /backup/z_sandbox_pg_dumpall_latest.sql
+# retention: keep the two latest timestamped files; delete older ones.
+```
+
+`latest.sql` is the stable restore target so the runbook never goes stale. Each snapshot captures roles/globals + BOTH databases (dev + test), verified by: 2× `CREATE DATABASE`, 316 `CREATE POLICY` (158 × 2), the demo user rows, and the schema-rung version in `core.schema_rung_history`.
+
+### The restore (drop-then-replay — the ONLY clean path)
+
+```bash
+# 1. stop the api (releases DB connections; NOTE: this also kills the R1 forwarder — §18):
+sudo docker stop z_sandbox_api
+# 2. drop both databases:
+sudo docker exec z_sandbox_db dropdb -U ledgersg --if-exists ledgersg_dev
+sudo docker exec z_sandbox_db dropdb -U ledgersg --if-exists test_ledgersg_dev
+# 3. replay (~seconds for 2.6 MB; the 4 'CREATE ROLE ... already exists' errors are harmless):
+sudo docker exec z_sandbox_db psql -U ledgersg -d postgres \
+  -f /backup/z_sandbox_pg_dumpall_latest.sql > /tmp/restore_log.txt 2>&1; echo "rc=$?"
+# 4. (optional but recommended) restart the db container to prove on-disk checkpoints:
+sudo docker restart z_sandbox_db   # then wait for healthy
+# 5. re-attach the api and re-apply the forwarder (§18):
+sudo docker start z_sandbox_api   # wait for healthy
+sudo docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password \
+  z_sandbox_api python3 /repo/docker/z-sandbox-loopback-forwarder.py
+```
+
+**NEVER replay into live populated databases without dropping first** — COPY blocks collide with surviving rows (whole-block PK rejections) and partially re-insert rows deleted since the snapshot.
+
+### The pytest-residue FK lesson (2026-12-26, live-proven)
+
+The **dev** database (the UAT target) replays **fully clean**. The **test** database carries pytest residue that *violates its own FK constraints* — pytest sessions manipulate data under `session_replication_role = replica`, which suspends RI enforcement while the catalog keeps the constraints flagged valid. The snapshot is faithful to that in-vivo state, so the replay's post-data `ALTER TABLE ... ADD CONSTRAINT` validation **fails for the residue-referencing constraints** (~18 of 135 on the 2026-12-26 snapshot) with `Key (org_id)=(...) is not present in table "organisation"`.
+
+**The data loads 100% in every case** — only the constraint re-attachment fails. Recovery: re-add each failed constraint **NOT VALID** (reproduces the original semantics exactly — RI active for new rows, residue unchecked):
+
+```bash
+# extract the failed ALTERs from the restore log (each is a two-line statement in the dump):
+FAILED_LINES=$(grep "violates foreign key" /tmp/restore_log.txt | grep -oE 'latest\.sql:[0-9]+:' | cut -d: -f2 | sort -un)
+for LN in $FAILED_LINES; do
+  PREV=$(sudo docker exec z_sandbox_db sed -n "$((LN-1))p" /backup/z_sandbox_pg_dumpall_latest.sql)
+  STMT=$(sudo docker exec z_sandbox_db sed -n "${LN}p" /backup/z_sandbox_pg_dumpall_latest.sql | sed 's/;$//')
+  sudo docker exec z_sandbox_db psql -U ledgersg -d test_ledgersg_dev -c "$PREV $STMT NOT VALID;"
+done
+```
+
+Live-tested dead ends (do NOT retry): `session_replication_role = replica` does **NOT** skip `ADD CONSTRAINT` validation; and the failed constraints cannot be added plain while the residue rows exist. `NOT VALID` is the only faithful re-attach.
+
+### Post-restore verification (the 2026-12-26 drill's full gate)
+
+```bash
+# census — 48 objects / 158 policies on BOTH databases:
+for DB in ledgersg_dev test_ledgersg_dev; do
+  sudo docker exec z_sandbox_db psql -U ledgersg -d $DB -tAc \
+    "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%';"
+  sudo docker exec z_sandbox_db psql -U ledgersg -d $DB -tAc "SELECT count(*) FROM pg_policies;"
+done
+# FK constraints — must equal the dump's per-DB ADD CONSTRAINT counts (2026-12-26: dev 133, test 135):
+sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc "SELECT count(*) FROM pg_constraint WHERE contype='f';"
+sudo docker exec z_sandbox_db psql -U ledgersg -d test_ledgersg_dev -tAc "SELECT count(*) FROM pg_constraint WHERE contype='f';"
+# then the external sanity pass (§18's verification block) + one UI login + reload check.
+```
+
+The 2026-12-26 drill's result: census 48/158 both, FKs 133/135, the 122-table dump-vs-live reconciliation **zero mismatches**, demo login HTTP/2 200 with `session_hint Domain=.jesspete.shop`, UI login → dashboard → Ctrl+R reload stays authenticated.
+
+### Durability caveat and host mirror
+
+`/backup/` is writable-layer: it survives daemon restarts and `prune -f` but **dies on container recreation** (`down`/`up`). For cross-recreate insurance:
+
+```bash
+sudo docker cp z_sandbox_db:/backup/z_sandbox_pg_dumpall_latest.sql /home/project/Ledger-SG/backup/
+```
