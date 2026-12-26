@@ -35,7 +35,7 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
 demo substrate bootstrapped ·
-pytest **5233/5233**, vitest **1394/1394**, rls_smoke **17/17**, ruff/
+pytest **5238/5238**, vitest **1394/1394**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -519,7 +519,7 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **5233** · vitest **1394**
+Manifest for the validated tree: pytest **5238** · vitest **1394**
 (169 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash
@@ -559,7 +559,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 5222 passed + this 1 = 5233/5233 (the P245→P308 rows ride in the suite's own count now — the summand re-derives with every wave per the P226 arithmetic-rows doctrine)
+# → 5237 passed + this 1 = 5238/5238 (the P245→P309 rows ride in the suite's own count now — the summand re-derives with every wave per the P226 arithmetic-rows doctrine)
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,

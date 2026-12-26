@@ -33,7 +33,14 @@ database):
    ``os.environ.get("PGHOST", ...)``); a bare literal there is
    the seam family's own last hardcoded lane (the split-brain:
    with ``TEST_PG_HOST`` exported, the direct psql argv rides the
-   seam while every spawned script still dials loopback).
+   seam while every spawned script still dials loopback);
+5. **the bin FILE form** (P309/Wave A — the register's own row)
+   — a string constant that is the sandbox bin dir + ``/``
+   prefix (the psql binary FILE, ``…/17/bin/psql`` — the class
+   rule 2's exact-DIR match never saw; the offender is the
+   literal OUTSIDE a default position — the p294 ``or``-arm
+   class; the default-position forms wear the sanctioned
+   exemptions below).
 
 The gate also answers a syntax-broken file with a clean offender
 row (the parse guard — P308/Wave A's F-4e rider: a future
@@ -41,11 +48,15 @@ syntax error is a verdict, never a collection crash).
 
 **The sanctioned exemptions** (the shapes a literal may legally
 wear): the default argument of an env read (``os.environ.get`` /
-``os.getenv`` — the p294/p296/p297/p298 shapes) or of a seam
-resolution call (``pg_test_host`` / ``psql_binary`` /
-``require_psql`` — the seam's own fallbacks, byte-identical when
-unset); the ALLOWED file set (assertion-data surfaces, each with
-its own justification below).
+``os.getenv`` — the p294/p296/p297/p298 shapes; the DEFAULT
+argument only — a DSN-shaped default is NOT sanctioned, the
+P309 narrowing: the registered swallow lane closed) or the
+fallback argument of a seam resolution call (``pg_test_host`` /
+``psql_binary`` / ``require_psql`` — the seam's own fallbacks,
+byte-identical when unset; ``args[0]`` IS the fallback for the
+seam calls — the P309 fix for the docstring-vs-code mismatch the
+fresh-eyes audit's F-5 caught); the ALLOWED file set
+(assertion-data surfaces, each with its own justification below).
 
 The ALLOWED set (assertion data, never runtime):
 * ``tests/_pg_seams.py`` — the seam module itself (the sanctioned
@@ -80,6 +91,12 @@ TESTS = BACKEND / "tests"
 
 RUNTIME_LITERALS = ("127.0.0.1", "localhost")
 SANDBOX_BIN_DIR = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"
+# P309/Wave A (rule 5 — the register's bin FILE row): the sandbox
+# psql BINARY file form — any constant under the bin dir (the
+# …/psql class); the offender is the literal OUTSIDE a default
+# position (the p294 ``or``-arm class — the default-position
+# forms ride the env-read/seam-call exemptions).
+BIN_FILE_PREFIX = SANDBOX_BIN_DIR + "/"
 DSN_HOST_RE = re.compile(r"host=(127\.0\.0\.1|localhost)\b")
 
 # P308/Wave A (rule 4 — the audit's F-2): the host-family env knobs
@@ -129,7 +146,10 @@ def _single_pass_maps(
     host-family env knob (rule 4, P308/Wave A);
     ``exempt_ids`` — the ids of Constant defaults of env reads
     (``os.environ.get`` / ``os.getenv`` — args[1:], the env var NAME
-    is args[0]) or of seam resolution calls; ``constants`` — every
+    is args[0]; a DSN-shaped default is NOT exempt — the P309
+    narrowing) or of seam resolution calls (args[0:] — the
+    FALLBACK is args[0] for the seam calls, the P309 F-5 fix);
+    ``constants`` — every
     string Constant in the tree, as (node, value) pairs (the value
     narrowed to ``str`` at the collection site — the walk's own
     isinstance guard). Identity-keyed (per-OCCURRENCE),
@@ -181,9 +201,26 @@ def _single_pass_maps(
                 and func.value.value.id == "os"
             )
             seam_call = name in ("pg_test_host", "psql_binary", "require_psql")
-            if env_read or seam_call:
+            if env_read:
                 for arg in parent.args[1:]:
+                    if (
+                        isinstance(arg, ast.Constant)
+                        and isinstance(arg.value, str)
+                        and not DSN_HOST_RE.search(arg.value)
+                    ):
+                        # the P309 narrowing: a DSN-shaped env-read
+                        # default is NOT sanctioned (the registered
+                        # swallow lane) — the bare-host defaults keep
+                        # the exemption.
+                        exempt_ids.add(id(arg))
+            elif seam_call:
+                for arg in parent.args:
                     if isinstance(arg, ast.Constant):
+                        # the P309 F-5 fix: the seam call's FALLBACK
+                        # is args[0] — the docstring's own sanctioned
+                        # exemption, now code-true (the value guard is
+                        # unnecessary: a DSN-shaped seam-call fallback
+                        # is not a shape the seam contract accepts).
                         exempt_ids.add(id(arg))
             elif (
                 name == "setdefault"
@@ -242,6 +279,11 @@ class TestNoUnseamedHostLiteralsPr4:
                     flagged = True
                 if not flagged and DSN_HOST_RE.search(value):
                     # rule 3: the DSN-prefix form
+                    flagged = True
+                if not flagged and value.startswith(BIN_FILE_PREFIX):
+                    # rule 5 (P309/Wave A): the bin FILE form — the
+                    # sandbox psql binary file literal OUTSIDE a
+                    # default position (the p294 or-arm class)
                     flagged = True
                 if flagged:
                     offenders.append(f"{rel}:{node.lineno} -> {value[:60]}")

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5233/0F/0S — the P308 count; the corpus re-aims with
+backend pytest (5238/0F/0S — the P309 count; the corpus re-aims with
 every wave), web vitest (1394/1394), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2873,6 +2873,15 @@ own lessons:
 - **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
 - **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
 - **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.
+
+### P309 session notes (2026-12-26 — the gate's own scope completion, session 627)
+
+- **The environment survived the ninth session whole** (PG green on arrival — the mildest recycle class did NOT repeat, `pg_serial`/`pg_snapshots` intact; Redis `+PONG`; both dev servers green; the demo pair login 200; the canonical census 48/158 on BOTH databases; the baseline full suite 5233/5233 zero-skip at HEAD before any change — run it in the background while the fresh-eyes subagent audit runs, the two overlap cleanly).
+- **The register-driven wave shape**: NO new audit reports landed — the wave's input was the P308 register's own named blind-spot rows (the scripts/ tree scope, the env-read DSN swallow, the bin FILE form, the f-string blind spot) + the fresh-eyes audit over the P308 changeset (7 findings). When the register names the rows, SWEEP each row's live inventory before planning (the bin FILE probe: a static replica of the gate's own single-pass maps + the proposed rule answered exactly ONE live offender — the RED proof before the gate's edit; the f-string probe: an AST walk collecting `host=`-bearing JoinedStr parts answered exactly the two sanctioned sites; the scripts probe: 29 PGHOST fallbacks, all canonical loopback).
+- **The containment-pin self-reference trap**: the f-string inventory pin's OWN assert message must not contain the `host=` substring — the pin's message is a JoinedStr Constant part and the pin would flag ITSELF (observed live: the pin answered RED naming its own file). Either reword the message or add the pin file to the sanctioned set.
+- **The `[aria-expanded]` querySelector ambiguity**: `document.querySelector('button[aria-controls], [aria-expanded]')` matches the FIRST element carrying either attribute — on the dashboard that is "Switch organisation", NOT the hamburger (the screenshot pair came out identical; the md5-unique check caught it). Always click through the snapshot ref (`@eN`) and verify the expanded state BEFORE the shot.
+- **The mypy `str | None` narrowing rider**: a seam call whose helper returns `str | None` (psql_binary) needs `assert x is not None` before `Path(x)` / `dict[str,str]` assignments — the tests-tree ratchet counts it (+2 observed live); the ruff TC002/I001 pair rides the same file (TYPE_CHECKING for MonkeyPatch; the blank-line form after a trailing-comment import).
+- **NO schema rung — a NO-RUNG counts wave** (v1.2.101 holds; the census HOLDS 48/158; backend 5233 → **5238** [+1 the f-string containment; +1 the scripts PGHOST doctrine; +1 the empty-PGHOST normalization; +1 the gate's rule-5 register pin; +1 the Hostinger arithmetic pin], web 1394 / e2e 86 HOLD, badge 6713 → **6718**). The wave's code sides: the AST gate's rule 5 (the bin FILE form) + the seam-call fallback exemption (args[0]) + the env-read DSN narrowing + the p294 or-arm's seam adoption; the f-string/scripts containment pins; the multiplicity doctrine (the call-site pins carry expected counts); the empty-PGHOST ambient normalization on the three `_env()` dicts; the Hostinger arithmetic fossil corrected + pinned. The corpus re-pin: the manifest (5238/1394/86/6718/session_627 + the P309 note), the runner expect-lines ×3 (5233 → 5238), the version cells 3.130.0 → 3.131.0, ledgersg_SKILL 2.85.0, CLAUDE 2.195.0, the API guide's P309 Addendum, the poster's cells + sprint label + plan links, the docker family's count rows + the P309 upstream brief, the Hostinger targets + arithmetic label, DEPLOYMENT's expect line, TESTING.md.
 
 ### P308 session notes (2026-12-26 — the seam family's own completeness, session 624)
 

@@ -66,16 +66,21 @@ GATE = "tests/security/test_no_unseamed_host_literals_pr4.py"
 
 # The seam'd call sites the Wave B pins protect (the annotation's
 # claimed-but-missing coverage — the audit's F-1/F-5).
+# P309/Wave C (the fresh-eyes F-1 — the multiplicity doctrine):
+# every entry carries its EXPECTED COUNT — the assert is
+# count-based, so a single-site re-vert of a multi-site file
+# answers RED (the "a re-vert of ANY seam'd site" sentence
+# becomes literally true; the p224 pair is byte-identical, so
+# ONE entry with expected_count=2 replaces the duplicated two).
 CALL_SITE_PINS = [
-    # (file, the seam-call fragment the site must carry)
+    # (file, the seam-call fragment the site must carry, the
+    # expected occurrence count)
     ("tests/security/test_era_pre_flight_p306.py",
-     "_pg_seams.pg_test_host(),"),  # t7's live host arg (F-1)
+     "_pg_seams.pg_test_host(),", 1),  # t7's live host arg (F-1)
     ("tests/invariants/test_journal_insert_seal_p224.py",
-     '"host=" + _pg_seams.pg_test_host("localhost") + " port=5432'),  # site 1
-    ("tests/invariants/test_journal_insert_seal_p224.py",
-     '"host=" + _pg_seams.pg_test_host("localhost") + " port=5432'),  # site 2 (t11)
+     '"host=" + _pg_seams.pg_test_host("localhost") + " port=5432', 2),
     ("tests/gst/test_settlement_cash_linkage_p245.py",
-     '"host=" + _pg_seams.pg_test_host() + " port=5432'),
+     '"host=" + _pg_seams.pg_test_host() + " port=5432', 1),
 ]
 
 
@@ -133,12 +138,15 @@ class TestTheCallSitePinsP308:
     answers a RED row."""
 
     def test_every_seam_d_call_site_carries_the_seam_call(self) -> None:
-        for rel, fragment in CALL_SITE_PINS:
+        for rel, fragment, expected_count in CALL_SITE_PINS:
             src = _source(rel)
-            assert fragment in src, (
-                f"the seam'd site must carry the seam call (the "
-                f"re-vert residual class — the audit's F-1/F-5): "
-                f"{rel} :: {fragment!r}"
+            assert src.count(fragment) == expected_count, (
+                f"the seam'd sites must carry the seam call at the "
+                f"registered multiplicity (the re-vert residual "
+                f"class — the audit's F-1/F-5, the P309 "
+                f"multiplicity doctrine): {rel} :: {fragment!r} "
+                f"expected {expected_count}, found "
+                f"{src.count(fragment)}"
             )
 
 
@@ -262,7 +270,7 @@ class TestTheSubstrateEnvLaneP308:
         )
         host, name, user = proc.stdout.split()
         assert (host, name, user) == (
-            rows.get("DB_HOST", "127.0.0.1"),
+            rows.get("DB_HOST", "localhost"),
             rows.get("DB_NAME", "ledgersg_dev"),
             rows.get("DB_USER", "ledgersg"),
         ), (

@@ -27,6 +27,12 @@ from typing import Any
 import pytest
 from django.db import IntegrityError, connection
 
+import tests._pg_seams as _pg_seams  # P309/Wave A: the psql resolution
+
+# rides the seam (rule 5 — the bin FILE form outside a default
+# position was the gate's own registered blind spot; the or-arm's
+# literal is now the sanctioned seam-call fallback)
+
 pytestmark = pytest.mark.django_db
 
 REPO = Path(__file__).resolve().parents[4]
@@ -268,9 +274,15 @@ class TestTheRungScriptP294:
         import subprocess
         import sys
 
-        psql_bin = os.environ.get("PG_BIN") or (
+        # P309/Wave A: the or-arm rides the seam (the fallback is the
+        # sanctioned seam-call default — args[0]; unset knobs → the
+        # same sandbox psql FILE byte-identical, no psql on this
+        # PATH; the knob precedence widens to the family's own:
+        # PGBIN_PSQL → PG_BIN (dual-tolerant) → PATH → fallback)
+        psql_bin = _pg_seams.psql_binary(
             "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
         )
+        assert psql_bin is not None  # the fallback above never yields None
         if not Path(psql_bin).exists():
             pytest.skip(f"the sandbox rootless psql is absent ({psql_bin})")
         env = dict(os.environ)

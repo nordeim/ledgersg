@@ -62,6 +62,13 @@ def _env() -> dict[str, str]:
     # byte-identically; TEST_PG_HOST exported feeds the spawned
     # scripts the same host the direct psql argv already dials.
     env.setdefault("PGHOST", _pg_seams.pg_test_host())
+    if not env.get("PGHOST", "").strip():
+        # P309/Wave C (the fresh-eyes F-4 — the empty-knob doctrine's
+        # spawn-side twin): a present-but-EMPTY ambient PGHOST survives
+        # setdefault (only absent keys are filled); normalize it — the
+        # spawned scripts never see the libpq socket-dir silent
+        # retarget the pg_test_host empty-knob doctrine forbids.
+        env["PGHOST"] = _pg_seams.pg_test_host()
     env["PATH"] = f"{PGBIN}{os.pathsep}{env.get('PATH', '')}"
     return env
 

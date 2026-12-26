@@ -26,6 +26,9 @@ REPO = Path(__file__).resolve().parents[4]
 README = REPO / "README.md"
 POSTER = REPO / "docs" / "ledgersg_poster.html"
 MANIFEST = REPO / "scripts" / "status_manifest.json"
+HOSTINGER_SKILL = (
+    REPO / "docs" / "ledgersg-hostinger-vps-deployment_SKILL.md"
+)
 
 
 # P235: the typed shape (the tests-tree mypy slice)
@@ -121,4 +124,38 @@ class TestCorpusPinsP228:
         assert int(comment.group(5)) == m["badge_total"], (
             f"the poster top-comment's badge figure reads "
             f"{comment.group(5)} — the manifest says {m['badge_total']}"
+        )
+
+    def test_the_hostinger_arithmetic_row_re_derives_with_the_manifest(
+        self,
+    ) -> None:
+        """P309/Wave D (the fresh-eyes F-2 — the P302-F6 fossil
+        class recurring because the row was un-pinned): the single-
+        test drill row's summand must satisfy summand + 1 == the
+        manifest's backend count — the blanket-replace sweeps move
+        the total but forget the summand; this pin answers RED at
+        the fossil and forces the re-derivation every wave."""
+        m = _manifest()
+        text = HOSTINGER_SKILL.read_text(encoding="utf-8")
+        row = re.search(
+            r"# \u2192 (\d+) passed \+ this 1 = (\d+)/(\d+)",
+            text,
+        )
+        assert row, (
+            "the Hostinger drill row must carry its arithmetic "
+            "(the summand re-derives with every wave per the P226 "
+            "arithmetic-rows doctrine)"
+        )
+        summand, total = int(row.group(1)), int(row.group(2))
+        assert total == m["backend"], (
+            f"the Hostinger row's total reads {total} — the manifest "
+            f"says {m['backend']} (re-aim with the corpus, the same "
+            "commit)"
+        )
+        assert summand + 1 == total, (
+            f"the Hostinger row's summand reads {summand} while the "
+            f"total reads {total} — the summand re-derives with "
+            "every wave (the P302-F6 fossil class, now pinned: the "
+            "P308 blanket-replace moved the total but not the "
+            "summand)"
         )
