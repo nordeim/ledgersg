@@ -162,16 +162,19 @@ class TestTheLoaderHygieneP307:
         spec.loader.exec_module(p215)
 
         relpath = "tests/security/test_journal_year_tenancy_seal_p226.py"
+        # P308/Wave C (the audit's F-3): the pin must hold under the
+        # EXPORT posture too (the docker stack_test and the z-mirror
+        # runner both export TEST_PG_HOST) — the honest assertion is
+        # after == before with the AMBIENT value included (the
+        # repaired loader restores the ORIGINAL env, ambient host
+        # and all). The popped-snapshot form false-RED'd the very
+        # posture the seam exists to serve.
         before = dict(os.environ)
-        before.pop("TEST_PG_HOST", None)
         p215._load_dsn_module(relpath, SENTINEL_HOST)
         after = dict(os.environ)
-        assert "TEST_PG_HOST" not in after, (
-            "the p215 loader leaked the probe host into the process "
-            "env (P307/F2a — the finally arm must restore the "
-            "ORIGINAL snapshot, never the mutated one)"
-        )
         assert after == before, (
             "the p215 loader must leave the process env exactly as "
-            "it found it (modulo the probe's own footprint)"
+            "it found it (P307/F2a — the finally arm restores the "
+            "ORIGINAL snapshot, the ambient TEST_PG_HOST included — "
+            "never the mutated one)"
         )

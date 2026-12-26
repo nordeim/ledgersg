@@ -57,7 +57,11 @@ def _env() -> dict[str, str]:
         "PGPASSWORD", "ledgersg_secret_to_change"
     )
     env.setdefault("PGUSER", "ledgersg")
-    env.setdefault("PGHOST", "127.0.0.1")
+    # P308/Wave A (the fresh-eyes F-2): the spawned-script PGHOST lane
+    # rides the seam — unset answers the historical loopback default
+    # byte-identically; TEST_PG_HOST exported feeds the spawned
+    # scripts the same host the direct psql argv already dials.
+    env.setdefault("PGHOST", _pg_seams.pg_test_host())
     env["PATH"] = f"{PGBIN}{os.pathsep}{env.get('PATH', '')}"
     return env
 

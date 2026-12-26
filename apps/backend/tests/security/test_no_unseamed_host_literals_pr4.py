@@ -5,7 +5,7 @@ The repo's own doctrine (the p66/p67/p69/p70/p71 gate family): a
 defect class closed must be pinned shut. The gate is AST-based (the
 p213 lesson — a substring gate false-positives on docstrings).
 
-**The three DB-reach rules** (the discrimination the PR-4's own
+**The four DB-reach rules** (the discrimination the PR-4's own
 naive sketch needed — the live tree carries ~60 files with
 ``127.0.0.1``/``localhost`` string constants in ASSERTION--data
 roles: REMOTE_ADDR/X-Forwarded-For client-IP spoofing headers,
@@ -23,7 +23,21 @@ database):
    ``PG_BIN`` dict-value shapes);
 3. **the DSN-prefix form** — a string constant carrying
    ``host=127.0.0.1`` or ``host=localhost`` (the DSN literal
-   shape the p226/p227/p236/p244/p245 class carried).
+   shape the p226/p227/p236/p244/p245 class carried);
+4. **the env-dict host default form** (P308/Wave A — the fresh-eyes
+   audit's F-2) — a host literal that is the second argument of a
+   ``.setdefault(...)`` call whose first argument names a
+   host-family env knob (``PGHOST``/``PGHOSTADDR``): the env dict
+   is the hand-off surface the machinery files pass to SPAWNED
+   scripts (the stamper, the era scripts — all reading
+   ``os.environ.get("PGHOST", ...)``); a bare literal there is
+   the seam family's own last hardcoded lane (the split-brain:
+   with ``TEST_PG_HOST`` exported, the direct psql argv rides the
+   seam while every spawned script still dials loopback).
+
+The gate also answers a syntax-broken file with a clean offender
+row (the parse guard — P308/Wave A's F-4e rider: a future
+syntax error is a verdict, never a collection crash).
 
 **The sanctioned exemptions** (the shapes a literal may legally
 wear): the default argument of an env read (``os.environ.get`` /
@@ -40,8 +54,10 @@ The ALLOWED set (assertion data, never runtime):
 * ``p95`` — the compose bind-IP assertion;
 * ``p306`` — the t2-t6/t8 monkeypatched fixtures (inert fakes per
   V-6; the t7 live site rides the seam — its re-vert residual is
-  pinned by the sentinel parity pin in ``test_pg_seam_parity_pr4.py``,
-  the PR-4's own scope-honesty decision);
+  pinned by the call-site pin family in
+  ``test_pg_seam_completeness_p308.py`` (P308/Wave B — the pin
+  this annotation claimed from the start), the PR-4's own
+  scope-honesty decision);
 * ``p110`` — the V-8 env-first multi-candidate psql fallback
   (verified unpatched and green on the VPS);
 * this gate + the seam-resolution pins — their own contract data.
@@ -65,6 +81,12 @@ TESTS = BACKEND / "tests"
 RUNTIME_LITERALS = ("127.0.0.1", "localhost")
 SANDBOX_BIN_DIR = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"
 DSN_HOST_RE = re.compile(r"host=(127\.0\.0\.1|localhost)\b")
+
+# P308/Wave A (rule 4 — the audit's F-2): the host-family env knobs
+# whose setdefault defaults are DB-reach (the spawned-script
+# hand-off lane). PGHOST is libpq's own knob; PGHOSTADDR its
+# address form.
+HOST_ENV_KNOBS = ("PGHOST", "PGHOSTADDR")
 
 ALLOWED = {
     "tests/_pg_seams.py": "the seam module itself (the sanctioned defaults home)",
@@ -97,11 +119,14 @@ ALLOWED = {
 
 def _single_pass_maps(
     tree: ast.Module,
-) -> tuple[set[int], set[int], list[tuple[ast.Constant, str]]]:
+) -> tuple[set[int], set[int], set[int], list[tuple[ast.Constant, str]]]:
     """One walk per file (the O(n) form — the per-constant re-walk
     was O(n^2) and answered in ~60s over the tests tree):
     ``h_argv_ids`` — the ids of host-literal Constants immediately
     adjacent to a ``"-h"`` element in a list/tuple (rule 1);
+    ``env_host_ids`` — the ids of host-literal Constants that are
+    the second argument of a ``.setdefault`` call naming a
+    host-family env knob (rule 4, P308/Wave A);
     ``exempt_ids`` — the ids of Constant defaults of env reads
     (``os.environ.get`` / ``os.getenv`` — args[1:], the env var NAME
     is args[0]) or of seam resolution calls; ``constants`` — every
@@ -111,6 +136,7 @@ def _single_pass_maps(
     not value-keyed: an env-read default at one line never exempts
     a runtime literal of the same value at another."""
     h_argv_ids: set[int] = set()
+    env_host_ids: set[int] = set()
     exempt_ids: set[int] = set()
     constants: list[tuple[ast.Constant, str]] = []
     for parent in ast.walk(tree):
@@ -159,7 +185,20 @@ def _single_pass_maps(
                 for arg in parent.args[1:]:
                     if isinstance(arg, ast.Constant):
                         exempt_ids.add(id(arg))
-    return h_argv_ids, exempt_ids, constants
+            elif (
+                name == "setdefault"
+                and isinstance(func, ast.Attribute)
+                and len(parent.args) >= 2
+                and isinstance(parent.args[0], ast.Constant)
+                and isinstance(parent.args[0].value, str)
+                and parent.args[0].value in HOST_ENV_KNOBS
+                and isinstance(parent.args[1], ast.Constant)
+                and isinstance(parent.args[1].value, str)
+                and parent.args[1].value in RUNTIME_LITERALS
+            ):
+                # rule 4's collection: the env-dict host default
+                env_host_ids.add(id(parent.args[1]))
+    return h_argv_ids, env_host_ids, exempt_ids, constants
 
 
 class TestNoUnseamedHostLiteralsPr4:
@@ -173,15 +212,31 @@ class TestNoUnseamedHostLiteralsPr4:
             rel = str(path.relative_to(BACKEND))
             if rel in ALLOWED:
                 continue
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            h_argv_ids, exempt_ids, constants = _single_pass_maps(tree)
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                # the parse guard (P308/Wave A's F-4e rider): a
+                # syntax-broken file answers a clean offender row —
+                # a verdict, never a collection crash.
+                offenders.append(
+                    f"{rel}:{exc.lineno} -> unparseable (SyntaxError: "
+                    f"{exc.msg}) — the gate requires a clean verdict"
+                )
+                continue
+            h_argv_ids, env_host_ids, exempt_ids, constants = (
+                _single_pass_maps(tree)
+            )
             for node, value in constants:
                 if id(node) in exempt_ids:
                     continue
                 flagged = False
                 if value in RUNTIME_LITERALS:
-                    # rule 1: the argv host form
-                    flagged = id(node) in h_argv_ids
+                    # rule 1: the argv host form; rule 4: the
+                    # env-dict host default form (P308/Wave A)
+                    flagged = (
+                        id(node) in h_argv_ids
+                        or id(node) in env_host_ids
+                    )
                 if not flagged and value == SANDBOX_BIN_DIR:
                     # rule 2: the bin-dir form
                     flagged = True

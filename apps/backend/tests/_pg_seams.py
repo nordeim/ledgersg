@@ -34,8 +34,18 @@ SANDBOX_PGBIN_DEFAULT = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"
 
 
 def pg_test_host(fallback: str = "127.0.0.1") -> str:
-    """The DSN host segment. Unset → the caller's historical default."""
-    return os.environ.get("TEST_PG_HOST", fallback)
+    """The DSN host segment. Unset → the caller's historical default.
+
+    An exported EMPTY/whitespace value is a misconfiguration, never
+    a silent libpq socket-dir retarget (P308/Wave C — the audit's
+    F-8): it normalizes to the fallback exactly like an unset knob.
+    A genuinely exported host still wins — the knob's contract
+    unchanged for every useful value.
+    """
+    value = os.environ.get("TEST_PG_HOST")
+    if value is None or not value.strip():
+        return fallback
+    return value
 
 
 def psql_binary(fallback: str | None = None) -> str | None:
@@ -63,9 +73,18 @@ def require_psql(default: str) -> str:
     """The p294/p295 shape: resolve or skip loudly (never silently).
 
     ``default`` is the historical sandbox bin dir (or binary) — the
-    resolution walks the knobs first and only falls back to it.
+    resolution walks the knobs first and only falls back to it. A
+    file-shaped default passes verbatim (the dual tolerance the
+    psql_binary lane carries — P308/Wave C: a file must never gain
+    a phantom ``/psql`` child).
     """
-    psql = psql_binary(str(Path(default) / "psql"))
+    default_path = Path(default)
+    candidate = (
+        str(default_path)
+        if default_path.is_file()
+        else str(default_path / "psql")
+    )
+    psql = psql_binary(candidate)
     if psql is None or not Path(psql).exists():
         import pytest
 

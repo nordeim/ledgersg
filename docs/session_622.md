@@ -70,8 +70,8 @@
     The collection-gap lesson: the bare `pytest` collects
     `apps/*/tests/test_*.py` TOO (~424 tests); `pytest tests/` alone
     answers short — the canonical battery is the bare invocation;
-    5223 = 5184 + 39 (the wave's pin files: resolution 5 + parity 7
-    + the gate 2 + the substrate 12 + the value-pins 13 — the
+    5223 = 5184 + 39 (the wave's pin files: resolution 5 + parity 6
+    + the gate 2 + the substrate 12 + the value-pins 14 — the
     arithmetic exact).
 11. The fresh-test-DB proof (FIX-4's own gate): test_ledgersg_dev
     dropped + reloaded from `database_schema.sql` (the P295/D1
