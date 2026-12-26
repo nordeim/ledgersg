@@ -50,7 +50,7 @@ from apps.core.models import (
     Role,
     UserOrganisation,
 )
-from tests.conftest import create_test_contact, create_test_invoice
+from tests.conftest import create_test_contact, create_test_invoice, mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -107,10 +107,9 @@ def _member(org: Organisation, role_flags: dict) -> AppUser:
 
 def _client(user: AppUser):
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

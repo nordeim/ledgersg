@@ -47,6 +47,7 @@ import pytest
 
 from apps.journal.services import JournalService
 from common.exceptions import ValidationError
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
@@ -212,9 +213,8 @@ class TestControlAccountApiSurfaceP208:
         """Row 6 (the API surface): the journal create endpoint answers
         the typed 400 (the service refusal surfaces through the
         standard envelope)."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         api_client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}"
         )

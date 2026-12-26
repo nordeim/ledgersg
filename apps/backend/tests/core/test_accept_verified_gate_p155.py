@@ -33,11 +33,11 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.models import Organisation, Role, UserOrganisation
 from apps.core.services import membership_service
 from common.exceptions import ValidationError
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -194,7 +194,7 @@ class TestTheAcceptGate:
 class TestTheEndpointShape:
     def _client(self, user) -> APIClient:
         client = APIClient()
-        refresh = RefreshToken.for_user(user)
+        refresh = mint_refresh(user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         return client
 

@@ -90,7 +90,8 @@ class TestTheRungScriptP285:
             REPO / "apps" / "backend" / "database_schema.sql"
         ).read_text(encoding="utf-8")
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "Version:    1.2.101" in schema
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert "Version:    1.2.102" in schema
         assert "rls_delete_invoicenow_coverage" in schema
         assert "CREATE ROLE ledgersg_retention NOLOGIN" in schema
         assert "VALUES ('1.2.97', 'FRESH-BOOT', 'fresh-boot')" in schema

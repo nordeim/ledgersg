@@ -41,7 +41,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Contact, Organisation, Role, UserOrganisation
 from apps.core.services.pdpa_service import SubjectAccessService
-from tests.conftest import create_test_contact
+from tests.conftest import create_test_contact, mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -96,10 +96,9 @@ EXPORTER = {  # can_export_data + can_manage_org (the P102 export role)
 
 
 def _client(user: AppUser) -> APIClient:
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

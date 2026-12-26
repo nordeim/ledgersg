@@ -56,6 +56,7 @@ from django.utils import timezone as dj_tz
 from apps.core.models import GSTReturn, Role, UserOrganisation
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from apps.core.models import AppUser, Organisation
@@ -322,9 +323,8 @@ class TestFourEyesApiSurfaceP208:
         """Row 8a: ``PUT /settings/policies/require_four_eyes_filing/``
         (CanManageOrg — the Owner) writes the knob; the 200 envelope
         carries the key + the cleaned value."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         api_client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}"
         )
@@ -344,10 +344,9 @@ class TestFourEyesApiSurfaceP208:
     ) -> None:
         """Row 8b: the member-readable policy list carries the saved
         row (the roster posture — visibility is not admin-gated)."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         _set_knob(test_organisation, enabled=True)
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         api_client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}"
         )

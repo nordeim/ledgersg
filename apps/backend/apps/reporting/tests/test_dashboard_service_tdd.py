@@ -1388,7 +1388,10 @@ class TestComplianceAlerts:
         # Assert
         if overdue_alerts:
             assert overdue_alerts[0]["severity"] == "HIGH"
-            assert "invoices" in overdue_alerts[0]["message"].lower()
+            # P310/D2: the alert names its population honestly (the
+            # sales-invoice-only framing — "invoice(s)", never the
+            # payables-blurring bare "invoices")
+            assert "sales invoice" in overdue_alerts[0]["message"].lower()
 
     @pytest.mark.django_db
     def test_generate_bank_reconciliation_alert(

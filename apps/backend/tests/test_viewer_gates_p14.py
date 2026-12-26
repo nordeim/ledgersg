@@ -16,10 +16,9 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
-from tests.conftest import create_test_contact
+from tests.conftest import create_test_contact, mint_refresh
 
 
 def _org_with_role(role_flags):
@@ -60,7 +59,7 @@ def _org_with_role(role_flags):
 
 def _client(user):
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

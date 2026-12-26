@@ -59,19 +59,33 @@ REST_FRAMEWORK: dict[str, object] = {  # type: ignore[no-redef]
 
 # H-06: SECRET_KEY signs HS256 JWTs — a published/default key is a full
 # authentication bypass. Fail fast rather than start with a known key.
+# P310 (the 2026-12-26 audit reports' C-01 repo-side row, report 4's
+# live HMAC match): the denylist is COMPLETED to every key literal the
+# public repo publishes — the z-sandbox runner's fallback (63 chars,
+# no django-insecure prefix — the pre-P310 gate's three arms all
+# missed it) and the development profile's throwaway (explicitly
+# listed alongside its prefix-arm coverage). A key a public reader
+# can read can never boot the production profile.
+# (The runner's own fallback stays — the z_sandbox test machinery per
+# the owner's standing env instruction; this gate is the defense line
+# that makes the published literal production-unbootable.)
 _KNOWN_DEFAULT_KEYS = {
     "django-insecure-change-in-production",
     "your-secret-key-here-change-in-production",
+    "django-insecure-development-only-throwaway-key-0000000001",
+    "ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef",
 }
 if (
     SECRET_KEY in _KNOWN_DEFAULT_KEYS
     or len(SECRET_KEY) < 50
     or SECRET_KEY.startswith("django-insecure")
+    or "change-me" in SECRET_KEY.lower()
+    or "change_me" in SECRET_KEY.lower()
 ):
     raise ImproperlyConfigured(
         "SECRET_KEY must be set to a strong random value (>= 50 chars) in "
-        "production. It signs the platform's JWTs; shipping a default key "
-        "would allow anyone to mint valid tokens."
+        "production. It signs the platform's JWTs; shipping a default or "
+        "repo-published key would allow anyone to mint valid tokens."
     )
 
 # P130/audit-2 M-04 — the rate-limit proxy fail-closed boot check: the

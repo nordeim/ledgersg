@@ -26,6 +26,7 @@ from apps.core.models import (
     Role,
     UserOrganisation,
 )
+from tests.conftest import mint_refresh
 
 # =============================================================================
 # Fixtures
@@ -120,9 +121,8 @@ def test_organisation(test_user):
 @pytest.fixture
 def auth_client(api_client, test_user):
     """Return an authenticated APIClient."""
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(test_user)
+    refresh = mint_refresh(test_user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 
@@ -209,9 +209,8 @@ class TestAuthenticationAPI:
         """POST /api/v1/auth/refresh/ - Token refresh (the API-client
         channel — P194/H-05: the body ``refresh`` field is a channel
         only with the explicit API-client header)."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         response = api_client.post(
             "/api/v1/auth/refresh/", {"refresh": str(refresh)}, format="json",
             HTTP_X_LEDGERSG_API_CLIENT="v1",
@@ -223,9 +222,8 @@ class TestAuthenticationAPI:
 
     def test_logout(self, auth_client, test_user) -> None:
         """POST /api/v1/auth/logout/ - Logout."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         response = auth_client.post(
             "/api/v1/auth/logout/", {"refresh": str(refresh)}, format="json"
         )

@@ -353,6 +353,18 @@ P294_PAYMENT_RESTRICT_SQL = (
     "AND confrelid = 'core.organisation'::regclass "
     "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
 )
+# P310 (v1.2.102): the apportionment-provenance rung — the journal
+# source_type CHECK carries GST_APPORTIONMENT (the filing seam's
+# statutory adjustment provenance; a stale volume refuses the
+# apportionment entry's INSERT with a CHECK violation). A CHECK move
+# is census-blind (the p294/p295 precedent — the 48/158 pair
+# unchanged).
+P310_SOURCE_TYPE_SQL = (
+    "SELECT count(*) FROM pg_constraint "
+    "WHERE conrelid = 'journal.entry'::regclass "
+    "AND conname = 'entry_source_type_check' "
+    "AND pg_get_constraintdef(oid) LIKE '%GST_APPORTIONMENT%'"
+)
 # P274 (the six reports' convergent DB-01/M01 family): the allocation
 # attribution freeze — once ANY linked_* FK is set, linked_at/linked_by
 # are immutable. The probe witnesses the rung's presence on a fresh
@@ -1083,6 +1095,8 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the TOTP last_used_counter column (v1.2.87)", P256_TOTP_WINDOW_SQL, "1"),
         ("the payment org FK RESTRICT posture (v1.2.100)",
          P294_PAYMENT_RESTRICT_SQL, "1"),
+        ("the journal source_type GST_APPORTIONMENT value (v1.2.102)",
+         P310_SOURCE_TYPE_SQL, "1"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

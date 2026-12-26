@@ -213,6 +213,7 @@ class DashboardService:
                 "compliance_alerts": compliance_alerts,
                 "invoices_pending": invoice_counts.get("pending", 0),
                 "invoices_overdue": invoice_counts.get("overdue", 0),
+                "bills_overdue": invoice_counts.get("bills_overdue", 0),
                 "invoices_peppol_pending": invoice_counts.get("peppol_pending", 0),
                 "current_gst_period": {
                     "start_date": period_start.isoformat(),
@@ -571,12 +572,15 @@ class DashboardService:
         if today is None:
             today = timezone.localdate()
 
-        # Check for overdue invoices
+        # Check for overdue invoices — P310 (Wave D2, the audits'
+        # M-03/M-02 row): the populations split honestly — the SALES
+        # figure under its receivables framing, the bills' own payables
+        # alert beside it (never a mixed count under one message).
         overdue_invoices = (
             InvoiceDocument.objects.filter(
                 org_id=org_uuid,
-                document_type__in=["SALES_INVOICE", "PURCHASE_INVOICE"],
-                status__in=["APPROVED", "PARTIALLY_PAID", "PAID"],
+                document_type="SALES_INVOICE",
+                status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
                 due_date__lt=today,
             )
             .filter(amount_paid__lt=F("total_incl"))
@@ -589,8 +593,30 @@ class DashboardService:
                     "id": f"overdue_{org_id}",
                     "severity": "HIGH",
                     "title": "Overdue Invoices",
-                    "message": f"{overdue_invoices} invoice(s) are overdue for payment.",
+                    "message": f"{overdue_invoices} sales invoice(s) are overdue for payment.",
                     "action_required": "Review and follow up on overdue invoices.",
+                }
+            )
+
+        overdue_bills = (
+            InvoiceDocument.objects.filter(
+                org_id=org_uuid,
+                document_type="PURCHASE_INVOICE",
+                status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "OVERDUE"],
+                due_date__lt=today,
+            )
+            .filter(amount_paid__lt=F("total_incl"))
+            .count()
+        )
+
+        if overdue_bills > 0:
+            alerts.append(
+                {
+                    "id": f"bills_overdue_{org_id}",
+                    "severity": "MEDIUM",
+                    "title": "Overdue Bills",
+                    "message": f"{overdue_bills} supplier bill(s) are overdue for payment.",
+                    "action_required": "Review payables before due dates pass.",
                 }
             )
 
@@ -683,7 +709,17 @@ class DashboardService:
         return alerts
 
     def _get_invoice_counts(self, org_uuid: UUID) -> dict[str, Any]:
-        """Get counts of invoices by status."""
+        """Get counts of invoices by status.
+
+        P310 (Wave D2, the 2026-12-26 audit reports 4/5's M-03/M-02
+        row, r4 verified live: the "invoices overdue" count mixed
+        SALES and PURCHASE documents — 9 read with 6 unpaid sales
+        invoices and 3 bills under the receivables framing): the
+        populations split honestly — ``invoices_overdue`` is the
+        receivables' own SALES figure, ``bills_overdue`` the payables
+        twin (additive key; the web's receivables card consumes the
+        sales figure, the payables figure rides the payload for the
+        payables surfaces)."""
         pending = InvoiceDocument.objects.filter(
             org_id=org_uuid,
             document_type="SALES_INVOICE",
@@ -693,7 +729,18 @@ class DashboardService:
         overdue = (
             InvoiceDocument.objects.filter(
                 org_id=org_uuid,
-                document_type__in=["SALES_INVOICE", "PURCHASE_INVOICE"],
+                document_type="SALES_INVOICE",
+                status__in=["APPROVED", "PARTIALLY_PAID", "OVERDUE"],
+                due_date__lt=timezone.localdate(),
+            )
+            .filter(amount_paid__lt=F("total_incl"))
+            .count()
+        )
+
+        bills_overdue = (
+            InvoiceDocument.objects.filter(
+                org_id=org_uuid,
+                document_type="PURCHASE_INVOICE",
                 status__in=["APPROVED", "PARTIALLY_PAID", "OVERDUE"],
                 due_date__lt=timezone.localdate(),
             )
@@ -711,5 +758,6 @@ class DashboardService:
         return {
             "pending": pending,
             "overdue": overdue,
+            "bills_overdue": bills_overdue,
             "peppol_pending": peppol_pending,
         }

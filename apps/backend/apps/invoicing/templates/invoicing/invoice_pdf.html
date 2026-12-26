@@ -120,7 +120,9 @@
             {{ org.address_line_1 }}<br>
             {% if org.address_line_2 %}{{ org.address_line_2 }}<br>{% endif %}
             {{ org.city }} {{ org.postal_code }}<br>
-            UEN: {{ org.uen }}<br>
+            {# P310 (Wave E1, the audits' M-01 row, r4 verified live: #}
+            {# the unconditioned line renders 'UEN: None' for a no-UEN org) #}
+            {% if org.uen %}UEN: {{ org.uen }}<br>{% endif %}
             {% if org.gst_registered %}GST Reg No: {{ org.gst_reg_number }}{% endif %}
         </div>
     </div>

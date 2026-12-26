@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.101                                                     ║
+-- ║   Version:    1.2.102                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1122,7 +1122,8 @@ CREATE TABLE journal.entry (
             'SALES_DEBIT_NOTE', 'PURCHASE_DEBIT_NOTE',
             'PAYMENT_RECEIVED', 'PAYMENT_MADE',
             'BANK_FEE', 'FX_REVALUATION',
-            'YEAR_END', 'OPENING_BALANCE', 'REVERSAL'
+            'YEAR_END', 'OPENING_BALANCE', 'REVERSAL',
+            'GST_APPORTIONMENT'
         )),
     source_id           UUID,                              -- FK to originating document (if any)
 
@@ -10780,6 +10781,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.102 (2026-12-26) — the P310 apportionment-posting rung (per docs/REMEDIATION_PLAN_2026-12-26_P310.md §1 Wave C, the 2026-12-26 audit reports 4/5's H-02/H-03 row, r4 verified live: the F5 apportionment grows Box 7 by the apportioned residual while the GL never re-classes it — the ledger's 1600 misses the apportioned amount exactly, r4's live exhibit 180 vs 264.60); journal.entry.source_type gains 'GST_APPORTIONMENT' — the honest provenance for the filing seam's statutory adjustment entry (Dr 1600 / Cr the residual pool's expense accounts pro-rata, largest-remainder to the exact total; the amendment seam posts its reversal). The CHECK move changes neither the object nor the policy count — the census HOLDS 48/158 (the p294/p295 precedent: an FK/CHECK action move is census-blind).
 -- v1.2.101 (2026-12-23) — the P295 recovery-completion rung (per docs/REMEDIATION_PLAN_2026-12-23_P295.md §1 Wave D: the retention-purge recovery row RETENTION_PURGE_RECOVERED carried idempotency ONLY at the application layer — the _recovery_row_claimed check-then-emit guard whose own docstring names the residual "both racers check before either commits"; the register carried the row since P289 with the note "needs its own rung; the duplicate is benign"); the PARTIAL unique index on the completion link ((new_data ->> completes)) WHERE action = RETENTION_PURGE_RECOVERED closes the residual at the DB layer — the same layer that owns every other immutability guarantee on audit.event_log; the emit side catches the unique violation as the already-claimed idempotent outcome (the losing racer of the documented window); the dirty-volume doctrine applies (the rung counts existing duplicates first — 0 creates the index; more answers the duplicate-evidence NOTICE and skips: never deletes a statutory audit row to land a constraint). The census HOLDS 48 objects / 158 policies (an index moves no table, no policy).
 -- v1.2.100 (2026-12-23) — the P294 payment-retention rung (per docs/REMEDIATION_PLAN_2026-12-23_P294.md §1 Wave D: banking.payment org FK CASCADE → RESTRICT — report 5 L-01 OPEN half, re-validated at HEAD 4da9efce (the journal.entry twin went RESTRICT at v1.2.98/P286-D3, the banking half stayed); the statutory payment record (IRAS: payment records kept at least 5 years) never reads as org-delete-cascadable; NO code path deletes organisations (verified: zero Organisation-delete sites — the lifecycle is soft-deactivate), so the rung closes the dormant risk exactly the way v1.2.98 closed the GL twin; the §13 rung carries the orphan NOT VALID fallback — a dirty volume never deletes a statutory row to land the constraint). The census HOLDS 48 objects / 158 policies (an FK action move adds no table, no policy).
 -- v1.2.99 (2026-12-22) — the P288 recovery-audit rung (per docs/REMEDIATION_PLAN_2026-12-22_P288.md §1 Wave A9: the --verify recovery arm's own action word RETENTION_PURGE_RECOVERED joins chk_event_log_action — the P287 two-phase purge's resumable-publish recovery was an UNAUDITED privileged mutation (ephemeral stdout was its only record — the P126 doctrine violated); every completed recovery now lands its own CRITICAL audit row anchored on the organisation the original purge row carries, with the emit and the filesystem publish riding ONE transaction — an audit outage prevents the publish, a publish failure rolls the emit back). The census HOLDS 48 objects / 158 policies (a CHECK-constraint word moves no table, no policy).
@@ -13852,6 +13854,11 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.101', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.102 fresh-boot seed (the ledger family's convention).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.102', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.100 (2026-12-23, P294 — the payment's own retention).             ║
 -- ║  The census HOLDS 48 objects / 158 policies.                                 ║
@@ -13960,6 +13967,50 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.102 (2026-12-26, P310 — the apportionment's own provenance).      ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                 ║
+-- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The one arm (docs/REMEDIATION_PLAN_2026-12-26_P310.md §1 Wave
+-- C1, the 2026-12-26 audit reports 4/5's H-02/H-03 row, r4
+-- verified live): journal.entry.source_type gains
+-- 'GST_APPORTIONMENT' — the honest provenance for the filing
+-- seam's statutory adjustment entry (the P109 register's own
+-- "the operator books the input-tax adjustment journal" landed at
+-- the platform seam: Dr 1600 / Cr the residual pool's expense
+-- accounts pro-rata, largest-remainder to the exact total; the
+-- amendment seam posts its reversal). The CHECK move changes
+-- neither the object nor the policy count — the census HOLDS
+-- 48/158 (the p294/p295 precedent). Idempotent: the constraint
+-- already carrying the value answers the no-op NOTICE; every
+-- existing source_type value stays valid (the list is a superset).
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'journal.entry'::regclass
+          AND conname = 'entry_source_type_check'
+          AND pg_get_constraintdef(oid) LIKE '%GST_APPORTIONMENT%'
+    ) THEN
+        RAISE NOTICE
+            'P310/C1: entry_source_type_check already carries GST_APPORTIONMENT — the idempotent no-op';
+    ELSE
+        ALTER TABLE journal.entry DROP CONSTRAINT entry_source_type_check;
+        ALTER TABLE journal.entry ADD CONSTRAINT entry_source_type_check
+            CHECK (source_type IN (
+                'MANUAL', 'SALES_INVOICE', 'PURCHASE_INVOICE',
+                'SALES_CREDIT_NOTE', 'PURCHASE_CREDIT_NOTE',
+                'SALES_DEBIT_NOTE', 'PURCHASE_DEBIT_NOTE',
+                'PAYMENT_RECEIVED', 'PAYMENT_MADE',
+                'BANK_FEE', 'FX_REVALUATION',
+                'YEAR_END', 'OPENING_BALANCE', 'REVERSAL',
+                'GST_APPORTIONMENT'
+            ));
+    END IF;
+END $$;
+
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.101 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.102 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

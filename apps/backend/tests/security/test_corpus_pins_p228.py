@@ -34,6 +34,17 @@ HOSTINGER_SKILL = (
 # P235: the typed shape (the tests-tree mypy slice)
 def _manifest() -> dict[str, Any]:
     data: dict[str, Any] = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    # P310/F3 (the fresh-eyes A-5 row): the pin's own manifest reads
+    # answer a CLEAN refusal — a missing key never crashes the corpus
+    # gate with a bare KeyError (the diagnostics the fossil class
+    # deserves).
+    required = ("backend", "badge_total", "web_unit", "e2e")
+    missing = [k for k in required if k not in data]
+    if missing:
+        raise AssertionError(
+            f"the status manifest is missing its key(s) "
+            f"{', '.join(missing)} — the corpus pins read them"
+        )
     return data
 
 
@@ -146,7 +157,9 @@ class TestCorpusPinsP228:
             "(the summand re-derives with every wave per the P226 "
             "arithmetic-rows doctrine)"
         )
-        summand, total = int(row.group(1)), int(row.group(2))
+        summand, total, denominator = (
+            int(row.group(1)), int(row.group(2)), int(row.group(3))
+        )
         assert total == m["backend"], (
             f"the Hostinger row's total reads {total} — the manifest "
             f"says {m['backend']} (re-aim with the corpus, the same "
@@ -158,4 +171,12 @@ class TestCorpusPinsP228:
             "every wave (the P302-F6 fossil class, now pinned: the "
             "P308 blanket-replace moved the total but not the "
             "summand)"
+        )
+        # P310/F3 (the fresh-eyes A-5 row): the row's denominator (the
+        # post-run `/NNNN` figure) re-derives too — a drifted
+        # denominator is the same fossil class half-pinned shut.
+        assert denominator == total, (
+            f"the Hostinger row's denominator reads {denominator} "
+            f"while the total reads {total} — the post-run figure "
+            "re-derives with every wave"
         )

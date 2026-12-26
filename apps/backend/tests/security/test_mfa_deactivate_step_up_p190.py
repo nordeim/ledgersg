@@ -48,6 +48,7 @@ from django.utils import timezone as dj_tz
 from apps.core.models import AppUser, Role, TotpDevice, UserOrganisation
 from apps.core.services import mfa_service
 from common.exceptions import MfaStepUpRequired
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -247,9 +248,8 @@ class TestTheViewSeam:
     def _jwt(self, api_client, user: AppUser, sid: str | None) -> None:
         """Authenticate the client with a token carrying (or not) the
         sid claim — the P149 lineage thread."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(user)
+        refresh = mint_refresh(user)
         access = refresh.access_token
         if sid is not None:
             access.payload["sid"] = sid

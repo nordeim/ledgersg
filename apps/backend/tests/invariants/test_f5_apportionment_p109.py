@@ -43,9 +43,11 @@ The contract this file pins (RED first, then GREEN):
   the four INSERT columns) — two truths, one basis.
 - **The GL invariant extension**: the P106 posting split keeps a
   residual code's GST in the expense cost (fail-closed) — so the
-  reconciliation reads `∑GL(1600) + apportioned == Box 7` (the
-  operator books the input-tax adjustment journal to move the
-  claimable portion; the IRAS annual-adjustment practice).
+  reconciliation reads `∑GL(1600) + apportioned == Box 7` pre-filing
+  (P310: the FILING seam now posts the adjustment itself — Dr 1600 /
+  Cr the pool's expense accounts — so after every FILED return the
+  reconciliation tightens to `∑GL(1600) == Box 7`; the operator
+  journal remains the backstop for a closed-period filing).
 """
 
 from __future__ import annotations
@@ -335,7 +337,10 @@ class TestSchemaP109:
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert header and header.group(1) == "1.2.101", (
+        # P310 in-step: the v1.2.102 apportionment-posting rung re-pin
+        # (journal.entry.source_type gains GST_APPORTIONMENT — the
+        # filing seam's adjustment provenance).
+        assert header and header.group(1) == "1.2.102", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 

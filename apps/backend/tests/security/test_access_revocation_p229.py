@@ -58,6 +58,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, PasswordResetToken
 from apps.core.services import auth_service, mfa_service
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.response import Response
@@ -81,9 +82,8 @@ def _user(email: str) -> AppUser:
 def _access(user: AppUser) -> tuple[str, int]:
     """A minted access token (string) + its iat claim, standing in for
     a pre-event session."""
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     access = refresh.access_token
     return str(access), int(access.payload["iat"])
 
@@ -222,10 +222,9 @@ class TestTheCutoffSemanticsP229:
         """The REGISTERED residual, pinned as current behavior: a
         single-session sign-out (revoke_session) blacklists that
         lineage's refresh but does NOT trip the per-user cutoff."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         user = _user("p229-onesess@ledgersg.sg")
-        refresh = RefreshToken.for_user(user)
+        refresh = mint_refresh(user)
         token = str(refresh.access_token)
         auth_service.revoke_session(user, refresh.payload["jti"])
         assert _call_me(token).status_code == status.HTTP_200_OK

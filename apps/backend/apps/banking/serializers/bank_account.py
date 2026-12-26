@@ -11,7 +11,7 @@ echo must never corrupt the stored identifier). MOBILE/UEN proxies are not
 PDPA protected identifiers and round-trip unchanged.
 """
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
@@ -27,6 +27,16 @@ class BankAccountSerializer(serializers.ModelSerializer[BankAccount]):
 
     # P14/H-04b: NRIC PayNow identifiers are masked on read (PDPA).
     paynow_id = serializers.SerializerMethodField()
+
+    # P310 (Wave D1, the 2026-12-26 audit reports 4/5's H-03/H-07 row,
+    # r4 verified live: the Banking card showed the OPENING balance as
+    # the account's balance — after a S$327 receipt the card read 0.00
+    # while the ledger and dashboard carried 327.00): the
+    # ledger-derived CURRENT balance — the GL account's live balance
+    # (the same source the ledger page reads), the honest figure the
+    # card's headline shows; the opening_balance stays labeled as the
+    # opening figure on the web surface.
+    current_balance = serializers.SerializerMethodField()
 
     class Meta:
         model = BankAccount
@@ -46,10 +56,11 @@ class BankAccountSerializer(serializers.ModelSerializer[BankAccount]):
             "is_active",
             "opening_balance",
             "opening_balance_date",
+            "current_balance",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "org", "created_at", "updated_at"]
+        read_only_fields = ["id", "org", "created_at", "updated_at", "current_balance"]
 
     def get_paynow_id(self, obj: BankAccount) -> str | None:
         # P102/M-03: the H-04b shape now lives in common.masking — only
@@ -60,6 +71,27 @@ class BankAccountSerializer(serializers.ModelSerializer[BankAccount]):
         # model's contract is str (blank=True, never None) — the honest
         # explicit str() narrows the declared return.
         return str(obj.paynow_id) if obj.paynow_id else None
+
+    def get_current_balance(self, obj: BankAccount) -> str:
+        """The ledger-derived live balance (the GL account's
+        base-currency ΣDr−ΣCr — the opening balance rides the same GL
+        as an OPENING_BALANCE entry, so the figure includes it).
+
+        P310/D1 (the N+1 closure, budget-neutral): the list page rides
+        the ONE-query annotate (BankAccountService.list's _gl_balance);
+        the per-account AccountService.get_account_balance stays the
+        detail/create-path fallback.
+        """
+        from apps.coa.services import AccountService
+
+        annotated = getattr(obj, "_gl_balance", None)
+        if annotated is not None:
+            balance = annotated
+        else:
+            balance = AccountService.get_account_balance(
+                obj.org_id, obj.gl_account_id
+            )
+        return str(balance.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 class BankAccountCreateSerializer(serializers.ModelSerializer[BankAccount]):

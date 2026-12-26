@@ -16,6 +16,7 @@ import pytest
 from rest_framework import status
 
 from apps.core.models import AuditEventLog
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -49,10 +50,9 @@ class TestLoginLogoutAuditEmission:
 
     def test_logout_writes_audit_row(self, api_client, test_user) -> None:
         """RED for M-8: logout emits a LOGOUT audit row."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         api_client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {str(RefreshToken.for_user(test_user).access_token)}"
+            HTTP_AUTHORIZATION=f"Bearer {str(mint_refresh(test_user).access_token)}"
         )
         response = api_client.post("/api/v1/auth/logout/", {}, format="json")
 

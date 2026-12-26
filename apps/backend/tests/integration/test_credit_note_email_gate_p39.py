@@ -45,7 +45,7 @@ from rest_framework.test import APIClient
 
 from apps.invoicing.services.document_service import DocumentService
 from apps.invoicing.tasks import _send_invoice_email
-from tests.conftest import create_test_contact, create_test_invoice
+from tests.conftest import create_test_contact, create_test_invoice, mint_refresh
 
 # The emailable set — the two types whose PDF presentation is
 # credit-note/invoice truthful today (P37). Quotes are quotations (their
@@ -58,9 +58,8 @@ OPEN_PERIOD_DATE = datetime.date(2024, 1, 15)
 
 
 def _auth(api_client: APIClient, user):
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 

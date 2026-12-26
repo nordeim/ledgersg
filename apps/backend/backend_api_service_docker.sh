@@ -9,6 +9,27 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.47.0 (P310 — the apportionment's own provenance, a RUNG
+#            wave [v1.2.101 -> v1.2.102; the census holds 48/158 — a
+#            CHECK move is census-blind, the p294/p295 precedent]):
+#            the five 2026-12-26 audit reports' repo-side convergence —
+#            THE CONTAINER LANE: the schema rung v1.2.102 rides the
+#            compose contract unchanged (the schema volume mount
+#            carries the GST_APPORTIONMENT source_type value natively;
+#            a STALE volume refuses the filing seam's statutory
+#            apportionment entry INSERT with a CHECK violation, so
+#            tests/check_docker_health.py gains the P310_SOURCE_TYPE
+#            probe [a fresh boot must carry the value] and
+#            docker-initdb/02-test-db.sh carries the same first-boot
+#            mirror + refusal posture; both dev databases take the
+#            rung at initdb time). The contained test lane (stack_test)
+#            rides the P307 seam exports verbatim — the rung apply
+#            scripts and the p244-family machinery dial db through
+#            TEST_PG_HOST/PGHOST from inside the throw-away layer.
+#            The orchestrator's own contract otherwise UNCHANGED — no
+#            new env knob, no port change; the health sweep picks up
+#            the new probe through tests/check_docker_health.py's own
+#            pin family.
 # Version : 2.46.0 (P306 — the writer's own doctrine + the era's own
 #            mirror's own arithmetic, a NO-RUNG wave [v1.2.101 holds;
 #            the census holds 48/158]: the P304 changeset self-audit's

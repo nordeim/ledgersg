@@ -96,6 +96,18 @@ if [ -z "$ORG_ID" ] || [ "$ORG_ID" = "None" ]; then
     -d '{"name":"Ledger Demo Pte Ltd","uen":"'"${E2E_DEMO_UEN:-202612345D}"'","entity_type":"PRIVATE_LIMITED","gst_registered":true,"gst_reg_number":"M9034567K","gst_reg_date":"2026-01-01","fy_start_month":1,"base_currency":"SGD"}')" \
     'd.get("id") or d.get("organisation",{}).get("id","")')
 fi
+# P310/E2: land the org's supplier address unconditionally AFTER the
+# create/reuse — idempotent by value, on BOTH paths. The Organisation
+# CreateSerializer takes no address fields (they are UPDATE-only — a
+# create payload field is the accepted-then-dropped silent no-op class),
+# so the PATCH is the seam: the full-tax-invoice approve gate (total
+# incl. GST over S$1,000 requires the supplier's address) must find it
+# already landed, else the substrate's own invoice approve fails the
+# typed 400 (observed live at the wave's e2e certification run).
+ORG_ADDRESS='"address_line_1":"1 Raffles Place","address_line_2":"Tower 2, #04-01","city":"Singapore","postal_code":"048618","country":"SG"'
+curl -s -X PATCH "$BASE/api/v1/$ORG_ID/" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{$ORG_ADDRESS}" > /dev/null
 [ -n "$ORG_ID" ] && [ "$ORG_ID" != "None" ] || { echo "FAIL: no org"; exit 1; }
 echo "[substrate] step 2 — org OK ($ORG_ID)"
 AUTH=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json')

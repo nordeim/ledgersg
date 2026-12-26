@@ -133,9 +133,10 @@ class TestBankingEndpointsWithRLS:
         Test 4: Bank account list should return 200, not 500.
         """
         from rest_framework.test import APIClient
-        from rest_framework_simplejwt.tokens import AccessToken
 
-        token = AccessToken.for_user(test_user_with_org)
+        from tests.conftest import mint_refresh
+
+        token = mint_refresh(test_user_with_org).access_token
 
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(token)}")
@@ -152,9 +153,10 @@ class TestBankingEndpointsWithRLS:
         Test 5: Tax code list should return 200.
         """
         from rest_framework.test import APIClient
-        from rest_framework_simplejwt.tokens import AccessToken
 
-        token = AccessToken.for_user(test_user_with_org)
+        from tests.conftest import mint_refresh
+
+        token = mint_refresh(test_user_with_org).access_token
 
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(token)}")
@@ -176,9 +178,10 @@ class TestJournalEndpointsWithRLS:
         Test 6: Journal entries should return 200.
         """
         from rest_framework.test import APIClient
-        from rest_framework_simplejwt.tokens import AccessToken
 
-        token = AccessToken.for_user(test_user_with_org)
+        from tests.conftest import mint_refresh
+
+        token = mint_refresh(test_user_with_org).access_token
 
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(token)}")

@@ -30,6 +30,7 @@ from django.utils import timezone
 
 from apps.core.models import AppUser, GSTReturn, Organisation
 from apps.gst.services import GSTReturnService
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -175,7 +176,6 @@ class TestTheDeadlinesViewP243:
         ``missing_periods`` disclosure beside the rows (the audit's
         arm (b) at the API surface)."""
         from rest_framework.test import APIClient
-        from rest_framework_simplejwt.tokens import RefreshToken
 
 
         test_organisation.gst_reg_date = date(2026, 1, 1)
@@ -184,7 +184,7 @@ class TestTheDeadlinesViewP243:
             update_fields=["gst_reg_date", "gst_filing_frequency"]
         )
         client = APIClient()
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}"
         )

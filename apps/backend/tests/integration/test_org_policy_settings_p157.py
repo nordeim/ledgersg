@@ -30,6 +30,8 @@ from typing import TYPE_CHECKING
 import pytest
 from django.utils import timezone as dj_tz
 
+from tests.conftest import mint_refresh
+
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
@@ -39,9 +41,8 @@ pytestmark = pytest.mark.django_db
 
 
 def _limited_client(api_client, user):
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 

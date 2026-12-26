@@ -215,12 +215,20 @@ def _single_pass_maps(
                         exempt_ids.add(id(arg))
             elif seam_call:
                 for arg in parent.args:
-                    if isinstance(arg, ast.Constant):
+                    if (
+                        isinstance(arg, ast.Constant)
+                        and isinstance(arg.value, str)
+                        and not DSN_HOST_RE.search(arg.value)
+                    ):
                         # the P309 F-5 fix: the seam call's FALLBACK
                         # is args[0] — the docstring's own sanctioned
-                        # exemption, now code-true (the value guard is
-                        # unnecessary: a DSN-shaped seam-call fallback
-                        # is not a shape the seam contract accepts).
+                        # exemption, now code-true. P310/F2 (the
+                        # fresh-eyes A-2 row): the DSN guard mirrors
+                        # the env-read narrowing — a DSN-shaped
+                        # constant under a seam call is NOT exempt
+                        # (the two lanes' asymmetry closed; the
+                        # sanctioned seam fallbacks are bare hosts
+                        # and FILE paths, never DSN strings).
                         exempt_ids.add(id(arg))
             elif (
                 name == "setdefault"

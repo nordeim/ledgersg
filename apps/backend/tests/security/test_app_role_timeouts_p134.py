@@ -183,7 +183,8 @@ def test_the_version_header_carries_v130() -> None:
     # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
     # linkage re-pointing guard; the census HOLDS 48/157).
     # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-    assert header and header.group(1) == "1.2.101", (
+    # P310 in-step: the v1.2.102 apportionment rung re-pin.
+    assert header and header.group(1) == "1.2.102", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

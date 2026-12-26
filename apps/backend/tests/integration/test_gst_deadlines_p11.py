@@ -20,6 +20,7 @@ from rest_framework import status
 
 from apps.core.models import AppUser, GSTReturn, Organisation, Role, UserOrganisation
 from apps.gst.services.return_service import GSTReturnService
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -68,10 +69,9 @@ def _return(org, status_value, due_date):
 
 def _client(user):
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

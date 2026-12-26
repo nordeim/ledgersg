@@ -5,6 +5,7 @@ Business logic for bank account CRUD operations.
 SEC-001 Remediation: All operations validated and logged.
 """
 
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -145,6 +146,27 @@ class BankAccountService:
                 | Q(bank_name__icontains=search)
                 | Q(account_number__icontains=search)
             )
+
+        # P310/D1 (the N+1 closure, budget-neutral shape): the page's
+        # live balances ride the ONE list query as an annotate — the
+        # serializer reads the annotated attr, the per-account
+        # AccountService.get_account_balance stays the detail-path
+        # fallback. The account implies its org (the app's own
+        # invariant — an account belongs to one org), so the line sums
+        # through the account need no entry-side org re-scope.
+        from django.db.models import Sum, Value
+        from django.db.models.functions import Coalesce
+
+        queryset = queryset.annotate(
+            # Coalesce: a no-lines account carries 0.0000 (never NULL —
+            # NULL would send the serializer down the per-account
+            # fallback and re-open the N+1)
+            _gl_balance=Coalesce(
+                Sum("gl_account__journalline__base_debit")
+                - Sum("gl_account__journalline__base_credit"),
+                Value(Decimal("0.0000")),
+            ),
+        )
 
         return list(queryset.order_by("-is_default", "account_name"))
 

@@ -67,6 +67,7 @@ from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, AuditEventLog, Organisation
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -225,7 +226,6 @@ def _p223_org(**kwargs: object) -> Organisation:
 
 def _p223_client_and_org(igds: bool) -> tuple[APIClient, Organisation]:
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     from apps.core.models import Role, UserOrganisation
 
@@ -256,7 +256,7 @@ def _p223_client_and_org(igds: bool) -> tuple[APIClient, Organisation]:
         accepted_at=dj_tz.now(),
     )
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client, org
 

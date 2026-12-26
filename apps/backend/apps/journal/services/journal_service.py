@@ -44,6 +44,11 @@ SOURCE_TYPES = {
     "YEAR_END": "Year End",
     "OPENING_BALANCE": "Opening Balance",
     "REVERSAL": "Reversal Entry",
+    # P310 (v1.2.102, the 2026-12-26 audit reports 4/5's H-02 row):
+    # the filing seam's statutory apportionment adjustment — the
+    # honest provenance (never MANUAL-laundered); source_id is the
+    # gst.return's id; the amendment seam reverses it.
+    "GST_APPORTIONMENT": "GST Apportionment Adjustment",
 }
 
 # Backwards compatibility: map old entry_type values to new source_type

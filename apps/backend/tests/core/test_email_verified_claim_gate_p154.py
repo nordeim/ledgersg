@@ -34,6 +34,8 @@ import uuid
 import pytest
 from django.utils import timezone
 
+from tests.conftest import mint_refresh
+
 pytestmark = pytest.mark.django_db
 
 
@@ -310,7 +312,6 @@ class TestTheEndpointShape:
         APIClient + Bearer pattern)."""
         from rest_framework import status
         from rest_framework.test import APIClient
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         from apps.core.services import email_invitation_service
 
@@ -322,7 +323,7 @@ class TestTheEndpointShape:
         claimer = _user(email)  # never verified
 
         client = APIClient()
-        refresh = RefreshToken.for_user(claimer)
+        refresh = mint_refresh(claimer)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         r = client.post(
             "/api/v1/auth/email-invitations/claim/",

@@ -39,8 +39,13 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P309** upstream brief (see the refresh summary) moves the target
-   to **5238 / 1394 / 86** at **v1.2.101** (the gate's own scope completion — the P308 register's blind-spot rows implemented: the AST gate's rule 5 (the bin FILE form) + the seam-call fallback exemption + the env-read DSN narrowing + the f-string/scripts containment pins + the multiplicity doctrine + the empty-PGHOST normalization + the Hostinger arithmetic pin; +
+   the **P310** upstream brief (see the refresh summary) moves the target
+   to **5265 / 1395 / 86** at **v1.2.102** (the five 2026-12-26 audit
+   reports' repo-side convergence — the required-claims doctrine, the
+   key-custody denylist, THE RUNG v1.2.102 (the apportionment
+   adjustment journal), the display+document truths; the prior P309 brief read the target at
+   5238/1394/86 — the gate's own scope completion: the AST gate's rule 5
+   (the bin FILE form) + the seam-call fallback exemption + the env-read DSN narrowing + the f-string/scripts containment pins + the multiplicity doctrine + the empty-PGHOST normalization + the Hostinger arithmetic pin; +
    the mirror's own arithmetic — the P304 changeset self-audit's validated
    set: the E111 capture-side completion [+1 pin t8, RED-first — the header
    regex now sees the FULL dotted-digit run, so a 4-part hand-edit

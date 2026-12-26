@@ -19,6 +19,7 @@ from apps.core.models import (
     Role,
     UserOrganisation,
 )
+from tests.conftest import mint_refresh
 
 
 @pytest.mark.django_db
@@ -104,9 +105,8 @@ class TestOrganisationSettingsView:
     def settings_auth_client(self, settings_test_user):
         """Return an authenticated APIClient."""
         client = APIClient()
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(settings_test_user)
+        refresh = mint_refresh(settings_test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         return client
 

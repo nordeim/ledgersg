@@ -147,7 +147,8 @@ class TestSchemaHardeningP122:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
         # banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        assert header and header.group(1) == "1.2.101", (
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert header and header.group(1) == "1.2.102", (
             "the header must carry the changelog's latest version "
             "(v1.2.30 — the P134 app-role timeouts rung)"
         )

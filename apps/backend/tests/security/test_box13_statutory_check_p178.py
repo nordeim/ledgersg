@@ -114,7 +114,8 @@ class TestTheSchemaRungP178:
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "Version:    1.2.101" in src, "the header bumps (P182: the newest rung)"
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert "Version:    1.2.102" in src, "the header bumps (P182: the newest rung)"
         assert (
             "v1.2.47 (2026-12-11) — the P178 Box 13 statutory CHECK rung"
             in src

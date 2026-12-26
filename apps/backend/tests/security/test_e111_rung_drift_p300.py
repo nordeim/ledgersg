@@ -67,8 +67,8 @@ class TestTheE111NumericContractP300:
         stub shape safe):
 
         - the TRAP arm: a ledger holding BOTH '1.2.99' AND
-          '1.2.101' (plus the 1.2.100 interlude — the exact
-          post-P294 shape of both live databases) answers SILENT:
+          '1.2.102' (plus the 1.2.100/1.2.101 interludes — the exact
+          post-P310 shape of both live databases) answers SILENT:
           the numeric max equals the file header, while the lexical
           text max would read '1.2.99' and false-fire. RED on the
           pre-P300 tree (the lexical ``SELECT max(version)`` +
@@ -87,10 +87,11 @@ class TestTheE111NumericContractP300:
             cursor = mock_conn.cursor.return_value.__enter__.return_value
             cursor.fetchall.return_value = [
                 ("1.2.98",), ("1.2.99",), ("1.2.100",), ("1.2.101",),
+                ("1.2.102",),
             ]
             aligned = check_schema_rung_ledger()
         assert aligned == [], (
-            f"a fully-runged ledger (1.2.99 AND 1.2.101 rows) answers "
+            f"a fully-runged ledger (1.2.99 AND 1.2.102 rows) answers "
             f"no E111 — the numeric-tuple max, never the lexical text "
             f"max: {aligned}"
         )

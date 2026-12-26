@@ -265,7 +265,9 @@ class TestTheGuideRoutesResolve:
         # P244 in-step: 52000 -> 56000 (the guide's head grows with
         # each wave's version entry — the window's purpose is the
         # notes' presence, not a byte budget)
-        head = text[:56000]
+        # P310 in-step: 56000 -> 60000 (the five-2026-12-26-reports
+        # convergence entry — the same growth class)
+        head = text[:60000]
         assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"

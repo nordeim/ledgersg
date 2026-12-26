@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.integration
 
@@ -105,7 +106,7 @@ def test_role_2(test_org_2):
 @pytest.fixture
 def authenticated_client(api_client, test_user):
     """Return authenticated API client."""
-    refresh = RefreshToken.for_user(test_user)
+    refresh = mint_refresh(test_user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 

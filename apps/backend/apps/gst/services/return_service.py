@@ -2613,7 +2613,37 @@ class GSTReturnService:
 
             gst_return.save()
 
-            # P263 (the audits' GST-01/AUDIT-H03/GST-02(r15) row):
+            # P310 (Wave C, the 2026-12-26 audit reports 4/5's
+            # H-02/H-03 row): the filing seam's statutory GL posting —
+            # the apportioned residual re-classes from the expense
+            # accounts into GST Input (Dr 1600 / Cr the pool pro-rata)
+            # so the ledger's 1600 equals Box 7 after every FILED
+            # return (r4's live exhibit was the 84.60 divergence).
+            # Idempotent by construction (the once-per-status seam +
+            # the service's own existence guard); the posting rides
+            # THIS transaction (the pair — the FILED row and its GL
+            # truth — lands or dies together).
+            try:
+                from apps.gst.services import apportionment_service
+
+                org_row = Organisation.objects.filter(id=org_id).first()
+                if org_row is not None:
+                    apportionment_service.post_apportionment_adjustment(
+                        org_row, gst_return, filed_by_id
+                    )
+            except Exception:  # noqa: BLE001 — never block a statutory filing
+                # The filing itself is the statutory act; a posting
+                # failure surfaces to the logs (the GL adjustment is
+                # recoverable by the operator's own journal — the P109
+                # doctrine's original posture remains the backstop).
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "[f5-file] the apportionment adjustment entry FAILED "
+                    "to post for return %s — the filing itself stands; "
+                    "post the operator adjustment journal",
+                    gst_return.id,
+                )
             # the statutory deadline pair re-materialises AT THE
             # FILING SEAM. The F5 compute seam (P256's wiring) refuses
             # FILED returns, so an early filing must not leave the
@@ -2839,6 +2869,31 @@ class GSTReturnService:
                 gst_return.filing_declaration = declaration
 
             gst_return.save()
+
+            # P310 (Wave C): the amendment seam's reversal — the
+            # corrections-are-reversals doctrine. The filing seam's
+            # apportionment entry (if one exists) takes its reversal
+            # here, INSIDE this transaction: the expense accounts
+            # carry the residual cost again, 1600 back to the
+            # claimable-only figure, and the AMENDED row's GL truth
+            # never claims the apportioned figure it no longer files.
+            try:
+                from apps.gst.services import apportionment_service
+
+                org_row = Organisation.objects.filter(id=org_id).first()
+                if org_row is not None:
+                    apportionment_service.reverse_apportionment_adjustment(
+                        org_row, gst_return, filer_id
+                    )
+            except Exception:  # noqa: BLE001 — never block a statutory amendment
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "[gst-amend] the apportionment reversal entry FAILED "
+                    "to post for return %s — the amendment stands; the "
+                    "operator posts the reversing journal",
+                    gst_return.id,
+                )
 
             return gst_return
 
@@ -5049,34 +5104,43 @@ class GSTReturnService:
         # REVERSED journal entry is no evidence at all (the
         # corrections-are-reversals doctrine); a non-cash journal is
         # an attestation, not reconciled cash (it contributes ZERO).
-        def _journal_cash_magnitude(a: Any) -> Decimal:
+        def _journal_cash_magnitude(a: Any, cash_gl_ids: set[Any]) -> Decimal:
             entry = a.linked_journal_entry
             if getattr(entry, "is_reversed", False):
                 return Decimal("0.00")
-            cash_gl_ids = set(
-                _BankAccount.objects.filter(org_id=org_id)
-                .exclude(gl_account_id=None)
-                .values_list("gl_account_id", flat=True)
-            )
-            total = Decimal("0.00")
+            # P310 (Wave D, the audits' FIN-01 minimal shape — r4's
+            # M-05/r5's M-03, verified at source): BOTH legs net — a
+            # bank-to-bank transfer entry (Dr Bank A / Cr Bank B) rides
+            # two cash-account legs whose net is ZERO money out the
+            # door; the pre-P310 one-sided sum counted the credit leg
+            # as cash paid. The PAYMENT arm nets credits − debits, the
+            # REFUND arm debits − credits — each floored at zero (a
+            # net INWARD movement is not outgoing cash evidence).
+            debit_total = Decimal("0.00")
+            credit_total = Decimal("0.00")
             for line in entry.lines.all():
                 if line.account_id not in cash_gl_ids:
                     continue
-                # the DIRECTION is the allocation type's own arm —
-                # never the liability sign: a PAYMENT is money OUT
-                # (the CREDIT side of the cash account); a REFUND is
-                # money back IN (the DEBIT side).
-                if a.allocation_type == "PAYMENT":
-                    total += line.base_credit or Decimal("0.00")
-                else:
-                    total += line.base_debit or Decimal("0.00")
-            return total
+                debit_total += line.base_debit or Decimal("0.00")
+                credit_total += line.base_credit or Decimal("0.00")
+            if a.allocation_type == "PAYMENT":
+                return max(credit_total - debit_total, Decimal("0.00"))
+            return max(debit_total - credit_total, Decimal("0.00"))
 
         reconciled = Decimal("0.00")
+        # P310 (Wave D, the N+1 hoist): the bank-account cash-GL set is
+        # ONE query per return (the pre-P310 shape re-ran it inside the
+        # per-allocation helper — the audits' M-05/M-03 row's own
+        # query-budget class).
+        cash_gl_ids: set[Any] = set(
+            _BankAccount.objects.filter(org_id=org_id)
+            .exclude(gl_account_id=None)
+            .values_list("gl_account_id", flat=True)
+        )
         for a in linked_rows:
             sign = _allocation_sign(a.allocation_type)
             if a.linked_journal_entry_id is not None:
-                eligible = _journal_cash_magnitude(a)
+                eligible = _journal_cash_magnitude(a, cash_gl_ids)
                 reconciled += sign * min(a.amount or Decimal("0.00"), eligible)
                 continue
             admitted = _admitted_magnitude(a)

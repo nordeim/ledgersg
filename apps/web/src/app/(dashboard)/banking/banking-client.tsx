@@ -252,10 +252,17 @@ function BankAccountsTab({ accountsData, isLoading, error }: BankAccountsTabProp
                 )}
               </div>
               <div className="text-right">
+                {/* P310 (Wave D1, the audits' H-03/H-07 row): the */}
+                {/* ledger-derived CURRENT balance is the card's headline */}
+                {/* figure; the opening balance stays labeled as the */}
+                {/* opening figure (never shown as the account's balance). */}
                 <div className="font-mono text-lg font-medium text-text-primary tabular-nums">
-                  S$ {formatOpeningBalance(account.opening_balance)}
+                  S$ {formatOpeningBalance(account.current_balance)}
                 </div>
-                <div className="text-xs text-text-muted">{account.currency}</div>
+                <div className="text-xs text-text-muted">
+                  {account.currency} &bull; Opening{" "}
+                  {formatOpeningBalance(account.opening_balance)}
+                </div>
               </div>
               <div className="flex flex-col sm:flex-row gap-1 shrink-0">
                 {canManageBanking && (

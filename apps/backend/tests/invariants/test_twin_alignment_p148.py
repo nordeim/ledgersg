@@ -518,5 +518,6 @@ class TestTwinSourceGatesP148:
         # (the is_manual column + the two coverage CHECKs + the guard
         # trigger + the two partial unique bank-identity indexes).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "Version:    1.2.101" in sql, "the header rung"
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert "Version:    1.2.102" in sql, "the header rung"
         assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"

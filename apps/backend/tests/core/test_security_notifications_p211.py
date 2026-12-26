@@ -165,7 +165,8 @@ class TestTheKindRung:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin
         # (banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        assert "Version:    1.2.101" in text, (
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert "Version:    1.2.102" in text, (
             "the schema header carries the v1.2.65 pin"
         )
         assert "v1.2.65 (2026-12-14)" in text, (

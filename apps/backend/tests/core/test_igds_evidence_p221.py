@@ -51,6 +51,7 @@ import pytest
 from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser, AuditEventLog, Organisation
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -144,10 +145,9 @@ def _owner(org: Organisation, user: AppUser) -> None:
 
 def _client(user: AppUser) -> APIClient:
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

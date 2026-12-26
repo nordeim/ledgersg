@@ -51,6 +51,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
 from apps.core.services import webauthn_service
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.response import Response
@@ -132,9 +133,8 @@ def _user_with_org(email: str) -> tuple[AppUser, Organisation]:
 
 
 def _access(user: AppUser) -> str:
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    return str(RefreshToken.for_user(user).access_token)
+    return str(mint_refresh(user).access_token)
 
 
 # P235: the typed shape (the tests-tree mypy slice)
@@ -202,13 +202,12 @@ class TestTheRefreshRotationCutoffP230:
     """Rows b1-b2: the rotation consults the cutoff (Y2)."""
 
     def test_b1_a_pre_cutoff_refresh_token_is_refused(self) -> None:
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         from apps.core.services import auth_service
         from common.exceptions import ValidationError
 
         user, _org = _user_with_org("p230-refresh@ledgersg.sg")
-        refresh = RefreshToken.for_user(user)
+        refresh = mint_refresh(user)
         time.sleep(1.1)  # the stamp must land in a LATER second
         user.access_revoked_before = timezone.now()
         user.save(update_fields=["access_revoked_before", "updated_at"])
@@ -220,7 +219,6 @@ class TestTheRefreshRotationCutoffP230:
         )
 
     def test_b2_a_fresh_post_cutoff_lineage_rotates(self) -> None:
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         from apps.core.services import auth_service
 
@@ -228,7 +226,7 @@ class TestTheRefreshRotationCutoffP230:
         user.access_revoked_before = timezone.now()
         user.save(update_fields=["access_revoked_before", "updated_at"])
         time.sleep(1.1)  # clear the stamp's second — the mint must live
-        refresh = RefreshToken.for_user(user)
+        refresh = mint_refresh(user)
         rotated = auth_service.refresh_access_token(str(refresh))
         assert rotated["access"], "the fresh lineage rotates cleanly"
 

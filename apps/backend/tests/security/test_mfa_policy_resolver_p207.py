@@ -484,7 +484,8 @@ class TestTheSourcePins:
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "Version:    1.2.101" in sql, "the schema header rung"
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert "Version:    1.2.102" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",

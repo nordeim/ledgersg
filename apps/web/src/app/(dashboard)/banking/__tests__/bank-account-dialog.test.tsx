@@ -157,6 +157,7 @@ const EDIT_ACCOUNT = {
   is_active: true,
   opening_balance: "10000.0000",
   opening_balance_date: "2026-01-01",
+  current_balance: "10000.00",
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
 };

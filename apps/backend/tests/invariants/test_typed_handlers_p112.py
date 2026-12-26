@@ -42,6 +42,7 @@ import pytest
 
 from apps.core.services.auth_service import refresh_access_token
 from common.exceptions import ValidationError
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -115,9 +116,8 @@ class TestRefreshTokenLeakP112:
     def test_revoked_token_message_is_unchanged(self, test_user) -> None:
         """The explicit revocation message is the platform's own text
         (not a library leak) — it stays."""
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         refresh.blacklist()
         with pytest.raises(ValidationError) as exc_info:
             refresh_access_token(str(refresh))
@@ -318,7 +318,15 @@ class TestTreeGateP112:
         # audit-outage catch (the same P286/P288 class: the row lands
         # in the errors arm, the publish stands, the sibling SURVIVES
         # for the next --verify — never a mid-report crash)
-        assert len(annotated) <= 67, (
-            "the annotated broad-except set grew beyond the post-P289 freeze "
+        # P310 in-step: 67 -> 69 — the Wave C apportionment seam's two
+        # catches (the GST_APPORTIONMENT posting at the filing seam and
+        # its reversal at the amendment seam — the statutory adjust-
+        # ment's own never-block-a-filing doctrine: a journal failure on
+        # the adjustments REFUSES the filing/amendment with the typed
+        # error, logged + re-raised, exactly the P263 filing-seam
+        # coverage rebuild's class; # noqa: BLE001-annotated at both
+        # sites)
+        assert len(annotated) <= 69, (
+            "the annotated broad-except set grew beyond the post-P310 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

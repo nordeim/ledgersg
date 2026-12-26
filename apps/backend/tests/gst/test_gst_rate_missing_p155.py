@@ -39,10 +39,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.gst.services import GSTCalculationService, calculate_gst_summary
 from common.exceptions import ValidationError
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from apps.core.models import AppUser, Organisation, TaxCode
@@ -117,7 +117,7 @@ class TestTheEndpointShape:
 
     def _client(self, test_user) -> APIClient:
         client = APIClient()
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         return client
 

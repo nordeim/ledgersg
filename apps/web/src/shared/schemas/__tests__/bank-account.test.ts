@@ -40,6 +40,7 @@ describe("Bank Account Schema", () => {
         is_default: true,
         is_active: true,
         opening_balance: "10000.0000",
+        current_balance: "0.00",
         opening_balance_date: "2024-01-01",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
@@ -65,6 +66,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -85,6 +87,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -105,6 +108,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "10000.1234", // Valid 4dp
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -129,6 +133,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -151,6 +156,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -173,6 +179,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -195,6 +202,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -217,6 +225,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -239,6 +248,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -261,6 +271,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };
@@ -283,6 +294,7 @@ describe("Bank Account Schema", () => {
         is_default: false,
         is_active: true,
         opening_balance: "0.0000",
+        current_balance: "0.00",
         created_at: "2024-01-01T00:00:00Z",
         updated_at: "2024-01-01T00:00:00Z",
       };

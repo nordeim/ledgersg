@@ -65,6 +65,9 @@ export const dashboardMetricsSchema = z.object({
   // Invoice Statistics
   invoices_pending: z.number(),
   invoices_overdue: z.number(),
+  // P310 (Wave D2, the audits' M-03/M-02 row): the payables twin —
+  // the bills' own overdue count beside the receivables figure.
+  bills_overdue: z.number(),
   invoices_peppol_pending: z.number(),
 
   // Period Info

@@ -40,13 +40,13 @@ come from the schema header plus the load-time probes). Read it first on every r
 python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(d)"
 ```
 
-| Figure | P284 (prior deploy) | P306-era (current, `c479d69c`) |
+| Figure | P284 (prior deploy) | P310-era (current, upstream `main`) |
 |---|---|---|
-| Backend pytest | 4807 | **5233** |
-| Frontend vitest | 1381 (168 files) | **1394 (169 files)** |
+| Backend pytest | 4807 | **5265** |
+| Frontend vitest | 1381 (168 files) | **1395 (170 files)** |
 | e2e | 86 (15 always + 71 gated) | 86 |
-| Badge total | 6274 | **6713** |
-| Schema version | v1.2.96 | **v1.2.101** |
+| Badge total | 6274 | **6746** |
+| Schema version | v1.2.96 | **v1.2.102** |
 | Census — dev | 48 objects / 157 policies | **48 / 158** |
 | Census — test | 50 / 157 (+2 framework) | **50 / 158** |
 
@@ -462,8 +462,8 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
-Expected counts come from the manifest at the deployed commit (§0). P306-era
-targets: pytest **5233**, vitest **1394 (169 files)**, rls_smoke **17/17**.
+Expected counts come from the manifest at the deployed commit (§0). P310-era
+targets: pytest **5265**, vitest **1395 (170 files)**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin

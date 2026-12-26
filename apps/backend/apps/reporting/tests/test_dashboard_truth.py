@@ -28,6 +28,7 @@ from apps.core.models import (
 )
 from apps.invoicing.services import DocumentService
 from apps.reporting.services.dashboard_service import DashboardService
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -167,13 +168,12 @@ class TestDashboardAlertsAreReal:
     """P5/H-10: the alerts view must compute, not fabricate."""
 
     def test_overdue_invoice_is_counted(self, org, user, customer):
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         _overdue_invoice(org, customer)
 
         client = APIClient()
         client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {str(RefreshToken.for_user(user).access_token)}"
+            HTTP_AUTHORIZATION=f"Bearer {str(mint_refresh(user).access_token)}"
         )
         response = client.get(f"/api/v1/{org.id}/reports/dashboard/alerts/")
 
@@ -188,11 +188,10 @@ class TestDashboardAlertsAreReal:
         )
 
     def test_empty_org_reports_zero_counts(self, org, user):
-        from rest_framework_simplejwt.tokens import RefreshToken
 
         client = APIClient()
         client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {str(RefreshToken.for_user(user).access_token)}"
+            HTTP_AUTHORIZATION=f"Bearer {str(mint_refresh(user).access_token)}"
         )
         response = client.get(f"/api/v1/{org.id}/reports/dashboard/alerts/")
 

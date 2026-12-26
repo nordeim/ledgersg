@@ -27,11 +27,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.models import TaxCode
 from apps.gst.services.tax_code_service import TaxCodeService
 from common.exceptions import ValidationError
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from apps.core.models import AppUser, Organisation
@@ -104,7 +104,7 @@ class TestCalculateViewResolvesServerSide:
     ) -> None:
         historical = _seed_historical_sr_row(test_organisation)
         client = APIClient()
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
 
         response = client.post(
@@ -137,7 +137,7 @@ class TestCalculateViewResolvesServerSide:
     ) -> None:
         _seed_historical_sr_row(test_organisation)
         client = APIClient()
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
 
         response = client.post(
@@ -172,7 +172,7 @@ class TestCalculateViewResolvesServerSide:
     ) -> None:
         historical = _seed_historical_sr_row(test_organisation)
         client = APIClient()
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
 
         response = client.post(
@@ -201,7 +201,7 @@ class TestCalculateViewResolvesServerSide:
         (no UI caller sends codes today; the explicit default is the
         honest statement of the same arithmetic)."""
         client = APIClient()
-        refresh = RefreshToken.for_user(test_user)
+        refresh = mint_refresh(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
 
         response = client.post(

@@ -19,6 +19,7 @@ from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -68,10 +69,9 @@ def _org_with_manager(**org_kwargs):
 
 def _client(user):
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

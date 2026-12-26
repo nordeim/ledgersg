@@ -36,6 +36,12 @@ export const bankAccountSchema = z
     is_active: z.boolean(),
     opening_balance: z.string().regex(/^\d+\.\d{4}$/), // 4dp internal precision
     opening_balance_date: z.string().optional().nullable(),
+    // P310 (Wave D1, the audits' H-03/H-07 row): the ledger-derived
+    // live balance the Banking card's headline shows — the GL
+    // account's base-currency balance (2dp wire shape; a negative
+    // figure is an overdrawn account, honest to render); the opening
+    // balance stays labeled as the opening figure.
+    current_balance: z.string().regex(/^-?\d+\.\d{2}$/),
     created_at: z.string(),
     updated_at: z.string(),
   })

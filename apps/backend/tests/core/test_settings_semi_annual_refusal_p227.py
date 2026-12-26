@@ -29,6 +29,7 @@ from django.utils import timezone as dj_tz
 from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -89,9 +90,8 @@ def _owner_and_org() -> tuple[AppUser, Organisation]:
 
 # P235: the typed shape (the tests-tree mypy slice)
 def _auth_client(user: AppUser) -> APIClient:
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    token = str(RefreshToken.for_user(user).access_token)
+    token = str(mint_refresh(user).access_token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
     return client

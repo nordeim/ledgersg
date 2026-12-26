@@ -18,7 +18,7 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 
-from tests.conftest import create_test_contact, create_test_invoice
+from tests.conftest import create_test_contact, create_test_invoice, mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -27,9 +27,8 @@ if TYPE_CHECKING:
 
 
 def _auth(api_client, user):
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 

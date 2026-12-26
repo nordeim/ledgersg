@@ -23,6 +23,7 @@ from apps.core.models import (
     Role,
     UserOrganisation,
 )
+from tests.conftest import mint_refresh
 
 
 @pytest.mark.django_db
@@ -96,9 +97,8 @@ class TestPeppolTransmissionLogView:
     def peppol_auth_client(self, peppol_test_user):
         """Return an authenticated APIClient."""
         client = APIClient()
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(peppol_test_user)
+        refresh = mint_refresh(peppol_test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         return client
 
@@ -235,9 +235,8 @@ class TestPeppolSettingsView:
     def settings_auth_client(self, settings_test_user):
         """Return authenticated APIClient."""
         client = APIClient()
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(settings_test_user)
+        refresh = mint_refresh(settings_test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         return client
 
@@ -495,9 +494,8 @@ class TestPeppolPermissions:
     def perm_auth_client(self, perm_test_user):
         """Return authenticated client."""
         client = APIClient()
-        from rest_framework_simplejwt.tokens import RefreshToken
 
-        refresh = RefreshToken.for_user(perm_test_user)
+        refresh = mint_refresh(perm_test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
         return client
 

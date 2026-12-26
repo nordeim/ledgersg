@@ -147,7 +147,10 @@ class TestTheQuantizeRoundingGate:
         # filing-presentation precision doctrine) — the
         # honest measured denominator, re-pin in-step when a rung
         # adds one
-        assert total == 88, (
+        # P310 in-step: 88 -> 89 (Wave D1 — the bank-account
+        # serializer's current_balance figure, cents-quantized
+        # ROUND_HALF_UP — the same filing-presentation doctrine).
+        assert total == 89, (
             f"the production quantize population moved ({total} != 88) — "
             "re-pin this row in-step when a rung adds one"
         )

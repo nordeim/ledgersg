@@ -7,6 +7,7 @@ Provides structured error handling and API responses.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from rest_framework import status
@@ -317,24 +318,81 @@ _DRF_NATIVE_CODE_MAP: dict[type[Exception], str] = {
 }
 
 
+def _stringify_error_detail(value: Any) -> Any:
+    """P310 (Wave E3, the 2026-12-26 audit reports 4/5's L-01/L-02 row,
+    r4 verified live — the demo-org probe's message read ``{0:
+    {'account_id': [ErrorDetail(string='This field is required.',
+    code='required')], …}}``): deep-convert every nested structure into
+    plain strings/dicts/lists — an ``ErrorDetail`` IS a str subclass on
+    the JSON wire, but ``repr()`` (any ``str()`` of a container holding
+    them) leaks the Python repr into the payload. The conversion walks
+    dicts, lists, tuples and the DRF detail str subclass; every other
+    scalar rides unchanged."""
+    if isinstance(value, Mapping):
+        return {str(k): _stringify_error_detail(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_stringify_error_detail(v) for v in value]
+    if isinstance(value, str):
+        # ErrorDetail included — the plain string, never the repr
+        return str(value)
+    return value
+
+
 def _field_error_summary(body: Any) -> str:
     """The web-parity summary for a serializer-error body: the FIRST
     field's ``field: first-message`` — the exact string the web's own
     ``extractDrfFieldErrors`` renders today, so the toast UX is
     byte-identical through the unification. The full structure rides
-    ``details.field_errors`` (the programmatic surface)."""
-    if isinstance(body, dict):
-        for key, value in body.items():
+    ``details.field_errors`` (the programmatic surface).
+
+    P310 (Wave E3): a NESTED body (a list-field's dict of per-line
+    errors — ``{"lines": [{…}]}``) is walked to the first LEAF
+    message — the plain string, never ``str()`` of the nested
+    structure (the ``ErrorDetail(...)`` repr leak the audit verified
+    live). The leaf path names the field (``lines[0].unit_price``-
+    shaped) so the toast stays actionable."""
+    flattened = _stringify_error_detail(body)
+    if isinstance(flattened, dict):
+        for key, value in flattened.items():
             if isinstance(value, (list, tuple)) and value and isinstance(value[0], str):
                 return f"{key}: {value[0]}"
             if isinstance(value, str):
                 return f"{key}: {value}"
-        if body:
-            return str(next(iter(body.values())))
+            if isinstance(value, dict):
+                leaf_key, leaf_value = _first_leaf(value)
+                if leaf_key is not None:
+                    return f"{key}{leaf_key}: {leaf_value}"
+        if flattened:
+            first = next(iter(flattened.values()))
+            if isinstance(first, str):
+                return first
         return "Validation failed"
-    if isinstance(body, list) and body:
-        return str(body[0])
+    if isinstance(flattened, list) and flattened:
+        first = flattened[0]
+        if isinstance(first, str):
+            return first
+        if isinstance(first, dict):
+            leaf_key, leaf_value = _first_leaf(first)
+            if leaf_key is not None:
+                return f"{leaf_key}: {leaf_value}"
     return "Validation failed"
+
+
+def _first_leaf(nested: dict[str, Any]) -> tuple[str | None, str | None]:
+    """The first leaf of a nested error dict as the (path, message)
+    pair — ``{"0": {"unit_price": ["A valid number is required."]}}``
+    answers ``("[0].unit_price", "A valid number is required.")``."""
+    for key, value in nested.items():
+        if isinstance(value, (list, tuple)) and value and isinstance(value[0], str):
+            return f".{key}" if not key.isdigit() else f"[{key}]", value[0]
+        if isinstance(value, str):
+            return f".{key}" if not key.isdigit() else f"[{key}]", value
+        if isinstance(value, dict):
+            sub_key, sub_value = _first_leaf(value)
+            if sub_key is not None:
+                prefix = f"[{key}]" if key.isdigit() else f".{key}"
+                return f"{prefix}{sub_key}", sub_value
+    return None, None
 
 
 def _envelope_drf_native(body: Any, exc: Exception) -> Any:
@@ -372,11 +430,16 @@ def _envelope_drf_native(body: Any, exc: Exception) -> Any:
     if isinstance(body, (dict, list)):
         # the serializer validation family (the field dict, the
         # non_field_errors dict, the bare-list shape)
+        # P310 (Wave E3): the body deep-converts FIRST — every nested
+        # ErrorDetail rides as its plain string, so no consumer (and
+        # no repr() of a container) ever sees the Python repr the
+        # audit's live probe observed.
+        converted = _stringify_error_detail(body)
         return {
             "error": {
                 "code": "validation_error",
                 "message": _field_error_summary(body),
-                "details": {"field_errors": body},
+                "details": {"field_errors": converted},
             }
         }
     return body

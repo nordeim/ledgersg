@@ -183,33 +183,28 @@ class TestTheSameSecondBoundaryP243:
             "the corpus hit actually fired (the control's own gate)"
         )
 
-    def test_a5_the_legacy_token_back_compat_control(self) -> None:
+    def test_a5_the_legacy_shape_is_refused_p310(self) -> None:
         """A ``tv``-LESS token (the pre-rung shape — minted directly
-        through SimpleJWT) KEEPS the P229 timestamp-cutoff semantics:
-        the epoch check applies to ``tv``-carrying tokens only (the
-        platform's own mints; the claim cannot be forged without the
-        signing key) — a missing claim never widens the pre-rung
-        shape's behaviour, and the same-second pre-event survivor the
-        cutoff documented is exactly what the epoch (the tv path)
-        closes."""
+        through SimpleJWT) is a REFUSAL at the resource layer since
+        P310 (the 2026-12-26 audit reports 4/5's H-01 — the
+        required-claims doctrine): the epoch and the lineage are
+        required arms, never conditional ones. The pre-P310 lane (the
+        timestamp cutoff alone governing claimless tokens, its
+        same-second survivor) is retired with the doctrine."""
         from rest_framework_simplejwt.tokens import RefreshToken
 
         user = _user("p243-a5@ledgersg.example.sg")
         legacy = str(RefreshToken.for_user(user).access_token)
         assert "tv" not in _decode(legacy), "the fixture's own shape"
-        # the epoch check SKIPS the missing claim: the raw token is
-        # governed by the timestamp cutoff alone — the P229 sleep(1.1)
-        # convention (the event must land in a LATER second for the
-        # floored strict-< comparison; the same-second survivor is the
-        # documented residual the tv path closes)
+        # the claimless token is refused OUTRIGHT — no event, no cutoff
+        # needed: the claim's absence is itself the refusal
+        assert _call_me(legacy).status_code == status.HTTP_401_UNAUTHORIZED
+        # ...and a tv-less token minted AFTER an event is refused the
+        # same way (the doctrine holds on every lane)
         time.sleep(1.1)
         auth_service.change_password(user, PW, "p243-epoch-rotation-pass")
-        assert _call_me(legacy).status_code == status.HTTP_401_UNAUTHORIZED
-        # ...but ONLY because change_password ALSO stamps the
-        # access_revoked_before cutoff (the P229 path): a tv-LESS
-        # token minted AFTER the event (fresh iat, still no tv) works
         fresh_legacy = str(RefreshToken.for_user(user).access_token)
-        assert _call_me(fresh_legacy).status_code == status.HTTP_200_OK
+        assert _call_me(fresh_legacy).status_code == status.HTTP_401_UNAUTHORIZED
 
 
 class TestTheEpochBumpP243:

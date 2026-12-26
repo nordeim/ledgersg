@@ -35,9 +35,9 @@ from django.db import connection
 from django.utils import timezone as dj_tz
 from rest_framework import status
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -537,7 +537,7 @@ def _member_of(org: Organisation) -> AppUser:
 
 def _client(user: AppUser) -> APIClient:
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

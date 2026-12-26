@@ -46,6 +46,7 @@ from django.utils import timezone as dj_timezone
 from rest_framework.test import APIClient
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -101,10 +102,9 @@ def _member(org: Organisation, role_flags: dict, email: str | None = None) -> Ap
 
 
 def _client(user: AppUser) -> APIClient:
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 
@@ -232,7 +232,8 @@ class TestTheClockColumns:
         # P265 in-step: the v1.2.89 standing-register rung re-pin (the allocation
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert header and header.group(1) == "1.2.101", (
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert header and header.group(1) == "1.2.102", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
@@ -251,7 +252,7 @@ class TestTheClockColumns:
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the changelog's newest-row pin (the v1.2.86 row).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "v1.2.101" in changelog_head, "newest row (P295)"
+        assert "v1.2.102" in changelog_head, "newest row (P310)"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load

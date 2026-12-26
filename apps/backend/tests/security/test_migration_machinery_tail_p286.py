@@ -205,12 +205,13 @@ class TestTheAlreadyAheadCallerContractP286:
             # it; P294 in-step: the seed moved 1.2.99 → 1.2.100, so
             # the future row rides 1.2.101; P295 in-step: the
             # seed moved 1.2.100 → 1.2.101, so the future
-            # row rides 1.2.102)
+            # row rides 1.2.102; P310 in-step: the seed moved
+            # 1.2.101 → 1.2.102, so the future row rides 1.2.103)
             _sql(
                 scratch, env,
                 "INSERT INTO core.schema_rung_history "
                 "(version, checksum, applied_by) "
-                "VALUES ('1.2.102', 'x', 'scratch')",
+                "VALUES ('1.2.103', 'x', 'scratch')",
             )
             run = subprocess.run(
                 [sys.executable, str(P285_RUNG)],

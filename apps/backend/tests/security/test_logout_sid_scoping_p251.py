@@ -167,20 +167,22 @@ class TestResourceLayerSidCheck:
         )
         _assert_revoked_401(me1)
 
-    def test_missing_sid_keeps_stock_semantics(self, api_client: APIClient) -> None:
-        """a4 — a pre-P149 mint (no sid claim) never regresses: the
-        stock timestamp/epoch checks stand, and the absence of the sid
-        claim itself is NOT a refusal."""
+    def test_missing_sid_is_refused_p310(self, api_client: APIClient) -> None:
+        """a4 (re-aimed P310): a pre-P149 shape (no sid claim) is now a
+        REFUSAL — the required-claims doctrine (the 2026-12-26 audit
+        reports 4/5's H-01): a claimless token is a pre-rung mint past
+        its hour TTL or a foreign coin, never a working session."""
         user = _user("p251-a4@ledgersg.example")
 
         from rest_framework_simplejwt.tokens import RefreshToken
 
         refresh = RefreshToken.for_user(user)
-        # The tv claim matches (no security event) — no sid is stamped.
+        refresh.payload.pop("sid", None)
         access = str(refresh.access_token)
 
         me = api_client.get(ME, HTTP_AUTHORIZATION=f"Bearer {access}")
-        assert me.status_code == status.HTTP_200_OK, me.content
+        assert me.status_code == status.HTTP_401_UNAUTHORIZED, me.content
+        assert "sid" in me.content.decode() or me.status_code == 401
 
 
 class TestRotationGuard:

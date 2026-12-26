@@ -865,6 +865,20 @@ class DocumentService:
                 "before approving. (IRAS: simplified invoices are allowed "
                 "only up to S$1,000.)"
             )
+        # P310 (Wave E2, the 2026-12-26 audit reports 4/5's M-02/M-01
+        # row, r4 verified at source: the gate checked the CUSTOMER's
+        # name+address only — IRAS "Invoicing Customers" requires the
+        # SUPPLIER's address on a full tax invoice too; the org model
+        # carries the fields; the PDF prints them).
+        if not (org.address_line_1 and org.address_line_1.strip()):
+            raise ValidationError(
+                "A full tax invoice (total incl. GST above S$1,000) "
+                "requires the supplier's address — set the organisation's "
+                "address in Settings before approving. (IRAS: a full tax "
+                "invoice must carry the supplier's name, address and "
+                "UEN/GST number; simplified invoices are allowed only "
+                "up to S$1,000.)"
+            )
 
     @staticmethod
     def _get_next_document_number(org_id: UUID, document_type: str) -> str:

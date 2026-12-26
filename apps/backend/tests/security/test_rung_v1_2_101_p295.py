@@ -229,8 +229,9 @@ class TestTheRungScriptP295:
         """The header banner + the END banner both carry v1.2.101 (the
         fresh load's own version truth)."""
         src = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.101" in src, "the header banner"
-        assert "LedgerSG v1.2.101" in src, "the END banner"
+        # P310 in-step: the v1.2.102 apportionment rung re-pin.
+        assert "Version:    1.2.102" in src, "the header banner"
+        assert "LedgerSG v1.2.102" in src, "the END banner"
 
 
 class TestTheExtractionGuardP296:

@@ -48,15 +48,14 @@ from django.utils import timezone
 from rest_framework import status as http_status
 
 from apps.core.models import AuditEventLog, BankAccount, DocumentSequence, InvoiceDocument
-from tests.conftest import create_test_contact
+from tests.conftest import create_test_contact, mint_refresh
 
 pytestmark = pytest.mark.django_db
 
 
 def _auth(api_client, user):
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 

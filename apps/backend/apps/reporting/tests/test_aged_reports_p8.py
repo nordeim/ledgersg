@@ -25,6 +25,7 @@ from apps.core.models import (
     Role,
     UserOrganisation,
 )
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -70,10 +71,9 @@ def _make_user_org():
 
 
 def _client(user):
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

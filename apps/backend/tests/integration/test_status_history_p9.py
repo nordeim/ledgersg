@@ -16,6 +16,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import AppUser, Contact, InvoiceDocument, Organisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -42,7 +43,6 @@ def _doc(org, contact, **kw):
 @pytest.fixture
 def org_and_client():
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -65,7 +65,7 @@ def org_and_client():
         accepted_at=timezone.now(),
     )
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return org, client
 

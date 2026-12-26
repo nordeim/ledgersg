@@ -123,23 +123,45 @@ class CORSJWTAuthentication(JWTAuthentication):
         # shape's behaviour; a non-numeric ``tv`` (a malformed or
         # foreign-coined payload) answers the SAME typed refusal,
         # never a 500.
+        # P310 (the 2026-12-26 audit reports 4/5's H-01, verified at
+        # source + on a local stack by report 4): ``tv``/``sid`` become
+        # REQUIRED claims. The platform's every mint stamps both
+        # (``generate_tokens`` and the refresh rotation preserve them),
+        # so a claimless access token is either a pre-rung mint long
+        # past its hour TTL or a foreign coin — neither is a working
+        # session (the audits' own counter to the old "legacy
+        # compatibility" doctrine: the compatibility is not needed).
+        # The refusal reuses the family's typed 401 ``access_revoked``
+        # — one 401 shape the frontend already handles; the message
+        # names the missing claim. Fail-closed on every lane: a MISSING
+        # claim, a non-numeric ``tv`` (malformed or foreign-coined
+        # payload), a non-string ``sid`` — never a 500.
         tv = validated_token.payload.get("tv") if hasattr(
             validated_token, "payload"
         ) else None
+        sid = validated_token.payload.get("sid") if hasattr(
+            validated_token, "payload"
+        ) else None
+        if tv is None or sid is None:
+            missing = "tv" if tv is None else "sid"
+            raise AuthenticationFailed(
+                f"Session token missing the required '{missing}' claim; "
+                "sign in again.",
+                code="access_revoked",
+            )
         current_version = getattr(user, "token_version", 0) or 0
-        if tv is not None:
-            try:
-                token_version = int(tv)
-            except (TypeError, ValueError):
-                raise AuthenticationFailed(
-                    "Session revoked by a security event; sign in again.",
-                    code="access_revoked",
-                ) from None
-            if token_version != current_version:
-                raise AuthenticationFailed(
-                    "Session revoked by a security event; sign in again.",
-                    code="access_revoked",
-                )
+        try:
+            token_version = int(tv)
+        except (TypeError, ValueError):
+            raise AuthenticationFailed(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            ) from None
+        if token_version != current_version:
+            raise AuthenticationFailed(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            )
         # P251 (v1.2.86): the LOGOUT scoping — the sid-keyed revocation
         # check, the last unscoped surface. The logout writes ONE
         # core.session_revoke row for the session lineage (the P149 sid
@@ -157,7 +179,7 @@ class CORSJWTAuthentication(JWTAuthentication):
         sid = validated_token.payload.get("sid") if hasattr(
             validated_token, "payload"
         ) else None
-        if tv is not None and sid is not None:
+        if sid is not None:
             if not isinstance(sid, str):
                 raise AuthenticationFailed(
                     "Session revoked by a security event; sign in again.",

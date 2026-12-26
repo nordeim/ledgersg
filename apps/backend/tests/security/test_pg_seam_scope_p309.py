@@ -206,11 +206,16 @@ class TestTheEmptyPghostAmbientP309:
         mp = monkeypatch
         mp.delenv("TEST_PG_HOST", raising=False)
         mp.setenv("PGHOST", "")
-        for mod_name in (
-            "tests.security.test_migration_machinery_p285",
-            "tests.security.test_migration_machinery_tail_p286",
-            "tests.security.test_migration_machinery_visibility_p287",
-        ):
+        # P310/F2 (the fresh-eyes A-1 row): the enforced module set
+        # DERIVES from ENV_DICT_FILES — the declared list and the
+        # enforced list can never silently diverge (a 4th _env() file
+        # joins the declaration AND the pin at once).
+        assert len(ENV_DICT_FILES) == 3, (
+            "the _env() family grew — extend ENV_DICT_FILES (the "
+            "declaration IS the pin's enforced set since P310)"
+        )
+        mod_names = [p[:-3].replace("/", ".") for p in ENV_DICT_FILES]
+        for mod_name in mod_names:
             mod = importlib.import_module(mod_name)
             env = mod._env()
             assert env["PGHOST"] == "127.0.0.1", (

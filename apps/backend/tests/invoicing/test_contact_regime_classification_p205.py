@@ -51,7 +51,7 @@ from apps.invoicing.serializers import (
     ContactUpdateSerializer,
 )
 from apps.invoicing.services import ContactService
-from tests.conftest import create_test_contact, create_test_invoice
+from tests.conftest import create_test_contact, create_test_invoice, mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -108,10 +108,9 @@ def _member_and_org() -> tuple[Any, Organisation]:
 
 def _client(user: Any) -> Any:
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client
 

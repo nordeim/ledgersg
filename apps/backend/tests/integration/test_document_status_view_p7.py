@@ -19,6 +19,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.core.models import Contact, InvoiceDocument, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
@@ -28,9 +29,8 @@ if TYPE_CHECKING:
 
 def _limited_client(api_client, user):
     """Return an APIClient authenticated as the limited member."""
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return api_client
 

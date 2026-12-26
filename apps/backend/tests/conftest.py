@@ -34,6 +34,8 @@ from apps.core.models import (
 # Django circular-avoidance pattern). TYPE_CHECKING makes the names
 # resolvable to static checkers without importing at runtime.
 if TYPE_CHECKING:
+    from rest_framework_simplejwt.tokens import RefreshToken
+
     from apps.core.models import Contact
 
 
@@ -146,6 +148,15 @@ def test_organisation(test_user: AppUser) -> Organisation:
         fy_start_month=1,
         base_currency="SGD",
         is_active=True,
+        # P310/Wave E2 (the supplier-address arm of the P129 gate): the
+        # canonical org fixture carries an address — a full tax invoice
+        # above S$1,000 requires the SUPPLIER side too now, and a
+        # compliant-by-default fixture keeps every approval-path consumer
+        # green without per-test overrides (the P129 customer-address
+        # precedent, the org's own side).
+        address_line_1="1 Raffles Place",
+        city="Singapore",
+        country="SG",
     )
 
     # Create document sequences for journal entries + sales documents
@@ -394,11 +405,44 @@ def test_invoice(test_organisation: Organisation) -> InvoiceDocument:
 # =============================================================================
 
 
-def get_auth_token(user: AppUser) -> str:
-    """Generate JWT access token for a user."""
+def mint_refresh(user: AppUser) -> "RefreshToken":
+    """Mint a session-claims RefreshToken for a user (the P310/Wave A
+    test-mint doctrine: tv/sid are REQUIRED claims on every authenticated
+    surface, so every test mint rides the platform's own stamping shape —
+    auth_service.generate_tokens stamps exactly these two claims; the
+    deliberate claimless/wrong-claim mints stay in the machinery tests
+    [test_token_version_epoch_p243, test_logout_sid_scoping_p251,
+    test_required_claims_p310] where the guard itself is the subject)."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
     refresh = RefreshToken.for_user(user)
+    refresh["sid"] = uuid.uuid4().hex
+    refresh["tv"] = (
+        AppUser.objects.filter(pk=user.pk)
+        .values_list("token_version", flat=True)
+        .first()
+        or 0
+    )
+    # the org claims, exactly as the platform mint stamps them (the
+    # RLS context middleware derives the org from default_org_id —
+    # a test mint without them is not the platform's shape)
+    user_org = (
+        UserOrganisation.objects.filter(
+            user=user, is_default=True, org__is_active=True
+        )
+        .order_by("-accepted_at", "-created_at")
+        .first()
+    )
+    if user_org:
+        refresh["default_org_id"] = str(user_org.org_id)
+        refresh["default_org_name"] = user_org.org.name
+    return refresh
+
+
+def get_auth_token(user: AppUser) -> str:
+    """Generate JWT access token for a user (the session-claims shape:
+    sid + tv stamped, exactly like the platform mint — P310/Wave A)."""
+    refresh = mint_refresh(user)
     return str(refresh.access_token)
 
 

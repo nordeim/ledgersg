@@ -74,7 +74,7 @@ class TestTheE111ParseGuardDoctrineP301:
         with mock.patch("django.db.connection") as mock_conn:
             cursor = mock_conn.cursor.return_value.__enter__.return_value
             cursor.fetchall.return_value = [
-                ("1.2.²",), ("1.2.98",), ("1.2.101",),
+                ("1.2.²",), ("1.2.98",), ("1.2.101",), ("1.2.102",),
             ]
             verdict = check_schema_rung_ledger()  # must not raise
         assert verdict == [], (

@@ -15,6 +15,7 @@ from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -22,7 +23,6 @@ pytestmark = pytest.mark.django_db
 def _manager_client():
     """A user + org + authenticated client (the P11 400-test pattern)."""
     from rest_framework.test import APIClient
-    from rest_framework_simplejwt.tokens import RefreshToken
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
@@ -56,7 +56,7 @@ def _manager_client():
         accepted_at=dj_tz.now(),
     )
     client = APIClient()
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
     return client, org
 

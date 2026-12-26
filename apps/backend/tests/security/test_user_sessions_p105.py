@@ -43,6 +43,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.core.models import AppUser
+from tests.conftest import mint_refresh
 
 pytestmark = pytest.mark.django_db
 
@@ -72,9 +73,8 @@ def _client(user: AppUser, refresh: str | None = None) -> APIClient:
 
 
 def _token_pair(user: AppUser):
-    from rest_framework_simplejwt.tokens import RefreshToken
 
-    refresh = RefreshToken.for_user(user)
+    refresh = mint_refresh(user)
     return refresh, str(refresh)
 
 
