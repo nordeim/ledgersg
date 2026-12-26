@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5184/0F/0S — the P306 count; the corpus re-aims with
+backend pytest (5223/0F/0S — the P307 count; the corpus re-aims with
 every wave), web vitest (1394/1394), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -2873,6 +2873,15 @@ own lessons:
 - **The nohup-silent-death class (re-learned):** a bare `nohup ... &` full-suite launch died silently mid-collection (the log file vanished) — `nohup setsid ... < /dev/null & disown` with the log under the stable project scripts/ dir survived. Never launch long jobs with logs under /tmp.
 - **The dry-run's operator contract (the p282 pin):** the dry-run arm must NOT require `--as-user` (the pre-P289 pin calls it bare) — the operator identity is the COMMIT's own gate (the audit row records WHO); the preview's validators never need the user.
 - **The 54th consecutive mobile-nav proof**: 17/17 + the live drawer contract (`transition-property: transform, translate, visibility`, 9 links at 375×812) — executed pre-wave, no Tailwind v4 bug.
+
+### P307 session notes (2026-12-26 — the seam's own completion + the host's own doctrine, session 621)
+
+- **The seventh recycle did NOT happen to the workspace mid-wave** (the context compaction alone — the repo with its uncommitted wave changes, the venv, node_modules, PG, and BOTH dev servers survived intact; the environment verification is a 5-command ritual: `.venv/bin/python -V`, `pg_ctl status`, `redis-cli ping`, the API health probe, the canonical census `SELECT ... information_schema.tables ... || '/' || count(*) FROM pg_policies` — 48/158 both DBs). The p80 ad-hoc census lesson re-learned: a wrong-schema-family probe answers a phantom "12 missing tables" (the canonical form EXCLUDES the django-family tables by name).
+- **The PR-4 merge wave's own live find — the p215 loader's env-leak**: the module-loading helper restored the MUTATED env snapshot in its finally arm, leaking the probe host into every later test — inert for import-time consumers, LIVE the day a RUNTIME seam consumer landed (the p244 machinery's psql argv got the leaked host; a2/a7 failed mid-suite, passed standalone — the order-dependence was the tell). The repair restores the ORIGINAL snapshot; the hygiene pin lives in the parity file.
+- **The bare-pytest vs `pytest tests/` collection gap**: a bare `pytest` from apps/backend collects `apps/*/tests/test_*.py` TOO (the second `python_files` pattern — ~424 tests); `pytest tests/` alone answers ~424 short. The canonical battery is the BARE invocation; the manifest count is the bare count.
+- **The single-pass AST gate discipline**: the O(n²) per-constant re-walk answered in ~60s over the tests tree; the single-pass maps (one walk collecting the constants + the argv-adjacency ids + the exempt ids) answered in 1.6s — identity-keyed, not value-keyed (an env-read default at one line never exempts a runtime literal of the same value at another).
+- **The daemon-viewport carry-over**: the agent-browser daemon persists between commands — a previous session's `set viewport 375 812` survived into the next day's screenshot capture (all five shots came out mobile-sized and two were identical). Reset the viewport explicitly before each set, and PIL-verify the dimensions against the convention (1280×720 desktop / 375×812 mobile).
+- **NO schema rung — a NO-RUNG counts wave** (v1.2.101 holds; the census HOLDS 48/158; backend 5184 → **5223** [+5 the seam-resolution pins; +7 the DSN parity pins; +2 the AST standing gate; +12 the substrate-tools' doctrine pins; +13 the era-scripts' value-pins; +39 total], web 1394 / e2e 86 HOLD, badge 6664 → **6703**). The wave's code sides: the PR-4 seam family (the shared `tests/_pg_seams.py` + the eleven files' runtime adoption + the AST gate), the p295 d1c/d1d fixture (the fresh-DB first-run proof observed live), the substrate tools' decouple resolution, the two riders (the setup script's Default-file probe + the era constants' value-pins). The corpus re-pin: the manifest (5223/1394/86/6703/session_621 + the P307 note), the runner expect-lines ×3 (5184 → 5223), the version cells 3.128.0 → 3.129.0, CHANGELOG 3.129.0, the API guide's P307 Addendum, the poster's cells + sprint label + plan links, the docker family's count rows, the Hostinger targets, DEPLOYMENT's expect line, TESTING.md, ledgersg_SKILL 2.83.0 + project_state, CLAUDE 2.193.0, the backend Docker `test` entry's seam exports.
 
 ### P306 session notes (2026-12-26 — the writer's own doctrine + the era's own gate, session 618)
 

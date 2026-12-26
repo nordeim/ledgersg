@@ -124,9 +124,22 @@ def _load_dsn_module(relpath: str, pg_host: str | None) -> ModuleType:
     """Load a DSN test file FRESH (a unique module name, never the
     collected module) under the given TEST_PG_HOST, so the module's
     own constants are evaluated exactly as pytest would evaluate
-    them at import time in that environment."""
+    them at import time in that environment.
+
+    P307/F2a (the live-defect repair — the definitive run's own
+    find): the finally arm once restored the MUTATED env snapshot
+    (the one carrying ``TEST_PG_HOST=10.0.0.9``), leaking the probe
+    host into the process env for every LATER test — inert while the
+    knob's only consumers were import-time constants, LIVE the day
+    PR-4's runtime seams (``_pg_seams.pg_test_host()`` at call time)
+    landed: the leaked 10.0.0.9 flowed into the p244 machinery's psql
+    argv and the connection timed out. The restore now returns the
+    ORIGINAL snapshot; the hygiene pin rides
+    ``test_pg_seam_parity_pr4.py``.
+    """
     path = BACKEND / relpath
-    env = dict(os.environ)
+    original = dict(os.environ)
+    env = dict(original)
     if pg_host is None:
         env.pop("TEST_PG_HOST", None)
     else:
@@ -144,7 +157,7 @@ def _load_dsn_module(relpath: str, pg_host: str | None) -> ModuleType:
         return module
     finally:
         os.environ.clear()
-        os.environ.update(env)
+        os.environ.update(original)
 
 
 class TestCR4PlaywrightProbeSeam(SimpleTestCase):

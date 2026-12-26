@@ -32,14 +32,17 @@ import pytest
 from django.core import checks as dj_checks
 from django.utils import timezone
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
 from apps.core.models import GSTReturn, Organisation
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
 
 SCHEMA = Path(__file__).resolve().parents[2] / "database_schema.sql"
 
+# PR-4/FIX-2 (P307/Wave A): the DSN host segment rides the TEST_PG_HOST
+# seam — unset answers the historical 127.0.0.1 default byte-identically.
 _DSN = (
-    "host=127.0.0.1 port=5432 dbname=ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host() + " port=5432 dbname=ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 
@@ -91,29 +94,26 @@ class TestTheLedgerTableP244:
         ran)."""
         import subprocess
 
-        psql = str(
-            Path("/home/z/my-project/pg/root/usr/lib/postgresql/17/bin")
-            / "psql"
-        )
+        psql = _pg_seams.require_psql(_pg_seams.SANDBOX_PGBIN_DEFAULT)
         scratch = f"scratch_p244_{uuid4().hex[:8]}"
         env = dict(os.environ)
         env["PGPASSWORD"] = "ledgersg_secret_to_change"
         # DROP/CREATE DATABASE are autocommit-only (never in one -c
         # transaction): two separate psql invocations
         subprocess.run(
-            [psql, "-h", "127.0.0.1", "-U", "ledgersg", "-d",
+            [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d",
              "ledgersg_dev", "-c", f"DROP DATABASE IF EXISTS {scratch}"],
             env=env, capture_output=True, text=True,
         )
         create = subprocess.run(
-            [psql, "-h", "127.0.0.1", "-U", "ledgersg", "-d",
+            [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d",
              "ledgersg_dev", "-c", f"CREATE DATABASE {scratch}"],
             env=env, capture_output=True, text=True,
         )
         assert create.returncode == 0, create.stderr[:400]
         try:
             load = subprocess.run(
-                [psql, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
+                [psql, "-v", "ON_ERROR_STOP=1", "-h", _pg_seams.pg_test_host(),
                  "-U", "ledgersg", "-d", scratch,
                  "-f", str(SCHEMA)],
                 env=env, capture_output=True, text=True,
@@ -130,7 +130,7 @@ class TestTheLedgerTableP244:
                 f"{header_version!r}"
             )
             q = subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", "ledgersg",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg",
                  "-d", scratch, "-tAc",
                  # P294 in-step: the probe reads the header's OWN row
                  # directly — the pre-P294 shape lexically ORDER BY'd
@@ -150,7 +150,7 @@ class TestTheLedgerTableP244:
             )
         finally:
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", "ledgersg",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg",
                  "-d", "ledgersg_dev", "-tAc",
                  f"DROP DATABASE IF EXISTS {scratch} WITH (FORCE);"],
                 env=env, capture_output=True, text=True,
@@ -280,33 +280,30 @@ class TestTheLedgerTableP244:
         policies (the register's fourth object move)."""
         import subprocess
 
-        psql = str(
-            Path("/home/z/my-project/pg/root/usr/lib/postgresql/17/bin")
-            / "psql"
-        )
+        psql = _pg_seams.require_psql(_pg_seams.SANDBOX_PGBIN_DEFAULT)
         scratch = f"scratch_p244c_{uuid4().hex[:8]}"
         env = dict(os.environ)
         env["PGPASSWORD"] = "ledgersg_secret_to_change"
         subprocess.run(
-            [psql, "-h", "127.0.0.1", "-U", "ledgersg", "-d",
+            [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d",
              "ledgersg_dev", "-c", f"DROP DATABASE IF EXISTS {scratch}"],
             env=env, capture_output=True, text=True,
         )
         create = subprocess.run(
-            [psql, "-h", "127.0.0.1", "-U", "ledgersg", "-d",
+            [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d",
              "ledgersg_dev", "-c", f"CREATE DATABASE {scratch}"],
             env=env, capture_output=True, text=True,
         )
         assert create.returncode == 0, create.stderr[:400]
         try:
             load = subprocess.run(
-                [psql, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
+                [psql, "-v", "ON_ERROR_STOP=1", "-h", _pg_seams.pg_test_host(),
                  "-U", "ledgersg", "-d", scratch, "-f", str(SCHEMA)],
                 env=env, capture_output=True, text=True,
             )
             assert load.returncode == 0, load.stderr[:400]
             q = subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", "ledgersg",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg",
                  "-d", scratch, "-tAc",
                  "SELECT (SELECT count(*) FROM information_schema.tables "
                  "WHERE table_schema IN ('core','coa','gst','journal',"
@@ -326,7 +323,7 @@ class TestTheLedgerTableP244:
             assert q.stdout.strip() == "48|158", q.stdout.strip()
         finally:
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", "ledgersg", "-d",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d",
                  "ledgersg_dev", "-c",
                  f"DROP DATABASE IF EXISTS {scratch}"],
                 env=env, capture_output=True, text=True,

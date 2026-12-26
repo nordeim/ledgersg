@@ -1,0 +1,73 @@
+"""The P215/CR-3 seam family, completed (PR-4/FIX-1 — P307/Wave A).
+
+The test-invocation-only knobs for hosts where PostgreSQL is reached
+off loopback (the Unix-socket CageFS class the Hostinger VPS
+documents) or where psql lives at a non-PATH location:
+
+- TEST_PG_HOST  — the DSN/host segment (P215's own knob; P174's
+  ``_PG_TEST_HOST`` is this seam's first consumer). Unset: the
+  caller's historical default rides ``fallback`` (the byte-identical
+  parity doctrine — the canonical sandbox's suite is green with
+  ZERO env exports, exactly as before the seam).
+- PGBIN_PSQL    — the psql BINARY path (P110's knob).
+- PG_BIN        — the apply-family knob, dual-tolerant since
+  P295/L-1b (a file → use it; a directory → PG_BIN/psql).
+
+Never hardcode a host-specific path in a test file: the p215
+never-merge guard fails the commit.
+
+Collected harmlessly under ``python_files = tests/**/*.py`` (zero
+test functions — the tests/check_docker_health.py precedent);
+consumed by the eleven seam'd files of PR-4/FIX-2.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+# The existing sandbox default — NOT a new host literal (the p215
+# never-merge guard's own scope preserved; the historical value the
+# p244/p263/p285/p286/p287 family carried before the seam).
+SANDBOX_PGBIN_DEFAULT = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"
+
+
+def pg_test_host(fallback: str = "127.0.0.1") -> str:
+    """The DSN host segment. Unset → the caller's historical default."""
+    return os.environ.get("TEST_PG_HOST", fallback)
+
+
+def psql_binary(fallback: str | None = None) -> str | None:
+    """Resolve the psql binary; None only when nothing is found.
+
+    The precedence order (the PR-4 matrix): PGBIN_PSQL first
+    (P110's knob), then PG_BIN (the P295/L-1b dual tolerance: a
+    file → verbatim; a directory → its psql child), then the PATH
+    lookup, then the caller's fallback.
+    """
+    explicit = os.environ.get("PGBIN_PSQL")
+    if explicit:
+        return explicit
+    bin_env = os.environ.get("PG_BIN")
+    if bin_env:
+        p = Path(bin_env)
+        return str(p / "psql") if p.is_dir() else str(p)
+    which = shutil.which("psql")
+    if which:
+        return which
+    return fallback
+
+
+def require_psql(default: str) -> str:
+    """The p294/p295 shape: resolve or skip loudly (never silently).
+
+    ``default`` is the historical sandbox bin dir (or binary) — the
+    resolution walks the knobs first and only falls back to it.
+    """
+    psql = psql_binary(str(Path(default) / "psql"))
+    if psql is None or not Path(psql).exists():
+        import pytest
+
+        pytest.skip(f"no psql found: set PGBIN_PSQL or PG_BIN ({psql})")
+    return psql

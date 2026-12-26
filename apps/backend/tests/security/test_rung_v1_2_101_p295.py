@@ -24,10 +24,13 @@ pg_policies rows).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.db import IntegrityError, connection
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -87,19 +90,24 @@ class TestTheRecoveryCompletesIndexP295:
             "the inline index carries the partial predicate"
         )
 
-    def test_d1c_the_duplicate_completion_refuses(self) -> None:
+    def test_d1c_the_duplicate_completion_refuses(
+        self, test_organisation: Organisation
+    ) -> None:
         """The behavioral probe: a second recovery row with the SAME
         completes link answers IntegrityError — the DB decides, no
         application-layer guard involved (the exact both-racers-
-        checked-first window the register carried since P289)."""
+        checked-first window the register carried since P289).
+
+        P307/PR-4 FIX-4: the org anchor rides the conftest's own
+        ``test_organisation`` fixture (ORM-created inside THIS test's
+        transaction, visible to ``_q()`` through the same connection)
+        — the fresh-test-DB trap (V-9/V-10: a rebuilt DB carries no
+        committed org residue under ``--reuse-db``) is closed; the
+        ``pytest.fail`` crutch and its bare-anchor twin are deleted.
+        """
         from apps.core.models import AuditEventLog
 
-        anchor = _q(
-            "SELECT id FROM core.organisation LIMIT 1"
-        )
-        org_id = anchor[0][0] if anchor else None
-        if org_id is None:
-            pytest.fail("the fixture must guarantee at least one org")
+        org_id = test_organisation.id
         link = "00000000-0000-0000-0000-00000000d1c1"
         first = AuditEventLog.emit(
             user_id=None,
@@ -136,14 +144,20 @@ class TestTheRecoveryCompletesIndexP295:
                 ],
             )
 
-    def test_d1d_the_non_recovery_action_coexists(self) -> None:
+    def test_d1d_the_non_recovery_action_coexists(
+        self, test_organisation: Organisation
+    ) -> None:
         """The partial predicate's own pin: the SAME completes value
         under a DIFFERENT action word coexists — the index scopes to
-        the recovery action alone (never over-blocking the trail)."""
+        the recovery action alone (never over-blocking the trail).
+
+        P307/PR-4 FIX-4: the anchor rides the fixture (the
+        fresh-test-DB trap closed — no bare ``anchor[0][0]`` on a
+        rebuilt DB's empty table).
+        """
         from apps.core.models import AuditEventLog
 
-        anchor = _q("SELECT id FROM core.organisation LIMIT 1")
-        org_id = anchor[0][0]
+        org_id = test_organisation.id
         link = "00000000-0000-0000-0000-00000000d1d2"
         AuditEventLog.emit(
             user_id=None,

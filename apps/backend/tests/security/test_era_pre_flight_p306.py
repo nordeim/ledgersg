@@ -55,6 +55,8 @@ from typing import Any
 
 import pytest
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 PRE_FLIGHT = SCRIPTS_DIR / "_rung_pre_flight.py"
@@ -285,7 +287,11 @@ class TestTheEraGateVerdictsP306:
                 ["ledgersg_dev", "test_ledgersg_dev"],
                 psql,
                 env,
-                "127.0.0.1",
+                # PR-4/FIX-2 (P307/Wave A): t7's LIVE host rides the
+                # TEST_PG_HOST seam — the socket-host class (V-5) this
+                # pin was born failing on; unset answers the historical
+                # 127.0.0.1 default byte-identically.
+                _pg_seams.pg_test_host(),
                 "ledgersg",
                 "1.2.71",
                 "p306_t7",
@@ -389,4 +395,59 @@ class TestTheP241AllowListWidening:
             "apply_p241_rung's census allow-list admits the era FROM-"
             "pair (45/150), the P298-era tree (48/157), AND the "
             "current tree (48/158) — the p243 treatment"
+        )
+
+
+class TestTheConstantsValuePinsP307:
+    """P307/C4 (the fresh-eyes audit's LOW #11): t9 pins the 13 era
+    scripts' ``RUNG_VERSION``/``FROM_PAIRS`` constants by NAME-
+    presence only — a future constants edit would pass the suite
+    while silently refusing genuine baselines. The value-pins close
+    that: each script's constants equal the schema file's own
+    rung-comment chain values, and the version itself appears in the
+    chain (the linkage the derivation rode)."""
+
+    CHAIN = {
+        "apply_p227_bodies.py": ("1.2.70", ((42, 141),)),
+        "apply_p228_rung.py": ("1.2.71", ((42, 141),)),
+        "apply_p229_rung.py": ("1.2.72", ((42, 141),)),
+        "apply_p231_rung.py": ("1.2.73", ((42, 141),)),
+        "apply_p232_rung.py": ("1.2.74", ((42, 141),)),
+        "apply_p233_rung.py": ("1.2.75", ((42, 141),)),
+        "apply_p235_rung.py": ("1.2.76", ((42, 141),)),
+        "apply_p236_rung.py": ("1.2.77", ((42, 141),)),
+        "apply_p239_rung.py": ("1.2.78", ((42, 141), (43, 144))),
+        "apply_p240_rung.py": ("1.2.79", ((43, 144), (44, 147))),
+        "apply_p241_rung.py": ("1.2.80", ((44, 147), (45, 150))),
+        "apply_p242_rung.py": ("1.2.81", ((45, 150),)),
+        "apply_p243_rung.py": ("1.2.82", ((45, 150),)),
+    }
+
+    def test_t12_the_chain_covers_every_era_script(self) -> None:
+        assert set(self.CHAIN) == set(ERA_SCRIPTS), (
+            "the value-pin chain and the era-scripts inventory must "
+            "name the same 13 scripts (a new era script needs its row)"
+        )
+
+    @pytest.mark.parametrize("script", ERA_SCRIPTS)
+    def test_t13_the_constants_equal_the_chain(self, script: str) -> None:
+        version, pairs = self.CHAIN[script]
+        src = (SCRIPTS_DIR / script).read_text(encoding="utf-8")
+        assert f'RUNG_VERSION = "{version}"' in src, (
+            f"{script}: RUNG_VERSION must equal the schema chain value "
+            f"{version} — a constants edit that would silently refuse "
+            f"genuine baselines answers this RED row instead"
+        )
+        assert f"FROM_PAIRS = {pairs!r}" in src, (
+            f"{script}: FROM_PAIRS must equal the era census pairs "
+            f"{pairs!r} (the schema file's own rung-comment chain)"
+        )
+        # the chain linkage: the version itself appears in the schema
+        # file's rung comments (the source the derivation rode)
+        schema = (
+            REPO_ROOT / "apps" / "backend" / "database_schema.sql"
+        ).read_text(encoding="utf-8")
+        assert f"v{version}" in schema, (
+            f"{script}: the version {version} must appear in "
+            "database_schema.sql's rung-comment chain"
         )

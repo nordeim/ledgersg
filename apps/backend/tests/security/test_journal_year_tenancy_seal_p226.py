@@ -71,8 +71,15 @@ if TYPE_CHECKING:
 # transactions need real COMMITs the pytest test transaction cannot
 # express; this session's fresh-DB find: the substrate must carry its
 # OWN app_user row, never residue from earlier runs)
+#
+# PR-4/FIX-2 (P307/Wave A): the DSN host segment rides the
+# TEST_PG_HOST seam (P215/CR-3) — unset answers this file's own
+# historical "localhost" default byte-identically (the p215 parity
+# doctrine); a socket-host export flows through verbatim.
+import tests._pg_seams as _pg_seams
+
 _DSN = (
-    "host=localhost port=5432 dbname=test_ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 

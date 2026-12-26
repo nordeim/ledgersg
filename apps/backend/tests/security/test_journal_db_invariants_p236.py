@@ -37,6 +37,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
+
 if TYPE_CHECKING:
     import psycopg
 
@@ -49,8 +51,11 @@ if TYPE_CHECKING:
 
 SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
 
+# the DSN host segment rides the TEST_PG_HOST seam (PR-4/FIX-2) —
+# unset answers this file's own historical "localhost" default
+# byte-identically.
 _DSN = (
-    "host=localhost port=5432 dbname=test_ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 

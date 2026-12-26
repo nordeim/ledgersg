@@ -42,10 +42,10 @@ python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(
 
 | Figure | P284 (prior deploy) | P306-era (current, `c479d69c`) |
 |---|---|---|
-| Backend pytest | 4807 | **5184** |
+| Backend pytest | 4807 | **5223** |
 | Frontend vitest | 1381 (168 files) | **1394 (169 files)** |
 | e2e | 86 (15 always + 71 gated) | 86 |
-| Badge total | 6274 | **6664** |
+| Badge total | 6274 | **6703** |
 | Schema version | v1.2.96 | **v1.2.101** |
 | Census — dev | 48 objects / 157 policies | **48 / 158** |
 | Census — test | 50 / 157 (+2 framework) | **50 / 158** |
@@ -463,7 +463,7 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
 Expected counts come from the manifest at the deployed commit (§0). P306-era
-targets: pytest **5184**, vitest **1394 (169 files)**, rls_smoke **17/17**.
+targets: pytest **5223**, vitest **1394 (169 files)**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin
@@ -553,7 +553,13 @@ grep -rn -- "-h[[:space:]]*127.0.0.1" apps/backend/tests/
 - **Restore after the battery:** `git checkout -- apps/backend/tests/` (also delete
   any generated `__pycache__` strays only if they don't belong).
 
-Current P306-era set (**eleven files**; re-verify with the greps each wave):
+Current P306-era set (**eleven files**; re-verify with the greps each wave) —
+**RETIRED at PR-4 (P307, 2026-12-26):** the eleven files now ride the
+`TEST_PG_HOST`/`PGBIN_PSQL`/`PG_BIN` seam (`apps/backend/tests/_pg_seams.py` —
+the PR-4 FIX-2 adoption); the hand-patch ritual is DEAD. On a fresh VPS deploy
+the battery is green with ONLY the env exports (`TEST_PG_HOST`, `PGBIN_PSQL`,
+`PG_BIN`, `PGHOST`) — no `sed` patching, no per-file host editing. The table
+below stays as the historical record of what the ritual used to hand-patch:
 
 | File | Sites | Patch |
 |---|---|---|
@@ -573,11 +579,14 @@ Current P306-era set (**eleven files**; re-verify with the greps each wave):
 
 Plus three battery env completions (not patches): export `PGHOST=$HOME/pgrun` (rung-apply scripts probe it), export `PG_BIN` as the psql BINARY path (the p294/p295/p306 skip-guarded probes), and ensure an `rg` binary exists in `~/bin` (boot-check tests shell out to it).
 
-**Fresh-test-DB seam (learned 2026-12-26):** `test_rung_v1_2_101_p295.py` d1c/d1d assume a committed `core.organisation` row with NO fixture — their suppliers (raw-psycopg autocommit tests in `tests/integration/`) run LATER in collection. On the sandbox they pass only via `--reuse-db` strays. On a freshly recreated test DB the FIRST full run fails exactly these 2; the residue-carrying re-run is green (5184/5184). If run 1 fails only these 2 rows on a fresh test DB: re-run the file as a subset (expect 9/9), then re-run the full suite — and register the upstream isolation defect.
+**Fresh-test-DB seam (learned 2026-12-26):** `test_rung_v1_2_101_p295.py` d1c/d1d assume a committed `core.organisation` row with NO fixture — their suppliers (raw-psycopg autocommit tests in `tests/integration/`) run LATER in collection. On the sandbox they pass only via `--reuse-db` strays. On a freshly recreated test DB the FIRST full run fails exactly these 2; the residue-carrying re-run is green (5184/5184). If run 1 fails only these 2 rows on a fresh test DB: re-run the file as a subset (expect 9/9), then re-run the full suite — and register the upstream isolation defect. **CLOSED at PR-4 (P307):** the d1c/d1d pair now takes the conftest's own `test_organisation` fixture (PR-4 FIX-4) — the first full run on a freshly recreated test DB is green straight away; the subset-rerun workaround is no longer needed.
 
 **Upstream fix (CR-5, open):** thread the `TEST_PG_HOST` env seam through all three
 spellings (localhost DSNs, sandbox psql path, `127.0.0.1` subprocess/DSN hosts).
 Once merged, the wave drops the sed patches and exports `TEST_PG_HOST` instead.
+**CLOSED at PR-4 (P307, 2026-12-26):** the seam landed (`_pg_seams.py` + the eleven-file
+adoption + the AST standing gate `test_no_unseamed_host_literals_pr4.py`) —
+CR-5 is done; the battery runs green with the exports alone.
 
 ---
 

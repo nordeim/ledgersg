@@ -32,8 +32,14 @@ echo "[pg] resolved major: $PG_MAJOR"
 # A recycle that keeps initdb but drops share files would otherwise skip the
 # idempotent re-extraction and fail confusingly at pg_ctl start; re-extracting
 # over a healthy tree costs nothing.
+# P307/C3 rider (the P306-registered environment-side row): the DIRECTORY
+# probe alone cannot see FILE-level loss WITHIN a surviving directory — the
+# sixth recycle kept timezonesets/ whole but dropped its Default member
+# (session 588: "could not access file .../timezonesets/Default: No such
+# file"); the Default FILE probe closes that class the same way.
 if [ ! -x "${PG_ROOT}/usr/lib/postgresql/${PG_MAJOR}/bin/initdb" ] || \
-   [ ! -d "${PG_ROOT}/usr/share/postgresql/${PG_MAJOR}/timezonesets" ]; then
+   [ ! -d "${PG_ROOT}/usr/share/postgresql/${PG_MAJOR}/timezonesets" ] || \
+   [ ! -f "${PG_ROOT}/usr/share/postgresql/${PG_MAJOR}/timezonesets/Default" ]; then
   cd "${PG_BASE}/deb"
   apt-get download "postgresql-${PG_MAJOR}" "postgresql-client-${PG_MAJOR}" postgresql-common libpq5
   for f in *.deb; do dpkg-deb -x "$f" "$PG_ROOT/"; done

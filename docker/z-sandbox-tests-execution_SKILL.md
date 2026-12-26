@@ -39,8 +39,8 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P306** upstream brief (see the refresh summary) moves the target
-   to **5184 / 1394 / 86** at **v1.2.101** (the writer's own doctrine + the era's own gate — the E111 writer-side completion + the CON-M2 FROM-aware era gate over the 13 pre-P244 scripts + the P305 changeset self-audit; +
+   the **P307** upstream brief (see the refresh summary) moves the target
+   to **5223 / 1394 / 86** at **v1.2.101** (the seam's own completion + the host's own gate — the E111 writer-side completion + the CON-M2 FROM-aware era gate over the 13 pre-P244 scripts + the P305 changeset self-audit; +
    the mirror's own arithmetic — the P304 changeset self-audit's validated
    set: the E111 capture-side completion [+1 pin t8, RED-first — the header
    regex now sees the FULL dotted-digit run, so a 4-part hand-edit

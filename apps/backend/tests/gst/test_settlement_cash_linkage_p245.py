@@ -22,6 +22,7 @@ from uuid import UUID
 import pytest
 from django.utils import timezone
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the TEST_PG_HOST seam
 from apps.core.models import (
     AppUser,
     BankTransaction,
@@ -110,8 +111,11 @@ class TestTheLinkageRungP245:
     def test_a1_the_column_family_and_backstops(self) -> None:
         import psycopg
 
+        # PR-4/FIX-2 (P307/Wave A): the DSN host segment rides the
+        # TEST_PG_HOST seam — unset answers the historical 127.0.0.1
+        # default byte-identically.
         dsn = (
-            "host=127.0.0.1 port=5432 dbname=test_ledgersg_dev "
+            "host=" + _pg_seams.pg_test_host() + " port=5432 dbname=test_ledgersg_dev "
             "user=ledgersg password=ledgersg_secret_to_change"
         )
         with psycopg.connect(dsn) as conn:

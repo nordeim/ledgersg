@@ -48,14 +48,11 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend")
 )
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
-for var, default in [
-    ("DB_NAME", "ledgersg_dev"),
-    ("DB_USER", "ledgersg"),
-    ("DB_PASSWORD", "ledgersg_secret_to_change"),
-    ("DB_HOST", "127.0.0.1"),
-    ("DB_PORT", "5432"),
-]:
-    os.environ.setdefault(var, default)
+# P307/PR-4 FIX-5: the DB_* setdefault block is deleted — the
+# development settings resolve the DB_* family through decouple
+# exactly as the live app does (.env first-class; a genuinely
+# exported OS env var still wins). The docstring's Env: lines stay
+# as the override documentation.
 
 import django  # noqa: E402
 

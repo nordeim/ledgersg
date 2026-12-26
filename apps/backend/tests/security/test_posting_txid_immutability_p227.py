@@ -28,13 +28,17 @@ import psycopg
 import pytest
 from django.db import connection
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
+
 pytestmark = pytest.mark.django_db
 
 # the committed-substrate DSN (the P224/P226 shape: the guard fires in
 # the database, and a genuine COMMIT makes the re-stamp probe's state
-# observable on a second connection)
+# observable on a second connection) — the host segment rides the
+# TEST_PG_HOST seam (unset answers the historical "localhost"
+# default byte-identically).
 _DSN = (
-    "host=localhost port=5432 dbname=test_ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 

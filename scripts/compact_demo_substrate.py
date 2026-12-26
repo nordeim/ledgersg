@@ -62,14 +62,11 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend")
 )
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
-for var, default in [
-    ("DB_NAME", "ledgersg_dev"),
-    ("DB_USER", "ledgersg"),
-    ("DB_PASSWORD", "ledgersg_secret_to_change"),
-    ("DB_HOST", "127.0.0.1"),
-    ("DB_PORT", "5432"),
-]:
-    os.environ.setdefault(var, default)
+# P307/PR-4 FIX-5: the DB_* setdefault block is deleted — the
+# development settings resolve the DB_* family through decouple
+# exactly as the live app does (.env first-class; a genuinely
+# exported OS env var still wins). The docstring's Env: lines stay
+# as the override documentation.
 
 import django  # noqa: E402
 
@@ -476,13 +473,34 @@ def compact(org, dry_run: bool) -> int:
     return 0
 
 
+def _configured_redis_url() -> str:
+    """The configured cache universe, resolved the way the app
+    resolves it (P307/PR-4 FIX-6): the Django settings'
+    ``CACHES["default"]["LOCATION"]`` first (which itself resolves
+    REDIS_URL through decouple — ``.env`` first-class, a genuinely
+    exported OS env var still winning), the raw ``os.environ``
+    REDIS_URL second, the loopback default last. The raw env read
+    alone sees only the second lane — a spawned tool whose process
+    env carries no REDIS_URL while the settings point elsewhere
+    swept the WRONG universe."""
+    try:
+        from django.conf import settings as dj_settings
+
+        location = dj_settings.CACHES["default"]["LOCATION"]
+        if isinstance(location, str) and location:
+            return location
+    except Exception:  # noqa: S110 — the deliberate lane-fallback (env lane answers next), never a swallowed error
+        pass
+    return os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
+
+
 def _redis_sweep_targets():
     """The (host, port) pairs to sweep: the configured REDIS_URL's host
     plus the local-dev default (deduplicated)."""
     from urllib.parse import urlparse
 
     pairs = []
-    url = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
+    url = _configured_redis_url()
     try:
         parsed = urlparse(url)
         if parsed.hostname:

@@ -43,10 +43,12 @@ from uuid import uuid4
 
 import pytest
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
+
 REPO = Path(__file__).resolve().parents[4]
-PSQL = str(
-    Path("/home/z/my-project/pg/root/usr/lib/postgresql/17/bin") / "psql"
-)
+# PR-4/FIX-2 (P307/Wave A): the psql resolution rides the PGBIN_PSQL /
+# PG_BIN knobs (unset → the sandbox default, byte-identical).
+PSQL = _pg_seams.require_psql(_pg_seams.SANDBOX_PGBIN_DEFAULT)
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 APPLY_P258 = REPO / "scripts" / "apply_p258_rung.py"
 STAMP = REPO / "scripts" / "_stamp_schema_rung.py"
@@ -64,18 +66,18 @@ def _scratch() -> str:
     """A fresh-schema scratch database (the p244 fresh-boot shape)."""
     name = f"scratch_p263_{uuid4().hex[:8]}"
     subprocess.run(
-        [PSQL, "-h", "127.0.0.1", "-U", "ledgersg", "-d", "ledgersg_dev",
+        [PSQL, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d", "ledgersg_dev",
          "-c", f"DROP DATABASE IF EXISTS {name}"],
         env=_env(), capture_output=True, text=True,
     )
     create = subprocess.run(
-        [PSQL, "-h", "127.0.0.1", "-U", "ledgersg", "-d", "ledgersg_dev",
+        [PSQL, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d", "ledgersg_dev",
          "-c", f"CREATE DATABASE {name}"],
         env=_env(), capture_output=True, text=True,
     )
     assert create.returncode == 0, create.stderr[:400]
     load = subprocess.run(
-        [PSQL, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", "ledgersg",
+        [PSQL, "-v", "ON_ERROR_STOP=1", "-h", _pg_seams.pg_test_host(), "-U", "ledgersg",
          "-d", name, "-f", str(SCHEMA)],
         env=_env(), capture_output=True, text=True,
     )
@@ -85,7 +87,7 @@ def _scratch() -> str:
 
 def _drop_scratch(name: str) -> None:
     subprocess.run(
-        [PSQL, "-h", "127.0.0.1", "-U", "ledgersg", "-d", "ledgersg_dev",
+        [PSQL, "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d", "ledgersg_dev",
          "-c", f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"],
         env=_env(), capture_output=True, text=True,
     )
@@ -93,7 +95,7 @@ def _drop_scratch(name: str) -> None:
 
 def _sql(db: str, sql: str) -> str:
     proc = subprocess.run(
-        [PSQL, "-tA", "-h", "127.0.0.1", "-U", "ledgersg", "-d", db,
+        [PSQL, "-tA", "-h", _pg_seams.pg_test_host(), "-U", "ledgersg", "-d", db,
          "-c", sql],
         env=_env(), capture_output=True, text=True,
     )
@@ -195,7 +197,7 @@ class TestApplyP258RungP263:
                 ["python3", str(APPLY_P258)],
                 env={**_env(), "PGDATABASE": scratch,
                      "PGTESTDATABASE": scratch,
-                     "PG_BIN": "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"},
+                     "PG_BIN": _pg_seams.psql_binary(_pg_seams.SANDBOX_PGBIN_DEFAULT) or str(PSQL)},
                 capture_output=True, text=True, timeout=300,
             )
             # P295/F2 in-step: the idempotence contract is now the
@@ -228,7 +230,7 @@ class TestApplyP258RungP263:
         try:
             # wind back to the pre-P258 posture
             wind_back = subprocess.run(
-                [PSQL, "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
+                [PSQL, "-v", "ON_ERROR_STOP=1", "-h", _pg_seams.pg_test_host(),
                  "-U", "ledgersg", "-d", scratch, "-c", """
 ALTER TABLE gst.settlement_allocation
     DROP CONSTRAINT settlement_allocation_linked_payment_composite_fkey;
@@ -278,7 +280,7 @@ ALTER TABLE gst.settlement_allocation
                 ["python3", str(APPLY_P258)],
                 env={**_env(), "PGDATABASE": scratch,
                      "PGTESTDATABASE": scratch,
-                     "PG_BIN": "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"},
+                     "PG_BIN": _pg_seams.psql_binary(_pg_seams.SANDBOX_PGBIN_DEFAULT) or str(PSQL)},
                 capture_output=True, text=True, timeout=300,
             )
             assert proc.returncode == 0, (

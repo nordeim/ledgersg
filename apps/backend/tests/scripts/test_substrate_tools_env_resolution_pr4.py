@@ -1,0 +1,215 @@
+"""PR-4/FIX-5 + FIX-6 — the substrate tools' own doctrine (P307/Wave C).
+
+The PR-4 finding pair (V-11/V-12, validated at source this session):
+the three self-bootstrapping substrate tools (reset_substrate,
+compact_demo_substrate, gc_probe_orgs) each carried a ``DB_*``
+setdefault block BEFORE ``django.setup()`` — hardcoding the dev DB
+coordinates into the tool instead of letting the development settings
+resolve them the way the live app resolves them (decouple: ``.env``
+first-class, a genuinely exported OS env var still winning); and the
+compactor's Redis sweep read the RAW ``os.environ`` REDIS_URL —
+resolving the configured universe through a lane the app itself never
+uses (the settings' ``CACHES["default"]["LOCATION"]`` is the app's
+own answer), so a spawned tool whose process env carries no REDIS_URL
+while the settings point elsewhere swept the WRONG universe.
+
+RED-first at HEAD: the pristine HEAD copies carry the blocks
+(``git show HEAD:scripts/reset_substrate.py`` — the value-matched
+``("DB_HOST", "127.0.0.1")`` loop answers at HEAD), so t1 answers RED
+against HEAD's pristine copies and GREEN after FIX-5 (this session's
+live proof); t2/t3 pin FIX-6's resolution order.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import logging
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from django.test import override_settings
+
+if TYPE_CHECKING:
+    from pytest import MonkeyPatch
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+
+TOOLS = (
+    "reset_substrate.py",
+    "compact_demo_substrate.py",
+    "gc_probe_orgs.py",
+)
+
+COMPACTOR = SCRIPTS_DIR / "compact_demo_substrate.py"
+
+
+def _load_compactor(tag: str) -> Any:
+    """The P295 idiom — the script loaded under a unique name (the
+    import-time bootstrap re-runs harmlessly under pytest; the
+    compactor's ``logging.disable(CRITICAL)`` is undone right after so
+    later tests in the session keep their log-based assertions)."""
+    name = f"compactor_pr4_{tag}"
+    spec = importlib.util.spec_from_file_location(name, str(COMPACTOR))
+    assert spec is not None and spec.loader is not None
+    mod: Any = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    logging.disable(logging.NOTSET)
+    return mod
+
+
+class TestTheSetdefaultRemovalPr4:
+    """FIX-5: the tools resolve the DB_* family through the
+    development settings (decouple), never through their own
+    hardcoded loop — the source-truth text pins (the p80 precedent)."""
+
+    @pytest.mark.parametrize("tool", TOOLS)
+    def test_t1_no_db_setdefault_block_remains(self, tool: str) -> None:
+        src = (SCRIPTS_DIR / tool).read_text(encoding="utf-8")
+        assert '("DB_HOST", "127.0.0.1")' not in src, (
+            f"{tool}: the DB_* setdefault block is gone (PR-4/FIX-5) — "
+            "the development settings resolve the DB_* family through "
+            "decouple exactly as the live app does"
+        )
+        assert '("DB_NAME", "ledgersg_dev")' not in src, (
+            f"{tool}: the whole DB_* loop is gone with it"
+        )
+
+    @pytest.mark.parametrize("tool", TOOLS)
+    def test_t1b_the_django_bootstrap_stays(self, tool: str) -> None:
+        """The setdefault deletion never touches the bootstrap itself:
+        the settings-module setdefault and the django.setup() call
+        stay (the tools are still self-bootstrapping)."""
+        src = (SCRIPTS_DIR / tool).read_text(encoding="utf-8")
+        assert 'os.environ.setdefault("DJANGO_SETTINGS_MODULE", ' in src, (
+            f"{tool}: the DJANGO_SETTINGS_MODULE setdefault stays (the "
+            "bootstrap's own line)"
+        )
+        assert "django.setup()" in src, (
+            f"{tool}: the django.setup() call stays"
+        )
+
+
+class TestTheConfiguredRedisUniversePr4:
+    """FIX-6: the sweep resolves the configured universe the way the
+    app resolves it — settings' CACHES LOCATION first, raw
+    os.environ second, the loopback default last."""
+
+    def test_t2_the_sweep_includes_both_universes(self) -> None:
+        """The configured universe (the settings-parsed host) AND the
+        loopback companion both appear in the sweep targets — the
+        P58-H3 belt-and-braces, deduplicated."""
+        compactor = _load_compactor("t2")
+        sentinel = "redis://10.11.12.13:6399/5"
+        with override_settings(
+            CACHES={
+                "default": {
+                    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                    "LOCATION": sentinel,
+                }
+            }
+        ):
+            pairs = compactor._redis_sweep_targets()
+        assert ("10.11.12.13", 6399) in pairs, (
+            "the configured universe (the settings' CACHES LOCATION "
+            "host) is swept"
+        )
+        assert ("127.0.0.1", 6379) in pairs, (
+            "the loopback companion stays (the P58-H3 belt-and-braces)"
+        )
+
+    def test_t3_settings_first(self, monkeypatch: MonkeyPatch) -> None:
+        compactor = _load_compactor("t3a")
+        monkeypatch.setenv("REDIS_URL", "redis://10.20.30.40:6380/1")
+        with override_settings(
+            CACHES={
+                "default": {
+                    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                    "LOCATION": "redis://10.11.12.13:6399/5",
+                }
+            }
+        ):
+            url = compactor._configured_redis_url()
+        assert url == "redis://10.11.12.13:6399/5", (
+            "the settings' CACHES LOCATION wins over the raw env var "
+            "(the app's own resolution order)"
+        )
+
+    def test_t3b_raw_env_second(self, monkeypatch: MonkeyPatch) -> None:
+        compactor = _load_compactor("t3b")
+        monkeypatch.setenv("REDIS_URL", "redis://10.20.30.40:6380/1")
+        # the settings lane answers nothing: no LOCATION key at all
+        with override_settings(
+            CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+        ):
+            url = compactor._configured_redis_url()
+        assert url == "redis://10.20.30.40:6380/1", (
+            "with the settings lane empty, the raw os.environ REDIS_URL "
+            "answers (the second lane)"
+        )
+
+    def test_t3c_the_loopback_default_last(self, monkeypatch: MonkeyPatch) -> None:
+        compactor = _load_compactor("t3c")
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        with override_settings(
+            CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+        ):
+            url = compactor._configured_redis_url()
+        assert url == "redis://127.0.0.1:6379/0", (
+            "with both lanes empty, the loopback default answers (the "
+            "historical default, byte-identical)"
+        )
+
+    def test_t3d_the_sweep_target_function_rides_the_resolver(self) -> None:
+        """The wiring pin: ``_redis_sweep_targets`` calls the resolver
+        (the FIX-6 call-site), never the raw ``os.environ.get``
+        directly — the source-truth form."""
+        src = COMPACTOR.read_text(encoding="utf-8")
+        assert "url = _configured_redis_url()" in src, (
+            "the sweep reads the configured universe through the "
+            "resolver (PR-4/FIX-6's own call-site shape)"
+        )
+        assert 'url = os.environ.get("REDIS_URL"' not in src, (
+            "the raw env read is gone from the sweep (the lane the app "
+            "itself never uses)"
+        )
+
+
+class TestTheSetupPgGuardRiderP307:
+    """C3 (the P306-registered environment-side row): the P63/M2
+    guard's DIRECTORY probe alone cannot see FILE-level loss WITHIN a
+    surviving directory — the sixth recycle kept timezonesets/ whole
+    but dropped its Default member. The rider adds the Default FILE
+    probe to the same guard (the source-truth text pin)."""
+
+    GUARD = (
+        REPO_ROOT / "docs" / "setup_pg_z.sh"
+    )
+
+    def test_c3_the_guard_probes_the_default_file(self) -> None:
+        src = self.GUARD.read_text(encoding="utf-8")
+        assert (
+            '[ ! -f "${PG_ROOT}/usr/share/postgresql/'
+            '${PG_MAJOR}/timezonesets/Default" ]' in src
+        ), (
+            "the guard probes the Default FILE (the file-level loss "
+            "class the directory probe cannot see)"
+        )
+        assert (
+            '[ ! -d "${PG_ROOT}/usr/share/postgresql/'
+            '${PG_MAJOR}/timezonesets" ]' in src
+        ), (
+            "the directory probe stays (the original P63/M2 class)"
+        )
+        # the probes live in the SAME guard (one re-extraction arm):
+        # the file probe is a disjunct of the initdb/directory if
+        guard_idx = src.index("if [ ! -x ")
+        file_idx = src.index('[ ! -f "${PG_ROOT}/usr/share/postgresql/')
+        then_idx = src.index("then", guard_idx)
+        assert guard_idx < file_idx < then_idx, (
+            "the Default file probe is a member of the guard's if-arm "
+            "(the same re-extraction decision), not a stray check"
+        )

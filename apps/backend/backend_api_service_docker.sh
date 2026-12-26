@@ -788,6 +788,17 @@ stack_version() {
 # the anchor's ledgersg_dev must NEVER be the pytest target) and
 # DB_USER is the superuser (the suite's own posture — the app role
 # force-RLSes every write).
+# P307 (PR-4/FIX-2's own container lane): the eleven seam'd files
+# (tests/_pg_seams.py) resolve their psql hosts through the
+# TEST_PG_HOST seam — the contained suite now exports the seam family
+# (TEST_PG_HOST=db + PGHOST=db for the rung-apply scripts) and
+# installs postgresql-client in the throw-away layer so the seam's
+# which() lane finds a psql. Pre-P307 those files hardcoded the
+# author-sandbox loopback (127.0.0.1/localhost) and the p244-family
+# psql path — unreachable from inside the container; the seam is the
+# sanctioned interface the contained stack rides now (the same exports
+# the z-sandbox mirror's runner carries, the p178 parity law's own
+# container form).
 stack_test() {
     require_daemon
     log_header "CONTAINED TEST SUITE (pytest in a throw-away api container)"
@@ -802,12 +813,14 @@ stack_test() {
         log_error "could not read LEDGERSG_DOCKER_DB_PASSWORD from $DOCKER_ENV_FILE"
         exit 1
     fi
-    log_info "the dev group installs inside the throw-away layer (the image stays lean)"
+    log_info "the dev group + postgresql-client install inside the throw-away layer (the image stays lean)"
     compose_cmd run --rm \
         -e DB_NAME="${POSTGRES_TEST_DB:-test_ledgersg_dev}" \
         -e DB_USER=ledgersg \
         -e DB_PASSWORD="$db_password" \
-        api sh -c "pip install -q -e '.[dev]' && pytest --reuse-db --no-migrations -q"
+        -e TEST_PG_HOST=db \
+        -e PGHOST=db \
+        api sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1; pip install -q -e '.[dev]' && pytest --reuse-db --no-migrations -q"
     log_success "the contained suite passed — the 02-test-db.sh database served its purpose"
 }
 

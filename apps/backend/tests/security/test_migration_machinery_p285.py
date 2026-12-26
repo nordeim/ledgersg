@@ -33,6 +33,8 @@ from pathlib import Path
 import pytest
 from django.db import connection
 
+import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
+
 pytestmark = pytest.mark.django_db
 
 REPO = Path(__file__).resolve().parents[4]
@@ -40,13 +42,17 @@ SCRIPTS = REPO / "scripts"
 STAMPER = SCRIPTS / "_stamp_schema_rung.py"
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
 
-PGBIN = Path(
-    "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"
+# PR-4/FIX-2 (P307/Wave A): the psql resolution rides the
+# PGBIN_PSQL / PG_BIN knobs (unset → the sandbox default,
+# byte-identical) and the DSN host rides the TEST_PG_HOST seam.
+PSQL_BIN = Path(
+    _pg_seams.require_psql(_pg_seams.SANDBOX_PGBIN_DEFAULT)
 )
+PGBIN = PSQL_BIN.parent
 
 
 def _psql() -> str:
-    return str(PGBIN / "psql")
+    return str(PSQL_BIN)
 
 
 def _env() -> dict[str, str]:
@@ -196,18 +202,18 @@ class TestTheFailOpenGateP285:
         psql = _psql()
         try:
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", env["PGUSER"], "-d",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", env["PGUSER"], "-d",
                  "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}"],
                 env=env, capture_output=True, text=True,
             )
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", env["PGUSER"], "-d",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", env["PGUSER"], "-d",
                  "postgres", "-c", f"CREATE DATABASE {scratch}"],
                 env=env, capture_output=True, text=True, check=True,
             )
             # the schema loads (the ledger table + the fresh seeds)
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", env["PGUSER"], "-d",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", env["PGUSER"], "-d",
                  scratch, "-v", "ON_ERROR_STOP=1", "-f", str(SCHEMA)],
                 env=env, capture_output=True, text=True, check=True,
                 timeout=180,
@@ -216,7 +222,7 @@ class TestTheFailOpenGateP285:
             # the read FAILS, it is not the 42P01 fresh-boot case: the
             # schema carries other core tables)
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", env["PGUSER"], "-d",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", env["PGUSER"], "-d",
                  scratch, "-c", "DROP TABLE core.schema_rung_history"],
                 env=env, capture_output=True, text=True, check=True,
             )
@@ -238,7 +244,7 @@ class TestTheFailOpenGateP285:
             )
         finally:
             subprocess.run(
-                [psql, "-h", "127.0.0.1", "-U", env["PGUSER"], "-d",
+                [psql, "-h", _pg_seams.pg_test_host(), "-U", env["PGUSER"], "-d",
                  "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}"],
                 env=env, capture_output=True, text=True,
             )
