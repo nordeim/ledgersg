@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-21 (P284 wipe-and-redeploy, Addenda 9–16)
-- **Current status:** see the latest Addendum (Addendum 16 — P284 wipe-and-redeploy) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-26 (P306-era wipe-and-redeploy, Addenda 9–17)
+- **Current status:** see the latest Addendum (Addendum 17 — the P306-era wipe-and-redeploy at `c479d69c`) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`) — **a P205-era header record**: the live commit at any moment is the Addendum chain's latest entry (Addendum 15 = the P255 wipe at `d7f7a25d`); read the addendum chain, never this header line, for the current deployed commit
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -1078,3 +1078,142 @@ Retained rollback `~/backups/pre-wipe-20261221T111104/`
 (purgeable on acceptance). Open upstream items: CR-5 (now
 also covering the p263 probes); the coverage-dialog review
 test prop defect (build-blocking upstream).
+
+---
+
+## Addendum 17 (2026-12-26) — P306-era wipe-and-redeploy executed (fresh v1.2.101 load, census 48/158); battery 5184/5184 after one upstream test-isolation defect understood; host-patch family grows to 11 files
+
+**Scope.** VPS pulled to `c479d69c` (P306 + session-log
+commits; local HEAD `6e02a143` adds only the PG disaster-
+recovery runbook doc). Delta from P284 `85a9340a` = the
+full class: schema v1.2.96 → **v1.2.101**, 14 `apps/web/src`
+files, `package-lock.json` (pyproject unchanged — backend
+venv reinstall skipped, the first wave where that was
+provable from the delta grep). Manifest targets at this
+commit: pytest **5184**, vitest **1394 (169 files)**, e2e 86,
+badge **6664**, census **48/158**.
+
+**Purge + backup.** The accepted P284 rollback
+(`pre-wipe-20261221T111104`) purged first; fresh pair taken
+`~/backups/pre-wipe-20261226T003913/` (TOC-verified
+1148/1148) — retained until acceptance.
+
+**Wipe + fresh load.** Anchored stop (watchdog/guard first,
+bracket patterns). NOTE: the runbook's literal step-4 stops
+PostgreSQL but step-5 needs it up — this wave restarted
+PG before the drop (the runbook is updated to say so).
+Both DBs dropped/recreated; v1.2.101 loaded fresh with
+`app_password` (rc=0, zero ERROR lines, census 48/158 both).
+Migrate both; placement fix executed with a NEW drop-order
+lesson: `core.django_celery_beat_periodictask` FKs the four
+celery-beat schedule tables, so it must drop FIRST (a
+naive order dies mid-script; keep the script idempotent —
+`IF EXISTS` everywhere — so a continuation pass works).
+End state exact: **dev 48/158 (pair moved to public,
+permission FK re-added against `public.auth_permission`),
+test 50/158** (`core.auth_group` + `core.auth_group_permissions`
+kept, FK re-added under the Django name). Ledger stamp
+v1.2.101 both DBs (`--applied-by wipe-fresh-load`).
+
+**Web rebuild + deps.** `npm install` (lockfile changed),
+`CIRCLE_NODE_TOTAL=3 npx next build --webpack` under
+taskset — standalone ready, and **no VPS-local test fix
+needed this wave: the P284-era build-blocking upstream
+defect (coverage-dialog `organisationId`/`onClose`) is
+FIXED upstream at P306.** The VPS tree carries zero dirty
+web files (closing the Addendum-16 register row).
+
+**Battery.** ruff ×2 clean, tsc 0, eslint 0. Host-patch set
+grew to **11 files** (applied whole, one pass, restored
+after): the P284 seven PLUS the new migration-machinery
+trio `test_migration_machinery_p285.py` / `_tail_p286.py` /
+`_visibility_p287.py` (module `PGBIN` sandbox constant +
+explicit `"-h", "127.0.0.1"` subprocess sites, no skip
+guards) and `test_era_pre_flight_p306.py` — t7's LIVE host
+arg ONLY (anchored by the `("127.0.0.1","ledgersg")`
+positional pair unique to t7; the t2–t6/t8 hosts are
+monkeypatched-inert fixtures). Meanwhile `p294` /
+`p295(apply-family)` / `p306-t7`'s psql resolution moved
+upstream to the `PG_BIN` env pattern + skip-if-absent —
+the battery env now also exports **`PG_BIN` = the psql
+BINARY path** alongside `PGHOST`. Excluded as always:
+p215 (assertion data), p95 (compose bind assertion),
+p298 (docstring mention), p110 (env-driven).
+
+**pytest run 1: 5182/2.** The 2 failures are a NEW upstream
+test-isolation defect, proven live:
+`tests/security/test_rung_v1_2_101_p295.py` d1c/d1d run
+`SELECT id FROM core.organisation LIMIT 1` with no fixture
+creating an org — their suppliers
+(`tests/integration/test_auth_org_context.py`, raw
+psycopg autocommit "Test Org Alpha/Beta" +
+`test_concurrency_contracts_p17.py`) run LATER in the
+collection order (~82% vs the p295 file's ~73%). On the
+canonical sandbox they pass only through `--reuse-db`
+strays from prior runs; on a freshly recreated test DB the
+first full run fails exactly these 2. Subset re-run on the
+now-residue-carrying test DB: **9/9 in 0.1s** — proof the
+row set is the only variable. Full clean re-run on the
+same (canonical-condition) test DB: **5184 passed /
+0 failed / 0 skipped** (488s). Upstream fix recommended:
+an autouse/inline org fixture in the p295 file (a one-file
+change; the test's own failure message — "the fixture must
+guarantee at least one org" — names the missing fixture).
+
+**Rest of battery.** rls_smoke **17/17**. vitest
+**1394/1394 (169 files)**. e2e mobile-nav-ci: **11/4 — the
+unchanged environment-blocked verdict, but the ERROR
+SURFACE DRIFTED**: no more `pthread_create: Resource
+temporarily unavailable`; Chromium now dies at launch
+(`browserType.launch: Target page, context or browser has
+been closed`), zero pthread lines. Same class (cage thread
+rationing kills the browser pre-navigation), new signature
+— future waves should accept either. Post-battery
+`reset_substrate.py`: the known GC ProtectedError on the
+rls_smoke scratch org (PROTECT children) — demo book
+verified canonical by other means (12 documents via the
+DB, full external journey below); residue clears at the
+next wipe.
+
+**External sweep (all green).** `/` → 307;
+`/login/?redirect=%2Fdashboard%2F` → **200** (the exact
+operator-supplied URL); `/api/v1/health/` → 200; unauth
+orgs → 401; demo login 200 (token acquired); org list =
+the one new demo org `55a5fd16-86f6-4b4b-aab1-0f5a03f48762`;
+settings 200; filing-break-glass `NONE`; uen-claim
+`PENDING`; GST returns 200; `x-ledgerproxy: php-unix-socket`
+on every proxied response.
+
+**Layer-4 note (workstation).** The poller is healthy on
+manual invocation (heartbeat 1s, watchdog/guard 1/1, domain
+200) but the cron daemon is ABSENT from the current
+workstation environment (`/etc/cron.d/pete-jobs` exists;
+`ps` shows no cron) — auto-polling does not run after
+workstation reboots until a cron daemon is present. Check
+`ps aux | grep cron` and run the poller manually when in
+doubt.
+
+**Other pitfalls this wave (full detail in SKILL lesson 37
+and the runbook):** (a) `pg_ctl -w start` can outlive a
+client-side ssh timeout — server-side the start completes,
+but a `&&`-chained follow-up silently never ran; never
+chain the start and the next step in one ssh command, and
+probe state before proceeding. (b) Step 11's literal
+Redis-flush-before-start order dies on a fresh stop
+(Redis is down → flush aborts under `set -e` BEFORE the
+watchdog launches): flush AFTER the watchdog converges.
+(c) `python3` exists ONLY as `~/bin/python3` on the VPS —
+every non-login remote invocation needs
+`export PATH="$HOME/bin:..."` first. (d) The compactor's
+dual-universe Redis sweep dials `127.0.0.1:6379` (dead
+here) and prints "unreachable — skipped" — cosmetic, not a
+reset failure.
+
+**Current state:** VPS at `c479d69c` (P306-era), **7/7 UP**,
+tree CLEAN (zero dirty files — a first since the web-test
+fix era). Retained rollback
+`~/backups/pre-wipe-20261226T003913/` (purgeable on
+acceptance). Open upstream items: CR-5 (the patch family,
+now 11 files); the p295 d1c/d1d org-fixture isolation
+defect (new); the p95/p298/p215 assertion-data exclusions
+stand.

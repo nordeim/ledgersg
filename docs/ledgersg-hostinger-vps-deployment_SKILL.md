@@ -1160,6 +1160,64 @@ symptom, skip straight to the fix.
     PROTECT children — the demo book stays canonical; the
     residue clears at the next wipe. Census holds: 48/157
     dev, 50/157 test.
+37. **The P306-era instance: the patch family grows to 11, one
+    upstream isolation defect understood, and four runbook
+    seams closed by execution.** (a) The host-patch set grew
+    a FOURTH family member class: the migration-machinery
+    trio `test_migration_machinery_p285.py` /
+    `_tail_p286.py` / `_visibility_p287.py` (module `PGBIN`
+    sandbox constant + explicit `"-h", "127.0.0.1"`
+    subprocess sites, NO skip guards) and
+    `test_era_pre_flight_p306.py` — where ONLY t7's host arg
+    is live (anchored by the `("127.0.0.1","ledgersg")`
+    positional pair; t2–t6/t8 feed monkeypatched fakes and
+    are inert fixture data — patch the live site only,
+    never blanket-sed the file). Meanwhile p294/p295(apply)
+    moved upstream to the `PG_BIN` env pattern +
+    skip-if-absent: the battery env now exports `PG_BIN` as
+    the psql BINARY path. The classification ritual each
+    wave: grep the four spellings, READ every site, sort
+    into runtime-use (patch) vs env-driven (export) vs
+    assertion-data/docstring (exclude). (b) **NEW upstream
+    test-isolation defect**: `test_rung_v1_2_101_p295.py`
+    d1c/d1d assume a committed `core.organisation` row with
+    no fixture; their suppliers (raw-psycopg autocommit
+    tests in `tests/integration/`) run LATER in collection.
+    On the sandbox they pass only via `--reuse-db` strays; on
+    a freshly recreated test DB the first full run fails
+    exactly these 2 (proven: subset 9/9 in 0.1s on the
+    dirty DB; full re-run then 5184/5184). The honest
+    doctrine: run 2 on the residue-carrying test DB IS the
+    canonical gate condition — but register the defect
+    upstream (the fix is an autouse org fixture in that one
+    file). (c) Four runbook seams closed by execution: (i)
+    step-4 stops PG but step-5 needs it — restart PG before
+    the drop, or keep PG up through the stop; (ii) `pg_ctl
+    -w start` can outlive a client ssh timeout — never chain
+    `&&` after it in the same ssh invocation; probe state
+    instead; (iii) the Redis flush must come AFTER the
+    watchdog converges (a literal flush-first aborts under
+    `set -e` before anything starts); (iv) the placement
+    drop order: `django_celery_beat_periodictask` FKs the
+    four schedule tables — it drops FIRST, and the script
+    must be idempotent (`IF EXISTS`) so a continuation pass
+    works after a mid-script dependency death. (d)
+    `python3` exists ONLY as `~/bin/python3` (no system
+    python) — every non-login remote invocation needs
+    `export PATH="$HOME/bin:..."` first or the command
+    silently "is not found". (e) The e2e cage signature
+    DRIFTED: still 11/4 on mobile-nav-ci but the failure is
+    now `browserType.launch: Target page ... has been
+    closed` (zero pthread lines) — same environment-blocked
+    verdict, new surface; accept either signature. (f) The
+    upstream coverage-dialog test defect (P284's build
+    blocker) is FIXED at P306 — the VPS tree is fully clean
+    for the first time since P284; do not re-apply that fix.
+    (g) The workstation's cron daemon can be ABSENT after a
+    reboot (`/etc/cron.d/pete-jobs` present, no cron
+    process) — the layer-4 poller then only runs when invoked
+    manually; check `ps aux | grep cron`. Census this wave:
+    48/158 dev, 50/158 test (one new policy since P284).
 
 ---
 

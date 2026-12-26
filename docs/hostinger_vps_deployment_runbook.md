@@ -5,12 +5,14 @@
 > canonical records — when a command or figure here disagrees with them, fix this
 > file from them, not the reverse.
 >
-> **State as of 2026-12-21:** local repo HEAD and VPS both at `85a9340a`
-> (P284 + z-sandbox mirror commits), deployed and verified this wave
-> (status Addendum 16). The P284 delta from the P255 deployment was the
-> full class: schema v1.2.87 → v1.2.96, web `src/` changed (rebuild
-> mandatory), backend + web deps changed. See §11 for the walk's
-> remaining doc-drift notes.
+> **State as of 2026-12-26:** VPS at `c479d69c` (P306 + session-log
+> commits; local HEAD `6e02a143` adds only a docs commit), deployed and
+> verified this wave (status Addendum 17). The delta from the P284
+> deployment was the full class: schema v1.2.96 → **v1.2.101**, web
+> `src/` changed (14 files — rebuild mandatory), `package-lock.json`
+> changed (npm reinstall; pyproject unchanged — venv reinstall
+> skippable, provable from the delta grep). Census moved to **48/158**.
+> See §11 for the walk's remaining doc-drift notes.
 >
 > **Canonical sources**
 > - `docs/ledgersg-hostinger-vps-deployment_SKILL.md` — full install/operations
@@ -38,15 +40,15 @@ come from the schema header plus the load-time probes). Read it first on every r
 python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(d)"
 ```
 
-| Figure | P255 (prior deploy) | P284 (current, `85a9340a`) |
+| Figure | P284 (prior deploy) | P306-era (current, `c479d69c`) |
 |---|---|---|
-| Backend pytest | 4434 | **4807** |
-| Frontend vitest | 1343 (165 files) | **1381 (168 files)** |
+| Backend pytest | 4807 | **5184** |
+| Frontend vitest | 1381 (168 files) | **1394 (169 files)** |
 | e2e | 86 (15 always + 71 gated) | 86 |
-| Badge total | 5863 | **6274** |
-| Schema version | v1.2.87 | **v1.2.96** |
-| Census — dev | 48 objects / 157 policies | 48 / 157 |
-| Census — test | 50 / 157 (+2 framework) | 50 / 157 |
+| Badge total | 6274 | **6664** |
+| Schema version | v1.2.96 | **v1.2.101** |
+| Census — dev | 48 objects / 157 policies | **48 / 158** |
+| Census — test | 50 / 157 (+2 framework) | **50 / 158** |
 
 `rls_smoke` is always **17/17**. e2e is cage-blocked — see §11.4.
 
@@ -171,9 +173,11 @@ git diff --name-only HEAD..origin/main | sed -n '1,120p'
 | `database_schema.sql` changed | schema work mandatory — full wipe is the operator doctrine since P235 |
 | `pyproject.toml` / `package-lock.json` changed | reinstall venv/npm deps before restart |
 
-**Current P255→P284 delta (executed):** schema + web `src/` + deps all changed —
-full wipe with web rebuild + reinstalls. The classification rule stands for the
-next wave: check those three answers first.
+**Current P284→P306 delta (executed):** schema + web `src/` (14 files) +
+`package-lock.json` — full wipe with web rebuild + npm reinstall; pyproject
+unchanged so the venv reinstall was skipped (provable from the delta grep).
+The classification rule stands for the next wave: check those three answers
+first.
 
 ---
 
@@ -246,6 +250,14 @@ $SSH 'set -u
 Do not drop the databases until `all stopped` (or only the unrelated poller-side
 processes) is reported. Keep backups from step 3 as the only rollback.
 
+**PG seam (learned 2026-12-26):** step 4 as written STOPS PostgreSQL, but
+step 5 needs it up. Either stop only the services in step 4 and leave PG
+running, or restart it before step 5. And never chain `pg_ctl -w start` with
+a follow-up command via `&&` in the same ssh invocation — under host load
+the wait loop can outlive a client-side ssh timeout, the start completes
+server-side, and the chained follow-up silently never runs. Probe state
+(`pg_isready`) instead.
+
 ### Step 5 — Drop and recreate both databases
 
 ```bash
@@ -316,6 +328,11 @@ Operational move rule (executed ad hoc each wipe; probe before and after):
    `core.auth_permission` CASCADE only if it is an intruder in that wave, then re-add
    the `auth_group_permissions` FK to `auth_permission`.
 4. Re-run the census probes; accept only dev = schema pair, test = pair + 2.
+5. **Drop order matters twice** (learned 2026-12-26): `django_admin_log` before
+   `django_content_type` (admin_log FKs it), AND `django_celery_beat_periodictask`
+   FIRST of the celery set (it FKs all four schedule tables — an alphabetical
+   drop dies mid-script). Keep the placement script idempotent (`IF EXISTS`
+   everywhere) so a continuation pass works after a mid-script dependency death.
 
 ### Step 9 — Ledger stamp (mandatory wipe step since P255)
 
@@ -350,6 +367,11 @@ $SSH 'set -e; export PATH="$HOME/bin:$HOME/node24/bin:$PATH"
 first (lockfile is `package-lock.json` — npm, not pnpm).
 
 ### Step 11 — Redis flush (both DBs) and start the stack
+
+**Ordering seam (learned 2026-12-26):** after a FULL stop, Redis is down — a
+literal flush-first script dies on `ConnectionRefused` and, under `set -e`,
+aborts BEFORE the watchdog ever starts. Start the watchdog first, let it
+converge (60–75s, plus its bounded distress-guard recovery), THEN flush.
 
 No `redis-cli` binary exists; use the backend venv's `redis` client:
 
@@ -440,16 +462,18 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
-Expected counts come from the manifest at the deployed commit (§0). P284 targets:
-pytest **4807**, vitest **1381**, rls_smoke **17/17**.
+Expected counts come from the manifest at the deployed commit (§0). P306-era
+targets: pytest **5184**, vitest **1394 (169 files)**, rls_smoke **17/17**.
 
 ```bash
-$SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+$SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin
   export TEST_REDIS_URL="redis://:$(cat ~/.redis_pass)@194.164.64.163:16379/1"
   export TEST_PG_HOST="$HOME/pgrun"
   export PGBIN_PSQL="$HOME/pgsql/usr/pgsql-17/bin/psql"
   export DB_HOST="$HOME/pgrun" DB_USER=ledgersg
   export PGHOST="$HOME/pgrun"   # rung-apply scripts probe PGHOST (default 127.0.0.1 is dead here)
+  export PG_BIN="$HOME/pgsql/usr/pgsql-17/bin/psql"   # p294/p295/p306-t7 probe PG_BIN (skip-if-absent)
+  export PGPASSWORD=ledgersg_secret_to_change
 
   # 1) lint / type gates
   cd ~/ledgersg/apps/backend
@@ -486,12 +510,15 @@ equal the manifest (0 skipped).
 
 ### 5.1 e2e — the honest cage limitation
 
-Playwright Chromium cannot reliably launch/resize under the cage thread limit
-(`pthread_create: Resource temporarily unavailable (11)`). Best-known config is stock
-config + `PLAYWRIGHT_BASE_URL` + headless shell. The expected signature is
-`e2e/mobile-nav-ci.spec.ts` at **11 passed / 4 failed** — record as
-**environment-blocked, not app-red** (the same 86 specs pass 86/86 on the canonical
-sandbox). Do not dress this up as green:
+Playwright Chromium cannot reliably launch/resize under the cage thread limit.
+Best-known config is stock config + `PLAYWRIGHT_BASE_URL` + headless shell. The
+expected split is `e2e/mobile-nav-ci.spec.ts` at **11 passed / 4 failed** — record
+as **environment-blocked, not app-red** (the same 86 specs pass 86/86 on the
+canonical sandbox). The error SURFACE DRIFTED at the P306-era wave: the historical
+`pthread_create: Resource temporarily unavailable (11)` is gone; Chromium now
+dies at launch (`browserType.launch: Target page, context or browser has been
+closed`) with zero pthread lines. Same verdict class (cage kills the browser
+pre-navigation) — accept EITHER signature. Do not dress this up as green:
 
 ```bash
 $SSH 'cd ~/ledgersg/apps/web && export PATH="$HOME/bin:$HOME/node24/bin:$PATH" \
@@ -526,7 +553,7 @@ grep -rn -- "-h[[:space:]]*127.0.0.1" apps/backend/tests/
 - **Restore after the battery:** `git checkout -- apps/backend/tests/` (also delete
   any generated `__pycache__` strays only if they don't belong).
 
-Current P284 set (seven files; re-verify with the greps each wave):
+Current P306-era set (**eleven files**; re-verify with the greps each wave):
 
 | File | Sites | Patch |
 |---|---|---|
@@ -534,11 +561,19 @@ Current P284 set (seven files; re-verify with the greps each wave):
 | `tests/security/test_journal_year_tenancy_seal_p226.py` | 1 | same |
 | `tests/security/test_posting_txid_immutability_p227.py` | 1 | same |
 | `tests/security/test_journal_db_invariants_p236.py` | 1 | same |
-| `tests/security/test_schema_rung_history_p244.py` | ~10 | sandbox psql path `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin` → `$HOME/pgsql/usr/pgsql-17/bin`; `host=127.0.0.1` DSN and `"-h", "127.0.0.1"` → socket dir |
+| `tests/security/test_schema_rung_history_p244.py` | ~13 | sandbox psql path → `$HOME/pgsql/usr/pgsql-17/bin`; `host=127.0.0.1` DSN and `"-h", "127.0.0.1"` → socket dir |
 | `tests/gst/test_settlement_cash_linkage_p245.py` | 1 | `host=127.0.0.1` DSN → socket dir |
 | `tests/security/test_migration_runner_p263.py` | ~9 | sandbox psql path + `PG_BIN` env values → VPS bin dir; `"-h", "127.0.0.1"` → socket dir |
+| `tests/security/test_migration_machinery_p285.py` | ~6 | module `PGBIN` constant → VPS bin dir; `"-h", "127.0.0.1"` → socket dir |
+| `tests/security/test_migration_machinery_tail_p286.py` | ~6 | same |
+| `tests/security/test_migration_machinery_visibility_p287.py` | ~5 | same |
+| `tests/security/test_era_pre_flight_p306.py` | 1 | **t7's LIVE host arg only** — anchor on the `("127.0.0.1","ledgersg")` positional pair (t2–t6/t8 hosts are monkeypatched-inert fixture data; NEVER blanket-sed this file) |
 
-Plus two battery env completions (not patches): export `PGHOST=$HOME/pgrun` (rung-apply scripts probe it) and ensure an `rg` binary exists in `~/bin` (boot-check tests shell out to it).
+**Excluded by classification (never patch):** `test_host_adaptation_env_seams_p215.py` (assertion data), `test_docker_backend_stack_p95.py` (compose bind-IP assertion), `test_rung_tooling_era_p298.py` (docstring mention), `test_docker_backend_stack_p110.py` (env-driven), and the `PG_BIN`-pattern probes in `test_rung_v1_2_100_p294.py` / `test_apply_family_alignment_p295.py` / `test_era_pre_flight_p306.py` t7 (env-driven + skip-if-absent — they pass by exporting `PG_BIN`).
+
+Plus three battery env completions (not patches): export `PGHOST=$HOME/pgrun` (rung-apply scripts probe it), export `PG_BIN` as the psql BINARY path (the p294/p295/p306 skip-guarded probes), and ensure an `rg` binary exists in `~/bin` (boot-check tests shell out to it).
+
+**Fresh-test-DB seam (learned 2026-12-26):** `test_rung_v1_2_101_p295.py` d1c/d1d assume a committed `core.organisation` row with NO fixture — their suppliers (raw-psycopg autocommit tests in `tests/integration/`) run LATER in collection. On the sandbox they pass only via `--reuse-db` strays. On a freshly recreated test DB the FIRST full run fails exactly these 2; the residue-carrying re-run is green (5184/5184). If run 1 fails only these 2 rows on a fresh test DB: re-run the file as a subset (expect 9/9), then re-run the full suite — and register the upstream isolation defect.
 
 **Upstream fix (CR-5, open):** thread the `TEST_PG_HOST` env seam through all three
 spellings (localhost DSNs, sandbox psql path, `127.0.0.1` subprocess/DSN hosts).
