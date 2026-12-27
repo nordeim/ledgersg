@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.db.models.functions import Coalesce
 from django.db.utils import IntegrityError
 from django.utils import timezone
@@ -2929,11 +2929,64 @@ class GSTReturnService:
                 org_row = Organisation.objects.filter(id=org_id).first()
                 if org_row is not None:
                     with transaction.atomic():
+                        # P315/B1: the DB layer's period-lock trigger
+                        # (core.enforce_gst_period_lock) has NO exemption
+                        # concept — the P314 app-layer exclude_return_id
+                        # admits at the guard and is REFUSED at the INSERT
+                        # (both candidates sit inside the row's own
+                        # FILED/AMENDED window). The amend seam's statutory
+                        # reversal rides the §11e override pair — the P131
+                        # doctrine's own attributed path: the GUC pair
+                        # (transaction-scoped set_config, the app's own
+                        # RLS-tenant precedent), the ticket gate fail-closed,
+                        # the evidence trigger emitting the
+                        # PERIOD_LOCK_OVERRIDE audit row (a legitimate
+                        # correction and a misuse are distinguishable BY
+                        # RECORD). The GUC reverts with the savepoint.
+                        with connection.cursor() as guc_cursor:
+                            guc_cursor.execute("SELECT set_config("
+                                "'ledgersg.period_lock_override', 'on', true)")
+                            guc_cursor.execute("SELECT set_config("
+                                "'ledgersg.period_lock_override_ticket', %s, true)",
+                                [f"amend:{gst_return.id}:{reason.strip()[:120]}"])
                         reversal = apportionment_service.reverse_apportionment_adjustment(
                             org_row, gst_return, filer_id
                         )
                     if reversal is None:
                         reversal_skip = "no_apportionment_entry"
+                    elif (
+                        reversal is not None
+                        and gst_return.filing_declaration is not None
+                    ):
+                        # P315/B2: the SUCCESS lane discloses too (the
+                        # P312 doctrine — the GL note is operator-visible
+                        # on EVERY lane, never silent on the happy path):
+                        # the posted entry_id + entry_date ride the same
+                        # amendment record the skip lanes enrich.
+                            declaration = dict(gst_return.filing_declaration)
+                            amendments = declaration.setdefault("amendments", [])
+                            if amendments:
+                                amendments[-1]["apportionment_reversal"] = {
+                                    "posted": True,
+                                    "entry_id": str(reversal.id),
+                                    "entry_date": reversal.entry_date.isoformat(),
+                                }
+                            else:
+                                amendments.append(
+                                    {
+                                        "reason": reason.strip(),
+                                        "filer": str(filer_id) if filer_id else None,
+                                        "at": timezone.now().isoformat(),
+                                        "previous_status": "FILED",
+                                        "apportionment_reversal": {
+                                            "posted": True,
+                                            "entry_id": str(reversal.id),
+                                            "entry_date": reversal.entry_date.isoformat(),
+                                        },
+                                    }
+                                )
+                            gst_return.filing_declaration = declaration
+                            gst_return.save()
             except Exception:  # noqa: BLE001 — never block a statutory amendment
                 import logging
 

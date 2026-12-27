@@ -1,13 +1,13 @@
 {
-  "backend": 5287,
+  "backend": 5290,
   "web_unit": 1395,
   "e2e": 86,
   "e2e_always": 15,
   "e2e_gated": 71,
-  "badge_total": 6768,
+  "badge_total": 6771,
   "generated_at": "2026-12-27",
-  "note": "P314 (session 636, the P313 register's own self-audit + the P313 registered follow-up): no new independent audit reports landed (the remote's only new commits were the session logs session_633/session_635); the register is the P313 own-changeset fresh-eyes audit (7 findings, all validated at source). A1: the refused lane NEVER stamps (the fall-through stamped both DBs on a damaged volume; the p294 SystemExit(1) precedent). A2: the amend seam's reversal walk passes the return's OWN id as the lock exemption (the row being amended is BY DEFINITION the covering row; every OTHER covering row still refuses) — threaded through period_lock + journal_service. A3: the drill's bank_transaction population seeds its bank_account source + the population is ASSERTED (fail-closed on empty). A4: the RESTRICT refusal probe verifies the FK violation 23503 (infra = exit 2, never PARITY). A5: the coverage envelope's page links are RELATIVE (the P201 doctrine). A6: the stale lane pin re-aimed at posting_refused:. Wave B (the P313 registered follow-up): the poster cells P312→P314, the version cells 3.134.0 (AGENTS/PAD) + skill 2.88.0 + CLAUDE 2.198.0, the CHANGELOG 3.134.0 entry (P313+P314 combined), this manifest 5278→5287 (+9: the P313 drill test 3 held + the p314 register pins 6), the mypy ratchet GREEN under the venv (tests 3428 ≤ 3441; product 0/0), the substrate re-bootstrapped. Vitest 1395 (holds); e2e holds 86 (the 79th+80th consecutive mobile-nav no-Tailwind-v4-bug proofs, live agent-browser at 375x812). The badge 6759 → 6768.",
+  "note": "P315 (session 638, the P314 register's own self-audit + the P314 outstanding item): the remote's only new commit was session_637 (the P314 log) — no new independent audit reports. The register: the P314 outstanding ratchet item + the P314 own-changeset fresh-eyes audit (5 findings). OUTSTANDING CLOSED: the tests-tree mypy ratchet 3430>3428 (+2) — the failing_probe_run annotation + the import/return ignores; 3428/3428 GREEN. B1 (HIGH): the DB layer's core.enforce_gst_period_lock has NO exemption concept — the P314 app-layer exclude_return_id admits at the guard and is REFUSED at the INSERT (check_violation) when the walk's period_end candidate sits inside the row's own window. The amend seam's statutory reversal now rides the §11e GUC override pair (set_config transaction-scoped, the app's own RLS-tenant precedent): the ticket gate fail-closed, the PERIOD_LOCK_OVERRIDE audit row emitted (the P131 attribution doctrine), the GUC reverting with the savepoint. Behavioral proof: the original GST_APPORTIONMENT entry is_reversed=True + posted:true in the trail (3 tests). B2: the SUCCESS lane's apportionment_reversal disclosure (posted:true + entry_id + entry_date — the P312 doctrine: operator-visible on EVERY lane). B3/B5: the kwarg indent + the per-DB REFUSED verdict to stderr. B4: the drill probe's PSQL_ERROR_VERBOSITY=verbose — the SQLSTATE 23503 LITERALLY observed (the P314 message-text arm carried the match). The drill re-executed LIVE: PARITY exit 0. Backend 5287→5290 (+3 the P315 behavioral family); vitest 1395 (holds); e2e holds 86 (the 81st consecutive mobile-nav no-Tailwind-v4-bug proof, live agent-browser 375×812); the mypy ratchets GREEN (product 0/0; tests 3428/3428); ruff bare gate clean. The badge 6759→6768 at P314 → 6771.",
   "mypy_tests": 3428,
-  "wave": "P314",
-  "session_log": "session_636"
+  "wave": "P315",
+  "session_log": "session_638"
 }

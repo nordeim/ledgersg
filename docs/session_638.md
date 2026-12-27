@@ -1,0 +1,3 @@
+# Session 638 — P315 (the P314 register's self-audit + the outstanding ratchet closure)
+
+The complete record: docs/REMEDIATION_PLAN_2026-12-27_P315.md (the validated register), worklog.md's Session 638 entry, CHANGELOG 3.135.0. Summary: the P314 outstanding mypy-ratchet item closed in place (3428/3428); the fresh-eyes audit's 5 findings all landed — the §11e GUC override pair at the amend seam (the DB trigger's refusal overridden with ticket attribution + audit evidence), the success lane's apportionment_reversal disclosure, the drill's literal 23503, the two cosmetic rows — with the first behavioral proof family (3 tests) and the drill's live PARITY. Corpus re-pinned (5290/6771/P315/session_638); the 81st mobile-nav proof + the 4 screenshots; all gates green at commit.

@@ -307,11 +307,18 @@ def main() -> int:
     # its threshold_snapshot + bank_transaction statutory rows — must
     # REFUSE deletion on the upgraded volume (the rung's own CASCADE ->
     # RESTRICT move, observed against live rows, not an empty catalog).
+    # P315/B4: the probe runs with psql's client-side verbose error
+    # verbosity (PSQL_ERROR_VERBOSITY=verbose) so the SQLSTATE 23503 is
+    # LITERALLY observable in stderr (the default verbosity hides the
+    # code — the P314 match rode the message-text arm and the "23503
+    # observed" claim was overstated).
+    refusal_env = env.copy()
+    refusal_env["PSQL_ERROR_VERBOSITY"] = "verbose"
     refusal = _run(
         base_args + ["-d", SCRATCH, "-tAc",
                      "DELETE FROM core.organisation "
                      "WHERE uen = 'T312DRILL01'"],
-        env,
+        refusal_env,
     )
     if refusal.returncode == 0:
         print("[populated-upgrade] DRIFT: the populated org DELETED — the "

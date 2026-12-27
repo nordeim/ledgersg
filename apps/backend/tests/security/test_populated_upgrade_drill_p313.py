@@ -31,7 +31,7 @@ class TestTheDrillBaselineP313:
         removal hit (4888ccfe itself, whose header reads 1.2.103) and
         the drill compares fresh-vs-fresh."""
         sys.path.insert(0, str(REPO / "scripts"))
-        import populated_upgrade_parity as drill
+        import populated_upgrade_parity as drill  # type: ignore[import-not-found]
 
         ref = drill._baseline_ref()
         header = subprocess.run(
@@ -72,7 +72,7 @@ class TestTheDrillFailClosedP313:
         be skipped into PARITY — the comparison lane is fail-closed like
         the baseline-load lane."""
         sys.path.insert(0, str(REPO / "scripts"))
-        import populated_upgrade_parity as drill
+        import populated_upgrade_parity as drill  # noqa: F811 — the second site
 
         # the probe loop shape: a failed probe must set drift (or exit
         # non-zero) — monkeypatch _run to fail ONLY the -tAc probes and
@@ -80,14 +80,16 @@ class TestTheDrillFailClosedP313:
         original_run = drill._run
         calls: list[list[str]] = []
 
-        def failing_probe_run(args, env):
+        def failing_probe_run(
+            args: list[str], env: dict[str, str]
+        ) -> subprocess.CompletedProcess[str]:
             calls.append(args)
             if "-tAc" in args:
                 result = subprocess.CompletedProcess(
                     args, 1, stdout="", stderr="connection refused"
                 )
                 return result
-            return original_run(args, env)
+            return original_run(args, env)  # type: ignore[no-any-return]
 
         with mock.patch.object(drill, "_run", failing_probe_run):
             rc = drill.main()

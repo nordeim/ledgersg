@@ -1,4 +1,15 @@
 
+## Session 638 — 2026-12-27 (P315: the P314 register's self-audit + the outstanding ratchet closure)
+
+The remote's only new commit was session_637.md (the P314 log) — no new independent audit reports. The register: the P314 plan's one outstanding item (the tests-tree mypy ratchet +2) closed FIRST, then the P314 own-changeset fresh-eyes audit (5 findings, all validated at source).
+
+- **The outstanding item closed**: the ratchet drift was the P313 drill test's `failing_probe_run` (missing annotations) + the import/return Any — fixed in place, 3428/3428 GREEN, no re-pin (the honest shrink held).
+- **B1 (HIGH)**: the DB layer's `core.enforce_gst_period_lock` has NO exemption concept — the P314 app-layer `exclude_return_id` admits at the guard and is REFUSED at the INSERT (`check_violation`) because the walk's period_end candidate always sits inside the row's own window. The amend seam's statutory reversal now rides the **§11e GUC override pair** (transaction-scoped `set_config` + the ticket `amend:<return>:<reason>`): the P131 ticket gate, the `PERIOD_LOCK_OVERRIDE` audit row, the GUC reverting with the savepoint.
+- **B2 (the behavioral proof)**: 3 new tests — the original `GST_APPORTIONMENT` entry `is_reversed=True` after the amend (the first behavioral proof the reversal actually posts), the audit row exists, an unrelated manual writer into the locked window still refused. The exposed disclosure gap closed: the SUCCESS lane now writes `apportionment_reversal: {posted: true, entry_id, entry_date}` (every lane operator-visible).
+- **B3/B5**: the kwarg indent + the per-DB REFUSED verdict to stderr. **B4**: the drill probe's `PSQL_ERROR_VERBOSITY=verbose` — the SQLSTATE 23503 literally observed; the drill re-executed LIVE: PARITY exit 0.
+- **Gates**: bare ruff clean (the new test file's TC001 family fixed), vitest 1395/1395, tsc 0, the mypy ratchets GREEN, the 81st consecutive mobile-nav no-Tailwind-v4-bug proof + the 4-shot P315 screenshot set PIL-verified; `.env.example` zero-drift re-verified (only the DB_HOST placeholder delta).
+- **The corpus re-pin**: the manifest (5290/6771/P315/session_638), the version cells 3.135.0 + skill 2.89.0 + CLAUDE 2.199.0, CHANGELOG 3.135.0, the API guide 3.103.0 + the P315 Addendum, the poster + all count rows + the z-sandbox family in-step.
+
 ## Session 636 — 2026-12-27 (P314: the P313 register's self-audit + the registered follow-up)
 
 The remote's only new commits were the session logs (session_633/session_635) — no new independent audit reports. The register: (a) the P313 plan's registered follow-up (the corpus re-pin the P313 session ran out of time to complete) and (b) the P313 own-changeset fresh-eyes audit (7 findings, all re-validated at source; the subagent channel over commit f3eb52f4).

@@ -854,7 +854,7 @@ class JournalService:
             reversal = JournalService.create_entry(
                 org_id=org_id,
                 entry_date=reversal_date,
-            exclude_return_id=exclude_return_id,
+                exclude_return_id=exclude_return_id,
                 source_type="REVERSAL",
                 narration=f"Reversal of {original.entry_number}: {reason}",
                 lines=reversal_lines,

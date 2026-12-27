@@ -149,7 +149,8 @@ def apply(db: str, psql: str, env: dict[str, str]) -> str:
             f"[apply_p311_rung] {db}: REFUSED — the pre-flight gate answered "
             "'refused' (a damaged volume: the core schema present but the "
             "rung ledger missing, a failed probe, a failed ledger read); "
-            "the DDL is NOT applied (fail-closed)"
+            "the DDL is NOT applied (fail-closed)",
+            file=sys.stderr,
         )
         return "refused"
 

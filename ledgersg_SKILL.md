@@ -1,7 +1,7 @@
 ---
 name: ledgersg
 description: "Engineering skill for the LedgerSG codebase — a SQL-First, double-entry accounting platform for Singapore SMBs (Django 6 + DRF + Next.js 16 + PostgreSQL 17 RLS). Captures the architecture, the hard lessons of the 2026-11-21 P0+P1+P2+P3+P4 remediations, testing prerequisites and gates, and the debugging guide a future agent needs before touching financial code."
-version: 2.88.0
+version: 2.89.0
 last_updated: 2026-12-27
 project_state: "P310 remediated; all gates green — the CURRENT canonical status (test counts, schema rung, census, badge) lives in scripts/status_manifest.json + the CHANGELOG's top entry (the P84 corpus-truth doctrine; this skill's own count narratives below are per-era snapshots, not the live truth). The P310 headline (the five 2026-12-26 audit reports' repo-side convergence —
 every repo-side row re-verified at source before the plan): the required-claims
