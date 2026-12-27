@@ -92,6 +92,6 @@ class TestTheDrillFailClosedP313:
         with mock.patch.object(drill, "_run", failing_probe_run):
             rc = drill.main()
         assert rc != 0, (
-            f"a failed catalog probe answered PARITY (exit 0) — "
+            "a failed catalog probe answered PARITY (exit 0) — "
             "the comparison lane is fail-open ({calls[:1]} probes seen)"
         )

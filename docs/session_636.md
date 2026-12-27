@@ -1,0 +1,3 @@
+# Session 636 — P314 (the P313 register's self-audit + the registered follow-up)
+
+The complete log: docs/REMEDIATION_PLAN_2026-12-27_P314.md (the validated register), worklog.md's Session 636 entry, CHANGELOG 3.134.0. Summary: the 7 P313 self-audit findings all landed (the refused-never-stamps verdict, the amend reversal's lock exemption, the drill's asserted population + the FK-verified refusal probe, the relative page links) + the P313 registered corpus re-pin executed (the poster/manifest/version cells + the API guide's P313/P314 Addendum) + the substrate re-bootstrapped and the 80th mobile-nav proof taken. The final full-suite pytest confirmation is the next session's first gate if it crosses this session's cutoff.

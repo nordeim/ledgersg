@@ -42,7 +42,7 @@ python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(
 
 | Figure | P284 (prior deploy) | P310-era (current, upstream `main`) |
 |---|---|---|
-| Backend pytest | 4807 | **5278** |
+| Backend pytest | 4807 | **5287** |
 | Frontend vitest | 1381 (168 files) | **1395 (170 files)** |
 | e2e | 86 (15 always + 71 gated) | 86 |
 | Badge total | 6274 | **6746** |
@@ -463,7 +463,7 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
 Expected counts come from the manifest at the deployed commit (§0). P310-era
-targets: pytest **5278**, vitest **1395 (170 files)**, rls_smoke **17/17**.
+targets: pytest **5287**, vitest **1395 (170 files)**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin

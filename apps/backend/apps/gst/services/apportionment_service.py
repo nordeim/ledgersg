@@ -293,10 +293,16 @@ def reverse_apportionment_adjustment(
     reversal = None
     for candidate in (timezone.localdate(), gst_return.period_end):
         try:
+            # P314/A2: the walk passes the return's OWN id as the lock
+            # exemption — at the amend seam the row being amended is BY
+            # DEFINITION the covering row (its own window must never
+            # block its own statutory reversal); every OTHER covering
+            # row still refuses the date.
             reversal = JournalService.create_reversal(
                 org_id=org.id,
                 original_entry_id=entry.id,
                 reversal_date=candidate,
+                exclude_return_id=gst_return.id,
                 reason=(
                     f"Amendment of return {gst_return.period_start}.."
                     f"{gst_return.period_end} — the apportionment claim reverses "

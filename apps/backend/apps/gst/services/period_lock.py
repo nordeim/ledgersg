@@ -53,20 +53,31 @@ from apps.core.models import GSTReturn
 from common.exceptions import ValidationError
 
 
-def assert_not_gst_locked(org_id: UUID, the_date: date) -> None:
+def assert_not_gst_locked(
+    org_id: UUID, the_date: date, exclude_return_id: UUID | None = None
+) -> None:
     """Refuse (ValidationError) when a FILED/AMENDED GST return covers
     the_date for this organisation.
 
     The error is a 409-grade contract violation surfaced through the
     typed envelope: corrections to a filed period go through the F5
     amendment flow / IRAS voluntary disclosure, never back-posting.
+
+    ``exclude_return_id`` (P314/A2): the amend seam's OWN statutory
+    reversal passes the return being amended — that row's own covering
+    window is BY DEFINITION the window being corrected (its lock must
+    never block its own reversal; every other covering row still
+    refuses the date).
     """
     locked = GSTReturn.objects.filter(
         org_id=org_id,
         status__in=("FILED", "AMENDED"),
         period_start__lte=the_date,
         period_end__gte=the_date,
-    ).exists()
+    )
+    if exclude_return_id is not None:
+        locked = locked.exclude(id=exclude_return_id)
+    locked = locked.exists()
 
     if locked:
         raise ValidationError(

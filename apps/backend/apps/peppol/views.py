@@ -402,16 +402,17 @@ class InvoiceNowCoverageView(APIView):
         limit, offset = parse_limit_offset(request)
         rows = position.get("rows") or []
         if limit is not None:
-            # P313/D1: the family envelope contract — next/previous are
-            # URL-or-None (the P26/BE-M4 precedent every paginated
-            # endpoint answers; booleans lied about the shape).
+            # P313/D1 + P314/A5: the family envelope contract —
+            # next/previous are RELATIVE-URL-or-None (the P201
+            # authority-leak doctrine: the family's _page_url never
+            # bakes the serving Host; the booleans lied about the
+            # shape, then the absolute URLs leaked the authority).
             position["rows"] = rows[offset : offset + limit]
-            base = request.build_absolute_uri(request.path)
             query = request.GET.copy()
 
             def _page(off: int) -> str:
-                query["offset"] = str(off)
-                return f"{base}?{query.urlencode()}"
+                query.setlist("offset", [str(off)])
+                return f"{request.path}?{query.urlencode()}"
 
             position["pagination"] = {
                 "count": len(rows),

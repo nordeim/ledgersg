@@ -81,6 +81,22 @@ INSERT INTO gst.threshold_snapshot (org_id, snapshot_date,
     created_at)
 VALUES ('11111111-1111-1111-1111-111111111111', date '2026-12-02',
     100000, 1000000, 10, 'WARNING', now());
+-- P314/A3: the bank_account source row FIRST (the fresh baseline seeds
+-- none; an INSERT..SELECT over an empty source silently inserts zero
+-- rows — the bank_transaction RESTRICT evidence was never exercised).
+-- the drill org's own cash control account (the baseline seeds the
+-- chart PER-ORG through its function; one minimal row for the FK).
+INSERT INTO coa.account (org_id, code, name, account_type_id,
+    account_sub_type_id, is_header, is_system)
+VALUES ('11111111-1111-1111-1111-111111111111', '1000',
+    'Cash and Bank', 1, 102, false, true);
+INSERT INTO banking.bank_account (org_id, account_name, bank_name,
+    account_number, currency, is_active, opening_balance, gl_account_id,
+    created_at)
+SELECT '11111111-1111-1111-1111-111111111111', 'P313 Drill Bank', 'DBS',
+    '001-123456', 'SGD', true, 0, a.id, now()
+FROM coa.account a
+WHERE a.org_id = '11111111-1111-1111-1111-111111111111' AND a.code = '1000';
 INSERT INTO banking.bank_transaction (org_id, bank_account_id,
     transaction_date, description, amount, is_reconciled, created_at)
 SELECT '11111111-1111-1111-1111-111111111111', ba.id, date '2026-12-02',
@@ -201,6 +217,19 @@ def main() -> int:
         print(populate.stderr[-2000:], file=sys.stderr)
         _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
         return 2
+    # P314/A3: the population is ASSERTED, never assumed — both RESTRICT
+    # families must carry rows (a silent zero-row INSERT..SELECT is the
+    # no-op class the drill exists to catch).
+    for fam in ("gst.threshold_snapshot", "banking.bank_transaction"):
+        got = _run(
+            base_args + ["-d", SCRATCH, "-tAc", f"SELECT count(*) FROM {fam}"],
+            env,
+        )
+        if got.returncode != 0 or (got.stdout.strip() or "0") == "0":
+            print(f"[populated-upgrade] the {fam} population is EMPTY — "
+                  "the drill's RESTRICT evidence is unexercised (fail-closed)")
+            _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+            return 2
 
     # 2. the applier chain replays over the populated volume
     for script in THE_CHAIN:
@@ -288,9 +317,19 @@ def main() -> int:
         print("[populated-upgrade] DRIFT: the populated org DELETED — the "
               "org FK is not RESTRICT on the upgraded volume")
         drift = True
-    else:
+    elif "23503" in refusal.stderr or "violates foreign key" in refusal.stderr:
+        # P314/A4: the refusal must BE the FK violation — an unrelated
+        # failure (connection refused, permission) is infra, never the
+        # expected posture (the fail-open lane closed).
         print("[populated-upgrade] the populated org refuses deletion "
-              "(the RESTRICT posture holds over live rows)")
+              "(the RESTRICT posture holds over live rows — FK violation "
+              "23503 observed)")
+    else:
+        print("[populated-upgrade] the refusal probe FAILED (infra — not "
+              "the FK violation: " + refusal.stderr.strip()[:200] + ")")
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {fresh}"], env)
+        return 2
 
     # 4. cleanup (both scratches)
     for db in (SCRATCH, fresh):

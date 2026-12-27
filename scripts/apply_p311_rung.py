@@ -201,6 +201,20 @@ def main() -> int:
     if all(o == "skipped" for o in outcomes):
         print("[apply_p311_rung] all databases already ahead — the typed no-op exit (3)")
         return 3
+    # P314/A1: the refused lane NEVER stamps — the B1 "hard stop" was
+    # not a hard stop (a refused outcome fell through to the stamp,
+    # which stamped v1.2.103 on BOTH databases and answered exit 0:
+    # a damaged volume ended with a rung-history row claiming the rung
+    # applied; the p294 precedent raises SystemExit(1) on refused).
+    if any(o == "refused" for o in outcomes):
+        print(
+            "[apply_p311_rung] REFUSED — a damaged volume was refused by the "
+            "pre-flight gate and the DDL was NOT applied; the rung is NOT "
+            "stamped (the refused lane never stamps) — exiting non-zero "
+            "(the p294 gated_databases family precedent)",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
 
     stamp_env = base_env.copy()
     stamp_env["RUNG_VERSION"] = RUNG_VERSION

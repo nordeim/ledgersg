@@ -181,6 +181,7 @@ class JournalService:
         description: str | None = None,
         source_invoice_id: UUID | None = None,
         reversal_of_id: UUID | None = None,
+        exclude_return_id: UUID | None = None,
     ) -> JournalEntry:
         """
         Create a new journal entry with lines.
@@ -322,7 +323,7 @@ class JournalService:
         # flow is the correction path, not back-posting).
         from apps.gst.services.period_lock import assert_not_gst_locked
 
-        assert_not_gst_locked(org_id, entry_date)
+        assert_not_gst_locked(org_id, entry_date, exclude_return_id)
 
         with transaction.atomic():
             # P19/BE-M2 (cont.): lock every referenced account up front,
@@ -801,6 +802,7 @@ class JournalService:
         reversal_date: date,
         reason: str,
         user_id: UUID | None = None,
+        exclude_return_id: UUID | None = None,
     ) -> JournalEntry:
         """
         Create reversal entry for a journal entry.
@@ -852,6 +854,7 @@ class JournalService:
             reversal = JournalService.create_entry(
                 org_id=org_id,
                 entry_date=reversal_date,
+            exclude_return_id=exclude_return_id,
                 source_type="REVERSAL",
                 narration=f"Reversal of {original.entry_number}: {reason}",
                 lines=reversal_lines,

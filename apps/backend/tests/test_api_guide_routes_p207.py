@@ -270,8 +270,11 @@ class TestTheGuideRoutesResolve:
         # P312 in-step: 60000 -> 70000 (the P312 version entry + the
         # P312 Addendum — the same growth class; the P215 note measured
         # at byte 60953)
+        # P314 in-step: the guide header moved to 3.102.0 (the P313 +
+        # P314 combined entry — the P313 wave never landed its own cells;
+        # the same growth class)
         head = text[:70000]
-        assert "3.101.0" in head, "the guide's version header (P312 in-step)"
+        assert "3.102.0" in head, "the guide's version header (P314 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
         assert "P214" in head, "the guide's P214 sprint note"
         # P226 in-step (2026-12-16, session 457): the guide header moved

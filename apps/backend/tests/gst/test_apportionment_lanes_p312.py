@@ -184,9 +184,10 @@ class TestTheDisclosureLanes:
             "the skip lane must disclose (RED at HEAD: the silent skip)"
         )
         assert gl_note.get("posted") is False
-        assert gl_note.get("skip_reason") in {
-            "degenerate_pool", "no_open_fiscal_period",
-        }, f"the typed skip reason, got {gl_note.get('skip_reason')}"
+        skip = gl_note.get("skip_reason") or ""
+        assert (
+            skip == "degenerate_pool" or skip.startswith("posting_refused:")
+        ), f"the typed skip reason, got {skip!r}"
 
     def test_b4_amend_reversal_skip_discloses(
         self,
