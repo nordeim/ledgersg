@@ -78,7 +78,14 @@ closing 30 January), WARNING at the declared forecast strictly ``>``
     )
     org = models.ForeignKey(
         "Organisation",
-        on_delete=models.CASCADE,
+        # P318/B (the 2026-12-27 audit reports 1/2/4's H-04, report
+        # 3's H-05): the v1.2.103 rung moved the DDL FK to ON DELETE
+        # RESTRICT; this mirror kept CASCADE, so Django's collector
+        # deleted the statutory turnover evidence BEFORE the DB
+        # restriction ever fired (r1's dynamic proof: the threshold-
+        # only org delete returned both rows gone). The P282
+        # convention (the "ORM RESTRICT mirror") governs: PROTECT.
+        on_delete=models.PROTECT,
         db_column="org_id",
         editable=False,
         related_name="threshold_snapshots",

@@ -2530,6 +2530,59 @@ class GSTReturnService:
                 box_name: _declaration_value(getattr(gst_return, box_name, None))
                 for box_name in F5_DECLARATION_BOX_KEYS
             }
+            # P318/C (the 2026-12-27 audit report 3's M-01, validated
+            # at source): the override lane's REVIEWED-vs-filed
+            # divergence disclosure. r3's exhibit: the reviewer saw
+            # Box 6 = 90.00; the filer filed 0.00 — the reviewer
+            # never saw the figures actually filed. The refusal shape
+            # (store overrides pre-review + attest-hash + refuse at
+            # filing) is a product decision registered for the next
+            # wave; THIS lane is the honest audit trail — the
+            # declaration carries which boxes moved vs the REVIEWED
+            # row's own figures, who reviewed, who filed (the
+            # operator's only visibility on the divergence).
+            override_divergence: dict[str, object] | None = None
+            if boxes and gst_return.reviewed_at is not None:
+                changed_boxes = []
+                for box_name, filed_value in (boxes or {}).items():
+                    # the REVIEWED figure is the row's PRE-OVERRIDE
+                    # value (computed_snapshot — captured before the
+                    # apply loop; the review certified THOSE figures,
+                    # and by this point the instance already carries
+                    # the override values)
+                    reviewed_value = computed_snapshot.get(box_name)
+                    if reviewed_value is not None and Decimal(
+                        str(filed_value)
+                    ) != reviewed_value:
+                        changed_boxes.append(
+                            {
+                                "box": box_name,
+                                "reviewed": _declaration_value(reviewed_value),
+                                "filed": _declaration_value(
+                                    Decimal(str(filed_value))
+                                ),
+                            }
+                        )
+                override_divergence = {
+                    "diverged": bool(changed_boxes),
+                    "changed_boxes": changed_boxes,
+                    "reviewed_by": (
+                        str(gst_return.reviewed_by_id)
+                        if gst_return.reviewed_by_id
+                        else None
+                    ),
+                    "reviewed_at": (
+                        gst_return.reviewed_at.isoformat()
+                        if gst_return.reviewed_at
+                        else None
+                    ),
+                    "filed_by": str(filed_by_id),
+                    "note": (
+                        "the figures reviewed diverge from the figures "
+                        "filed — the reviewer's acknowledgment covered the "
+                        "reviewed values above"
+                    ),
+                }
             declaration = {
                 "filer": str(filed_by_id),
                 "filed_at": filed_at_stamp.isoformat(),
@@ -2545,6 +2598,8 @@ class GSTReturnService:
                 "filing_reference": filing_reference or "",
                 "amendments": [],
             }
+            if override_divergence is not None:
+                declaration["override_divergence"] = override_divergence
             # P153/M-04 — the F7 confirm trail (the M-02 delta-trail
             # shape): the correction's evidence — what was ORIGINALLY
             # filed against what is NOW confirmed, per box. The key is
@@ -2773,6 +2828,93 @@ class GSTReturnService:
                         )
                         superseded.filing_declaration = source_declaration
                     superseded.save()
+
+                    # P318/A (the 2026-12-27 audit report 3's H-01,
+                    # validated at source this session): the F7's own
+                    # filing posts ITS apportionment entry, so the
+                    # superseded return's live entry must take its
+                    # reversal HERE — inside the filing transaction,
+                    # the same corrections-are-reversals doctrine
+                    # amend_return carries. Without this, the ledger's
+                    # 1600 carries BOTH the source's and the F7's
+                    # entries (r3's live exhibit: Box 7 27.00, ledger
+                    # net 36.00, 2× 9.00 journals; every further F7
+                    # revision posts once more).
+                    # The reversal rides the SAME §11e override-pair +
+                    # disarm shape the amend seam carries (the P316
+                    # disarm — the pair never outlives the block).
+                    # The F7's filing itself proceeds on every
+                    # outcome (the never-block doctrine: the
+                    # statutory act is the F7's own filing); the
+                    # outcome rides the F7's declaration.
+                    supersession_reversal = None
+                    supersession_skip: str | None = None
+                    try:
+                        from apps.gst.services import apportionment_service
+
+                        org_row = Organisation.objects.filter(id=org_id).first()
+                        if org_row is not None:
+                            with transaction.atomic():
+                                with connection.cursor() as guc_cursor:
+                                    guc_cursor.execute(
+                                        "SELECT set_config("
+                                        "'ledgersg.period_lock_override', 'on', true)"
+                                    )
+                                    guc_cursor.execute(
+                                        "SELECT set_config("
+                                        "'ledgersg.period_lock_override_ticket',"
+                                        " %s, true)",
+                                        [
+                                            "f7-supersession:"
+                                            f"{gst_return.id}:{superseded.id}"
+                                        ],
+                                    )
+                                supersession_reversal = (
+                                    apportionment_service.reverse_apportionment_adjustment(
+                                        org_row, superseded, filed_by_id
+                                    )
+                                )
+                                # the C1 disarm shape (P316): the pair
+                                # never outlives the block
+                                with connection.cursor() as guc_cursor:
+                                    guc_cursor.execute(
+                                        "SELECT set_config("
+                                        "'ledgersg.period_lock_override', 'off', true)"
+                                    )
+                                    guc_cursor.execute(
+                                        "SELECT set_config("
+                                        "'ledgersg.period_lock_override_ticket',"
+                                        " '', true)"
+                                    )
+                        if supersession_reversal is not None:
+                            declaration["supersession_reversal"] = {
+                                "posted": True,
+                                "entry_id": str(supersession_reversal.id),
+                                "entry_date": str(
+                                    supersession_reversal.entry_date
+                                ),
+                            }
+                        else:
+                            supersession_skip = "no_apportionment_entry"
+                            declaration["supersession_reversal"] = {
+                                "posted": False,
+                                "skip_reason": supersession_skip,
+                            }
+                    except Exception:  # noqa: BLE001 — never block the statutory filing
+                        import logging
+
+                        logging.getLogger(__name__).exception(
+                            "[f7-supersession] the source's apportionment "
+                            "reversal FAILED for F7 %s (source %s) — the "
+                            "filing itself stands; post the operator "
+                            "reversal journal",
+                            gst_return.id,
+                            superseded.id,
+                        )
+                        declaration["supersession_reversal"] = {
+                            "posted": False,
+                            "skip_reason": "reversal_error",
+                        }
 
             # P196 (the P195-registered edge): an F5's filing moves the
             # F8's world — a live (DRAFT/COMPUTED/REVIEWED) F8 whose

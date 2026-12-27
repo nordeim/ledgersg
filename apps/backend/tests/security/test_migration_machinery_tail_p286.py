@@ -208,12 +208,19 @@ class TestTheAlreadyAheadCallerContractP286:
             # row rides 1.2.102; P310 in-step: the seed moved
             # 1.2.101 → 1.2.102, so the future row rides 1.2.103;
             # P312 in-step: the seed moved 1.2.102 → 1.2.103, so the
-            # future row rides 1.2.104)
+            # future row rides 1.2.104; P318 in-step: the seed moved
+            # 1.2.103 → 1.2.104 (the file's OWN header row now lands
+            # with the seed family), so the future row rides 1.2.105 —
+            # and the INSERT must stay safe against the file's own
+            # fresh-boot row for the header version (the ON CONFLICT
+            # no-op keeps the probe's NEWER row the comparison's own
+            # subject)
             _sql(
                 scratch, env,
                 "INSERT INTO core.schema_rung_history "
                 "(version, checksum, applied_by) "
-                "VALUES ('1.2.104', 'x', 'scratch')",
+                "VALUES ('1.2.105', 'x', 'scratch') "
+                "ON CONFLICT (version) DO NOTHING",
             )
             run = subprocess.run(
                 [sys.executable, str(P285_RUNG)],

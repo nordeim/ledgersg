@@ -1,3 +1,16 @@
+## Session 644 — 2026-12-27 (P318: the four 2026-12-27 independent audit reports' register)
+
+The workspace was reset (fresh clone; the PG cluster rebuilt fresh — the old data dir was unrecoverable). The register: FOUR new independent audit reports (`2026-12-27_{1,2,3,4}`), all validated at source against the P317 tree; the mirror-env commits (`c33dad27`/`14f68ce0`) validated (the period_lock rename cosmetic; the mirror's own 5293/0 verified in log_16). Baseline rebuilt: 5293/0 (after the ledgersg_app login + PG_BIN env seam repairs).
+
+- **A (HIGH — r3's H-01)**: the F7 supersession double-post — the supersession block never reversed the source's apportionment journal while the F7's own filing posted its own entry (ledger 1600 carried BOTH; F5→F7→F7 would triple-post). Fixed TDD: the block reverses the source INSIDE the filing transaction, riding the P316 override-pair + disarm shape, disclosed on the F7's declaration (`supersession_reversal`). The new `test_f7_supersession_reversal_p318.py` (4 rows: the ledger equality, the never-triple-post, the disclosure, the skip lane).
+- **B (HIGH — r1/r2/r4's H-04 + r3's H-05)**: the ORM CASCADE mirrors bypassing the v1.2.103 DB RESTRICT (threshold_snapshot/bank_transaction/journal_entry) — all three move to the P282 "ORM RESTRICT mirror" PROTECT convention. The new `test_orm_retention_p318.py` (4 rows incl. r1's threshold-only-org exhibit + the clean-org control). The p243 teardown extended (journal rows first — the ORM collector now refuses at the model layer).
+- **C (MEDIUM — r3's M-01)**: the override-divergence disclosure — the filed declaration gains the `override_divergence` block (REVIEWED-vs-filed delta, reviewer + filer). The new `test_override_divergence_p318.py` (3 rows). The full segregation product-shape registered for the next wave.
+- **D (LOW — r3's L-01)**: THE RUNG v1.2.104 — the 1.2.102 fresh-boot seed row (the pre-fix block INSERTed 1.2.103 under the 1.2.102 comment; validated live on this session's own fresh load). The banner pair + the E111 seed-chain pin (2 rows) + six version-cell test sites re-pinned.
+- **E (MEDIUM — r1/r4's M-02)**: the vitest providers-index race — the deterministic api mock + the settled wait (the unhandled-rejection failure mode stays armed, never suppressed).
+- **F (MEDIUM — r1/r4's M-03 + our own a3 reproduction)**: the portability trio — the drill's `_psql` joins the PGBIN_PSQL precedence (this session's own baseline hit the SystemExit(2) on a PATH-less host); the d2c sanitized PATH uses a guaranteed-empty tempdir; the DSN parity loader pops TEST_PG_PORT.
+- **Mobile nav (the standing check)**: the 84th consecutive live verification — 375×812, the drawer opens, aria correct, Escape closes — NO Tailwind v4 bug. 4 P318 screenshots PIL-verified under `docs/screenshots/`.
+- **Backend 5293 + 11 named + 2 p160 rows = 5306**; the corpus re-pin: the manifest P318/session_644 (5306/1395/6787), CHANGELOG 3.139.0, API guide 3.105.0, version cells 3.139.0 (AGENTS/PAD) + skill 2.92.0 + CLAUDE 2.202.0, the poster's P318/1.2.104 family, the README/AGENTS/CLAUDE/PAD/DEPLOYMENT count cells, the z-sandbox/dev-sandbox labels. `.env.example` zero-drift (DB_HOST placeholder + the dev-instance SECRET_KEY only).
+
 
 ## Session 642 — 2026-12-27 (P317: the P316 register's own self-audit)
 

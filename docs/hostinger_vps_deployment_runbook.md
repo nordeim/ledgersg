@@ -463,7 +463,7 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
 Expected counts come from the manifest at the deployed commit (§0). P310-era
-targets: pytest **5293**, vitest **1395 (170 files)**, rls_smoke **17/17**.
+targets: pytest **5304**, vitest **1395 (170 files)**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin

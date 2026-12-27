@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5293/0F/0S — the P317 count; the corpus re-aims with
+backend pytest (5306/0F/0S — the P318 count; the corpus re-aims with
 every wave), web vitest (1395/1395), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -56,6 +56,18 @@ first — they are the mistakes that repeat.
    ```
    (The grants + the statutory REVOKEs in §3 below must be re-applied
    AFTER it on both databases if they ran before the fix.)
+   **P318 in-step (this session's own rebuild lesson)**: TWO more
+   environment seams bite a fresh host whose psql lives outside PATH
+   (this sandbox: `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin`):
+   (a) the populated-parity drill's `_psql` resolves ONLY
+   `PG_BIN`/`PATH` — `tests/security/test_populated_upgrade_drill_p313.py::...::test_a3`
+   fails with a bare `SystemExit(2)` until `PG_BIN=<the psql BINARY
+   path>` is exported (post-P318 the drill ALSO honours the tests'
+   own `PGBIN_PSQL` knob — the family's precedence: knob first,
+   `PG_BIN`, then PATH); (b) the `p244`/`p286` scratch probes shell
+   out psql the same way — export `PG_BIN` for the WHOLE suite run:
+   `export PG_BIN=/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql`
+   before `.venv/bin/python -m pytest` (or put the bin dir on PATH).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

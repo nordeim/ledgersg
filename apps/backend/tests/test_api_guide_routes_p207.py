@@ -274,7 +274,7 @@ class TestTheGuideRoutesResolve:
         # P314 combined entry — the P313 wave never landed its own cells;
         # the same growth class)
         head = text[:70000]
-        assert "3.104.0" in head, "the guide's version header (P316 in-step)"
+        assert "3.105.0" in head, "the guide's version header (P318 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
         assert "P214" in head, "the guide's P214 sprint note"
         # P226 in-step (2026-12-16, session 457): the guide header moved

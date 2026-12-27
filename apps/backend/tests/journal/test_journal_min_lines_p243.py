@@ -100,9 +100,25 @@ class _Substrate:
         # row triggers for the cascade, re-armed before the session
         # ends. The user row rides out with its own delete (bounded,
         # run-unique — never collides with the next row).
+        # P318/B in-step: JournalEntry.org moved to the ORM PROTECT
+        # mirror — Django's collector now refuses the org delete at
+        # the ORM layer (BEFORE any DB-level bypass could matter —
+        # the retention family's own doctrine). The surgical teardown
+        # clears the journal rows first (raw SQL under the replica
+        # posture, the immutable-trigger bypass the comment below
+        # documents), THEN the org rides its own cascade-free delete.
         with connection.cursor() as cur:
             cur.execute("SET session_replication_role = replica")
             try:
+                cur.execute(
+                    "DELETE FROM journal.line WHERE entry_id IN "
+                    "(SELECT id FROM journal.entry WHERE org_id = %s)",
+                    [str(self.org.pk)],
+                )
+                cur.execute(
+                    "DELETE FROM journal.entry WHERE org_id = %s",
+                    [str(self.org.pk)],
+                )
                 Organisation.objects.filter(pk=self.org.pk).delete()
                 AppUser.objects.filter(pk=self.user.pk).delete()
             finally:

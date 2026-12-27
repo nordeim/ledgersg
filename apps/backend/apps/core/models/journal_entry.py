@@ -20,7 +20,15 @@ class JournalEntry(models.Model):
         editable=False,
         db_column="id",
     )
-    org = models.ForeignKey("Organisation", on_delete=models.CASCADE, db_column="org_id")
+    # P318/B (the 2026-12-27 audit reports 1/2/4's H-04, report 3's
+    # H-05): the DDL carries ON DELETE RESTRICT on journal.entry's org
+    # FK; the mirror's CASCADE let Django's collector reach the LINES
+    # (the immutable-ledger trigger fired RaiseException mid-delete
+    # — the deletion never cleanly refused). The P282 convention
+    # (the "ORM RESTRICT mirror") governs: PROTECT.
+    org = models.ForeignKey(
+        "Organisation", on_delete=models.PROTECT, db_column="org_id"
+    )
     entry_number = models.BigIntegerField(db_column="entry_number")
     entry_date = models.DateField(db_column="entry_date")
 

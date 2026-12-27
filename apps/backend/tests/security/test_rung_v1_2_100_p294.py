@@ -239,7 +239,12 @@ class TestTheRungScriptP294:
         }
         env["PGPASSWORD"] = "x"  # past the first gate; _psql() is next
         env["PG_BIN"] = "/nonexistent/psql-binary"
-        env["PATH"] = "/usr/bin:/bin"  # no psql on this sanitized PATH
+        # P318/F(ii): a guaranteed-empty temp dir, never /usr/bin:/bin
+        # (a host with the client installed there answered the
+        # credentials refusal, not the typed exit 2 — r1's M-03)
+        import tempfile
+        empty_bin = tempfile.mkdtemp(prefix="p318-pathless-")
+        env["PATH"] = empty_bin
         proc = subprocess.run(
             [sys.executable, str(RUNG_SCRIPT)],
             env=env,

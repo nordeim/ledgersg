@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.103                                                     ║
+-- ║   Version:    1.2.104                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10781,6 +10781,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.104 (2026-12-27) — the P318 fresh-boot ledger-seed rung (per docs/REMEDIATION_PLAN_2026-12-27_P318.md §1 D: the 2026-12-27 audit report 3's L-01 — the block commented "the v1.2.102 fresh-boot seed" INSERTed 1.2.103, so a fresh boot's rung ledger skipped the 1.2.102 row entirely while an upgraded volume carried it; the E111 numeric-tuple gate was silent either way — the MAX matched the header — but the ledger's own per-rung history was wrong, and the populated-parity drill's schema_rungs comparison would flag it beyond the 102→103 chain). The rung inserts the 1.2.102 FRESH-BOOT row in its own convention block ahead of the 1.2.103 row. A seed-row insert moves neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.103 (2026-12-27) — the P312 statutory-evidence org-FK RESTRICT rung (per docs/REMEDIATION_PLAN_2026-12-27_P312.md §1 Wave C: gst.threshold_snapshot + banking.bank_transaction org FKs move CASCADE -> RESTRICT — the ADR-P182 turnover evidence and the imported bank-feed evidence; an org with statutory rows refuses deletion, the p286/p294 precedents; the FK-action move is census-blind, the census HOLDS 48/158).
 -- v1.2.102 (2026-12-26) — the P310 apportionment-posting rung (per docs/REMEDIATION_PLAN_2026-12-26_P310.md §1 Wave C, the 2026-12-26 audit reports 4/5's H-02/H-03 row, r4 verified live: the F5 apportionment grows Box 7 by the apportioned residual while the GL never re-classes it — the ledger's 1600 misses the apportioned amount exactly, r4's live exhibit 180 vs 264.60); journal.entry.source_type gains 'GST_APPORTIONMENT' — the honest provenance for the filing seam's statutory adjustment entry (Dr 1600 / Cr the residual pool's expense accounts pro-rata, largest-remainder to the exact total; the amendment seam posts its reversal). The CHECK move changes neither the object nor the policy count — the census HOLDS 48/158 (the p294/p295 precedent: an FK/CHECK action move is census-blind).
 -- v1.2.101 (2026-12-23) — the P295 recovery-completion rung (per docs/REMEDIATION_PLAN_2026-12-23_P295.md §1 Wave D: the retention-purge recovery row RETENTION_PURGE_RECOVERED carried idempotency ONLY at the application layer — the _recovery_row_claimed check-then-emit guard whose own docstring names the residual "both racers check before either commits"; the register carried the row since P289 with the note "needs its own rung; the duplicate is benign"); the PARTIAL unique index on the completion link ((new_data ->> completes)) WHERE action = RETENTION_PURGE_RECOVERED closes the residual at the DB layer — the same layer that owns every other immutability guarantee on audit.event_log; the emit side catches the unique violation as the already-claimed idempotent outcome (the losing racer of the documented window); the dirty-volume doctrine applies (the rung counts existing duplicates first — 0 creates the index; more answers the duplicate-evidence NOTICE and skips: never deletes a statutory audit row to land a constraint). The census HOLDS 48 objects / 158 policies (an index moves no table, no policy).
@@ -13856,8 +13857,26 @@ VALUES ('1.2.101', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
 -- the v1.2.102 fresh-boot seed (the ledger family's convention).
+-- P318/D (the 2026-12-27 audit report 3's L-01): the pre-fix block
+-- inserted 1.2.103 under the 1.2.102 comment — a fresh boot's rung
+-- ledger skipped 1.2.102 entirely (an upgraded volume carries both
+-- rows; a fresh one carried only 1.2.103). The rung row now lands
+-- with its own convention block; the E111 numeric-tuple gate was
+-- silent either way (the MAX matched the header) but the ledger's
+-- own per-rung history was wrong.
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.102', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- the v1.2.103 fresh-boot seed (the ledger family's convention).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.103', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- the v1.2.104 fresh-boot seed (the ledger family's convention: the
+-- file's OWN header rung lands with the sentinel checksum).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.104', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -14013,6 +14032,7 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row).  ║
 -- ║  RUNG v1.2.103 (2026-12-27, P312 — the statutory-evidence org-FK RESTRICT).  ║
 -- ║  The census HOLDS 48 objects / 158 policies.                                 ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝
@@ -14056,5 +14076,5 @@ END $$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.103 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.104 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

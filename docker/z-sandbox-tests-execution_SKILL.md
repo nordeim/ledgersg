@@ -39,13 +39,14 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P317** upstream brief (see the refresh summary) moves the target
-   to **5293 / 1395 / 86** at **v1.2.103** (the P311 register executed —
-   the apportionment posting's honest lanes, THE RUNG v1.2.103 (the
-   statutory-evidence org-FK RESTRICT pair), the robustness truths, the
-   populated-upgrade parity drill; the prior P310 brief read the target at
-   5293/1395/86 — the five 2026-12-26 audit
-   reports' repo-side convergence (the five 2026-12-26 audit
+   the **P318** upstream brief (see the refresh summary) moves the target
+   to **5306 / 1395 / 86** at **v1.2.104** (the P318 register executed —
+   the F7 supersession's own reversal, the ORM RESTRICT mirrors, the
+   override-divergence disclosure, THE RUNG v1.2.104 (the 1.2.102
+   fresh-boot seed row), the portability trio; the prior P317 brief read
+   the target at 5293/1395/86 — the P317 register (the four
+   2026-12-27 audit reports' codebase-side closure at the P317 tree;
+   the prior P310 brief read 5293/1395/86 — the five 2026-12-26 audit
    reports' repo-side convergence — the required-claims doctrine, the
    key-custody denylist, THE RUNG v1.2.102 (the apportionment
    adjustment journal), the display+document truths; the prior P309 brief read the target at

@@ -326,7 +326,12 @@ class TestTreeGateP112:
         # error, logged + re-raised, exactly the P263 filing-seam
         # coverage rebuild's class; # noqa: BLE001-annotated at both
         # sites)
-        assert len(annotated) <= 69, (
-            "the annotated broad-except set grew beyond the post-P310 freeze "
+        # P318 in-step: 69 -> 70 — the Wave A F7-supersession reversal's
+        # one catch (the source's apportionment reversal at the
+        # supersession seam — the same never-block-a-filing doctrine:
+        # a reversal failure logs + discloses on the F7's declaration,
+        # the statutory filing itself stands; # noqa: BLE001-annotated)
+        assert len(annotated) <= 70, (
+            "the annotated broad-except set grew beyond the post-P318 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

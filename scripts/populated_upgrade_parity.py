@@ -106,7 +106,17 @@ FROM banking.bank_account ba LIMIT 1;
 
 
 def _psql() -> str:
-    for candidate in (os.environ.get("PG_BIN", ""), shutil.which("psql") or ""):
+    # P318/F(i) (the 2026-12-27 audit reports 1/4's M-03 class, this
+    # session's own a3 reproduction): the drill resolves ONLY
+    # PG_BIN/PATH — the tests' own PGBIN_PSQL knob (the _pg_seams
+    # precedence) never reached it, so a host without psql on PATH
+    # answered SystemExit(2) mid-test. The knob joins the precedence
+    # first (the family's own psql_binary order).
+    for candidate in (
+        os.environ.get("PGBIN_PSQL", ""),
+        os.environ.get("PG_BIN", ""),
+        shutil.which("psql") or "",
+    ):
         if not candidate:
             continue
         cand = Path(candidate)

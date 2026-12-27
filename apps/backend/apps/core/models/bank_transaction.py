@@ -13,6 +13,21 @@ from common.models import TenantModel
 class BankTransaction(TenantModel):
     """Imported bank feed transaction for reconciliation."""
 
+    # P318/B (the 2026-12-27 audit reports 1/2/4's H-04, report 3's
+    # H-05): the v1.2.103 rung moved the DDL org FK to ON DELETE
+    # RESTRICT (the imported bank-feed evidence); the shared
+    # TenantModel base's CASCADE would have Django's collector
+    # delete the feed rows BEFORE the DB restriction fired. The
+    # concrete class overrides the org mirror to the P282 convention
+    # (the "ORM RESTRICT mirror"): PROTECT.
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+        editable=False,
+        related_name="%(class)s_set",
+    )
+
     IMPORT_SOURCES = [
         ("CSV", "CSV Import"),
         ("OFX", "OFX/QFX"),

@@ -30,7 +30,7 @@ class TestTheRungV1_2_103:  # noqa: N801 — the era naming convention
     def test_c1_the_schema_file_carries_the_rung(self) -> None:
         schema = _schema_sql()
         assert "RUNG v1.2.103" in schema, "the §13 ladder block"
-        assert schema.count("1.2.103") >= 2, "the banner pair"
+        assert schema.count("1.2.104") >= 2, "the banner pair"
         assert "ON DELETE RESTRICT" in schema.split(
             "CREATE TABLE gst.threshold_snapshot"
         )[1].split(");")[0]
@@ -76,3 +76,35 @@ class TestTheRungV1_2_103:  # noqa: N801 — the era naming convention
         assert "bank_transaction_org_id_fkey" in rows, "the named FK exists"
         assert "ON DELETE RESTRICT" in rows["threshold_snapshot_org_id_fkey"]
         assert "ON DELETE RESTRICT" in rows["bank_transaction_org_id_fkey"]
+
+
+class TestTheFreshBootLedgerSeedChainP318:
+    """P318/D (the 2026-12-27 audit report 3's L-01): the fresh-boot
+    seed chain holds EVERY rung row — the pre-fix block commented
+    "1.2.102" INSERTed 1.2.103, so a fresh ledger skipped the 1.2.102
+    rung entirely (an upgraded volume carried it)."""
+
+    def test_d1_the_fresh_boot_seed_holds_the_1_2_102_row(self) -> None:
+        from django.db import connection
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT version FROM core.schema_rung_history "
+                "WHERE version IN ('1.2.102', '1.2.103') ORDER BY version"
+            )
+            rows = [r[0] for r in cursor.fetchall()]
+        assert rows == ["1.2.102", "1.2.103"], (
+            f"the fresh-boot seed chain holds BOTH rung rows: {rows}"
+        )
+
+    def test_d2_the_schema_file_carries_the_v1_2_104_banner(self) -> None:
+        from pathlib import Path
+
+        sql = (
+            Path(__file__).resolve().parents[2] / "database_schema.sql"
+        ).read_text(encoding="utf-8")
+        assert "Version:    1.2.104" in sql, "the header bump"
+        assert "RUNG v1.2.104" in sql, "the §13 ladder block"
+        assert "VALUES ('1.2.102', 'FRESH-BOOT', 'fresh-boot')" in sql, (
+            "the 1.2.102 seed row's own convention block"
+        )

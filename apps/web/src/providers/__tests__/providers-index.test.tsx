@@ -7,7 +7,7 @@
  * surface rides the tree.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // the AuthProvider's useRouter needs the App Router context — the
@@ -16,6 +16,20 @@ const routerStub = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: v
 vi.mock("next/navigation", () => ({
   useRouter: () => routerStub,
 }));
+// P318/E (the 2026-12-27 audit reports 1/4's M-02): the deterministic
+// transport the sibling session/completion families carry — the
+// unmocked api left checkSession's mount effect racing the teardown
+// (unhandled window rejections on hosts where it settles late)
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>(
+    "@/lib/api-client"
+  );
+  return {
+    ...actual,
+    api: { get: vi.fn(), post: vi.fn() },
+  };
+});
+import * as apiClient from "@/lib/api-client";
 
 import { Providers, useAuth } from "../index";
 
@@ -38,25 +52,32 @@ const ToastProbe = () => {
 };
 
 describe("Providers (the composition root)", () => {
-  it("renders children with the auth context defined (not the throw)", () => {
+  it("renders children with the auth context defined (not the throw)", async () => {
+    vi.mocked(apiClient.api.get).mockRejectedValue(new Error("offline"));
     render(
       <Providers>
         <Probe />
         <ToastProbe />
       </Providers>
     );
-    // a DEFINED context answers isLoading true before the session check
-    // resolves — the AuthProvider is mounted and providing
-    expect(screen.getByTestId("probe")).toHaveTextContent("loading");
+    // P318/E: await the mount-time checkSession's settled state — the
+    // effect never races the teardown (the unhandled-rejection class)
+    await waitFor(() => expect(apiClient.api.get).toHaveBeenCalled());
+    // P318/E: the settled composition answers the DEFINED context —
+    // isLoading false, user null (the effect resolved cleanly; the
+    // probe never observes a torn-down provider)
+    expect(screen.getByTestId("probe")).toHaveTextContent("settled|anon");
   });
 
-  it("renders the toast surface inside the same composition", () => {
+  it("renders the toast surface inside the same composition", async () => {
+    vi.mocked(apiClient.api.get).mockRejectedValue(new Error("offline"));
     const { container } = render(
       <Providers>
         <Probe />
         <ToastProbe />
       </Providers>
     );
+    await waitFor(() => expect(apiClient.api.get).toHaveBeenCalled());
     // the Toaster's viewport is in the tree (the toast-provider's own
     // ol[tabindex] region); the composition mounted it, not the page
     expect(container.querySelector("ol")).not.toBeNull();

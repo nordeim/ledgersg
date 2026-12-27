@@ -71,6 +71,10 @@ def _load_fresh(relpath: str, pg_host: str | None) -> ModuleType:
     env = dict(original)
     if pg_host is None:
         env.pop("TEST_PG_HOST", None)
+        # P318/F(iii): the port knob pops with the host knob — a host
+        # with TEST_PG_PORT set invalidated the "unset" premise (r1's
+        # M-03 second leg)
+        env.pop("TEST_PG_PORT", None)
     else:
         env["TEST_PG_HOST"] = pg_host
     os.environ.clear()
