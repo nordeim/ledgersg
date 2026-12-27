@@ -353,12 +353,18 @@ P294_PAYMENT_RESTRICT_SQL = (
     "AND confrelid = 'core.organisation'::regclass "
     "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
 )
-# P310 (v1.2.102): the apportionment-provenance rung — the journal
+# P310 (v1.2.103): the apportionment-provenance rung — the journal
 # source_type CHECK carries GST_APPORTIONMENT (the filing seam's
 # statutory adjustment provenance; a stale volume refuses the
 # apportionment entry's INSERT with a CHECK violation). A CHECK move
 # is census-blind (the p294/p295 precedent — the 48/158 pair
 # unchanged).
+P312_RESTRICT_SQL = (
+    "SELECT count(*) FROM pg_constraint "
+    "WHERE conrelid IN ('gst.threshold_snapshot'::regclass, "
+    "'banking.bank_transaction'::regclass) "
+    "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
+)
 P310_SOURCE_TYPE_SQL = (
     "SELECT count(*) FROM pg_constraint "
     "WHERE conrelid = 'journal.entry'::regclass "
@@ -1095,8 +1101,11 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the TOTP last_used_counter column (v1.2.87)", P256_TOTP_WINDOW_SQL, "1"),
         ("the payment org FK RESTRICT posture (v1.2.100)",
          P294_PAYMENT_RESTRICT_SQL, "1"),
-        ("the journal source_type GST_APPORTIONMENT value (v1.2.102)",
+        ("the journal source_type GST_APPORTIONMENT value (v1.2.103)",
          P310_SOURCE_TYPE_SQL, "1"),
+        ("the statutory-evidence org FK RESTRICT posture (v1.2.103 — "
+         "threshold_snapshot + bank_transaction)",
+         P312_RESTRICT_SQL, "2"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

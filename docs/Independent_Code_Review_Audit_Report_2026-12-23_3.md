@@ -114,11 +114,11 @@ Inspect: HTTP status on the plain-HTTP path; whether the 404 body contains Djang
 
 ```python
 candidates = {
-    "development.py": "django-insecure-development-only-throwaway-key-0000000001",
-    "runner_default": "ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef",
+    "development.py": "[REDACTED-P298]",
+    "runner_default": "[REDACTED-P298]",
 }
 for name, key in candidates.items():
-    rejected = key in {"django-insecure-change-in-production", "your-secret-key-here-change-in-production"} \
+    rejected = key in {"[REDACTED-P298]", "[REDACTED-P298]"} \
                or len(key) < 50 or key.startswith("django-insecure")
     print(name, "len=", len(key), "rejected=", rejected)
 ```
@@ -583,12 +583,12 @@ curl -sS -D - -o /tmp/web_root.body https://ledgersg.jesspete.shop/
 
 ```python
 candidates = {
-    "development.py": "django-insecure-development-only-throwaway-key-0000000001",
-    "runner_default": "ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef",
+    "development.py": "[REDACTED-P298]",
+    "runner_default": "[REDACTED-P298]",
 }
 for name, key in candidates.items():
-    rejected = (key in {"django-insecure-change-in-production",
-                        "your-secret-key-here-change-in-production"}
+    rejected = (key in {"[REDACTED-P298]",
+                        "[REDACTED-P298]"}
                 or len(key) < 50
                 or key.startswith("django-insecure"))
     print(name, "len=", len(key), "rejected=", rejected)

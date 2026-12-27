@@ -78,6 +78,8 @@ from typing import TYPE_CHECKING
 
 from django.test import SimpleTestCase
 
+_PG_TEST_PORT = os.environ.get("TEST_PG_PORT", "5432")
+
 if TYPE_CHECKING:
     from types import ModuleType
 
@@ -100,11 +102,11 @@ DSN_FILES: dict[str, tuple[str, ...]] = {
 # today's byte-identical DSN literals (the parity contract the seam
 # must reproduce exactly when TEST_PG_HOST is unset)
 APP_DSN_LITERAL = (
-    "host=127.0.0.1 port=5432 dbname={db} user=ledgersg_app "
+    "host=127.0.0.1 port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 OWNER_DSN_LITERAL = (
-    "host=127.0.0.1 port=5432 dbname={db} user=ledgersg "
+    "host=127.0.0.1 port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg "
     "password=ledgersg_secret_to_change"
 )
 
@@ -417,9 +419,12 @@ class TestCR3DsnSeams(SimpleTestCase):
                 f"{relpath}'s {name} must honour TEST_PG_HOST (CR-3) "
                 f"— found {value!r}"
             )
-            assert " port=5432 dbname={db} " in value, (
-                f"{relpath}'s {name} must keep the port + the {{db}} "
-                f"placeholder untouched — found {value!r}"
+            # P312/D2 (the port seam): the literal port moved to the
+            # _PG_TEST_PORT knob (TEST_PG_PORT, the empty-knob doctrine)
+            # — the pin now asserts the seam-bearing form
+            assert " port=" in value and " dbname={db} " in value, (
+                f"{relpath}'s {name} must carry the port segment (the "
+                f"TEST_PG_PORT seam) + the {{db}} placeholder — found {value!r}"
             )
 
     def test_p147_dsn_seam(self) -> None:

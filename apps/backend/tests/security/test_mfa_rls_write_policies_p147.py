@@ -22,7 +22,11 @@ from uuid import uuid4
 import psycopg
 import pytest
 
+import tests._pg_seams as _pg_seams  # P312/D2: the port seam rides the family
 from apps.core.models import AppUser, TotpDevice
+
+_PG_TEST_PORT = _pg_seams.pg_test_port()
+
 
 SCHEMA = Path("database_schema.sql")
 
@@ -35,12 +39,14 @@ SCHEMA = Path("database_schema.sql")
 _PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
 
 APP_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT
+    + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 
 
 @pytest.mark.django_db(transaction=True)
+
 class TestMfaWritePolicyConjunctP147:
     # transaction=True: the app-role connection runs OUTSIDE the test
     # transaction — the fixture user must be really committed for the
@@ -161,5 +167,5 @@ class TestMfaWritePolicySourceP147:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.102" in s, "the header rung (P285 in-step)"
+        assert "Version:    1.2.103" in s, "the header rung (P285 in-step)"
         assert "v1.2.67 (2026-12-15)" in s, "the changelog row"

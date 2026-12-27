@@ -42,7 +42,8 @@ SCHEMA = Path(__file__).resolve().parents[2] / "database_schema.sql"
 # PR-4/FIX-2 (P307/Wave A): the DSN host segment rides the TEST_PG_HOST
 # seam — unset answers the historical 127.0.0.1 default byte-identically.
 _DSN = (
-    "host=" + _pg_seams.pg_test_host() + " port=5432 dbname=ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host() + " port="
+    + _pg_seams.pg_test_port() + " dbname=ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 

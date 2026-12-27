@@ -57,8 +57,7 @@ BEGIN
           AND pg_get_constraintdef(oid) LIKE '%GST_APPORTIONMENT%'
     ) THEN
         RAISE NOTICE
-            'P310/C1: entry_source_type_check already carries '
-            'GST_APPORTIONMENT - the idempotent no-op';
+        'P310/C1: entry_source_type_check already carries GST_APPORTIONMENT - the idempotent no-op';
     ELSE
         ALTER TABLE journal.entry DROP CONSTRAINT entry_source_type_check;
         ALTER TABLE journal.entry ADD CONSTRAINT entry_source_type_check
@@ -109,11 +108,18 @@ def _guard_rung_copy() -> None:
             "a second source)"
         ) from None
     schema_block = schema[block_start:block_end]
-    # normalize the notice literal (the schema block uses the em-dash,
-    # the applier carries the ASCII hyphen — the family's own
-    # portability posture for NOTICE copy)
+    # normalize the comparison (the family's portability posture):
+    # (a) the em-dash/hyphen NOTICE swap, (b) the per-line strip — the
+    # DDL's INTERIOR indentation is presentation, never semantics (a
+    # lint-width re-indent must not drift the statutory copy).
     normalized = _RUNG_DDL.strip().replace(" - ", " — ")
     schema_normalized = schema_block.strip()
+    normalized = "\n".join(
+        line.strip() for line in normalized.splitlines() if line.strip()
+    )
+    schema_normalized = "\n".join(
+        line.strip() for line in schema_normalized.splitlines() if line.strip()
+    )
     if normalized != schema_normalized:
         raise SystemExit(
             "[apply_p310_rung] the rung DDL drifted from the schema "
@@ -226,8 +232,17 @@ def main() -> int:
     stamp_env["RUNG_VERSION"] = RUNG_VERSION
     stamp_env.setdefault("PG_BIN", psql)
     proc = subprocess.run(  # noqa: S603 — the fixed-argv family contract
-        [sys.executable, str(STAMP)],
-        env=stamp_env, capture_output=True, text=True,
+        [
+            sys.executable,
+            str(STAMP),
+            "--applied-by",
+            "apply_p310_rung",
+            "--rung-version",
+            RUNG_VERSION,
+        ],
+        env=stamp_env,
+        capture_output=True,
+        text=True,
     )
     if proc.stdout.strip():
         print(proc.stdout.strip())

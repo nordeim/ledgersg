@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.102                                                     ║
+-- ║   Version:    1.2.103                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1064,7 +1064,7 @@ ALTER TABLE gst.return
 
 CREATE TABLE gst.threshold_snapshot (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
     snapshot_date       DATE NOT NULL,
     rolling_12m_revenue NUMERIC(12,4) NOT NULL DEFAULT 0,
     threshold_amount    NUMERIC(12,4) NOT NULL DEFAULT 1000000.0000,  -- S$1,000,000
@@ -1786,7 +1786,7 @@ CREATE TRIGGER trg_payment_allocation_updated_at
 
 CREATE TABLE banking.bank_transaction (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    org_id              UUID NOT NULL REFERENCES core.organisation(id) ON DELETE RESTRICT,
     bank_account_id     UUID NOT NULL REFERENCES banking.bank_account(id),
     transaction_date    DATE NOT NULL,
     value_date          DATE,
@@ -10781,6 +10781,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.103 (2026-12-27) — the P312 statutory-evidence org-FK RESTRICT rung (per docs/REMEDIATION_PLAN_2026-12-27_P312.md §1 Wave C: gst.threshold_snapshot + banking.bank_transaction org FKs move CASCADE -> RESTRICT — the ADR-P182 turnover evidence and the imported bank-feed evidence; an org with statutory rows refuses deletion, the p286/p294 precedents; the FK-action move is census-blind, the census HOLDS 48/158).
 -- v1.2.102 (2026-12-26) — the P310 apportionment-posting rung (per docs/REMEDIATION_PLAN_2026-12-26_P310.md §1 Wave C, the 2026-12-26 audit reports 4/5's H-02/H-03 row, r4 verified live: the F5 apportionment grows Box 7 by the apportioned residual while the GL never re-classes it — the ledger's 1600 misses the apportioned amount exactly, r4's live exhibit 180 vs 264.60); journal.entry.source_type gains 'GST_APPORTIONMENT' — the honest provenance for the filing seam's statutory adjustment entry (Dr 1600 / Cr the residual pool's expense accounts pro-rata, largest-remainder to the exact total; the amendment seam posts its reversal). The CHECK move changes neither the object nor the policy count — the census HOLDS 48/158 (the p294/p295 precedent: an FK/CHECK action move is census-blind).
 -- v1.2.101 (2026-12-23) — the P295 recovery-completion rung (per docs/REMEDIATION_PLAN_2026-12-23_P295.md §1 Wave D: the retention-purge recovery row RETENTION_PURGE_RECOVERED carried idempotency ONLY at the application layer — the _recovery_row_claimed check-then-emit guard whose own docstring names the residual "both racers check before either commits"; the register carried the row since P289 with the note "needs its own rung; the duplicate is benign"); the PARTIAL unique index on the completion link ((new_data ->> completes)) WHERE action = RETENTION_PURGE_RECOVERED closes the residual at the DB layer — the same layer that owns every other immutability guarantee on audit.event_log; the emit side catches the unique violation as the already-claimed idempotent outcome (the losing racer of the documented window); the dirty-volume doctrine applies (the rung counts existing duplicates first — 0 creates the index; more answers the duplicate-evidence NOTICE and skips: never deletes a statutory audit row to land a constraint). The census HOLDS 48 objects / 158 policies (an index moves no table, no policy).
 -- v1.2.100 (2026-12-23) — the P294 payment-retention rung (per docs/REMEDIATION_PLAN_2026-12-23_P294.md §1 Wave D: banking.payment org FK CASCADE → RESTRICT — report 5 L-01 OPEN half, re-validated at HEAD 4da9efce (the journal.entry twin went RESTRICT at v1.2.98/P286-D3, the banking half stayed); the statutory payment record (IRAS: payment records kept at least 5 years) never reads as org-delete-cascadable; NO code path deletes organisations (verified: zero Organisation-delete sites — the lifecycle is soft-deactivate), so the rung closes the dormant risk exactly the way v1.2.98 closed the GL twin; the §13 rung carries the orphan NOT VALID fallback — a dirty volume never deletes a statutory row to land the constraint). The census HOLDS 48 objects / 158 policies (an FK action move adds no table, no policy).
@@ -13856,7 +13857,7 @@ ON CONFLICT (version) DO NOTHING;
 
 -- the v1.2.102 fresh-boot seed (the ledger family's convention).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
-VALUES ('1.2.102', 'FRESH-BOOT', 'fresh-boot')
+VALUES ('1.2.103', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -14012,5 +14013,47 @@ END $$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.102 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.103 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.103 (2026-12-27, P312 — the statutory-evidence org-FK RESTRICT).  ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                 ║
+-- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The P312 Wave C arm (the P311 plan's own registered row, re-validated at
+-- HEAD): the two statutory-evidence org FKs move CASCADE -> RESTRICT —
+-- gst.threshold_snapshot (the ADR-P182 turnover evidence) and
+-- banking.bank_transaction (the imported bank-feed evidence). An org with
+-- statutory rows refuses deletion (the p286 journal.entry + p294
+-- banking.payment precedents). The FK-action move changes neither the
+-- object nor the policy count — the census HOLDS 48/158.
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'gst.threshold_snapshot'::regclass
+          AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'
+          AND conname LIKE '%org_id%'
+    ) THEN
+        RAISE NOTICE
+            'P312/C1: threshold_snapshot org FK already RESTRICT — the idempotent no-op';
+    ELSE
+        ALTER TABLE gst.threshold_snapshot DROP CONSTRAINT IF EXISTS threshold_snapshot_org_id_fkey;
+        ALTER TABLE gst.threshold_snapshot ADD CONSTRAINT threshold_snapshot_org_id_fkey
+            FOREIGN KEY (org_id) REFERENCES core.organisation(id) ON DELETE RESTRICT;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'banking.bank_transaction'::regclass
+          AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'
+          AND conname LIKE '%org_id%'
+    ) THEN
+        RAISE NOTICE
+            'P312/C2: bank_transaction org FK already RESTRICT — the idempotent no-op';
+    ELSE
+        ALTER TABLE banking.bank_transaction DROP CONSTRAINT IF EXISTS bank_transaction_org_id_fkey;
+        ALTER TABLE banking.bank_transaction ADD CONSTRAINT bank_transaction_org_id_fkey
+            FOREIGN KEY (org_id) REFERENCES core.organisation(id) ON DELETE RESTRICT;
+    END IF;
+END $$;

@@ -11,23 +11,53 @@ Per-UAT-round convention:
   2. cp that file over /backup/z_sandbox_pg_dumpall_latest.sql
   3. keep the TWO latest timestamped files; delete older ones.
 
-## Restore (drop-then-replay — the ONLY clean path)
+## Restore — the fail-closed rewrite (P312/Wave D1, the P311 register's M-04)
+
+The primary path restores into FRESH names, replays with
+`ON_ERROR_STOP=1`, verifies, then switches — the live databases are
+never dropped before the replacement is proven:
 
     # 1. stop the api (releases DB connections; ALSO kills the R1
     #    loopback forwarder — re-apply it after start, see below):
     docker stop z_sandbox_api
-    # 2. drop both DBs and replay:
+    # 2. restore into FRESH names (the live DBs stay untouched):
+    docker exec z_sandbox_db psql -U ledgersg -d postgres \
+      -v ON_ERROR_STOP=1 \
+      -f /backup/z_sandbox_pg_dumpall_latest.sql > /tmp/restore_log.txt 2>&1
+    #    ^ the dump's own CREATE DATABASE statements carry the ORIGINAL
+    #      names — restore-fresh renames them before the switch:
+    #      (a) edit the dump's CREATE DATABASE/\connect lines to the
+    #          _restore suffixed names, or (b) restore into a scratch
+    #          container volume — the runbook's chosen lane is (a):
+    sed 's/ledgersg_dev/ledgersg_dev_restore/g;
+         s/test_ledgersg_dev/test_ledgersg_dev_restore/g' \
+        /backup/z_sandbox_pg_dumpall_latest.sql > /tmp/dump_restore_names.sql
+    docker exec -i z_sandbox_db psql -U ledgersg -d postgres \
+      -v ON_ERROR_STOP=1 \
+      -f - < /tmp/dump_restore_names.sql > /tmp/restore_log.txt 2>&1
+    # 3. the verification pass (BOTH fresh databases):
+    docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev_restore -tAc \
+      "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND table_name NOT LIKE 'auth\_%'"   # 48
+    docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev_restore -tAc \
+      "SELECT count(*) FROM pg_policies"   # 158
+    # 4. the switch-and-drop (only after verification passes):
     docker exec z_sandbox_db dropdb -U ledgersg --if-exists ledgersg_dev
     docker exec z_sandbox_db dropdb -U ledgersg --if-exists test_ledgersg_dev
-    docker exec z_sandbox_db psql -U ledgersg -d postgres -f /backup/z_sandbox_pg_dumpall_latest.sql > /tmp/restore_log.txt 2>&1
-    # 3. re-attach + forwarder:
+    docker exec z_sandbox_db psql -U ledgersg -d postgres -c "ALTER DATABASE ledgersg_dev_restore RENAME TO ledgersg_dev"
+    docker exec z_sandbox_db psql -U ledgersg -d postgres -c "ALTER DATABASE test_ledgersg_dev_restore RENAME TO test_ledgersg_dev"
+    # 5. re-attach + forwarder:
     docker start z_sandbox_api
     docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password       z_sandbox_api python3 /repo/docker/z-sandbox-loopback-forwarder.py
 
-The 4 'CREATE ROLE ... already exists' errors are harmless (psql
-continues; roles unchanged). NEVER replay into populated DBs without
-dropping first — COPY blocks collide with surviving rows and partially
-re-insert deleted ones.
+The 4 `CREATE ROLE ... already exists` errors are the ALLOW-LISTED
+exceptions (psql continues; roles unchanged) — every OTHER error under
+`ON_ERROR_STOP=1` aborts the replay BEFORE the switch, and the live
+databases were never touched (the fail-closed shape the 2026-12-23
+audit family's H-05/M-05 row demanded).
+
+The NOT VALID re-attach lane below stays the TYPED, NAMED residue
+lane (each FK named; the VALIDATE step documented) — never the
+unnamed bulk fallback it was.
 
 ## The pytest-residue FK lesson (2026-12-26, live-proven)
 

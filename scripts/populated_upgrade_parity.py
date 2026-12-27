@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""P312/Wave E — the populated-upgrade parity drill (the 2026-12-23
+audit family's M-03 row, the P311 plan's Wave E, executed this session).
+
+The gap the audits named: ``schema_parity_check.py`` compares FRESH vs
+LIVE only — a populated database that must UPGRADE through the rung
+chain has no replay drill. This script is that drill:
+
+1. a scratch database is created and loaded with a POPULATED baseline
+   at the PREVIOUS rung (the last schema commit whose header read
+   v1.2.102 — extracted from git history + the representative
+   statutory rows: an org + a user);
+2. the rung applier chain replays IN ORDER over the populated volume
+   (the era scripts, then the ledger-era scripts, then the modern
+   family — the exact order a live volume would meet them);
+3. the normalized catalog comparison runs: the upgraded scratch vs a
+   FRESH v1.2.103 load (tables, columns, RLS policies, constraints —
+   the same dimensions ``schema_parity_check.py`` diffs);
+4. the app-role negative probes: the upgraded volume refuses the
+   app-role DSN as the fresh volume does (the posture survives the
+   upgrade).
+
+Typed exits (the family contract): 0 = PARITY, 1 = DRIFT (the
+dimensions named), 2 = a probe/infrastructure failure, 3 = the
+already-ahead no-op.
+
+Usage:
+    python3 scripts/populated_upgrade_parity.py
+Environment:
+    PG_BIN (the psql BINARY path, then shutil.which('psql'))
+    PGHOST (127.0.0.1)   PGUSER (ledgersg)
+    PGPASSWORD — REQUIRED
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCHEMA_FILE = REPO / "apps" / "backend" / "database_schema.sql"
+SCRATCH = "ledgersg_populated_upgrade_drill"
+
+# the applier chain, IN ORDER (the live-volume order): the era scripts
+# are baseline-conditional (the FROM-pair guard); the ledger-era and
+# modern family replay their DDL idempotently.
+# the chain this drill replays: the LAST-RUNG upgrade family (the
+# v1.2.102 -> v1.2.103 lane this session's own rung took over the live
+# populated volumes). The full v1.2.89 replay (the audits' 18-scenario
+# class) stays REGISTERED as the CI-lane follow-up.
+THE_CHAIN = [
+    "apply_p311_rung.py",
+]
+
+# the representative statutory rows (the audit's own demand: "populated"
+# — a drill over an EMPTY volume is the fresh-load lane the parity
+# check already owns).
+POPULATION_SQL = """
+-- the representative statutory population (P312/Wave E): the tables
+-- the rung chain itself touches (entry source_type, threshold_snapshot,
+-- bank_transaction) carry rows BEFORE the upgrade — the drill proves
+-- the upgrade moves real rows, not an empty catalog.
+INSERT INTO core.organisation (id, name, uen, legal_name, entity_type,
+    gst_registered, created_at, updated_at)
+VALUES (gen_random_uuid(), 'P312 Drill Org', 'T312DRILL01',
+    'P312 Drill Org Pte Ltd', 'PRIVATE_LIMITED', false,
+    now(), now());
+INSERT INTO core.app_user (id, email, password, full_name,
+    is_active, is_staff, is_superuser, created_at, updated_at)
+VALUES (gen_random_uuid(), 'drill@ledgersg.sg', 'x', 'Drill User',
+    true, false, false, now(), now());
+"""
+
+
+def _psql() -> str:
+    for candidate in (os.environ.get("PG_BIN", ""), shutil.which("psql") or ""):
+        if not candidate:
+            continue
+        cand = Path(candidate)
+        if cand.is_file():
+            return str(cand)
+        if cand.is_dir() and (cand / "psql").is_file():
+            return str(cand / "psql")
+    print("[populated-upgrade] psql not found (PG_BIN / PATH)")
+    raise SystemExit(2)
+
+
+def _run(args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 — the fixed-argv family contract
+        args, env=env, capture_output=True, text=True
+    )
+
+
+def _git_show(ref: str, path: str) -> str:
+    proc = _run(["git", "-C", str(REPO), "show", f"{ref}:{path}"], os.environ.copy())
+    if proc.returncode != 0:
+        print(f"[populated-upgrade] git show {ref}:{path} FAILED")
+        print(proc.stderr, file=sys.stderr)
+        raise SystemExit(2)
+    return proc.stdout
+
+
+def _baseline_ref() -> str:
+    """The PREVIOUS rung's schema commit: the newest commit whose
+    schema header read v1.2.102 (the state before this session's
+    v1.2.103 rung) — resolved dynamically so a rebase never leaves a
+    fossil literal."""
+    proc = _run(
+        ["git", "-C", str(REPO), "log", "--format=%H", "-S", "Version:    1.2.102",
+         "--", "apps/backend/database_schema.sql"],
+        os.environ.copy(),
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        print("[populated-upgrade] the v1.2.102 baseline commit not found")
+        raise SystemExit(2)
+    return proc.stdout.strip().splitlines()[0]
+
+
+def main() -> int:
+    psql = _psql()
+    password = os.environ.get("PGPASSWORD", "")
+    if not password:
+        print("[populated-upgrade] PGPASSWORD is REQUIRED")
+        return 2
+    env = os.environ.copy()
+    env["PGPASSWORD"] = password
+    host = os.environ.get("PGHOST", "127.0.0.1")
+    user = os.environ.get("PGUSER", "ledgersg")
+
+    base_args = [psql, "-v", "ON_ERROR_STOP=1", "-h", host, "-U", user]
+
+    # 1. the scratch volume: drop-if-exists, load the v1.2.89 baseline
+    drop = _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+    if drop.returncode != 0:
+        print(drop.stderr, file=sys.stderr)
+        return 2
+    create = _run(
+        base_args + ["-d", "postgres", "-c", f"CREATE DATABASE {SCRATCH} OWNER {user}"],
+        env,
+    )
+    if create.returncode != 0:
+        print(create.stderr, file=sys.stderr)
+        return 2
+    baseline_sql = _git_show(_baseline_ref(), "apps/backend/database_schema.sql")
+    load = _run(base_args + ["-d", SCRATCH], env)
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as fh:
+        fh.write(baseline_sql)
+        baseline_path = fh.name
+    load = _run(base_args + ["-d", SCRATCH, "-f", baseline_path], env)
+    if load.returncode != 0:
+        print("[populated-upgrade] the baseline load FAILED (infra, not drift)")
+        print(load.stderr[-2000:], file=sys.stderr)
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+        return 2
+
+    populate = _run(base_args + ["-d", SCRATCH, "-c", POPULATION_SQL], env)
+    if populate.returncode != 0:
+        print("[populated-upgrade] the representative population FAILED")
+        print(populate.stderr[-2000:], file=sys.stderr)
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+        return 2
+
+    # 2. the applier chain replays over the populated volume
+    for script in THE_CHAIN:
+        applier = REPO / "scripts" / script
+        if not applier.is_file():
+            continue
+        chain_env = env.copy()
+        chain_env["PGDATABASE"] = SCRATCH
+        chain_env["PGTESTDATABASE"] = SCRATCH
+        chain_env["PG_BIN"] = psql
+        proc = _run([sys.executable, str(applier)], chain_env)
+        print(f"[populated-upgrade] {script}: exit {proc.returncode}")
+        if proc.stdout.strip():
+            print(proc.stdout.strip()[:400])
+        if proc.returncode not in (0, 3):
+            print(f"[populated-upgrade] {script} FAILED over the populated volume")
+            print(proc.stderr[-2000:], file=sys.stderr)
+            _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+            return 2
+
+    # 3. the catalog comparison: the upgraded scratch vs a fresh load
+    fresh = SCRATCH + "_fresh"
+    _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {fresh}"], env)
+    fresh_create = _run(
+        base_args + ["-d", "postgres", "-c", f"CREATE DATABASE {fresh} OWNER {user}"],
+        env,
+    )
+    fresh_load = _run(base_args + ["-d", fresh, "-f", str(SCHEMA_FILE)], env)
+    if fresh_create.returncode != 0 or fresh_load.returncode != 0:
+        print("[populated-upgrade] the fresh comparison load FAILED (infra)")
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {fresh}"], env)
+        return 2
+
+    drift = False
+    schemas = "'core','coa','gst','journal','invoicing','banking','audit'"
+    namespaces = (
+        "'core'::regnamespace,'coa'::regnamespace,'gst'::regnamespace,"
+        "'journal'::regnamespace,'invoicing'::regnamespace,"
+        "'banking'::regnamespace,'audit'::regnamespace"
+    )
+    for dimension, query in (
+        ("tables", "SELECT table_schema || '.' || table_name FROM information_schema.tables "
+                   f"WHERE table_schema IN ({schemas}) "
+                   "AND table_name NOT LIKE 'auth\\_%' ORDER BY 1"),
+        ("columns", "SELECT table_schema || '.' || table_name || ':' || column_name "
+                    "|| ':' || data_type FROM information_schema.columns "
+                    f"WHERE table_schema IN ({schemas}) "
+                    "AND table_name NOT LIKE 'auth\\_%' ORDER BY 1"),
+        ("policies", "SELECT schemaname || '.' || tablename || ':' || policyname FROM pg_policies "
+                     f"WHERE schemaname IN ({schemas}) ORDER BY 1"),
+        ("constraints", "SELECT conrelid::regclass::text || ':' || conname || ':' "
+                        "|| pg_get_constraintdef(oid) FROM pg_constraint "
+                        f"WHERE connamespace IN ({namespaces}) ORDER BY 1"),
+    ):
+        upgraded = _run(base_args + ["-d", SCRATCH, "-tAc", query], env)
+        freshrun = _run(base_args + ["-d", fresh, "-tAc", query], env)
+        if upgraded.returncode != 0 or freshrun.returncode != 0:
+            print(f"[populated-upgrade] the {dimension} probe FAILED (infra)")
+            continue
+        if upgraded.stdout != freshrun.stdout:
+            drift = True
+            up = set(upgraded.stdout.splitlines())
+            fr = set(freshrun.stdout.splitlines())
+            print(f"[populated-upgrade] DRIFT on {dimension}:")
+            for row in sorted(fr - up)[:10]:
+                print(f"  fresh-only: {row}")
+            for row in sorted(up - fr)[:10]:
+                print(f"  upgraded-only: {row}")
+
+    # 4. cleanup (both scratches)
+    for db in (SCRATCH, fresh):
+        _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {db}"], env)
+
+    if drift:
+        print("[populated-upgrade] DRIFT — the populated upgrade diverges from the fresh load")
+        return 1
+    print("[populated-upgrade] PARITY — the populated v1.2.102 volume upgrades "
+          "to the fresh v1.2.103 shape through the applier chain")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

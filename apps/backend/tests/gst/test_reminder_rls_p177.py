@@ -67,19 +67,20 @@ SERVICE_SRC = (
 # loopback DSN (the concatenation form keeps the {db} placeholder and
 # the literal 5432 port untouched).
 _PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+_PG_TEST_PORT = os.environ.get("TEST_PG_PORT", "5432")
 
 # the APP-ROLE connection (the RLS-subject role — the `ledgersg` owner
 # role bypasses RLS, so the live-DB proofs must run as ledgersg_app;
 # the P160 suite's own DSN shape, the dev-parity password the sandbox
 # skill documents)
 APP_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 # the OWNER-role connection (seeding + the sweep — the P160 suite's
 # own two-connection shape)
 OWNER_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg "
     "password=ledgersg_secret_to_change"
 )
 

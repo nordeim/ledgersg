@@ -30,6 +30,8 @@ from django.db import connection
 
 import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
 
+_PG_TEST_PORT = _pg_seams.pg_test_port()
+
 pytestmark = pytest.mark.django_db
 
 # the committed-substrate DSN (the P224/P226 shape: the guard fires in
@@ -38,7 +40,8 @@ pytestmark = pytest.mark.django_db
 # TEST_PG_HOST seam (unset answers the historical "localhost"
 # default byte-identically).
 _DSN = (
-    "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host("localhost") + " port="
+    + _PG_TEST_PORT + " dbname=test_ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 

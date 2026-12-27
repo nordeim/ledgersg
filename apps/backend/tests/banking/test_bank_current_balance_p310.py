@@ -169,6 +169,49 @@ class TestTheCurrentBalanceP310:
         )
 
 
+
+
+    def test_a3_the_list_row_stays_budget_neutral_p312(
+        self, test_organisation: Any, test_accounts: dict[str, Account]
+    ) -> None:
+        """P312/D9 (the fresh-eyes I-3 row): the list seam's
+        budget-neutrality claim is now PINNED — the current_balance
+        annotate never added a per-row query (the P310 N+1 hoist's
+        own invariant, asserted at the query-count grain)."""
+        from apps.core.models import BankAccount
+
+        # three rows — the budget claim must hold at N>1 (the N+1 class
+        # only shows with multiple rows)
+        for i in range(3):
+            BankAccount.objects.create(
+                org=test_organisation,
+                account_name=f"P312 Budget Bank {i}",
+                bank_name="Test Bank",
+                account_number=f"P312-{i:04d}",
+                currency="SGD",
+                gl_account=test_accounts["1200"],
+                opening_balance=Decimal("0.0000"),
+                is_active=True,
+            )
+        # the LIST seam (the P310 budget-neutral source): the service's
+        # own annotated queryset — the honest pin is at the service
+        # grain the P310/D1 claim made (ONE query for N rows)
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.banking.services.bank_account_service import (
+            BankAccountService,
+        )
+
+        with CaptureQueriesContext(connection) as ctx:
+            list(BankAccountService.list(test_organisation.id))
+        assert len(ctx.captured_queries) == 1, (
+            f'the list seam must stay budget-neutral: 1 query for N rows, '
+            f'got {len(ctx.captured_queries)} '
+            '(the N+1 class returns at N>1)'
+        )
+
+
 def _gl_balance(account: Account) -> Decimal:
     """The fixture's control: the GL account's ledger-derived balance
     (the same source the serializer's current_balance reads)."""

@@ -259,13 +259,18 @@ class TestNoUnseamedHostLiteralsPr4:
                 continue
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
-            except SyntaxError as exc:
-                # the parse guard (P308/Wave A's F-4e rider): a
-                # syntax-broken file answers a clean offender row —
-                # a verdict, never a collection crash.
+            except (SyntaxError, UnicodeDecodeError) as exc:
+                # the parse guard (P308/Wave A's F-4e rider; the
+                # P312/D5 widening: a non-UTF-8 file raises
+                # UnicodeDecodeError, the same clean-verdict lane): a
+                # syntax-broken or undecodable file answers a clean
+                # offender row — a verdict, never a collection crash.
+                line_no = getattr(exc, "lineno", 0)
+                message = getattr(exc, "msg", str(exc))
                 offenders.append(
-                    f"{rel}:{exc.lineno} -> unparseable (SyntaxError: "
-                    f"{exc.msg}) — the gate requires a clean verdict"
+                    f"{rel}:{line_no} -> unparseable "
+                    f"({type(exc).__name__}: {message}) — "
+                    "the gate requires a clean verdict"
                 )
                 continue
             h_argv_ids, env_host_ids, exempt_ids, constants = (

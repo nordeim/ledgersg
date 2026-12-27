@@ -33,6 +33,17 @@ from pathlib import Path
 SANDBOX_PGBIN_DEFAULT = "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin"
 
 
+def pg_test_port(fallback: str = "5432") -> str:
+    """The DSN port segment (P312/D2 — the port seam the P311 plan
+    registered): the same empty-knob doctrine as pg_test_host — an
+    exported EMPTY value is a misconfiguration, never a silent
+    retarget; unset answers the caller's historical default."""
+    value = os.environ.get("TEST_PG_PORT")
+    if value is None or not value.strip():
+        return fallback
+    return value
+
+
 def pg_test_host(fallback: str = "127.0.0.1") -> str:
     """The DSN host segment. Unset → the caller's historical default.
 

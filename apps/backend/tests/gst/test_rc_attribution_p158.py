@@ -416,8 +416,8 @@ class TestTheSchemaRungP158:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin
         # (banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
-        # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert header and header.group(1) == "1.2.102", (
+        # P312 in-step: the v1.2.103 statutory-evidence rung re-pin.
+        assert header and header.group(1) == "1.2.103", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 

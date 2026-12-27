@@ -277,7 +277,7 @@ class OrganisationPeppolSettings(models.Model):
             return False
         if (self.access_point_provider or "").lower() == "storecove":
             legal_entity = (self.access_point_legal_entity_id or "").strip()
-            return bool(legal_entity and legal_entity.isdigit())
+            return bool(legal_entity and legal_entity.isascii() and legal_entity.isdigit())
         return True
 
     def save(self, *args: Any, **kwargs: Any) -> None:

@@ -123,7 +123,7 @@ class AccountCreateSerializer(serializers.Serializer[dict[str, Any]]):
             raise serializers.ValidationError("Account code is required.")
         if len(value) < 4:
             raise serializers.ValidationError("Account code must be at least 4 characters.")
-        if not value.isdigit():
+        if not (value.isascii() and value.isdigit()):
             raise serializers.ValidationError("Account code must be numeric.")
         return value
 
@@ -168,6 +168,6 @@ class AccountUpdateSerializer(serializers.Serializer[dict[str, Any]]):
         """Validate account code format."""
         if value:
             value = value.strip()
-            if not value.isdigit():
+            if not (value.isascii() and value.isdigit()):
                 raise serializers.ValidationError("Account code must be numeric.")
         return value

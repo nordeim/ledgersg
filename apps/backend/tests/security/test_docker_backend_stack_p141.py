@@ -157,7 +157,7 @@ class TestTheContainerCensusCoherence:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.102" in schema_text, (
+        assert "Version:    1.2.103" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 

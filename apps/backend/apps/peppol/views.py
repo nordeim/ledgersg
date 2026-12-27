@@ -394,6 +394,22 @@ class InvoiceNowCoverageView(APIView):
         gst_return = self._get_return(request, org_id)
         org = self._get_org(org_id)
         position = coverage_position(org=org, gst_return=gst_return)
+        # P312/D10 (the 12-23 family's M-04/M3/CON-M3 row): the additive
+        # ?limit=&offset= pagination contract over the rows list (the
+        # P26/BE-M4 envelope precedent — absent the knobs the response
+        # stays byte-identical; with them the rows slice + the envelope)
+        from common.pagination import parse_limit_offset
+        limit, offset = parse_limit_offset(request)
+        rows = position.get("rows") or []
+        if limit is not None:
+            position["rows"] = rows[offset : offset + limit]
+            position["pagination"] = {
+                "count": len(rows),
+                "limit": limit,
+                "offset": offset,
+                "next": offset + limit < len(rows),
+                "previous": offset > 0,
+            }
         position["missing_source_rows"] = count_unmaterialised_source_documents(
             org, gst_return
         )

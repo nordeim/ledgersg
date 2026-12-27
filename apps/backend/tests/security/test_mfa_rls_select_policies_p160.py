@@ -57,19 +57,20 @@ SCHEMA = Path(__file__).resolve().parents[2] / "database_schema.sql"
 # loopback DSN (the concatenation form keeps the {db} placeholder and
 # the literal 5432 port untouched).
 _PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+_PG_TEST_PORT = os.environ.get("TEST_PG_PORT", "5432")
 
 # the APP-ROLE connection (the RLS-subject role — the `ledgersg` owner
 # role bypasses RLS, so the live-DB proofs must run as ledgersg_app;
 # the P147 suite's own DSN shape, the dev-parity password the sandbox
 # skill documents)
 APP_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 # the OWNER-role connection (seeding + the sweep — the app role holds
 # no INSERT on core.app_user)
 APP_DSN_OWNER = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg "
     "password=ledgersg_secret_to_change"
 )
 
@@ -153,7 +154,7 @@ class TestTheSelectPolicySourceP160(TestCase):
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        self.assertIn("Version:    1.2.102", s, "the header rung")
+        self.assertIn("Version:    1.2.103", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

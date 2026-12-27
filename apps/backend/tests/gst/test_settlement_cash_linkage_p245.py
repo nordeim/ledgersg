@@ -115,7 +115,8 @@ class TestTheLinkageRungP245:
         # TEST_PG_HOST seam — unset answers the historical 127.0.0.1
         # default byte-identically.
         dsn = (
-            "host=" + _pg_seams.pg_test_host() + " port=5432 dbname=test_ledgersg_dev "
+            "host=" + _pg_seams.pg_test_host() + " port=" + _pg_seams.pg_test_port()
+            + " dbname=test_ledgersg_dev "
             "user=ledgersg password=ledgersg_secret_to_change"
         )
         with psycopg.connect(dsn) as conn:

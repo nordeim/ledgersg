@@ -277,6 +277,7 @@ class DashboardService:
             "compliance_alerts": [],
             "invoices_pending": 0,
             "invoices_overdue": 0,
+                "bills_overdue": 0,
             "invoices_peppol_pending": 0,
             "current_gst_period": {
                 "start_date": timezone.localdate().isoformat(),

@@ -49,7 +49,7 @@ class PeppolSettingsSerializer(serializers.Serializer[dict[str, Any]]):
     def validate_access_point_legal_entity_id(self, value: str) -> str:
         """The Storecove legalEntityId is numeric (the real
         DocumentSubmission contract's mandatory field)."""
-        if value and not value.strip().isdigit():
+        if value and not (value.strip().isascii() and value.strip().isdigit()):
             from common.exceptions import ValidationError
 
             raise ValidationError(

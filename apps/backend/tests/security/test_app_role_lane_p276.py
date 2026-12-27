@@ -39,13 +39,14 @@ from apps.core.models import Contact, GSTReturn, Organisation
 # P215/CR-3: the host segment honours the TEST_PG_HOST env seam — the
 # same idiom test_reminder_rls_p177 pins.
 _PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+_PG_TEST_PORT = os.environ.get("TEST_PG_PORT", "5432")
 
 APP_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 OWNER_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg "
     "password=ledgersg_secret_to_change"
 )
 

@@ -39,6 +39,8 @@ import pytest
 
 import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the seam family
 
+_PG_TEST_PORT = _pg_seams.pg_test_port()
+
 if TYPE_CHECKING:
     import psycopg
 
@@ -55,7 +57,11 @@ SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
 # unset answers this file's own historical "localhost" default
 # byte-identically.
 _DSN = (
-    "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host("localhost")
+
+    + " port=" + _PG_TEST_PORT
+
+    + " dbname=test_ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 
@@ -557,7 +563,7 @@ class TestTheFileTruthPinsP236:
         # the census HOLDS 48/158).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.102" in text, (
+        assert "Version:    1.2.103" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
@@ -579,7 +585,7 @@ class TestTheFileTruthPinsP236:
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the END banner moves with the header.
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "LedgerSG v1.2.102 — PostgreSQL 16+ Database Initialization" in (
+        assert "LedgerSG v1.2.103 — PostgreSQL 16+ Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

@@ -78,8 +78,14 @@ if TYPE_CHECKING:
 # doctrine); a socket-host export flows through verbatim.
 import tests._pg_seams as _pg_seams
 
+_PG_TEST_PORT = _pg_seams.pg_test_port()
+
 _DSN = (
-    "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
+    "host=" + _pg_seams.pg_test_host("localhost")
+
+    + " port=" + _PG_TEST_PORT
+
+    + " dbname=test_ledgersg_dev "
     "user=ledgersg password=ledgersg_secret_to_change"
 )
 

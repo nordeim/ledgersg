@@ -35,9 +35,10 @@ from apps.peppol.services.coverage_service import (
 pytestmark = pytest.mark.django_db
 
 _PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+_PG_TEST_PORT = os.environ.get("TEST_PG_PORT", "5432")
 
 APP_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 

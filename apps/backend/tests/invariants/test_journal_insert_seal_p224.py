@@ -58,6 +58,9 @@ from django.db.utils import IntegrityError, InternalError, ProgrammingError
 import tests._pg_seams as _pg_seams  # PR-4/FIX-2 (P307/Wave A): the TEST_PG_HOST seam
 from apps.journal.services import JournalService
 
+_PG_TEST_PORT = _pg_seams.pg_test_port()
+
+
 if TYPE_CHECKING:
     import psycopg
 
@@ -76,6 +79,7 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture
+
 def other_organisation(test_user: AppUser) -> Organisation:
     """A SECOND organisation (org B) with an account and a fiscal
     period — the cross-tenant probe targets."""
@@ -212,7 +216,8 @@ def _raw_later_transaction(sql: str, params: list[Any] | None = None) -> None:
     import psycopg
 
     dsn = (
-        "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
+        "host=" + _pg_seams.pg_test_host("localhost") + " port=" + _PG_TEST_PORT
+        + " dbname=test_ledgersg_dev "
         "user=ledgersg password=ledgersg_secret_to_change"
     )
     with psycopg.connect(dsn) as conn:
@@ -252,7 +257,8 @@ class TestTheFourProbesP224:
         # TEST_PG_HOST seam — unset answers this file's own historical
         # "localhost" default byte-identically.
         dsn = (
-            "host=" + _pg_seams.pg_test_host("localhost") + " port=5432 dbname=test_ledgersg_dev "
+            "host=" + _pg_seams.pg_test_host("localhost") + " port=" + _PG_TEST_PORT
+            + " dbname=test_ledgersg_dev "
             "user=ledgersg password=ledgersg_secret_to_change"
         )
         marker = f"P224T11-{uuid.uuid4().hex[:8]}"

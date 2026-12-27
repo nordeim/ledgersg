@@ -144,7 +144,15 @@ export function BreakGlassCard({ orgId }: { orgId: string }) {
                 honesty), gated on the POST's own floor */}
             {status === "NONE" ? (
               <div className="space-y-2">
+                <label
+                  htmlFor="break-glass-reason"
+                  className="text-sm font-medium text-text-primary"
+                >
+                  Reason for the emergency
+                </label>
                 <Textarea
+                  id="break-glass-reason"
+                  aria-label="Reason for the emergency break-glass filing"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Reason for the emergency — the explicit, audited words the operator review will read."

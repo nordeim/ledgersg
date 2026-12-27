@@ -39,6 +39,8 @@ from typing import TYPE_CHECKING, Any
 
 from django.db import connection
 
+from common.exceptions import ValidationError
+
 if TYPE_CHECKING:
     from uuid import UUID
 
@@ -140,26 +142,53 @@ def _allocate(
     }
 
 
+def _entry_date_candidates(gst_return: GSTReturn) -> list[Any]:
+    """The P312/Wave-B date candidates (the M-1 lane's own fix): the
+    posting used ``timezone.localdate()`` alone, so an early filing
+    (today inside the return's own period — the just-saved FILED row
+    covers today under ``assert_not_gst_locked``) or an out-of-order
+    filing (a later FILED period covering today) refused to post and
+    the skip was swallowed. The candidates walk ``[today, period_end]``
+    — the first with an open fiscal period and no OTHER filed return
+    covering it wins (the ``void_document_entry`` date-fallback
+    precedent)."""
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    candidates = [today]
+    period_end = getattr(gst_return, "period_end", None)
+    if period_end is not None and period_end != today:
+        candidates.append(period_end)
+    return candidates
+
+
 def post_apportionment_adjustment(
     org: Organisation, gst_return: GSTReturn, user_id: UUID | None
-) -> Any:
+) -> dict[str, Any]:
     """The FILING seam's statutory posting: Dr 1600 the apportioned
     total / Cr the pool's expense accounts (pro-rata, exact sum).
     Idempotent: an existing GST_APPORTIONMENT entry for the return
-    skips (the once-per-status filing seam's own belt-and-braces)."""
+    skips (the once-per-status filing seam's own belt-and-braces).
+
+    P312/Wave B: the posting date walks the candidates
+    ``[today, period_end]`` (the first date with an open fiscal
+    period and no OTHER filed return covering it), and the return is
+    a TYPED result — ``{"posted": entry, "skipped": reason}`` — never
+    a silent None: the caller (the filing seam) discloses the skip in
+    ``filing_declaration`` (the never-silently-skip doctrine)."""
     from apps.core.models import JournalEntry
     from apps.journal.services import JournalService
 
     apportioned = getattr(gst_return, "apportioned_input_tax", None) or Decimal("0.00")
     if apportioned <= 0:
-        return None
+        return {"posted": None, "skipped": "no_apportioned_figure"}
 
     if JournalEntry.objects.filter(
         org_id=org.id, source_type="GST_APPORTIONMENT", source_id=gst_return.id
     ).exists():
         # the idempotent skip (the filing seam is once-per-status by
         # construction; this guard is the belt-and-braces row)
-        return None
+        return {"posted": None, "skipped": "already_posted"}
 
     pool = _pool_composition(
         org.id, gst_return.period_start, gst_return.period_end
@@ -169,12 +198,12 @@ def post_apportionment_adjustment(
         # positive residual row does (an amendment-history edge) — the
         # honest refusal rather than an unbalanced or MANUAL-laundered
         # posting; the filing itself proceeds (the statutory row is
-        # filed; the GL note rides the return's own notes below).
-        return None
+        # filed; the skip reason rides the declaration).
+        return {"posted": None, "skipped": "degenerate_pool"}
 
     credit_legs = _allocate(apportioned, pool)
     if not credit_legs:
-        return None
+        return {"posted": None, "skipped": "degenerate_pool"}
 
     gst_input = JournalService._get_gst_input_account(org.id)
     lines = [
@@ -200,22 +229,36 @@ def post_apportionment_adjustment(
                 ),
             }
         )
-    from django.utils import timezone
 
-    return JournalService.create_entry(
-        org_id=org.id,
-        entry_date=timezone.localdate(),
-        source_type="GST_APPORTIONMENT",
-        source_id=gst_return.id,
-        narration=(
-            f"GST apportionment adjustment for return "
-            f"{gst_return.period_start}..{gst_return.period_end} "
-            f"(rate {getattr(gst_return, 'apportionment_rate', None) or 0}%, "
-            f"residual {getattr(gst_return, 'residual_input_tax', None) or 0})"
-        ),
-        lines=lines,
-        user_id=user_id,
-    )
+    entry, skip_reason = None, None
+    for candidate in _entry_date_candidates(gst_return):
+        try:
+            entry = JournalService.create_entry(
+                org_id=org.id,
+                entry_date=candidate,
+                source_type="GST_APPORTIONMENT",
+                source_id=gst_return.id,
+                narration=(
+                    f"GST apportionment adjustment for return "
+                    f"{gst_return.period_start}..{gst_return.period_end} "
+                    f"(rate {getattr(gst_return, 'apportionment_rate', None) or 0}%, "
+                    f"residual {getattr(gst_return, 'residual_input_tax', None) or 0})"
+                ),
+                lines=lines,
+                user_id=user_id,
+            )
+            break
+        except ValidationError:
+            # a REFUSED candidate is the lane's own shape (no open
+            # fiscal period, a GST-locked covering period): try the
+            # next candidate; if none lands, the typed skip below
+            # discloses it. A DB-level error is NOT a refusal — it
+            # propagates to the caller's savepoint (the L-2 lane:
+            # never swallowed into a skip).
+            continue
+    if entry is None:
+        skip_reason = "no_open_fiscal_period"
+    return {"posted": entry, "skipped": skip_reason}
 
 
 def reverse_apportionment_adjustment(

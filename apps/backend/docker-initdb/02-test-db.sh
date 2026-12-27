@@ -326,12 +326,12 @@ verify_p294_rung_or_die() {
 verify_p294_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p294_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-# P310 (the apportionment-provenance rung, v1.2.102, initdb-time): the
+# P310 (the apportionment-provenance rung, v1.2.103, initdb-time): the
 # same posture check_docker_health.py runs at steady state — the FIRST
 # boot must land journal.entry's source_type CHECK carrying
 # GST_APPORTIONMENT (a CHECK move changes neither the object nor the
 # policy count, so the P110 pair above is blind to it; a volume
-# initialised from a pre-v1.2.102 schema file silently refuses the
+# initialised from a pre-v1.2.103 schema file silently refuses the
 # filing seam's statutory apportionment adjustment INSERT).
 verify_p310_rung_or_die() {
     local db="$1" label="$2"
@@ -343,14 +343,40 @@ verify_p310_rung_or_die() {
          AND pg_get_constraintdef(oid) LIKE '%GST_APPORTIONMENT%'" | tr -d '[:space:]')
     if [ "$source_type_value" != "1" ]; then
         echo "[02-test-db] ERROR: ${label}'s journal.entry source_type CHECK lacks" >&2
-        echo "[02-test-db] GST_APPORTIONMENT (the schema file predates v1.2.102 — the" >&2
+        echo "[02-test-db] GST_APPORTIONMENT (the schema file predates v1.2.103 — the" >&2
         echo "[02-test-db] filing seam's statutory apportionment adjustment cannot" >&2
         echo "[02-test-db] post its honest provenance). Aborting the first-boot initdb here." >&2
         exit 1
     fi
-    echo "[02-test-db] ${label}: journal.entry's source_type CHECK carries GST_APPORTIONMENT (the v1.2.102 apportionment-provenance rung)"
+    echo "[02-test-db] ${label}: journal.entry's source_type CHECK carries GST_APPORTIONMENT (the v1.2.103 apportionment-provenance rung)"
 }
 verify_p310_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p310_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.102 apportionment-provenance CHECK value / the P263-armed rung-history stamp (the initdb-apply provenance)"
+# P312 (the statutory-evidence org-FK RESTRICT rung, v1.2.103, initdb-time):
+# the same posture check_docker_health.py runs at steady state — the FIRST
+# boot must land both RESTRICT FKs (gst.threshold_snapshot + banking.
+# bank_transaction — an FK-action move is census-blind, so the count pair
+# above is blind to it; a volume initialised from a pre-v1.2.103 schema
+# file silently CASCADE-deletes the statutory evidence).
+verify_p312_rung_or_die() {
+    local db="$1" label="$2"
+    for table in gst.threshold_snapshot banking.bank_transaction; do
+        local restrict_value
+        restrict_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+            "SELECT count(*) FROM pg_constraint \
+             WHERE conrelid = '${table}'::regclass \
+             AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'" | tr -d '[:space:]')
+        if [ "$restrict_value" -lt "1" ]; then
+            echo "[02-test-db] ERROR: ${label}'s ${table} org FK lacks ON" >&2
+            echo "[02-test-db] DELETE RESTRICT (the schema file predates v1.2.103 — the" >&2
+            echo "[02-test-db] statutory-evidence rows can be CASCADE-deleted). Aborting here." >&2
+            exit 1
+        fi
+        echo "[02-test-db] ${label}: ${table}'s org FK reads ON DELETE RESTRICT (the v1.2.103 statutory-evidence rung)"
+    done
+}
+verify_p312_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p312_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the P263-armed rung-history stamp (the initdb-apply provenance)"

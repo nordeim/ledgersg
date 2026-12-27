@@ -149,7 +149,7 @@ class TestTheRung:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.102" in text, (
+        assert "Version:    1.2.103" in text, (
             "the header must carry the latest rung (v1.2.36 — the P147 rung)"
         )
         assert "ADD COLUMN IF NOT EXISTS password_reset_required_at TIMESTAMPTZ" in text, (

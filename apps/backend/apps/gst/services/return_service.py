@@ -2611,8 +2611,16 @@ class GSTReturnService:
                     }
             gst_return.filing_declaration = declaration
 
-            gst_return.save()
-
+            # P312 (Wave B, the P311 register's M-1 + L-2): the
+            # apportionment posting moves ABOVE the status save —
+            # the self-lock dies by ordering (a lock query on the
+            # not-yet-FILED row never sees the row being filed), the
+            # posting date walks the candidates [today, period_end],
+            # and the posting rides its own SAVEPOINT inside the
+            # swallow so a DB-level failure rolls back to the
+            # savepoint and the filing transaction stays usable
+            # (L-2: the bare swallow previously poisoned the outer
+            # transaction and the whole filing 500s).
             # P310 (Wave C, the 2026-12-26 audit reports 4/5's
             # H-02/H-03 row): the filing seam's statutory GL posting —
             # the apportioned residual re-classes from the expense
@@ -2623,19 +2631,42 @@ class GSTReturnService:
             # the service's own existence guard); the posting rides
             # THIS transaction (the pair — the FILED row and its GL
             # truth — lands or dies together).
+            apportionment_skip: str | None = None
             try:
                 from apps.gst.services import apportionment_service
 
                 org_row = Organisation.objects.filter(id=org_id).first()
                 if org_row is not None:
-                    apportionment_service.post_apportionment_adjustment(
-                        org_row, gst_return, filed_by_id
-                    )
+                    with transaction.atomic():
+                        result = apportionment_service.post_apportionment_adjustment(
+                            org_row, gst_return, filed_by_id
+                        )
+                    apportionment_skip = result.get("skipped")
+                    if result.get("posted") is not None:
+                        # the disclosure truth (the never-silently-skip
+                        # doctrine): the declaration carries the GL
+                        # truth — the posting LANDED, dated and proven
+                        declaration["apportionment_gl"] = {
+                            "posted": True,
+                            "entry_date": str(result["posted"].entry_date),
+                            "entry_id": str(result["posted"].id),
+                            "at": filed_at_stamp.isoformat(),
+                        }
+                    elif apportionment_skip:
+                        # the operator-visible skip lane (M-1): the
+                        # declaration carries the typed reason — the
+                        # GL note the module's own docstring promised
+                        declaration["apportionment_gl"] = {
+                            "posted": False,
+                            "skip_reason": apportionment_skip,
+                            "at": filed_at_stamp.isoformat(),
+                        }
             except Exception:  # noqa: BLE001 — never block a statutory filing
                 # The filing itself is the statutory act; a posting
-                # failure surfaces to the logs (the GL adjustment is
-                # recoverable by the operator's own journal — the P109
-                # doctrine's original posture remains the backstop).
+                # failure surfaces to the logs + the declaration (the
+                # GL adjustment is recoverable by the operator's own
+                # journal — the P109 doctrine's original posture
+                # remains the backstop).
                 import logging
 
                 logging.getLogger(__name__).exception(
@@ -2644,6 +2675,15 @@ class GSTReturnService:
                     "post the operator adjustment journal",
                     gst_return.id,
                 )
+                declaration["apportionment_gl"] = {
+                    "posted": False,
+                    "skip_reason": "posting_error",
+                    "at": filed_at_stamp.isoformat(),
+                }
+                apportionment_skip = "posting_error"
+
+            gst_return.save()
+
             # the statutory deadline pair re-materialises AT THE
             # FILING SEAM. The F5 compute seam (P256's wiring) refuses
             # FILED returns, so an early filing must not leave the
@@ -2877,14 +2917,23 @@ class GSTReturnService:
             # carry the residual cost again, 1600 back to the
             # claimable-only figure, and the AMENDED row's GL truth
             # never claims the apportioned figure it no longer files.
+            # P312 (Wave B): the reversal mirrors the filing seam's
+            # disclosure honesty — a skip/failure is disclosed in the
+            # amendments trail (never silently vanished), and the
+            # reversal rides its own savepoint so a DB-level failure
+            # rolls back cleanly (the L-2 lane's own doctrine).
+            reversal_skip: str | None = None
             try:
                 from apps.gst.services import apportionment_service
 
                 org_row = Organisation.objects.filter(id=org_id).first()
                 if org_row is not None:
-                    apportionment_service.reverse_apportionment_adjustment(
-                        org_row, gst_return, filer_id
-                    )
+                    with transaction.atomic():
+                        reversal = apportionment_service.reverse_apportionment_adjustment(
+                            org_row, gst_return, filer_id
+                        )
+                    if reversal is None:
+                        reversal_skip = "no_apportionment_entry"
             except Exception:  # noqa: BLE001 — never block a statutory amendment
                 import logging
 
@@ -2894,6 +2943,23 @@ class GSTReturnService:
                     "operator posts the reversing journal",
                     gst_return.id,
                 )
+                reversal_skip = "posting_error"
+            if reversal_skip and gst_return.filing_declaration is not None:
+                declaration = dict(gst_return.filing_declaration)
+                declaration.setdefault("amendments", []).append(
+                    {
+                        "reason": reason.strip(),
+                        "filer": str(filer_id) if filer_id else None,
+                        "at": timezone.now().isoformat(),
+                        "previous_status": "FILED",
+                        "apportionment_reversal": {
+                            "posted": False,
+                            "skip_reason": reversal_skip,
+                        },
+                    }
+                )
+                gst_return.filing_declaration = declaration
+                gst_return.save()
 
             return gst_return
 

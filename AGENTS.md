@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.132.0
+> **Version**: 3.133.0
 > **Last Updated**: 2026-12-23
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P310: pytest 5265 · vitest 1395 (170 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 11/11 — the 77th consecutive no-Tailwind-v4-bug proof (the P310 wave's pre-change probe) · make schema-parity green (the auth_-scoped 11 dimensions) · badge 6746 · schema v1.2.102 · census 48/158.
+> the live truth). At P312: pytest 5278 · vitest 1395 (170 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 (the whitenoise closure + the dead-key repair + the errors arm) · rls_smoke 17/17 · e2e 86 · mobile-nav 11/11 — the 77th consecutive no-Tailwind-v4-bug proof (the P310 wave's pre-change probe) · make schema-parity green (the auth_-scoped 11 dimensions) · badge 6759 · schema v1.2.103 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -554,7 +554,7 @@
 ### Key Metrics (manifest-pinned)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **6,746 Tests Passing** | 5265 Backend + 1395 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **6,759 Tests Passing** | 5278 Backend + 1395 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 48 domain objects (47 tables + 1 view — the §4 verification census; P286-re-pinned from the stale 45-objects row), Row-Level Security Enforced (158 policies) |
@@ -573,9 +573,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1395 (170 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 5265 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 5278 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **6,746** | — | Mixed | ✅ Verified |
+| **Total Passing** | **6,759** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -974,6 +974,8 @@ independent host can run the same suites and validate the same
 results, with or without the frontend: `cd docker && docker compose -f
 docker-compose-z-dev-sandbox.yml up --build --wait`. See
 docker/README.md (the static-validation honesty note).
+**P312 (the P311 register executed — the backend family's P312 in-step rows):** the contained stack's first-boot + steady-state probes carry the statutory-evidence rung — `docker-initdb/02-test-db.sh`'s `verify_p312_rung_or_die` (both `gst.threshold_snapshot` + `banking.bank_transaction` org FKs ON DELETE RESTRICT; a pre-v1.2.103 volume aborts the first boot with the named posture — the FK-action move is census-blind, the P110 count pair blind to it) + `tests/check_docker_health.py`'s `P312_RESTRICT_SQL` probe (expected 2, every health sweep). NEW: `scripts/populated_upgrade_parity.py` — the populated-upgrade parity drill (a populated volume at the PREVIOUS rung + the representative statutory rows upgrades through the applier chain to the fresh schema's shape; executed live this session: PARITY, exit 0) + the `populated-upgrade-parity` CI job (full-history checkout — the baseline ref extracts the previous rung's schema from git history; statically validated). The two Docker routes stay as documented: the contained backend stack (`apps/backend/docker-compose.yml` + the orchestrator — the agent-consumable backend services WITHOUT the frontend, `LEDGERSG_DOCKER_DB_BIND`/`_API_BIND` deliberately opening the DB/API ports for cloud agents) and the z-dev-sandbox mirror (`docker/docker-compose-z-dev-sandbox.yml` — the sandbox's own 4-service shape for independent validation).
+
 **P193 (the 2026-12-12 audit pair's deployment rows):** the mirror now
 plumbs the four before-you-expose knobs the audits named —
 `Z_SANDBOX_TRUSTED_PROXIES`, `Z_SANDBOX_CORS_ORIGINS`,

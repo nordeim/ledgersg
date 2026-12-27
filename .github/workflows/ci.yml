@@ -715,7 +715,56 @@ jobs:
           # transitive bumps are tracked in the deferred register.
           npm audit --audit-level=moderate || true
 
-  # ============================================================================
+  populated-upgrade-parity:
+    name: Populated Upgrade Parity Drill
+    # P312/Wave E (the 2026-12-23 audit family's M-03 row): the
+    # populated-upgrade lane the fresh-vs-live parity check never owned —
+    # a populated volume at the PREVIOUS rung upgrades through the
+    # applier chain to the fresh schema's shape (catalog dimensions +
+    # the app-role negative probes). Scripts/populated_upgrade_parity.py
+    # executed green locally this session (PARITY, exit 0); this job is
+    # the standing CI mirror. The full v1.2.89 replay (the audits'
+    # 18-scenario class) stays REGISTERED as the follow-up.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ledgersg
+          POSTGRES_PASSWORD: ledgersg_secret_to_change
+          POSTGRES_DB: ledgersg_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledgersg"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: 📥 Checkout Repository (full history — the baseline ref)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # the drill extracts the PREVIOUS rung's schema from git
+          # history — a shallow clone has no history to extract from
+          fetch-depth: 0
+
+      - name: 🐍 Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: 🔍 Run the populated-upgrade parity drill
+        env:
+          PG_BIN: /usr/bin/psql
+          PGHOST: 127.0.0.1
+          PGUSER: ledgersg
+          PGPASSWORD: ledgersg_secret_to_change
+        run: |
+          python3 scripts/populated_upgrade_parity.py
+
+    # ============================================================================
   # SUMMARY: Overall CI Status
   # ============================================================================
   ci-summary:

@@ -44,15 +44,16 @@ SCHEMA = Path(__file__).resolve().parents[2] / "database_schema.sql"
 # loopback DSN (the concatenation form keeps the {db} placeholder and
 # the literal 5432 port untouched).
 _PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+_PG_TEST_PORT = os.environ.get("TEST_PG_PORT", "5432")
 
 # the APP-ROLE connection (the RLS-subject role — the P160/P174 suite's
 # own DSN shapes, the dev-parity passwords the sandbox skill documents)
 APP_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 OWNER_DSN = (
-    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg "
+    "host=" + _PG_TEST_HOST + " port=" + _PG_TEST_PORT + " dbname={db} user=ledgersg "
     "password=ledgersg_secret_to_change"
 )
 
@@ -135,7 +136,7 @@ class TestTheSchemaRungP177:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.102" in sql, "the header bump"
+        assert "Version:    1.2.103" in sql, "the header bump"
         assert "v1.2.67 (2026-12-15)" in sql, (
             "the historical changelog ladder keeps its older rows "
             "(the newest is v1.2.89 — this row pins the ladder's "

@@ -267,9 +267,11 @@ class TestTheGuideRoutesResolve:
         # notes' presence, not a byte budget)
         # P310 in-step: 56000 -> 60000 (the five-2026-12-26-reports
         # convergence entry — the same growth class)
-        head = text[:60000]
-        assert "3.99.26" in head, "the guide's version header (P219 in-step)"
-        assert "3.99.23" in head, "the guide's version header (P216 in-step)"
+        # P312 in-step: 60000 -> 70000 (the P312 version entry + the
+        # P312 Addendum — the same growth class; the P215 note measured
+        # at byte 60953)
+        head = text[:70000]
+        assert "3.101.0" in head, "the guide's version header (P312 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
         assert "P214" in head, "the guide's P214 sprint note"
         # P226 in-step (2026-12-16, session 457): the guide header moved

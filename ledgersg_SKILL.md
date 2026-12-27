@@ -1,7 +1,7 @@
 ---
 name: ledgersg
 description: "Engineering skill for the LedgerSG codebase — a SQL-First, double-entry accounting platform for Singapore SMBs (Django 6 + DRF + Next.js 16 + PostgreSQL 17 RLS). Captures the architecture, the hard lessons of the 2026-11-21 P0+P1+P2+P3+P4 remediations, testing prerequisites and gates, and the debugging guide a future agent needs before touching financial code."
-version: 2.86.0
+version: 2.87.0
 last_updated: 2026-12-27
 project_state: "P310 remediated; all gates green — the CURRENT canonical status (test counts, schema rung, census, badge) lives in scripts/status_manifest.json + the CHANGELOG's top entry (the P84 corpus-truth doctrine; this skill's own count narratives below are per-era snapshots, not the live truth). The P310 headline (the five 2026-12-26 audit reports' repo-side convergence —
 every repo-side row re-verified at source before the plan): the required-claims
@@ -9,7 +9,7 @@ doctrine (tv/sid are REQUIRED on every authenticated surface — a claimless tok
 answers the typed 401 access_revoked; the platform mint stamps both since
 P243/P251, so no working session is affected), the production key-custody
 denylist completion (the E097 boot gate refuses every published dev literal),
-THE SCHEMA RUNG v1.2.102 (journal.entry.source_type gains GST_APPORTIONMENT —
+THE SCHEMA RUNG v1.2.103 (journal.entry.source_type gains GST_APPORTIONMENT —
 the filing seam's apportionment adjustment entry, Dr 1600 / Cr the residual
 pool's expense accounts pro-rata, largest-remainder exact; the amendment posts
 the reversal; the ledger's 1600 movements now reconcile to Box 7 by construction),
@@ -20,7 +20,7 @@ supplier-address arm, the validation envelope's ErrorDetail flattening), and
 the fresh-eyes residue (the runbook fossil, the seam-scope file's dead-list
 wiring, the DSN-guard symmetry, the arithmetic pin's guards).
 backend 5238 → the manifest count (+ the wave's own test families); schema
-v1.2.101 → v1.2.102; the census HOLDS 48/158; badge → the manifest count
+v1.2.101 → v1.2.103; the census HOLDS 48/158; badge → the manifest count
 (the 77th consecutive mobile-nav no-Tailwind-v4-bug proof: 11/11 live, the
 wave's pre-change probe).
  The P309 headline (the gate's own scope completion — the P308 register's blind-spot rows implemented at their measured shapes): the AST gate's rule 5 (the bin FILE form outside a default position — the p294 or-arm's sandbox psql literal, the register's own row, RED-observed at exactly the one live offender) + the seam-call fallback exemption (args[0] IS the fallback — the docstring-vs-code mismatch) + the env-read DSN-shape narrowing (the registered swallow lane closed), the blind-spot containment pins (the f-string DSN inventory is EXACTLY the sanctioned set + the scripts/ PGHOST family's 29-site value-coherence — the app's own defaults, never a gate-scope extension), the multiplicity doctrine (the call-site pins carry expected counts — a single-site re-vert of the byte-identical p224 pair answers RED), the empty-PGHOST ambient normalization (a present-but-EMPTY PGHOST survives setdefault — the spawn lane never sees the libpq socket-dir retarget), and the Hostinger arithmetic fossil corrected + the arithmetic-coherence pin (the summand re-derives from the manifest every wave). backend 5233 → 5238 (+5); NO schema rung — v1.2.101 holds; the census HOLDS 48/158; badge 6713 → 6718 (the 76th consecutive mobile-nav no-Tailwind-v4-bug proof: 11/11 live, the wave's pre-change probe)., riding over the P308 era (the seam family's own 

@@ -362,6 +362,12 @@ def _field_error_summary(body: Any) -> str:
                 leaf_key, leaf_value = _first_leaf(value)
                 if leaf_key is not None:
                     return f"{key}{leaf_key}: {leaf_value}"
+            # P312/D7 (L-3): the list-of-dicts shape — {"lines": [{"unit_price": ["msg"]}]}
+            # walks to the first leaf of the first dict (the [0]-indexed path)
+            if isinstance(value, (list, tuple)) and value and isinstance(value[0], dict):
+                leaf_key, leaf_value = _first_leaf(value[0])
+                if leaf_key is not None:
+                    return f"{key}[0]{leaf_key}: {leaf_value}"
         if flattened:
             first = next(iter(flattened.values()))
             if isinstance(first, str):

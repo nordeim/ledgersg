@@ -78,9 +78,9 @@ CALL_SITE_PINS = [
     ("tests/security/test_era_pre_flight_p306.py",
      "_pg_seams.pg_test_host(),", 1),  # t7's live host arg (F-1)
     ("tests/invariants/test_journal_insert_seal_p224.py",
-     '"host=" + _pg_seams.pg_test_host("localhost") + " port=5432', 2),
+     '"host=" + _pg_seams.pg_test_host("localhost") + " port=" + _PG_TEST_PORT', 2),
     ("tests/gst/test_settlement_cash_linkage_p245.py",
-     '"host=" + _pg_seams.pg_test_host() + " port=5432', 1),
+     '"host=" + _pg_seams.pg_test_host() + " port=" + _pg_seams.pg_test_port()', 1),
 ]
 
 

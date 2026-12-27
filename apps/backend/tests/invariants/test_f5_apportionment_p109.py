@@ -340,7 +340,7 @@ class TestSchemaP109:
         # P310 in-step: the v1.2.102 apportionment-posting rung re-pin
         # (journal.entry.source_type gains GST_APPORTIONMENT — the
         # filing seam's adjustment provenance).
-        assert header and header.group(1) == "1.2.102", (
+        assert header and header.group(1) == "1.2.103", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 
