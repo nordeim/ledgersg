@@ -38,7 +38,10 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
+import secrets
 import sys
 import uuid
 from dataclasses import dataclass
@@ -56,7 +59,25 @@ DB_USER_DEFAULT = "ledgersg"
 DB_PASSWORD_DEFAULT = "ledgersg_secret_to_change"
 
 DEMO_EMAIL = "demo@ledgersg.sg"
-DEMO_PASSWORD = "DemoPass123456!"   # 13 chars, satisfies min_length=12
+DEMO_PASSWORD = "demo1234pass"   # 12 chars, satisfies min_length=12 (the tunnel-UAT canonical)
+
+
+def _django_password_hash(password: str, iterations: int = 1_200_000) -> str:
+    """pbkdf2_sha256 in Django's encoder format, stdlib-only (the
+    script runs on hosts without the backend venv; planted hash and
+    DEMO_PASSWORD can never drift apart again — the pre-fix shape
+    planted a fixed literal while the login step read DEMO_PASSWORD,
+    so any password change failed login silently). Django's
+    check_password derives the digest over the SALT STRING's own
+    bytes (salt.encode()), so the salt must feed pbkdf2 exactly as it
+    is stored in the format field."""
+    salt = base64.b64encode(secrets.token_bytes(12)).decode()
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), iterations)
+    return "pbkdf2_sha256$%d$%s$%s" % (
+        iterations,
+        salt,
+        base64.b64encode(digest).decode(),
+    )
 DEMO_FULL_NAME = "Demo Operator"
 DEMO_ORG_NAME = "Demo Organisation"
 DEMO_ORG_UEN = "DEMO12345A"
@@ -183,7 +204,7 @@ class SanityCheck:
                     """,
                     (
                         DEMO_EMAIL,
-                        "pbkdf2_sha256$1200000$ryGkC05Fn8FM7Hp86U3xvg$4ZQ6xVN+HxqUlUuATiagfu6RoPWGoRn16Dh0ajOZzeA=",
+                        _django_password_hash(DEMO_PASSWORD),
                         DEMO_FULL_NAME,
                     ),
                 )
@@ -416,7 +437,27 @@ class SanityCheck:
             if resp.status_code not in (200, 204):
                 self.record(name, False, f"HTTP {resp.status_code}: {resp.text[:200]}", resp.status_code)
                 return
-            self.record(name, True, f"default org set to {self.org_id}", resp.status_code)
+            # The full-tax-invoice gate (>S$1,000 incl. GST) requires the
+            # supplier's address; the OrganisationCreateSerializer takes no
+            # address fields (UPDATE-only) — land it through the org PATCH,
+            # the same idempotent shape the substrate bootstrap's step-2
+            # rides. Without it the approve step answers the typed 400 and
+            # the receive-payment step cascades (allocation refuses DRAFT).
+            patch = self._api(
+                "PATCH", f"/api/v1/{self.org_id}/", {"address_line_1": "1 Raffles Place, Singapore"}
+            )
+            if patch.status_code != 200:
+                self.record(
+                    name, False,
+                    f"address PATCH HTTP {patch.status_code}: {patch.text[:200]}",
+                    patch.status_code,
+                )
+                return
+            self.record(
+                name, True,
+                f"default org set to {self.org_id} + supplier address landed",
+                resp.status_code,
+            )
         except Exception as exc:  # noqa: BLE001
             self.record(name, False, f"{type(exc).__name__}: {exc}")
 

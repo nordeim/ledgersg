@@ -77,9 +77,9 @@ def assert_not_gst_locked(
     )
     if exclude_return_id is not None:
         locked = locked.exclude(id=exclude_return_id)
-    locked = locked.exists()
+    is_locked = locked.exists()
 
-    if locked:
+    if is_locked:
         raise ValidationError(
             f"The period containing {the_date} is GST-locked: an F5 return "
             "covering it has already been filed. Corrections must go through "

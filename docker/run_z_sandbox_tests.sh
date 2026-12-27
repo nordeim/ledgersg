@@ -380,6 +380,8 @@ if [ "$RUN_BACKEND" = 1 ]; then
     -e DJANGO_SETTINGS_MODULE=config.settings.testing \
     -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
     -e TEST_PG_HOST=127.0.0.1 \
+    -e SECRET_KEY=pytest-container-strong-secret-key-override-0123456789abcdef0123456789abcdefXYZ \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
     z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tee "$LOG_DIR/backend-pytest.log" | tail -3
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
   [ "$tee_rc" = 0 ] || { echo "FATAL: backend evidence log unwritable" >&2; RESULTS+=("backend: FAIL (evidence log)"); }

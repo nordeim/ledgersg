@@ -293,6 +293,8 @@ sudo docker exec -u 65534:65534 \
   -e TEST_PG_HOST=db \
   -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
   -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
+  -e SECRET_KEY=pytest-container-strong-secret-key-override-0123456789abcdef0123456789abcdefXYZ \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
   -w /repo/apps/backend \
   z_sandbox_api \
   /opt/venv/bin/python -m pytest -q
@@ -304,11 +306,16 @@ Timeout: allow up to 20 minutes (5124 tests; the 2026-12-25 green run took 14m17
 sudo docker exec -u 65534:65534 -e HOME=/tmp -e DJANGO_SETTINGS_MODULE=config.settings.testing \
   -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg -e DB_PASSWORD=ledgersg_secret_to_change \
   -e TEST_PG_HOST=db -e TEST_REDIS_URL=redis://:ledgersg_redis_dev_password@redis:6379/1 \
-  -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody -w /repo/apps/backend z_sandbox_api \
+  -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody \
+  -e SECRET_KEY=pytest-container-strong-secret-key-override-0123456789abcdef0123456789abcdefXYZ \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+  -w /repo/apps/backend z_sandbox_api \
   /opt/venv/bin/python -m pytest -q > /tmp/backend_pytest.log 2>&1; echo "EXIT=$?"; tail -6 /tmp/backend_pytest.log
 ```
 
 Expected baseline at `90095249` (post-runbook): **5124 passed / 0 failed / 0 skipped** — the P298 manifest count, observed exactly on 2026-12-25. Without the runbook the same invocation answers **43 failed / 5078 passed / 3 skipped** (the 3 skips are the psql-absent self-skip guards — §13's closing note). On a volume's FIRST-EVER suite run, class O's two residue-dependent rows may fail once — the second consecutive run covers them (the P51 discipline). Historical: the raw mirror run at `0086835c` without code fixes gave **5018 passed, 91 failed, 3 skipped** — see §13 for that round's breakdown.
+
+**2026-12-27 addendum (the full-rebuild round at HEAD `19488037`, manifest 5293 backend / 1395 web / 86 e2e / badge 6774):** the invocation above — now carrying the two new env lines (classes T and U below) — answered **5293 passed / 0 failed / 0 skipped** on the freshly-rebuilt, freshly-initdb'd volume (schema rung **v1.2.103**, census 48/158 both DBs). Three standing-posture notes from this round: (1) **class O is RETIRED** — the fresh volume's FIRST-EVER run passed the p295 residue rows outright (the TEST_PG_HOST seam family now owns those DSNs); the second-run ritual is no longer needed; (2) the host repo must carry **`apps/backend/.env`** (gitignored, verbatim from `.env.example`, class X) or the p308 substrate-env row answers 1 skipped and the suite lands one short; (3) the two new env lines are carried by `docker/run_z_sandbox_tests.sh` too — the runner and the §8 invocation stay in step.
 
 Pitfalls (all hit this round):
 - **`DJANGO_SETTINGS_MODULE` left at `development`** → `STATIC_ROOT` read-only error in `_static_root_present`. Fix: override to `config.settings.testing`.
@@ -658,6 +665,40 @@ The raw run's `3 skipped` are the `Path(psql).exists()` self-skip guards default
 
 **Verification (agent-browser through the tunnel):** /dashboard/ hydrates → the /login redirect → UI login → dashboard renders; a full reload stays authenticated (the auto-logout fix's contract holds); fresh anonymous sessions correctly land on /login.
 
+### Categories from the 2026-12-27 full-rebuild round — classes S, T, U, V, W, X
+
+**Round context:** the purge → no-cache rebuild → re-test cycle at HEAD `19488037` (manifest 5293 backend / 1395 web / 86 e2e / badge 6774; schema rung v1.2.103). The first suite run on the fresh volume answered 4 failed / 5289 passed; after the three fixes below, **5293 / 0 / 0**.
+
+### Category S — the period_lock bool-onto-QuerySet reassignment (a real strict-mypy regression, fixed at source)
+**Error:** `tests/security/test_mypy_slice_p235.py` m1 + m2 fail — the tests-tree mypy ratchet answers `RATCHET FAIL (tests) — 3429 errors > the pinned 3428 (+1)` and the per-file gate reports `apps/gst/services/period_lock.py:80: error: Incompatible types in assignment (expression has type "bool", variable has type "QuerySet[GSTReturn, GSTReturn]")`.
+**Root cause:** the P314-era commit added `locked = locked.exists()` — reassigning a `bool` onto a variable mypy has already fixed as a `QuerySet`. A genuine violation of the project's own strict-typing doctrine ("the pin may never move up — fix the regressions"), surfaced by the container's freshly-resolved pinned toolchain.
+**Fix (at source — the ratchet's own sanctioned action):** split the names — keep `locked` for the QuerySet, give the boolean its own name: `is_locked = locked.exists(); if is_locked:`. **⚠ The p314 a2b row pins the source VERBATIM** (`assert "locked = locked.exclude(id=exclude_return_id)" in source`) — a rename that touches the pinned line trades one failure for another; the `is_locked` shape satisfies both mypy and the pin. Runtime-equivalent; the tests read from the live `/repo` mount so no rebuild is needed.
+
+### Category T — the production key-custody denylist vs the mirror's known-default SECRET_KEY
+**Error:** `tests/security/test_csp_enforced_p97.py::test_the_production_profile_enforces_csp` fails with `ImproperlyConfigured: SECRET_KEY must be set to a strong random value (>= 50 chars) in production`.
+**Root cause:** the P310 key-custody work added a denylist of known-default/published SECRET_KEY literals to `config/settings/production.py`; the mirror's compose carries exactly such a fallback for the DEV stack, and the p97 row imports the production profile to assert its CSP — the boot guard correctly refuses. Environment-shaped by design: the authoring sandbox's ambient key is a strong random value.
+**Fix (invocation):** export a strong `SECRET_KEY` on the pytest exec — `-e SECRET_KEY=pytest-container-strong-secret-key-override-0123456789abcdef0123456789abcdefXYZ` (decouple reads os.environ first; the value signs nothing that outlives the run — the testing settings mint and verify their own tokens within it). Carried by §8 and the runner.
+
+### Category U — git's dubious-ownership refusal under the unprivileged uid
+**Error:** `tests/security/test_populated_upgrade_drill_p313.py::test_a1_the_baseline_resolves_to_the_previous_rung` fails with `SystemExit: 2` from the `git -C /repo show …` subprocess — `fatal: detected dubious ownership in repository at '/repo'`.
+**Root cause:** the drill resolves its baseline rung from git history; the unprivileged pytest posture (uid 65534, class M) reads a `/repo` owned by the host user, and git's safe.directory guard refuses foreign-owned repos with exit 2.
+**Fix (invocation — no file writes needed):** pass the exception through git's env-var config channel — `-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo`. Carried by §8 and the runner.
+
+### Category V — the full-tax-invoice supplier-address gate vs the sanity script's address-less org
+**Error:** the §18 sanity check fails at Approve invoice — `HTTP 400: A full tax invoice (total incl. GST above S$1,000) requires the supplier's address` — and Receive payment cascades (the allocation refuses the DRAFT invoice).
+**Root cause:** the P310 document-truths wave added the IRAS full-tax-invoice arm — approving a >S$1,000 invoice requires the org's own address. The sanity script's DB-setup org carries none, and the address CANNOT ride the create payload (the OrganisationCreateSerializer takes no address fields — they are UPDATE-only; a create-payload address is the accepted-then-dropped silent no-op class).
+**Fix (script):** the sanity script's step 5 now rides the idempotent `PATCH /api/v1/{org_id}/` with `address_line_1` — the same canonical shape the substrate bootstrap's step-2 landed for this exact gate. Keeps the 10-step contract; the pass message names both actions.
+
+### Category W — the sanity script's planted-hash drift (and the lockout-counter reset idiom)
+**Error:** after any change to the script's `DEMO_PASSWORD`, login answers `invalid_credentials` forever — even though the DB-setup step "passed".
+**Root cause (two layers):** (1) the script planted a FIXED pbkdf2 hash literal while the login step read `DEMO_PASSWORD` — the seeded hash and the attempted password drifted apart silently; (2) the first fix attempt (a stdlib `_django_password_hash` helper) computed the digest over the DECODED raw salt bytes — Django's `check_password` derives over `salt.encode()`, the stored field string's own bytes, so the generated hash still failed validation.
+**Fix (script):** the helper generates `pbkdf2_sha256$<iters>$<salt>$<hash>` with the digest over `salt.encode()`, and the INSERT upserts `_django_password_hash(DEMO_PASSWORD)` — planted hash and login password can never drift again. Validated against the container's own `check_password` before the re-run. **Companion idiom:** re-seeding after failed logins leaves `failed_login_attempts` elevated (the P194 lockout ladder) — reset with the runner's unlock line (`UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg'`) before re-testing. The tunnel-UAT canonical password is `demo1234pass`.
+
+### Category X — the .env contingency lane (standing host posture, first hit 2026-12-26)
+**Error:** `tests/security/test_pg_seam_completeness_p308.py` answers `SKIPPED — no sandbox .env — the contingency lane` and the suite lands one short (5238+1S at the P309 manifest; 5292+1S at P317).
+**Root cause:** the p308 substrate-env row requires `apps/backend/.env` to exist — the native-authoring-sandbox convention (verbatim from `.env.example`) — and a fresh host checkout carries none. The row's skip is its sanctioned contingency lane, but the ZERO-SKIP contract wants the file.
+**Fix (host, once per checkout):** `cp apps/backend/.env.example apps/backend/.env` — gitignored, so the tree stays clean. Both `.env`-sensitive families (p308, p234) are self-adapting "host carries .env → expect the .env row" lanes; the running api container is unaffected (it serves from `/app`, `.env` is dockerignored, and compose env vars take decouple precedence anyway).
+
 ---
 
 ## 14. Potential pitfalls — and how to add new ones
@@ -688,6 +729,12 @@ This section is a template for the next agent to record new failure classes. Whe
 | N | psql on PATH breaks d2c | rc=1 ledger-read refusal instead of the typed rc=2 | Debian image ships psql on PATH; `shutil.which` finds it under the sanitized PATH | p294 d2c (1) | Invocation | §8a R2 PATH-move (required BECAUSE R1 exists — repairs interact) |
 | O | Fresh-volume committed-residue dependency | `the fixture must guarantee at least one org` / `IndexError` | the rows assume committed org rows in the test DB (P226 class); a volume's first-ever run has none | p295 d1c, d1d (2) | Self-healing | the second consecutive run passes (P51 discipline) |
 | R | Next 16 dev-origin protection vs the tunnel host | the tunnel /dashboard/ shell loads then hangs forever — no client mount, zero API calls, no console errors | the dev server blocks `/_next/hmr` + `/_next/webpack-hmr` + `/__nextjs_font` from hosts not in `allowedDevOrigins` → the HMR handshake dies → the app never hydrates | the whole tunnel web origin | Fixed at source | `allowedDevOrigins: ["127.0.0.1", "ledgersg.jesspete.shop"]` in next.config.ts (2026-12-25) — repo + baked image; VERIFY the tree carries it before any web rebuild; probe: `docker logs z_sandbox_web \| grep -i Blocked`; verified end-to-end via agent-browser |
+| S | bool-onto-QuerySet reassignment in period_lock.py | mypy ratchet `3429 > 3428 (+1)`; p235 m1/m2 fail | the P314-era `locked = locked.exists()` reassigns a bool onto a QuerySet-typed variable — a strict-mypy regression | p235 m1+m2 (2), + the p314 a2b pin constrains the fix shape | Fixed at source | `is_locked = locked.exists()` — preserves the a2b verbatim pin `locked = locked.exclude(id=exclude_return_id)`; no rebuild (tests read /repo) |
+| T | production key-custody denylist vs the mirror's SECRET_KEY | `ImproperlyConfigured: SECRET_KEY must be set to a strong random value` at p97 | the P310 denylist refuses the known-default literals the dev compose carries; p97 imports the production profile | test_csp_enforced_p97 (1) | Invocation | `-e SECRET_KEY=<strong value>` on the pytest exec (env-first decouple); carried by §8 + the runner |
+| U | git dubious ownership under uid 65534 | drill `SystemExit: 2` — `fatal: detected dubious ownership in repository at '/repo'` | the p313 populated-upgrade drill shells `git -C /repo show` in the unprivileged posture; safe.directory refuses foreign-owned repos | test_populated_upgrade_drill_p313 a1 (1) | Invocation | `-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo`; carried by §8 + the runner |
+| V | full-tax-invoice supplier-address gate vs the sanity script | sanity check: Approve 400 (address required >S$1,000) → Receive payment cascades on the DRAFT | the P310 IRAS arm; the script's org carries no address; create-payload address is a silent no-op (UPDATE-only fields) | §18 sanity steps 8-9 | Script fix | step 5 rides `PATCH /api/v1/{org_id}/` with `address_line_1` (the substrate bootstrap's own canonical shape) |
+| W | sanity script planted-hash drift | `invalid_credentials` forever after any DEMO_PASSWORD change | the script planted a FIXED pbkdf2 literal while logging in with DEMO_PASSWORD; the naive dynamic helper derived over decoded salt bytes (Django derives over `salt.encode()`) | §18 sanity step 2 + tunnel login | Script fix | `_django_password_hash(DEMO_PASSWORD)` upserted each run; reset the failed-login counter when re-seeding; canonical password `demo1234pass` |
+| X | .env contingency lane (standing host posture) | `SKIPPED — no sandbox .env — the contingency lane` (p308); suite lands one short | the p308 substrate-env row requires the native-sandbox convention file `apps/backend/.env`; fresh checkouts carry none | test_pg_seam_completeness_p308 (1 skip) | Host posture | `cp apps/backend/.env.example apps/backend/.env` (gitignored) — once per checkout |
 
 **To add a new pitfall:** append a row to this table and a numbered subsection under §13, following the same format (Error → Root cause → Affected tests → Workaround).
 
