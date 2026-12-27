@@ -28,11 +28,19 @@ const CardHeader = React.forwardRef<
 ));
 CardHeader.displayName = "CardHeader";
 
+// P319/E3 (r3's L-02, the live axe heading-order row — WCAG 2.4.6's
+// structure): every dashboard page opens with its own <h1> (the page
+// title) followed directly by card titles — the pre-fix <h3> primitive
+// skipped h2 entirely (h1 → h3, axe "serious"). The card title IS the
+// page's top-level section heading under the page title, so the
+// primitive renders <h2>; cards nested under hand-written h2 sections
+// (reports, quotes) sit at the same level — legal per the rule (levels
+// may only increase by one; same-level or upward steps are not skips).
 const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
+  HTMLHeadingElement,
   React.HTMLAttributes<HTMLHeadingElement>
 >(({ className, ...props }, ref) => (
-  <h3
+  <h2
     ref={ref}
     className={cn(
       "text-lg font-semibold font-display leading-none tracking-tight",

@@ -680,6 +680,21 @@ export const endpoints = {
     returnReview: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/review/`,
     returnAmend: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/amend/`,
     returnDeadlines: `/api/v1/${orgId}/gst/returns/deadlines/`,
+    // P319/D (r3's M-03, the UI-flow closure): the four backend seams
+    // that had no frontend caller — the F7 request (FILED -> the F7
+    // error-disclosure draft), the auditor-exception deadline
+    // extension, the F8 retained-asset schedule, and the F8
+    // declare-final declarations.
+    returnRequestF7: (id: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/request-f7/`,
+    returnExtendF7Deadline: (id: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/extend-f7-deadline/`,
+    returnRetainedAssets: (id: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/retained-assets/`,
+    returnRetainedAssetRow: (id: string, assetId: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/retained-assets/${assetId}/`,
+    returnDeclareFinal: (id: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/declare-final/`,
     // P155/M-07 (audit 2): the GST-registration turnover monitor — the
     // live status read (the rolling 12-month taxable turnover vs the
     // IRAS S$1M threshold) + the snapshot record (the beat cadence's

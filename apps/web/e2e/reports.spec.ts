@@ -143,14 +143,27 @@ test("the filed return's payment evidence records through the reports UI (P150/L
 
   // the step-up gate: the run owner is MFA-less but grandfathered (the
   // P150 enrolment window) — the review/file transitions pass silently
+  // P319/A: the review seam CARRIES the figures — the reviewer
+  // certifies the same tender under the review transaction, so the
+  // filing's boxes are the confirming tender (the pre-P319 shape —
+  // a plain review + divergent file-time boxes — is the new typed
+  // refusal lane)
   const review = await page.request.post(
     `${apiUrl}/api/v1/${orgId}/gst/returns/${returnId}/review/`,
-    { headers: auth, data: {} }
+    {
+      headers: auth,
+      data: {
+        boxes: {
+          box1_std_rated_supplies: "10000.00",
+          box6_output_tax: "900.00",
+        },
+        override_reason: "E2E P150: the payment-panel fixture figures",
+      },
+    }
   );
   expect(review.ok()).toBeTruthy();
-  // the filing carries the boxes (the P108 review-gate path: the
-  // REVIEWED transition above admits filer-written figures) — a
-  // non-zero net GST so the dialog's amount default is valid (the
+  // the filing carries the boxes (the P319 review-certified figures) —
+  // a non-zero net GST so the dialog's amount default is valid (the
   // positive-amount gate; an all-zero period has nothing to pay)
   const filed = await page.request.post(
     `${apiUrl}/api/v1/${orgId}/gst/returns/${returnId}/file/`,

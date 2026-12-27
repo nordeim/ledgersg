@@ -273,16 +273,14 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
     )
     test_organisation.refresh_from_db()
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
+    # P319/A: the manual-box capture rides the REVIEW seam now (the
+    # store-overrides-pre-review leg — the reviewer certifies the
+    # figures that file); the file call is the plain filing of the
+    # figures the reviewer saw.
     GSTReturnService.review_return(
         org_id=test_organisation.id,
         return_id=gst_return_period.id,
         reviewed_by_id=test_user.id,
-    )
-    filed = GSTReturnService.file_return(
-        org_id=test_organisation.id,
-        return_id=gst_return_period.id,
-        filed_by_id=test_user.id,
-        filing_reference="IRAS-ACK-99",
         boxes={
             "box16_lvg_marketplace": Decimal("1000.00"),
             "box17_lvg_own_supply": Decimal("500.00"),
@@ -290,6 +288,12 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
             "box21_imports_under_scheme": Decimal("4000.00"),
         },
         override_reason="LVG OVR + deferred import GST under MES (A11 capture)",
+    )
+    filed = GSTReturnService.file_return(
+        org_id=test_organisation.id,
+        return_id=gst_return_period.id,
+        filed_by_id=test_user.id,
+        filing_reference="IRAS-ACK-99",
     )
     persisted = GSTReturn.objects.get(id=filed.id)
 
@@ -303,8 +307,9 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
     assert persisted.box20_total_tax == (
         persisted.box18_net_gst_copy + persisted.box19_deferred_import_gst
     )
-    # the evidence trail is in the notes
-    assert "OVERRIDE REASON" in (persisted.notes or "")
+    # the evidence trail is in the notes (the P319 review-seam
+    # trail's own shape)
+    assert "REVIEWED FIGURES" in (persisted.notes or "")
 
 
 # P235: the typed shape (the tests-tree mypy slice — the P206 row
@@ -316,22 +321,18 @@ def test_non_igds_box19_box21_filing_is_refused_p206(
     gst_return_period: GSTReturn,
 ) -> None:
     """P206 (audits 2026-12-13: R1-F-01 / R2-R9-L3 / R4-R8-M1): a
-    NON-IGDS org's box19/box21 override filing is the typed
+    NON-IGDS org's box19/box21 figures are the typed
     ``igds_section_requires_approval`` refusal — the pre-P206 shape
     filed the IGDS-only pair into the fifteen-box filer's immutable
-    receipt (three audits' live proof)."""
+    receipt (three audits' live proof). P319/A: the figures route
+    through the REVIEW seam now — the refusal fires there (the
+    reviewer's own write carries the same IGDS derivation gate)."""
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
-    GSTReturnService.review_return(
-        org_id=test_organisation.id,
-        return_id=gst_return_period.id,
-        reviewed_by_id=test_user.id,
-    )
     with pytest.raises(LedgerSGValidationError) as raised:
-        GSTReturnService.file_return(
+        GSTReturnService.review_return(
             org_id=test_organisation.id,
             return_id=gst_return_period.id,
-            filed_by_id=test_user.id,
-            filing_reference="IRAS-ACK-P206",
+            reviewed_by_id=test_user.id,
             boxes={
                 "box19_deferred_import_gst": Decimal("80.00"),
                 "box21_imports_under_scheme": Decimal("4000.00"),

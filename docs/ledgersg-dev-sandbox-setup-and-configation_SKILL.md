@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5306/0F/0S — the P318 count; the corpus re-aims with
-every wave), web vitest (1395/1395), the Playwright e2e
+backend pytest (5327/0F/0S — the P319 count; the corpus re-aims with
+every wave), web vitest (1412/1412), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -68,6 +68,20 @@ first — they are the mistakes that repeat.
    out psql the same way — export `PG_BIN` for the WHOLE suite run:
    `export PG_BIN=/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql`
    before `.venv/bin/python -m pytest` (or put the bin dir on PATH).
+   **P319 in-step (this session's own full-gate lessons)**: (a) the
+   e2e-full runner (`npm run test:e2e:full`) requires the backend
+   started THE canonical way — `manage.py runserver 127.0.0.1:8000`
+   daemonized with its log at `/tmp/backend.log` (its default
+   `E2E_BACKEND_LOG`): a backend bound `0.0.0.0:8000` (or logging
+   elsewhere) fails the substrate bootstrap at "no verification token
+   in /tmp/backend.log" — restart it the canonical shape before the
+   e2e leg; (b) the accessible-name era: any aria-label change that
+   renames a button's accessible name must re-pin the RTL family's
+   `getByLabelText` sites the same commit (the P319/E3 breach-log
+   re-pin class); (c) the live axe sweep serves from the dev server's
+   public folder (copy `node_modules/axe-core/axe.min.js` into
+   `apps/web/public/` temporarily, `eval` a script-tag injection, run
+   `axe.run` with the wcag tags — remove it before the commit).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

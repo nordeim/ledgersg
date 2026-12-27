@@ -379,7 +379,10 @@ export function BreachLogCard({ orgId }: { orgId: string }) {
               className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
               onClick={handleLog}
               disabled={logBreach.isPending}
-              aria-label="Log the suspected breach"
+              // P319/E3 (r3's L-02, WCAG 2.5.3 label-content-name): the
+              // accessible name must CONTAIN the visible text ("Log
+              // breach"), never replace it.
+              aria-label="Log breach — record the suspected breach"
             >
               {logBreach.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

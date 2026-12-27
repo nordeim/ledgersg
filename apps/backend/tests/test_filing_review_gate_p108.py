@@ -88,24 +88,34 @@ class TestTheReviewGate:
 
     @pytest.mark.django_db
     def test_boxes_from_reviewed_file_with_the_trail(
-        self, test_organisation, test_user, reviewed_base
+        self, test_organisation, test_user, computed_base
     ):
-        """GREEN path: REVIEWED + boxes + reason → FILED; the P14 delta
-        trail still persists (the evidence contract is unchanged)."""
-        result = GSTReturnService.file_return(
+        """GREEN path under P319/A: the reviewer supplies the revised
+        figure at the review transition (the store-overrides-pre-review
+        leg); the plain filing of the figures the reviewer saw FILEs,
+        and the delta trail still persists (the evidence contract is
+        unchanged — the review seam's own REVIEWED FIGURES trail)."""
+        result = GSTReturnService.review_return(
             org_id=test_organisation.id,
-            return_id=reviewed_base.id,
-            filed_by_id=test_user.id,
-            filing_reference="IRAS-GATE-2",
+            return_id=computed_base.id,
+            reviewed_by_id=test_user.id,
             boxes={"box6_output_tax": Decimal("85.00")},
             override_reason=REASON,
         )
-        assert result.status == "FILED"
+        assert result.status == "REVIEWED"
         assert result.box6_output_tax == Decimal("85.00")
-        assert "box6_output_tax" in (result.notes or ""), (
-            "the override trail must persist the box delta in notes"
+        filed = GSTReturnService.file_return(
+            org_id=test_organisation.id,
+            return_id=computed_base.id,
+            filed_by_id=test_user.id,
+            filing_reference="IRAS-GATE-2",
         )
-        assert "Bad-debt relief" in (result.notes or "")
+        assert filed.status == "FILED"
+        assert filed.box6_output_tax == Decimal("85.00")
+        assert "box6_output_tax" in (filed.notes or ""), (
+            "the reviewed-figures trail must persist the box delta in notes"
+        )
+        assert "Bad-debt relief" in (filed.notes or "")
 
     @pytest.mark.django_db
     def test_no_boxes_from_computed_still_files(self, test_organisation, test_user, computed_base):

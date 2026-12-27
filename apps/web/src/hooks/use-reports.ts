@@ -270,6 +270,16 @@ export interface GSTReturnDetail {
       previous_status: string;
     }>;
   } | null;
+  /** P319/D (r3's M-03, the UI-flow closure): the F8's retained-asset
+   * schedule + the raw declaration echo (null for every non-F8 return;
+   * the declaration is null on an unresolved pre-declare F8 — the
+   * honest state the staleness closure writes back). */
+  retained_asset_schedule?: RetainedAssetRow[] | null;
+  retained_asset_declaration?: {
+    retained_assets_total_omv: string;
+    retained_assets_none: boolean;
+    going_concern_exception: boolean;
+  } | null;
 }
 
 export function useGSTReturn(orgId: string | null | undefined, returnId: string | null) {
@@ -614,6 +624,201 @@ export function useGSTDeadlines(orgId: string | null | undefined) {
         endpoints.gst(orgId as string).returnDeadlines
       ),
     enabled: !!orgId,
+  });
+}
+
+// P319/D (r3's M-03, the UI-flow closure): the four backend seams that
+// had NO frontend caller — the F7 request, the auditor-exception
+// deadline extension, the F8 retained-asset schedule, and the F8
+// declare-final declarations. Each mirrors the sibling family's own
+// toast/invalidate pattern.
+
+/** POST /gst/returns/{id}/request-f7/ — FILED -> the F7 error-disclosure
+ * draft (P111/B; the reason is the evidence trail, >= 1 char). */
+export function useRequestF7(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { returnId: string; reason: string }) => {
+      const { returnId, ...body } = payload;
+      return api.post(endpoints.gst(orgId).returnRequestF7(returnId), body);
+    },
+    onSuccess: () => {
+      toast({
+        title: "F7 requested",
+        description:
+          "The F7 error-disclosure return is created as a DRAFT — compute the revised figures, review them, then file (the 14-day IRAS request window applies; the auditor extension has its own action).",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Requesting the F7 failed",
+        description: error.message,
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** POST /gst/returns/{id}/extend-f7-deadline/ — the IRAS officer's
+ * extended deadline (P231/LSG9-M03, the auditor exception to the
+ * 14-day request window; the new deadline + the correspondence
+ * evidence, >= 10 chars). */
+export function useExtendF7Deadline(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      returnId: string;
+      new_deadline: string;
+      reason: string;
+    }) => {
+      const { returnId, ...body } = payload;
+      return api.post(
+        endpoints.gst(orgId).returnExtendF7Deadline(returnId),
+        body
+      );
+    },
+    onSuccess: () => {
+      toast({
+        title: "F7 deadline extended",
+        description:
+          "The IRAS officer's extended deadline is recorded on the F7 with its own evidence trail.",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Extending the deadline failed",
+        description: error.message,
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** One retained-asset row on the F8's schedule (P189/M-08, re-aimed
+ * P195/H-06 — the add/delete pair; the list rides the return detail's
+ * retained_asset_schedule). */
+export interface RetainedAssetRow {
+  id: string;
+  description: string;
+  open_market_value: string;
+  input_tax_claimed: boolean;
+  going_concern_transfer: boolean;
+  acquired_as_going_concern: boolean;
+  source_document_ref: string;
+}
+
+/** POST /gst/returns/{id}/retained-assets/ — add one row to the F8's
+ * schedule (the open market value, the input-tax-claimed class, the
+ * going-concern flags, the operator's own source reference). */
+export function useAddRetainedAsset(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      returnId: string;
+      description: string;
+      open_market_value: string;
+      input_tax_claimed: boolean;
+      going_concern_transfer?: boolean;
+      acquired_as_going_concern?: boolean;
+      source_document_ref?: string;
+    }) => {
+      const { returnId, ...body } = payload;
+      return api.post(
+        endpoints.gst(orgId).returnRetainedAssets(returnId),
+        body
+      );
+    },
+    onSuccess: () => {
+      toast({
+        title: "Retained-asset row added",
+        description:
+          "The row is on the F8's schedule — the qualifying claimed-or-acquired OMV feeds the deemed-tax boxes at filing.",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Adding the retained-asset row failed",
+        description: error.message,
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** DELETE /gst/returns/{id}/retained-assets/{assetId}/ — remove one row
+ * (the service voids a stale declaration back to NULL — the
+ * re-declare is the remedy, P232/LSG9-M04). */
+export function useDeleteRetainedAsset(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { returnId: string; assetId: string }) => {
+      return api.delete(
+        endpoints.gst(orgId).returnRetainedAssetRow(
+          payload.returnId,
+          payload.assetId
+        )
+      );
+    },
+    onSuccess: () => {
+      toast({
+        title: "Retained-asset row removed",
+        description:
+          "A declared final-return declaration was voided by the schedule change — re-declare before filing.",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Removing the retained-asset row failed",
+        description: error.message,
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** POST /gst/returns/{id}/declare-final/ — the F8's three explicit
+ * declarations (P189/M-08: the stated total OMV, the explicit ZERO, the
+ * going-concern EXCEPTION; the service cross-checks the stated total
+ * against the schedule). */
+export function useDeclareFinal(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      returnId: string;
+      retained_assets_total_omv: string;
+      retained_assets_none: boolean;
+      going_concern_exception: boolean;
+    }) => {
+      const { returnId, ...body } = payload;
+      return api.post(
+        endpoints.gst(orgId).returnDeclareFinal(returnId),
+        body
+      );
+    },
+    onSuccess: () => {
+      toast({
+        title: "Final-return declarations recorded",
+        description:
+          "The F8's retained-asset declarations are recorded — the filing gate reads them (the completeness evidence).",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Declaring the final return failed",
+        description: error.message,
+        variant: "error",
+      });
+    },
   });
 }
 

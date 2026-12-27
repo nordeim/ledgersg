@@ -249,6 +249,46 @@ def _box_is_negative(gst_return: GSTReturn, field: str) -> bool:
     return isinstance(box_value, Decimal) and box_value < 0
 
 
+def _validate_override_box_value(box_name: str, value: object) -> Decimal:
+    """P319/A (r3's M-01, the full segregation shape): the SHARED
+    per-box tender validation — the same gates the file-time override
+    lane carries (the H-12 allow-list, the Decimal parse with the
+    plain-value message, the finite gate, the Box-13 IRAS single
+    exception), lifted out so the review seam's own figures write
+    (the store-overrides-pre-review leg) validates identically. The
+    caller applies the returned Decimal."""
+    if box_name not in OVERRIDABLE_BOX_FIELDS:
+        raise ValidationError(
+            f"Invalid box name '{box_name}'. Only F5 box fields may be overridden."
+        )
+    try:
+        box_value = Decimal(str(value))
+    except (TypeError, ValueError, ArithmeticError) as exc:
+        # P206 (audit 2026-12-13 report 2's R9-L7): the plain value
+        # (never the Python repr — the ``Decimal('-5')`` noise the
+        # audit caught in the operator-facing message).
+        raise ValidationError(f"Invalid value for '{box_name}': {value!s}") from exc
+    # P16/BE-M2: NaN/Infinity parse cleanly out of Decimal() and
+    # PostgreSQL numeric accepts both — without this gate a
+    # non-finite value could reach the statutory record.
+    if not box_value.is_finite():
+        raise ValidationError(
+            f"Invalid value for '{box_name}': {value!s} — "
+            "box values must be finite numbers"
+        )
+    # P146 (F-04) + P179 (audit report 2's H-01): a negative tender on
+    # BOX 13 is refused at ENTRY — the IRAS single exception.
+    if box_value < 0 and box_name in NON_NEGATIVE_BOX_FIELDS:
+        raise ValidationError(
+            f"Invalid value for '{box_name}': {value!s} — "
+            "IRAS does not allow negative amounts in Box 13 "
+            "(Revenue); enter a minus sign only where the "
+            "figure is genuinely negative elsewhere.",
+            code="negative_box_value",
+        )
+    return box_value
+
+
 def _declaration_value(box_value: Decimal | None) -> str | None:
     """The declaration's canonical value form: the exact 4dp string —
     the hash's input must be deterministic (never Decimal's repr
@@ -256,6 +296,21 @@ def _declaration_value(box_value: Decimal | None) -> str | None:
     # P163 (the typing slice): the Optional in/out contract — the
     # None passthrough is the amendment path's honest shape.
     return str(box_value) if box_value is not None else None
+
+
+def _sr_rate_at(org_id: UUID, as_of: date) -> Decimal:
+    """P319/E2 (r3's I-03): the standard-rate in force for the org at
+    the given tax point — derived from the SR tax code the platform
+    itself seeds (the effective-dated rate history: org-scoped rows
+    win over system rows; the seeded rows are the source of truth).
+    The 9% literal remains only the no-code-in-force fallback (an
+    org with no SR row still computes the statutory default)."""
+    from apps.gst.services.tax_code_service import TaxCodeService
+
+    sr = TaxCodeService.get_tax_code_by_code(org_id, "SR", as_of=as_of)
+    if sr is not None and sr.rate is not None:
+        return sr.rate
+    return Decimal("0.09")
 
 
 def _one_calendar_month_later(d: date) -> date:
@@ -1420,6 +1475,22 @@ class GSTReturnService:
             gst_return.apportioned_input_tax = apportioned
             gst_return.exempt_reg33_supplies = exempt_reg33
             gst_return.reg35_test_satisfied = reg35_satisfied
+            # P319/C (r3's M-02): the ZERO-BASIS lane disclosed at
+            # compute time (the Box-13/legacy-fallback log pattern) —
+            # residual input tax with NO supplies apportioned nothing
+            # (rate None); the operator must decide (the serializer's
+            # warnings list carries the same disclosure).
+            if rate is None and residual > 0:
+                logging.getLogger(__name__).warning(
+                    "[f5-compute] residual input tax %s in period %s..%s has "
+                    "NO attribution basis (no supplies) — nothing was "
+                    "apportioned into Box 7; the operator must decide (a "
+                    "tax-approved longer-period rate rides the box-override "
+                    "lane with workings)",
+                    residual,
+                    gst_return.period_start,
+                    gst_return.period_end,
+                )
             # P120 (audit 2 H-02): the FX-fallback disclosure — the
             # count persists on the row (the serializer surfaces it)
             # and a non-zero count WARNs: the period's SGD figures ride
@@ -1523,9 +1594,15 @@ class GSTReturnService:
                         Decimal("0"),
                     )
                     if _qualifying > Decimal("10000"):
-                        _deemed_tax = (_qualifying * Decimal("0.09")).quantize(
-                            Decimal("0.01"), rounding=ROUND_HALF_UP
-                        )
+                        # P319/E2 (r3's I-03): the rate derives from
+                        # the SR code in force at the tax point (the
+                        # seeded rate history is the platform's own
+                        # source of truth; the 9% literal is only the
+                        # no-code fallback inside _sr_rate_at).
+                        _deemed_tax = (
+                            _qualifying
+                            * _sr_rate_at(org_id, gst_return.period_end)
+                        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
                         gst_return.box1_std_rated_supplies += _qualifying
                         gst_return.box6_output_tax += _deemed_tax
                         # the derived identities re-derive under the
@@ -1675,13 +1752,44 @@ class GSTReturnService:
         return gst_return
 
     @staticmethod
-    def review_return(org_id: UUID, return_id: UUID, reviewed_by_id: UUID) -> GSTReturn:
+    def review_return(
+        org_id: UUID,
+        return_id: UUID,
+        reviewed_by_id: UUID,
+        boxes: dict[str, Decimal] | None = None,
+        override_reason: str | None = None,
+    ) -> GSTReturn:
         """
         Mark a computed return as reviewed (COMPUTED -> REVIEWED).
+
+        P319/A (r3's M-01, the full segregation shape — the
+        store-overrides-pre-review leg): the optional ``boxes`` payload
+        lets the REVIEWER supply the FINAL figures under the review
+        transaction — the corrected computed boxes and the manual
+        sections (9-12/15-21) — so the review stamps certify the
+        figures that will file. The file-time divergence refusal
+        (``reviewed_boxes_divergent``) is the matching gate. A plain
+        review (no boxes) stays a plain review.
         """
         # P18/BE-H1: same TOCTOU shape as generate_f5 — the COMPUTED gate
         # + save must hold the row lock, else a concurrent file_return()
         # commit lands between them and the review save overwrites FILED.
+        # P319/A: the box-NAME validation rides the same early lane the
+        # file seam's own H-12 gate rides (an unknown key surfaces before
+        # the row lock, whether or not a reason is present).
+        if boxes:
+            for box_name in boxes:
+                if box_name not in OVERRIDABLE_BOX_FIELDS:
+                    raise ValidationError(
+                        f"Invalid box name '{box_name}'. Only F5 box fields may be overridden."
+                    )
+        reason = (override_reason or "").strip()
+        if boxes and len(reason) < 10:
+            raise ValidationError(
+                "Reviewing with revised box figures requires an "
+                "override_reason (at least 10 characters) — the evidence "
+                "trail for figures that differ from the computed subledger."
+            )
         with transaction.atomic():
             gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
@@ -1689,6 +1797,82 @@ class GSTReturnService:
                 raise ValidationError(
                     f"Cannot review return with status '{gst_return.status}'. "
                     "Only COMPUTED returns can be reviewed."
+                )
+
+            if boxes:
+                # snapshot the computed values BEFORE the reviewer's
+                # figures apply — the delta trail needs what the
+                # subledger said (the P14/H-05b shape, mirrored).
+                computed_snapshot = {
+                    box_name: getattr(gst_return, box_name, None) for box_name in boxes
+                }
+                for box_name, value in (boxes or {}).items():
+                    box_value = _validate_override_box_value(box_name, value)
+                    setattr(gst_return, box_name, box_value)
+                # the derived identities re-derive under the review's own
+                # write (the DB CHECKs enforce them at the UPDATE — the
+                # same four the file lane recomputes).
+                gst_return.box4_total_supplies = (
+                    gst_return.box1_std_rated_supplies
+                    + gst_return.box2_zero_rated_supplies
+                    + gst_return.box3_exempt_supplies
+                )
+                gst_return.box8_net_gst = (
+                    gst_return.box6_output_tax - gst_return.box7_input_tax_claimable
+                )
+                _igds_approved = _derive_igds_boxes(gst_return, org_id)
+                # P201's own gate, on the review seam now: a non-IGDS
+                # org's box19/box21 figures refuse the IGDS-only section
+                # (the file lane's identical typed refusal — the p206
+                # family's own exhibit, at the reviewer's write).
+                if not _igds_approved and (
+                    (gst_return.box19_deferred_import_gst or Decimal("0")) != Decimal("0")
+                    or (gst_return.box21_imports_under_scheme or Decimal("0")) != Decimal("0")
+                ):
+                    raise ValidationError(
+                        "Boxes 18-21 are the IGDS-only section of the F5 "
+                        "return — this organisation is not IGDS-approved, so "
+                        "a nonzero Box 19 (deferred import GST) or Box 21 "
+                        "(imports under scheme) cannot be reviewed into the "
+                        "figures. File the MES figures in Box 9 (total "
+                        "taxable purchases — the operator's own channel), "
+                        "or obtain IGDS approval for the organisation "
+                        "before this section is used.",
+                        code="igds_section_requires_approval",
+                    )
+                # the P146/P179 negative gate on the as-reviewed figures
+                negative_boxes = [
+                    field
+                    for field in NON_NEGATIVE_BOX_FIELDS
+                    if _box_is_negative(gst_return, field)
+                ]
+                if negative_boxes:
+                    raise ValidationError(
+                        f"Net negative box value(s): {', '.join(sorted(negative_boxes))}. "
+                        "IRAS does not allow negative amounts in Box 13 (Revenue) — "
+                        "every other box accepts a minus sign where the figure is "
+                        "genuinely negative (the credit-note shape); restate Box 13 "
+                        "from the P&L revenue basis instead of reviewing it negative.",
+                        code="negative_box_value",
+                    )
+                # the evidence trail (the P14 shape, on the review's own
+                # write): the reason + the computed-vs-reviewed deltas.
+                deltas = []
+                for box_name, reviewed_value in boxes.items():
+                    computed_value = computed_snapshot.get(box_name)
+                    if (
+                        computed_value is not None
+                        and Decimal(str(reviewed_value)) != computed_value
+                    ):
+                        deltas.append(
+                            f"{box_name}: computed={computed_value} "
+                            f"reviewed={Decimal(str(reviewed_value))}"
+                        )
+                trail = f"REVIEWED FIGURES: {reason}\n" + (
+                    "\n".join(deltas) if deltas else "no material deltas vs computed"
+                )
+                gst_return.notes = (
+                    f"{gst_return.notes}\n{trail}" if gst_return.notes else trail
                 )
 
             gst_return.status = "REVIEWED"
@@ -1900,9 +2084,13 @@ class GSTReturnService:
                         Decimal("0"),
                     )
                     if _qualifying > Decimal("10000"):
-                        _expected_tax = (_qualifying * Decimal("0.09")).quantize(
-                            Decimal("0.01"), rounding=ROUND_HALF_UP
-                        )
+                        # P319/E2 (r3's I-03): the gate's expected tax
+                        # derives the same rate the compute derives (the
+                        # SR code in force at the return's tax point).
+                        _expected_tax = (
+                            _qualifying
+                            * _sr_rate_at(org_id, gst_return.period_end)
+                        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
                         # the EFFECTIVE as-filed figures: a tendered
                         # reviewed override (applied at the FILED
@@ -1936,7 +2124,8 @@ class GSTReturnService:
                                 f"value: route the supply via Box 1 (at "
                                 f"least S${_qualifying}) with the GST in "
                                 f"Box 6 (at least S${_expected_tax} at "
-                                "9%) — file with reviewed box figures "
+                                "the standard rate in force at the tax "
+                                "point) — file with reviewed box figures "
                                 "carrying the deemed supply. The "
                                 "going-concern exception (the whole "
                                 "business transferred to a GST-registered "
@@ -2320,6 +2509,44 @@ class GSTReturnService:
                     "figures need no review)."
                 )
 
+            # P319/A (r3's M-01, the full segregation shape — the
+            # refuse-different-figures leg): a REVIEWED row's figures
+            # are the figures the reviewer certified; a file-time box
+            # tender that DIVERGES from them files figures the reviewer
+            # never saw. The corrections route through the review seam
+            # itself (review_return's own `boxes` payload — the
+            # store-overrides-pre-review leg) or the force-recompute +
+            # re-review loop. Identical tenders stay fileable (the
+            # operator's box-by-box confirmation no-op).
+            if boxes and gst_return.reviewed_at is not None:
+                divergent_boxes = []
+                for box_name, tendered_value in (boxes or {}).items():
+                    try:
+                        tendered = Decimal(str(tendered_value))
+                    except (TypeError, ValueError, ArithmeticError):
+                        # the tender's own parse refusal fires moments
+                        # later in the apply loop — the divergence gate
+                        # only judges parseable tenders.
+                        continue
+                    reviewed_value = getattr(gst_return, box_name, None)
+                    if reviewed_value is None:
+                        reviewed_value = Decimal("0")
+                    if tendered != reviewed_value:
+                        divergent_boxes.append(box_name)
+                if divergent_boxes:
+                    raise ValidationError(
+                        "The return was reviewed with different figures — "
+                        "the figures actually filed must be the figures the "
+                        f"reviewer saw ({', '.join(sorted(divergent_boxes))} "
+                        "diverge). Route the corrections through the review "
+                        "seam (POST /gst/returns/{id}/review/ carries the "
+                        "final box figures — the reviewer certifies them), "
+                        "or force-recompute the corrected books and review "
+                        "them again; a confirming tender that matches the "
+                        "reviewed figures still files.",
+                        code="reviewed_boxes_divergent",
+                    )
+
             # P125 (audit 2's H-02 "gating behind REVIEWED" leg): a
             # return whose computed figures ride legacy fallback data
             # (unstamped document lines — for FX documents the SGD
@@ -2361,43 +2588,11 @@ class GSTReturnService:
             # Apply box overrides from a STRICT allow-list (H-12: the old
             # hasattr() check accepted org_id, id, status, filed_by... and
             # any other model attribute — a mass-assignment hole).
+            # P319/A: the per-box gates ride the SHARED validation helper
+            # (the review seam's own figures write validates identically).
             if boxes:
                 for box_name, value in (boxes or {}).items():
-                    if box_name not in OVERRIDABLE_BOX_FIELDS:
-                        raise ValidationError(
-                            f"Invalid box name '{box_name}'. Only F5 box fields may be overridden."
-                        )
-                    try:
-                        box_value = Decimal(str(value))
-                    except (TypeError, ValueError, ArithmeticError) as exc:
-                        # P206 (audit 2026-12-13 report 2's R9-L7): the
-                        # plain value (never the Python repr — the
-                        # ``Decimal('-5')`` noise the audit caught in
-                        # the operator-facing message).
-                        raise ValidationError(f"Invalid value for '{box_name}': {value!s}") from exc
-                    # P16/BE-M2: NaN/Infinity parse cleanly out of Decimal()
-                    # and PostgreSQL numeric accepts both — without this
-                    # gate a non-finite value could be FILED into the
-                    # statutory record.
-                    if not box_value.is_finite():
-                        raise ValidationError(
-                            f"Invalid value for '{box_name}': {value!s} — "
-                            "box values must be finite numbers"
-                        )
-                    # P146 (F-04) + P179 (audit report 2's H-01): a
-                    # negative override on BOX 13 is refused at ENTRY —
-                    # the IRAS single exception ("negative amounts are
-                    # not allowed in Box 13 (Revenue)"); every other
-                    # box carries the minus-sign allowance (the
-                    # credit-note shape) with the evidence trail.
-                    if box_value < 0 and box_name in NON_NEGATIVE_BOX_FIELDS:
-                        raise ValidationError(
-                            f"Invalid value for '{box_name}': {value!s} — "
-                            "IRAS does not allow negative amounts in Box 13 "
-                            "(Revenue); enter a minus sign only where the "
-                            "figure is genuinely negative elsewhere.",
-                            code="negative_box_value",
-                        )
+                    box_value = _validate_override_box_value(box_name, value)
                     setattr(gst_return, box_name, box_value)
 
             # P14/H-05b: persist the override evidence BEFORE the derived

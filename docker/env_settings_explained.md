@@ -274,3 +274,23 @@ Volumes wiped by instruction → fresh initdb at schema **v1.2.89** (two rungs a
 # Execution addendum — 2026-12-21 P284 mirror refresh
 
 Volumes wiped by instruction → fresh initdb at schema **v1.2.96** (seven rungs above the prior mirror load v1.2.89 — P274 v1.2.90, P275 v1.2.91, P278 v1.2.92, P279 v1.2.93, P280 v1.2.94, P281 v1.2.95, P282 v1.2.96; P283/P284 no rung; the census HOLDS **48/157** both DBs; the schema file's bytes moved +618/−33 lines so the ledger stamp re-armed to the new live sha256 `b7519e66…`), preceded by a system prune (0B — the prior post-prune had cleared the reclaimable set; disk holds 91%/14G free). Images rebuilt from HEAD `68cd9402`; run 1 read backend 4805/2-failed (web + e2e green) — both failures the p235 mypy slice over one error: P274's precision check at `coverage_service.py:1051` negated `Decimal.as_tuple().exponent` (typed `Literal['n','N','F'] | int`; ratchet 3429 > pin 3428); narrowed with `isinstance(exponent, int)` (behavior-identical — the finite-value guard above refuses the str-exponent shapes); targeted slice re-ran 2/2 green; the owner committed it mid-run as `d3312859` "z-sandbox fix patch". Final full run ALL GREEN: backend **4807** (720s) / web **1381** (168 files) / e2e **86** (8.4m). Post-load: census 48/157 both DBs, stamp `1.2.96|manual|<live hash>`, vocab intact, demo login OK. Seven knobs re-applied: public health = trio + short `build_sha` `d3312859` (token'd body full), closure intact (browser login → full reload stays `/dashboard/`), CORS attacker-refused / allowed exact, `rpId` correct, token fresh. The `Z_SANDBOX_*` family is unchanged by the P274–P284 waves.
+
+# Knob note — 2026-12-28 P319 (the env-level test/docker knob set, documented)
+
+The P319 env-drift sweep surfaced three variables read by the code but
+carried by no template — all three are environment-level knobs by design
+(the P110 contract: docker/test-stack knobs live in the runtime
+environment or the compose environment blocks, never in
+`apps/backend/.env`):
+
+| Variable | Read by | Default | Purpose |
+|---|---|---|---|
+| `DOCKER_HEALTH_API_URL` | `tests/check_docker_health.py` | `http://127.0.0.1:8000/api/v1/health/` | the health probe's target URL — set it when the api serves a non-default bind (the compose service map, the sandbox loopback forwarder) |
+| `DOCKER_HEALTH_TOKEN` | `tests/check_docker_health.py` | empty (falls back to `HEALTH_DETAIL_TOKEN`) | the `X-Health-Token` value for the detail-gated probe — the P193 gate's docker-side twin |
+| `TEST_REDIS_URL` | `config/settings/testing.py` | `redis://localhost:6379/1` | the test cache/broker location — set it when the test Redis serves a non-default port (the sandbox's 6383 forwarder) |
+
+The `Z_SANDBOX_*` family is unchanged by the P285–P319 waves (the
+recorded mirror refreshes end at P284; the standing-register rungs
+since are schema/service-level). The mirror rebuild itself stays with
+the owner per the standing instruction (z-mirror handled
+independently; this note documents the knob surface only).

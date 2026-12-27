@@ -41,6 +41,14 @@ import {
   type FinancialReportLine,
   useLinkCashEvidence,
   useSettlementPosition,
+  // P319/D (r3's M-03, the UI-flow closure): the four seams that had
+  // no frontend caller — the F7 request, the deadline extension, the
+  // retained-asset schedule, and the declare-final declarations.
+  useRequestF7,
+  useExtendF7Deadline,
+  useAddRetainedAsset,
+  useDeleteRetainedAsset,
+  useDeclareFinal,
 } from "@/hooks/use-reports";
 import { usePayments } from "@/hooks/use-banking";
 import { ApiError } from "@/lib/api-client";
@@ -55,6 +63,10 @@ import { SettlementDialog } from "./settlement-dialog";
 import { CoverageDialog } from "./coverage-dialog";
 import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
+import { F7RequestDialog } from "./f7-request-dialog";
+import { F7DeadlineDialog } from "./f7-deadline-dialog";
+import { RetainedAssetsDialog } from "./retained-assets-dialog";
+import { DeclareFinalDialog } from "./declare-final-dialog";
 
 // P198 (L-02-r2's consumer half): the returns list's page size — the
 // contacts surface's own CONTACTS_PAGE_SIZE mirror.
@@ -202,6 +214,41 @@ export function ReportsClient() {
   // P250: the GST InvoiceNow coverage ledger's member surface —
   // the per-return posture (the P246 Settlement precedent)
   const [coverageFor, setCoverageFor] = React.useState<string | null>(null);
+  // P319/D (r3's M-03, the UI-flow closure): the four new flows' open
+  // states — the F7 request (a FILED row), the deadline extension (an
+  // active F7), the F8 retained-asset schedule, and the F8
+  // declare-final declarations. Each rides the per-return id pattern
+  // the Payment/Settlement/Coverage family established.
+  const [requestingF7, setRequestingF7] = React.useState<{
+    id: string;
+    period_start: string;
+    period_end: string;
+  } | null>(null);
+  const [extendingF7, setExtendingF7] = React.useState<{
+    id: string;
+    filing_due_date: string;
+  } | null>(null);
+  const [retainedAssetsFor, setRetainedAssetsFor] = React.useState<{
+    id: string;
+    period_start: string;
+    period_end: string;
+  } | null>(null);
+  const [declaringFinalFor, setDeclaringFinalFor] = React.useState<string | null>(
+    null
+  );
+  const requestF7 = useRequestF7(orgId ?? "");
+  const extendF7Deadline = useExtendF7Deadline(orgId ?? "");
+  const addRetainedAsset = useAddRetainedAsset(orgId ?? "");
+  const removeRetainedAsset = useDeleteRetainedAsset(orgId ?? "");
+  const declareFinal = useDeclareFinal(orgId ?? "");
+  // the F8 surfaces' own detail reads (the schedule + the declaration
+  // echo ride the return detail) — the RetainedAssets/Coverage
+  // precedent's own per-return query shape.
+  const retainedAssetsDetail = useGSTReturn(
+    orgId,
+    retainedAssetsFor ? retainedAssetsFor.id : null
+  );
+  const declareFinalDetail = useGSTReturn(orgId, declaringFinalFor);
   const settlementPosition = useSettlementPosition(
     orgId ?? "",
     settlingFor
@@ -953,6 +1000,65 @@ export function ReportsClient() {
                                   Proposed figures
                                 </Button>
                               )}
+                              {/* P319/D (r3's M-03): the auditor-exception
+                                  deadline extension — the active-F7 web
+                                  caller for the extend-f7-deadline seam
+                                  (the auditor exception to the 14-day
+                                  request window; an EXPIRED F7 is not an
+                                  active request surface). */}
+                              {row.return_type === "F7" &&
+                                row.status !== "EXPIRED" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-sm border-border"
+                                    onClick={() =>
+                                      setExtendingF7({
+                                        id: row.id,
+                                        filing_due_date: row.filing_due_date,
+                                      })
+                                    }
+                                  >
+                                    Extend deadline
+                                  </Button>
+                                )}
+                              {/* P319/D (r3's M-03): the F8 flows — the
+                                  retained-asset schedule + the declare-final
+                                  declarations (the filing gate requires a
+                                  resolved declaration; a FILED F8 is the
+                                  immutable statutory record). */}
+                              {canFileGst &&
+                                row.return_type === "F8" &&
+                                row.status !== "EXPIRED" &&
+                                row.status !== "FILED" &&
+                                row.status !== "AMENDED" && (
+                                  <>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 rounded-sm border-border"
+                                      onClick={() =>
+                                        setRetainedAssetsFor({
+                                          id: row.id,
+                                          period_start: row.period_start,
+                                          period_end: row.period_end,
+                                        })
+                                      }
+                                    >
+                                      Retained assets
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 rounded-sm border-border"
+                                      onClick={() =>
+                                        setDeclaringFinalFor(row.id)
+                                      }
+                                    >
+                                      Declare final
+                                    </Button>
+                                  </>
+                                )}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -1048,6 +1154,25 @@ export function ReportsClient() {
                                     onClick={() => setAmending(row.id)}
                                   >
                                     Amend
+                                  </Button>
+                                  {/* P319/D (r3's M-03): the F7 request —
+                                      the web caller for the request-f7
+                                      seam (the P318 Wave A reversal
+                                      closed the ledger double-post; the
+                                      flow is safe to walk from the UI). */}
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-sm border-border"
+                                    onClick={() =>
+                                      setRequestingF7({
+                                        id: row.id,
+                                        period_start: row.period_start,
+                                        period_end: row.period_end,
+                                      })
+                                    }
+                                  >
+                                    Request F7
                                   </Button>
                                 </>
                               )}
@@ -1455,6 +1580,82 @@ export function ReportsClient() {
                   periodEnd={f7ProposalFor.period_end}
                   open={!!f7ProposalFor}
                   onOpenChange={(open) => !open && setF7ProposalFor(null)}
+                />
+              )}
+
+              {/* P319/D (r3's M-03, the UI-flow closure): the four new
+                  flows' own dialogs — the F7 request, the deadline
+                  extension, the retained-asset schedule, and the
+                  declare-final declarations. */}
+              {requestingF7 && (
+                <F7RequestDialog
+                  open={!!requestingF7}
+                  onOpenChange={(open) => !open && setRequestingF7(null)}
+                  isPending={requestF7.isPending}
+                  periodStart={requestingF7.period_start}
+                  periodEnd={requestingF7.period_end}
+                  onSubmit={({ reason }) => {
+                    requestF7.mutate(
+                      { returnId: requestingF7.id, reason },
+                      { onSuccess: () => setRequestingF7(null) }
+                    );
+                  }}
+                />
+              )}
+              {extendingF7 && (
+                <F7DeadlineDialog
+                  open={!!extendingF7}
+                  onOpenChange={(open) => !open && setExtendingF7(null)}
+                  isPending={extendF7Deadline.isPending}
+                  currentDeadline={extendingF7.filing_due_date}
+                  onSubmit={({ new_deadline, reason }) => {
+                    extendF7Deadline.mutate(
+                      {
+                        returnId: extendingF7.id,
+                        new_deadline,
+                        reason,
+                      },
+                      { onSuccess: () => setExtendingF7(null) }
+                    );
+                  }}
+                />
+              )}
+              {retainedAssetsFor && (
+                <RetainedAssetsDialog
+                  open={!!retainedAssetsFor}
+                  onOpenChange={(open) => !open && setRetainedAssetsFor(null)}
+                  isPending={
+                    addRetainedAsset.isPending || removeRetainedAsset.isPending
+                  }
+                  schedule={retainedAssetsDetail.data?.retained_asset_schedule ?? []}
+                  periodStart={retainedAssetsFor.period_start}
+                  periodEnd={retainedAssetsFor.period_end}
+                  onAdd={(payload) => {
+                    addRetainedAsset.mutate({
+                      returnId: retainedAssetsFor.id,
+                      ...payload,
+                    });
+                  }}
+                  onRemove={(assetId) => {
+                    removeRetainedAsset.mutate({
+                      returnId: retainedAssetsFor.id,
+                      assetId,
+                    });
+                  }}
+                />
+              )}
+              {declaringFinalFor && (
+                <DeclareFinalDialog
+                  open={!!declaringFinalFor}
+                  onOpenChange={(open) => !open && setDeclaringFinalFor(null)}
+                  isPending={declareFinal.isPending}
+                  declared={declareFinalDetail.data?.retained_asset_declaration ?? null}
+                  onSubmit={(payload) => {
+                    declareFinal.mutate(
+                      { returnId: declaringFinalFor, ...payload },
+                      { onSuccess: () => setDeclaringFinalFor(null) }
+                    );
+                  }}
                 />
               )}
 

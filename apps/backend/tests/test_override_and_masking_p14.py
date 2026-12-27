@@ -71,31 +71,36 @@ class TestF5OverrideControlP14:
         self, test_organisation, test_user, filed_base
     ):
         """H-05b: with a real reason the filing succeeds AND the notes carry
-        the reason + the computed-vs-filed delta (auditable evidence).
+        the reason + the computed-vs-reviewed delta (auditable evidence).
         P108: the review gate — filer-written figures require the
         REVIEWED transition first (the in-step pin update; the
-        pre-P108 pin filed straight from COMPUTED)."""
-        GSTReturnService.review_return(
+        pre-P108 pin filed straight from COMPUTED). P319/A: the revised
+        figure rides the REVIEW seam (the store-overrides-pre-review
+        leg — the reviewer certifies the figures that file); the plain
+        filing of the figures the reviewer saw files."""
+        result = GSTReturnService.review_return(
             org_id=test_organisation.id,
             return_id=filed_base.id,
             reviewed_by_id=test_user.id,
-        )
-        result = GSTReturnService.file_return(
-            org_id=test_organisation.id,
-            return_id=filed_base.id,
-            filed_by_id=test_user.id,
-            filing_reference="IRAS-OVR-2",
             boxes={"box6_output_tax": Decimal("85.00")},
             override_reason=(
                 "Bad-debt relief adjustment for Feb write-off (audited schedule BD-7 attached)"
             ),
         )
-        assert result.status == "FILED"
+        assert result.status == "REVIEWED"
         assert result.box6_output_tax == Decimal("85.00")
-        assert "box6_output_tax" in (result.notes or ""), (
-            "the override trail must persist the box delta in notes"
+        filed = GSTReturnService.file_return(
+            org_id=test_organisation.id,
+            return_id=filed_base.id,
+            filed_by_id=test_user.id,
+            filing_reference="IRAS-OVR-2",
         )
-        assert "Bad-debt relief" in (result.notes or "")
+        assert filed.status == "FILED"
+        assert filed.box6_output_tax == Decimal("85.00")
+        assert "box6_output_tax" in (filed.notes or ""), (
+            "the reviewed-figures trail must persist the box delta in notes"
+        )
+        assert "Bad-debt relief" in (filed.notes or "")
 
     @pytest.mark.django_db
     def test_file_without_boxes_needs_no_reason(self, test_organisation, test_user, filed_base):

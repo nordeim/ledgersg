@@ -39,6 +39,13 @@ vi.mock("@/hooks/use-reports", () => ({
     isPending: false,
   })),
   useGSTDeadlines: vi.fn(),
+  // P319/D: the four new flows' own hooks (the reports-client
+  // imports them — the partial mock must carry them too)
+  useRequestF7: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useExtendF7Deadline: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useAddRetainedAsset: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useDeleteRetainedAsset: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useDeclareFinal: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useTurnoverStatus: vi.fn(() => ({ data: undefined, isLoading: false }))
 }));
 

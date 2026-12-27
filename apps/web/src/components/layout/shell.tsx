@@ -362,7 +362,12 @@ export function Shell({ children }: ShellProps) {
                     setOrgSelectorOpen(true);
                   }
                 }}
-                aria-label="Switch organisation"
+                // P319/E3 (r3's L-02, axe label-content-name-mismatch —
+                // WCAG 2.5.3): the accessible name must CONTAIN the
+                // visible text (the org's name), not replace it — the
+                // pre-fix label ("Switch organisation") hid the visible
+                // name from speech-input users.
+                aria-label={`Switch organisation — ${currentOrg.name}`}
                 aria-haspopup="menu"
                 aria-expanded={orgSelectorOpen}
                 aria-controls="org-selector-menu"

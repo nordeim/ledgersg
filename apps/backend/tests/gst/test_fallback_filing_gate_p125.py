@@ -153,18 +153,27 @@ class TestTheFallbackFilingGate:
 
     @pytest.mark.django_db
     def test_boxes_override_path_unchanged(
-        self, test_organisation, test_user, reviewed_fallback
+        self, test_organisation, test_user, fallback_base
     ):
         """The P108 contract rides unchanged on top of the fallback
-        gate: REVIEWED + boxes + a real reason files (both gates
-        satisfied by the same transition)."""
-        filed = GSTReturnService.file_return(
+        gate: REVIEWED + the manual figure + a real reason files (both
+        gates satisfied by the same transition). P319/A: the manual
+        figure rides the REVIEW seam now (the store-overrides-pre-review
+        leg — the reviewer certifies the figures that file); the
+        file-time tender is the confirming no-op."""
+        reviewed = GSTReturnService.review_return(
             org_id=test_organisation.id,
-            return_id=reviewed_fallback.id,
-            filed_by_id=test_user.id,
-            filing_reference="IRAS-P125-GATE-4",
+            return_id=fallback_base.id,
+            reviewed_by_id=test_user.id,
             boxes={"box11_bad_debt_relief": Decimal("50.00")},
             override_reason=REASON,
+        )
+        assert reviewed.box11_bad_debt_relief == Decimal("50.00")
+        filed = GSTReturnService.file_return(
+            org_id=test_organisation.id,
+            return_id=fallback_base.id,
+            filed_by_id=test_user.id,
+            filing_reference="IRAS-P125-GATE-4",
         )
         assert filed.status == "FILED"
         assert filed.box11_bad_debt_relief == Decimal("50.00")

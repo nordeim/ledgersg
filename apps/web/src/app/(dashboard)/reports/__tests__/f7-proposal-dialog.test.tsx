@@ -51,6 +51,12 @@ const computeMock = vi.fn().mockResolvedValue({});
 
 vi.mock("@/hooks/use-reports", () => ({
   useF7Proposal: vi.fn(() => ({ data: proposalFixture, isLoading: false })),
+  // P319/D: the four new flows' own hooks (the reports-client imports them)
+  useRequestF7: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useExtendF7Deadline: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useAddRetainedAsset: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useDeleteRetainedAsset: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useDeclareFinal: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useGenerateGSTReturn: () => ({ mutate: computeMock, isPending: false }),
   useSettlementPosition: vi.fn(() => ({
     data: undefined,

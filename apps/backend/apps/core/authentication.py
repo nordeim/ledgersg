@@ -150,6 +150,16 @@ class CORSJWTAuthentication(JWTAuthentication):
                 code="access_revoked",
             )
         current_version = getattr(user, "token_version", 0) or 0
+        # P319/E1 (r4's L-03, the bool-tv type confusion): Python's
+        # bool is an int subclass — ``int(True)`` reads 1 and a signed
+        # token carrying a JSON boolean ``tv`` would pass as the
+        # current epoch. The bool class is refused typed before the
+        # int() coercion (an epoch is an integer, never a boolean).
+        if isinstance(tv, bool):
+            raise AuthenticationFailed(
+                "Session revoked by a security event; sign in again.",
+                code="access_revoked",
+            )
         try:
             token_version = int(tv)
         except (TypeError, ValueError):

@@ -254,10 +254,20 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
 
     // after the review transition, the same filing succeeds (on the
     // throwaway period — FILED, older than the quiet month, never the
-    // list's newest row)
+    // list's newest row). P319/A: the review seam now CARRIES the
+    // figures — the reviewer certifies the same box11 tender under
+    // the review transaction, so the filing's boxes are the
+    // confirming tender (a plain review + divergent file-time boxes
+    // is the new typed refusal lane — the first probe above).
     const reviewed = await page.request.post(
       `${apiUrl}/api/v1/${orgId}/gst/returns/${gatePeriod!.id}/review/`,
-      { headers: auth, data: {} }
+      {
+        headers: auth,
+        data: {
+          boxes: { box11_bad_debt_relief: "10.00" },
+          override_reason: "E2E P108: the review-gate probe reason",
+        },
+      }
     );
     test.expect(reviewed.ok()).toBeTruthy();
     const filed = await page.request.post(

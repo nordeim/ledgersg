@@ -108,7 +108,7 @@ describe("P105-A: the breach-log card (the DPO console)", () => {
     __testHasPermission.mockReturnValue(false);
     renderCard();
 
-    expect(screen.queryByLabelText("Log the suspected breach")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Log breach — record the suspected breach")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Record the s26B assessment")).not.toBeInTheDocument();
     expect(
       screen.getByText(/does not carry the manage-organisation permission/i)
@@ -122,7 +122,7 @@ describe("P105-A: the breach-log card (the DPO console)", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText(/Description/i), "A brief description.");
-    await user.click(screen.getByLabelText("Log the suspected breach"));
+    await user.click(screen.getByLabelText("Log breach — record the suspected breach"));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/discovery date\/time is required/i);
   });
@@ -135,7 +135,7 @@ describe("P105-A: the breach-log card (the DPO console)", () => {
     await user.type(screen.getByLabelText(/Discovered at/i), "2026-12-01T09:30");
     await user.type(screen.getByLabelText(/Description/i), "Misdirected envelope.");
     await user.type(screen.getByLabelText(/Affected individuals/i), "4");
-    await user.click(screen.getByLabelText("Log the suspected breach"));
+    await user.click(screen.getByLabelText("Log breach — record the suspected breach"));
 
     expect(__mocks.log).toHaveBeenCalledWith(
       expect.objectContaining({

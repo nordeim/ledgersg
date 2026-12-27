@@ -39,9 +39,15 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P318** upstream brief (see the refresh summary) moves the target
-   to **5306 / 1395 / 86** at **v1.2.104** (the P318 register executed —
-   the F7 supersession's own reversal, the ORM RESTRICT mirrors, the
+   the **P319** upstream brief (see the refresh summary) moves the target
+   to **5327 / 1412 / 86** at **v1.2.104** (NO rung this wave — the
+   segregation product-shape: the review seam's figures payload + the
+   file-time divergence refusal, the parity drill's app-role battery,
+   the zero-basis apportionment warning, the F7/F8 UI-flow closure, the
+   hardening batch [the tv bool guard + the F8 SR-rate derivation + the
+   axe family]; the prior P318 brief read the target at 5306/1395/86 at
+   v1.2.104 — the P318 register (the F7 supersession's own reversal, the
+   ORM RESTRICT mirrors, the
    override-divergence disclosure, THE RUNG v1.2.104 (the 1.2.102
    fresh-boot seed row), the portability trio; the prior P317 brief read
    the target at 5293/1395/86 — the P317 register (the four

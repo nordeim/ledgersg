@@ -1040,6 +1040,12 @@ class GSTReturnReviewView(APIView):
     machine (DRAFT -> COMPUTED -> REVIEWED -> FILED -> AMENDED) could not
     be walked by any client while its sibling edges (file/amend) were
     routed. Permission parity with file/amend (CanFileGST).
+
+    P319/A (r3's M-01, the full segregation shape): the payload gains
+    the optional ``boxes`` + ``override_reason`` — the REVIEWER supplies
+    the FINAL box figures under the review transaction (the
+    store-overrides-pre-review leg; the reviewer certifies the figures
+    that will file). A plain review (empty body) stays a plain review.
     """
 
     authentication_classes = [CORSJWTAuthentication]
@@ -1050,10 +1056,16 @@ class GSTReturnReviewView(APIView):
         """Review GST return."""
         from uuid import UUID
 
+        from apps.gst.serializers import GSTReturnReviewSerializer
+
+        serializer = GSTReturnReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         gst_return = GSTReturnService.review_return(
             org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
             reviewed_by_id=_authenticated_user_id(request),
+            boxes=serializer.validated_data.get("boxes"),
+            override_reason=serializer.validated_data.get("override_reason"),
         )
 
         return Response(

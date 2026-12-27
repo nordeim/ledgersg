@@ -14,11 +14,15 @@ chain has no replay drill. This script is that drill:
    (the era scripts, then the ledger-era scripts, then the modern
    family — the exact order a live volume would meet them);
 3. the normalized catalog comparison runs: the upgraded scratch vs a
-   FRESH v1.2.103 load (tables, columns, RLS policies, constraints —
-   the same dimensions ``schema_parity_check.py`` diffs);
-4. the app-role negative probes: the upgraded volume refuses the
-   app-role DSN as the fresh volume does (the posture survives the
-   upgrade).
+   FRESH v1.2.104 load (the parity family's own 11 dimensions —
+   tables, columns, RLS policies, constraints, indexes, triggers,
+   function bodies, RLS flags, views, sequences, app-role grants;
+   P319/B widened the drill's original 4 to the full set);
+4. the app-role negative probes (P319/B — the advertised step,
+   implemented): an ``ledgersg_app`` DSN reads ZERO tenant rows
+   without the tenant GUC on BOTH volumes (the RLS fail-closed
+   posture survives the upgrade), and the RESTRICT refusal probe
+   observes the populated org's deletion refusal live.
 
 Typed exits (the family contract): 0 = PARITY, 1 = DRIFT (the
 dimensions named), 2 = a probe/infrastructure failure, 3 = the
@@ -281,6 +285,15 @@ def main() -> int:
         "'journal'::regnamespace,'invoicing'::regnamespace,"
         "'banking'::regnamespace,'audit'::regnamespace"
     )
+    # P319/B (the 2026-12-27 audit reports' M-01 breadth row): the
+    # comparison family widens from 4 dimensions to the parity
+    # family's own 11 (schema_parity_check.py's list — indexes,
+    # triggers, function bodies, RLS flags, views, sequences, and the
+    # app-role table grants join tables/columns/policies/constraints;
+    # schema_rungs stays excluded by the P313 design decision — the
+    # fresh-boot vs applier applied_by divergence is a false-drift
+    # class, not drift). Each query normalizes to the drill's own
+    # single-string-per-row shape (||-concatenated columns, ORDER BY 1).
     for dimension, query in (
         ("tables", "SELECT table_schema || '.' || table_name FROM information_schema.tables "
                    f"WHERE table_schema IN ({schemas}) "
@@ -294,6 +307,43 @@ def main() -> int:
         ("constraints", "SELECT conrelid::regclass::text || ':' || conname || ':' "
                         "|| pg_get_constraintdef(oid) FROM pg_constraint "
                         f"WHERE connamespace IN ({namespaces}) ORDER BY 1"),
+        ("indexes", "SELECT schemaname || '.' || tablename || ':' || indexname || ':' "
+                    "|| indexdef FROM pg_indexes "
+                    f"WHERE schemaname IN ({schemas}) "
+                    "AND tablename NOT LIKE 'auth\\_%' ORDER BY 1"),
+        ("triggers", "SELECT n.nspname || '.' || c.relname || ':' || t.tgname || ':' "
+                     "|| pg_get_triggerdef(t.oid) FROM pg_trigger t "
+                     "JOIN pg_class c ON c.oid = t.tgrelid "
+                     "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                     f"WHERE n.nspname IN ({schemas}) AND NOT t.tgisinternal "
+                     "AND c.relname NOT LIKE 'auth\\_%' ORDER BY 1"),
+        ("function_bodies", "SELECT n.nspname || '.' || p.proname || ':' || "
+                            "pg_get_function_identity_arguments(p.oid) || ':' "
+                            "|| pg_get_functiondef(p.oid) FROM pg_proc p "
+                            "JOIN pg_namespace n ON n.oid = p.pronamespace "
+                            f"WHERE n.nspname IN ({schemas}) AND p.prokind = 'f' "
+                            "ORDER BY 1"),
+        ("rls_flags", "SELECT n.nspname || '.' || c.relname || ':' || c.relrowsecurity "
+                      "|| ':' || c.relforcerowsecurity FROM pg_class c "
+                      "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                      f"WHERE n.nspname IN ({schemas}) "
+                      "AND c.relname NOT LIKE 'auth\\_%' AND c.relkind IN ('r','v') "
+                      "ORDER BY 1"),
+        ("views", "SELECT schemaname || '.' || viewname || ':' || definition "
+                  f"FROM pg_views WHERE schemaname IN ({schemas}) ORDER BY 1"),
+        ("sequences", "SELECT sequence_schema || '.' || sequence_name || ':' || data_type "
+                      "|| ':' || start_value || ':' || minimum_value || ':' "
+                      "|| maximum_value || ':' || cycle_option "
+                      f"FROM information_schema.sequences "
+                      f"WHERE sequence_schema IN ({schemas}) "
+                      "AND sequence_name NOT LIKE 'auth\\_%' ORDER BY 1"),
+        ("table_grants", "SELECT table_schema || '.' || table_name || ':' || grantee || ':' "
+                         "|| string_agg(privilege_type, ',' ORDER BY privilege_type) "
+                         "FROM information_schema.table_privileges "
+                         f"WHERE table_schema IN ({schemas}) AND grantee IN "
+                         "('ledgersg_app','ledgersg_retention') "
+                         "AND table_name NOT LIKE 'auth\\_%' "
+                         "GROUP BY table_schema, table_name, grantee ORDER BY 1"),
     ):
         upgraded = _run(base_args + ["-d", SCRATCH, "-tAc", query], env)
         freshrun = _run(base_args + ["-d", fresh, "-tAc", query], env)
@@ -348,6 +398,43 @@ def main() -> int:
         _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {fresh}"], env)
         return 2
 
+    # 3c. P319/B — the app-role negative probe battery (the docstring's
+    # own advertised step 4, never implemented — the audits' M-01 row):
+    # an ledgersg_app session (the deployed application role, its own
+    # DSN) must read ZERO tenant rows WITHOUT the tenant GUC on BOTH
+    # volumes — the RLS fail-closed posture is what the upgrade must
+    # preserve (the upgraded volume answers exactly what the fresh one
+    # does). The scratch carries the drill's populated org row (1 row
+    # superuser-side); the app-role session must still read 0 — the
+    # fence, observed through the application's own role. The password
+    # rides the APP_ROLE_PASSWORD knob (the dev-parity convention the
+    # RLS suite documents: CHANGE_ME_IN_PRODUCTION in dev/CI; a real
+    # deployment sets its own).
+    app_password = os.environ.get("APP_ROLE_PASSWORD", "CHANGE_ME_IN_PRODUCTION")
+    app_env = env.copy()
+    app_env["PGPASSWORD"] = app_password
+    for volume, label in ((SCRATCH, "the upgraded"), (fresh, "the fresh")):
+        app_probe = _run(
+            [psql, "-v", "ON_ERROR_STOP=1", "-h", host, "-U", "ledgersg_app",
+             "-d", volume, "-tAc", "SELECT count(*) FROM core.organisation"],
+            app_env,
+        )
+        if app_probe.returncode != 0:
+            print(f"[populated-upgrade] the app-role probe on {label} FAILED "
+                  "(infra — never parity): " + app_probe.stderr.strip()[:200])
+            _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
+            _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {fresh}"], env)
+            return 2
+        rows_read = (app_probe.stdout.strip() or "-1").splitlines()[-1]
+        if rows_read != "0":
+            print(f"[populated-upgrade] DRIFT: the app role reads {rows_read} "
+                  f"organisation row(s) on {label} volume without the tenant "
+                  "GUC — the RLS fail-closed posture did not survive")
+            drift = True
+        else:
+            print(f"[populated-upgrade] the app-role session reads 0 tenant rows "
+                  f"on {label} volume (the RLS posture holds)")
+
     # 4. cleanup (both scratches)
     for db in (SCRATCH, fresh):
         _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {db}"], env)
@@ -356,7 +443,9 @@ def main() -> int:
         print("[populated-upgrade] DRIFT — the populated upgrade diverges from the fresh load")
         return 1
     print("[populated-upgrade] PARITY — the populated v1.2.102 volume upgrades "
-          "to the fresh v1.2.103 shape through the applier chain")
+          "to the fresh v1.2.104 shape through the applier chain (the 11 "
+          "catalog dimensions + the RESTRICT refusal + the app-role "
+          "negative probes)")
     return 0
 
 

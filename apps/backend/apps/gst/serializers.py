@@ -434,6 +434,11 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
     # read surface — never a filing blocker) + the declaration echo
     retained_asset_schedule = serializers.SerializerMethodField()
     final_return_checklist = serializers.SerializerMethodField()
+    # P319/D (r3's M-03, the UI-flow closure): the F8's RAW declaration
+    # echo — the web declare-final surface's own prefill (the three
+    # explicit declarations as stored; null for a non-F8 or an
+    # unresolved pre-declare F8).
+    retained_asset_declaration = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -466,6 +471,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "final_return_disclosure",
             "retained_asset_schedule",
             "final_return_checklist",
+            "retained_asset_declaration",
             # P151/H-02: the structured filing declaration — the API
             # consumer's receipt (the boxes as filed, the snapshot +
             # its SHA-256, the overrides/amendments arrays).
@@ -754,6 +760,28 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 "Re-stamp the documents and recompute, or pass the REVIEWED "
                 "transition before filing (filing with a non-zero count "
                 "requires it) — never file the bare figure blind."
+            )
+        # P319/C (the 2026-12-27 audit report 3's M-02): the ZERO-BASIS
+        # apportionment disclosure — a period with residual input tax
+        # but NO supplies (compute_apportionment's fail-closed total<=0
+        # lane — rate None) silently claimed nothing for the residual
+        # (r3's live exhibit: the RC-only period, residual 36.00, Box 7
+        # 0, recovery_rate null, warnings empty). The warning says so:
+        # nothing was apportioned (no attribution basis this period),
+        # and the operator must decide — the longer-period rate via the
+        # box override with workings is the named remedy (the same
+        # lane the De Minimis/reg-33 warnings already name). Quiet when
+        # the residual is zero or a real rate exists.
+        residual_input_tax = obj.residual_input_tax or Decimal("0")
+        if residual_input_tax > 0 and obj.apportionment_rate is None:
+            warnings.append(
+                f"Residual input tax S${residual_input_tax} has NO "
+                "attribution basis this period (no supplies — nothing was "
+                "apportioned into Box 7). The operator must decide: a "
+                "tax-approved longer-period rate may be claimable via the "
+                "box override with workings (the same evidence-trail lane), "
+                "or the residual waits for a period with supplies — never "
+                "silently treat 'no basis' as 0% recovery."
             )
         # P183 (ADR-P183): the Box-13 reconciliation warning — the P&L
         # basis diverges from the document-sum basis. The divergence
@@ -1082,6 +1110,29 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             for asset in RetainedAsset.objects.filter(return_obj_id=obj.id)
         ]
 
+    def get_retained_asset_declaration(self, obj: GSTReturn) -> dict[str, Any] | None:
+        """P319/D (the UI-flow closure): the F8's raw declaration echo —
+        the web declare-final surface's own prefill (the three explicit
+        declarations exactly as stored; null for a non-F8 return or an
+        unresolved pre-declare F8 — the honest NULL state the P232
+        staleness closure writes back on schedule changes)."""
+        if obj.return_type != "F8":
+            return None
+        declaration = obj.retained_asset_declaration
+        if not declaration:
+            return None
+        return {
+            "retained_assets_total_omv": str(
+                declaration.get("retained_assets_total_omv", "0.00")
+            ),
+            "retained_assets_none": bool(
+                declaration.get("retained_assets_none", False)
+            ),
+            "going_concern_exception": bool(
+                declaration.get("going_concern_exception", False)
+            ),
+        }
+
     def get_final_return_checklist(self, obj: GSTReturn) -> dict[str, Any] | None:
         """P189/M-08: the five-row final-return checklist (the READ
         surface — never_blocks_filing: True, the reg-28/P111
@@ -1280,6 +1331,20 @@ class GSTReturnRequestF7Serializer(serializers.Serializer[dict[str, Any]]):
     evidence trail, >= 1 char per the service's validation)."""
 
     reason = serializers.CharField(max_length=500)
+
+
+class GSTReturnReviewSerializer(serializers.Serializer[dict[str, Any]]):
+    """P319/A (r3's M-01, the full segregation shape): the review
+    transition's optional figures payload — the REVIEWER supplies the
+    FINAL box figures under the review transaction (the
+    store-overrides-pre-review leg; the file-time divergence refusal is
+    the matching gate). A plain review (no boxes) stays a plain review —
+    both fields are optional."""
+
+    boxes = serializers.DictField(required=False)
+    override_reason = serializers.CharField(
+        max_length=500, required=False, allow_blank=True
+    )
 
 
 class GSTReturnExtendF7DeadlineSerializer(serializers.Serializer[dict[str, Any]]):

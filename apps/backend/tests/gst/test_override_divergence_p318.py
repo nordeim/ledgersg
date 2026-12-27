@@ -31,6 +31,7 @@ from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser, GSTReturn, Organisation
 from apps.gst.services import GSTReturnService
+from common.exceptions import ValidationError
 
 pytestmark = pytest.mark.django_db
 
@@ -106,15 +107,18 @@ def _filer_member(org: Organisation, email: str) -> AppUser:
 
 
 class TestOverrideDivergenceDisclosureP318:
-    def test_c1_the_divergent_override_discloses_the_reviewed_delta(
+    def test_c1_the_divergent_override_is_refused_under_p319(
         self, test_organisation: Organisation, test_user: AppUser
     ) -> None:
-        """THE r3 M-01 exhibit: reviewer A reviewed (Box 6 = 90.00);
-        filer B filed Box 6 = 0.00 with a reason — the filing proceeds
-        (the P108 gate is satisfied: the status IS REVIEWED) but the
-        declaration now carries the operator-visible divergence block
-        (which boxes moved vs the REVIEWED figures, who reviewed, who
-        filed)."""
+        """THE r3 M-01 exhibit under the P319 posture: reviewer A
+        reviewed (Box 6 = 90.00); filer B tenders Box 6 = 0.00 — the
+        filing is REFUSED with the typed ``reviewed_boxes_divergent``
+        (the P318 disclosure lane's divergent case is now unreachable
+        at the filing: the corrections route through the review seam;
+        see tests/gst/test_segregation_refusal_p319.py — the a1/a4
+        rows carry the exhibit and its remedy loop). This row pins the
+        closure against regression: the divergence can never file
+        silently again."""
         org = test_organisation
         reviewer = test_user
         filer = _filer_member(org, "p318-filer@example.com")
@@ -122,34 +126,18 @@ class TestOverrideDivergenceDisclosureP318:
         ret = _reviewed_return(org, reviewer_id=reviewer.id)
         assert ret.box6_output_tax == Decimal("90.00")
 
-        filed = GSTReturnService.file_return(
-            org_id=org.id,
-            return_id=ret.id,
-            filed_by_id=filer.id,
-            filing_reference="IRAS-P318-C1",
-            boxes={"box6_output_tax": Decimal("0.00")},
-            override_reason="the r3 M-01 exhibit override",
-        )
-        assert filed.status == "FILED"
-        declaration = filed.filing_declaration or {}
-        divergence = declaration.get("override_divergence")
-        assert divergence is not None, (
-            "the divergent override must disclose the REVIEWED-vs-filed "
-            "delta (r3's M-01: the reviewer never saw these figures — "
-            "the trail is the operator's only visibility)"
-        )
-        assert divergence.get("diverged") is True
-        changed = divergence.get("changed_boxes") or []
-        assert {"box": "box6_output_tax", "reviewed": "90.0000", "filed": "0.0000"} in (
-            {k: str(v) for k, v in entry.items()} for entry in changed
-        ) or any(
-            entry.get("box") == "box6_output_tax"
-            and str(entry.get("reviewed")) in ("90.0000", "90.00", "90")
-            and str(entry.get("filed")) in ("0.0000", "0.00", "0")
-            for entry in changed
-        ), f"the changed-box entry for box6: {changed}"
-        assert divergence.get("reviewed_by") == str(reviewer.id)
-        assert divergence.get("filed_by") == str(filer.id)
+        with pytest.raises(ValidationError) as err:
+            GSTReturnService.file_return(
+                org_id=org.id,
+                return_id=ret.id,
+                filed_by_id=filer.id,
+                filing_reference="IRAS-P318-C1",
+                boxes={"box6_output_tax": Decimal("0.00")},
+                override_reason="the r3 M-01 exhibit override",
+            )
+        assert err.value.code == "reviewed_boxes_divergent"
+        ret.refresh_from_db()
+        assert ret.status == "REVIEWED", "the refusal leaves the row untouched"
 
     def test_c2_the_unchanged_override_declares_no_divergence(
         self, test_organisation: Organisation, test_user: AppUser
