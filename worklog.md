@@ -5,7 +5,7 @@ The remote's only new commit was session_639.md — no new independent audit rep
 
 - **C1 (HIGH)**: the §11e pair's "reverts with the savepoint" claim was false — SET LOCAL outlives RELEASE SAVEPOINT, so the pair stayed armed for the rest of the request transaction on the success/no-apportionment lanes (a latent bypass). The seam now **disarms at the with-block end**; the new c1/c1b family proves both arms at the DB trigger directly (armed carries a locked-window INSERT; disarmed is refused check_violation; the post-amend fresh write refused).
 - **C2/C3**: the P315 test docstrings re-worded to the honest claims (the past-period fixture's today-first candidate passes the trigger on its own; b1c's refusal is the app guard's).
-- **C4**: the manifest's stale-by-one closed — re-measured 5291/6772 (P314's own definitive was 5288, its cell said 5287; +3 = 5291); all derived cells in-step.
+- **C4**: the manifest's stale-by-one closed — re-measured; the definitive end-of-wave count 5293/6774 (the baseline 5291 + the c1/c1b pair) after the final suite confirmed 5293/0F.
 - **C5**: the second audit row on the enrichment save — standing note only. **C6**: the elif indent.
 - **Gates**: the 82nd consecutive mobile-nav no-Tailwind-v4-bug proof + the P316 screenshots; ruff bare gate clean; the mypy ratchets GREEN (3428/3428); vitest/tsc hold.
 - **The corpus re-pin**: the manifest (5291/6772/P316/session_640), the version cells 3.136.0 + skill 2.90.0 + CLAUDE 2.200.0, CHANGELOG 3.136.0, the API guide 3.104.0 + the honesty row, the poster + all count rows + the z-sandbox family in-step.
