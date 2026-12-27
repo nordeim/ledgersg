@@ -33,10 +33,12 @@ class TestTheAmendReversalOverridePairP315:
     ) -> None:
         """B2 (the behavioral proof, the P310 family's own shape):
         file a return with an apportionment entry, amend it — the
-        reversal ENTRY posts (the walk's period_end candidate sits
-        inside the row's own now-AMENDED window; the §11e pair
-        carries the INSERT past the DB trigger; the skip is None,
-        never posting_error)."""
+        reversal ENTRY posts + the SUCCESS lane's disclosure (posted
+        true, never silent, never posting_error). This past-period
+        fixture's today-first candidate passes the DB trigger on its
+        own; the pair's own DB-layer arm is the c1 family's proof in
+        test_override_disarm_p316 (the P316 honest re-wording, landed
+        P317/D1 after the first re-wording script aborted)."""
         from tests.gst.test_gl_f5_reconciliation_p310 import (
             _current_period,
             _draft_return,
@@ -82,10 +84,9 @@ class TestTheAmendReversalOverridePairP315:
         assert amended.status == "AMENDED"
         original.refresh_from_db()
         assert original.is_reversed, (
-            "the amend seam's reversal actually POSTED — the walk's "
-            "period_end candidate sits inside the row's own window and "
-            "the §11e GUC pair carried the INSERT past the DB period-lock "
-            "(without the pair the INSERT was refused check_violation)"
+            "the amend seam's reversal actually POSTED — the original "
+            "GST_APPORTIONMENT entry is reversed (the behavioral core; "
+            "the pair's own DB-layer arm is the c1 family's proof)"
         )
         declaration = amended.filing_declaration or {}
         amendments = declaration.get("amendments") or []

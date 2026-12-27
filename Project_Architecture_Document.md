@@ -1,7 +1,7 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.136.0
+> **Version**: 3.137.0
 > **Last Updated**: 2026-12-23
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.

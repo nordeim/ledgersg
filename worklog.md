@@ -1,4 +1,14 @@
 
+## Session 642 — 2026-12-27 (P317: the P316 register's own self-audit)
+
+The remote's only new commit was session_641.md — no new independent audit reports. The register: the P316 own-changeset fresh-eyes audit (the C1 disarm verified CLEAN on all lanes + 5 defects) + the baseline 5293/0F.
+
+- **The C1 disarm verified clean**: every normal lane disarms inside the savepoint; the exception lane's rollback cancels arm+disarm; no other production code arms the pair; the c1/c1b fixtures schema-valid with no cross-test ordering; the badge arithmetic 5293+1395+86=6774 exact.
+- **D1 (the lost half of P316/C2)**: the first b1 re-wording script aborted BEFORE the write — the b1 docstring + assertion still carried the false "check_violation" claim. Landed now; zero false claims remaining; tests green.
+- **D2/D3/D4/D5**: the CHANGELOG overclaim now true; the re-pin bullet's summand 5292+1=5293; worklog's stale line synced; the poster's P315 label → P317 (the whole wave-cell family).
+- **No new tests** — the counts hold (5293/1395/86/6774). Gates: the 83rd consecutive mobile-nav no-Tailwind-v4-bug proof + the P317 screenshots; ruff clean; the mypy ratchets GREEN (3428/3428).
+- **The corpus re-pin**: the manifest P317/session_642, version cells 3.137.0 + skill 2.91.0 + CLAUDE 2.201.0, CHANGELOG 3.137.0, the z-sandbox/dev-sandbox labels, the poster cells.
+
 ## Session 640 — 2026-12-27 (P316: the P315 register's own self-audit)
 
 The remote's only new commit was session_639.md — no new independent audit reports. The register: the P315 own-changeset fresh-eyes audit (6 findings, all validated at source) + the baseline-suite stale-by-one.
@@ -8,7 +18,7 @@ The remote's only new commit was session_639.md — no new independent audit rep
 - **C4**: the manifest's stale-by-one closed — re-measured; the definitive end-of-wave count 5293/6774 (the baseline 5291 + the c1/c1b pair) after the final suite confirmed 5293/0F.
 - **C5**: the second audit row on the enrichment save — standing note only. **C6**: the elif indent.
 - **Gates**: the 82nd consecutive mobile-nav no-Tailwind-v4-bug proof + the P316 screenshots; ruff bare gate clean; the mypy ratchets GREEN (3428/3428); vitest/tsc hold.
-- **The corpus re-pin**: the manifest (5291/6772/P316/session_640), the version cells 3.136.0 + skill 2.90.0 + CLAUDE 2.200.0, CHANGELOG 3.136.0, the API guide 3.104.0 + the honesty row, the poster + all count rows + the z-sandbox family in-step.
+- **The corpus re-pin**: the manifest (5293/6774/P316/session_640), the version cells 3.136.0 + skill 2.90.0 + CLAUDE 2.200.0, CHANGELOG 3.136.0, the API guide 3.104.0 + the honesty row, the poster + all count rows + the z-sandbox family in-step.
 
 ## Session 638 — 2026-12-27 (P315: the P314 register's self-audit + the outstanding ratchet closure)
 
