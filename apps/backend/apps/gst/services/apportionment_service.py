@@ -230,7 +230,7 @@ def post_apportionment_adjustment(
             }
         )
 
-    entry, skip_reason = None, None
+    entry, skip_reason, last_refusal = None, None, "no candidate landed"
     for candidate in _entry_date_candidates(gst_return):
         try:
             entry = JournalService.create_entry(
@@ -248,16 +248,20 @@ def post_apportionment_adjustment(
                 user_id=user_id,
             )
             break
-        except ValidationError:
+        except ValidationError as exc:
             # a REFUSED candidate is the lane's own shape (no open
             # fiscal period, a GST-locked covering period): try the
             # next candidate; if none lands, the typed skip below
-            # discloses it. A DB-level error is NOT a refusal — it
-            # propagates to the caller's savepoint (the L-2 lane:
-            # never swallowed into a skip).
+            # discloses the verbatim cause. A DB-level error is NOT a
+            # refusal — it propagates to the caller's savepoint (the
+            # L-2 lane: never swallowed into a skip).
+            last_refusal = str(exc)
             continue
     if entry is None:
-        skip_reason = "no_open_fiscal_period"
+        # P313/C2: the verbatim refusal cause (the walk's LAST refusal
+        # message) — "no_open_fiscal_period" was a false label for the
+        # GST-locked and no-control-account refusals alike.
+        skip_reason = f"posting_refused: {last_refusal}"
     return {"posted": entry, "skipped": skip_reason}
 
 
@@ -280,14 +284,30 @@ def reverse_apportionment_adjustment(
     ).first()
     if entry is None or entry.is_reversed:
         return None
-    return JournalService.create_reversal(
-        org_id=org.id,
-        original_entry_id=entry.id,
-        reversal_date=timezone.localdate(),
-        reason=(
-            f"Amendment of return {gst_return.period_start}.."
-            f"{gst_return.period_end} — the apportionment claim reverses "
-            "with the statutory row"
-        ),
-        user_id=user_id,
-    )
+    # P313/C1: the reversal mirrors the filing seam's candidate walk —
+    # [today, period_end] (an early-filed return amended inside its own
+    # period self-locks at today; the period_end candidate posts the
+    # statutory row anyway; the M-1 class fixed at the mirror).
+    from common.exceptions import ValidationError as _Ve
+
+    reversal = None
+    for candidate in (timezone.localdate(), gst_return.period_end):
+        try:
+            reversal = JournalService.create_reversal(
+                org_id=org.id,
+                original_entry_id=entry.id,
+                reversal_date=candidate,
+                reason=(
+                    f"Amendment of return {gst_return.period_start}.."
+                    f"{gst_return.period_end} — the apportionment claim reverses "
+                    "with the statutory row"
+                ),
+                user_id=user_id,
+            )
+            break
+        except _Ve:
+            # a REFUSED candidate is the lane's own shape (a GST-locked
+            # covering period): try the next candidate; a DB-level error
+            # propagates to the caller (the L-2 lane, never swallowed).
+            continue
+    return reversal

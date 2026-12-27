@@ -755,6 +755,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 🐘 Install the postgresql client (P313/D4 — PG_BIN needs psql)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
       - name: 🔍 Run the populated-upgrade parity drill
         env:
           PG_BIN: /usr/bin/psql

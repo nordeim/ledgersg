@@ -14011,10 +14011,6 @@ BEGIN
 END $$;
 
 
--- ╔══════════════════════════════════════════════════════════════════════════════╗
--- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.103 — PostgreSQL 16+ Database Initialization                ║
--- ╚════════════════════════════════════════════════════════════════════════════╝
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.103 (2026-12-27, P312 — the statutory-evidence org-FK RESTRICT).  ║
@@ -14057,3 +14053,8 @@ BEGIN
             FOREIGN KEY (org_id) REFERENCES core.organisation(id) ON DELETE RESTRICT;
     END IF;
 END $$;
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  END OF SCHEMA SCRIPT                                                      ║
+-- ║  LedgerSG v1.2.103 — PostgreSQL 16+ Database Initialization                ║
+-- ╚════════════════════════════════════════════════════════════════════════════╝

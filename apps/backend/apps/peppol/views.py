@@ -402,13 +402,23 @@ class InvoiceNowCoverageView(APIView):
         limit, offset = parse_limit_offset(request)
         rows = position.get("rows") or []
         if limit is not None:
+            # P313/D1: the family envelope contract — next/previous are
+            # URL-or-None (the P26/BE-M4 precedent every paginated
+            # endpoint answers; booleans lied about the shape).
             position["rows"] = rows[offset : offset + limit]
+            base = request.build_absolute_uri(request.path)
+            query = request.GET.copy()
+
+            def _page(off: int) -> str:
+                query["offset"] = str(off)
+                return f"{base}?{query.urlencode()}"
+
             position["pagination"] = {
                 "count": len(rows),
                 "limit": limit,
                 "offset": offset,
-                "next": offset + limit < len(rows),
-                "previous": offset > 0,
+                "next": _page(offset + limit) if offset + limit < len(rows) else None,
+                "previous": _page(max(0, offset - limit)) if offset > 0 else None,
             }
         position["missing_source_rows"] = count_unmaterialised_source_documents(
             org, gst_return

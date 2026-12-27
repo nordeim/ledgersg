@@ -100,8 +100,12 @@ def _guard_rung_copy() -> None:
             "drifted; re-extract the block (the M02 drift class)"
         ) from None
     schema_block = schema[block_start:block_end]
-    normalized = _RUNG_DDL.strip().replace(" — ", " — ")
-    if normalized != schema_block.strip():
+    # P313/B2: the p310 guard hardening ported — per-line strip on BOTH
+    # sides (a cosmetic re-indent of the schema's block never answers
+    # a false "drifted"); the no-op em-dash replace dropped.
+    normalized_lines = [ln.strip() for ln in _RUNG_DDL.strip().splitlines()]
+    schema_lines = [ln.strip() for ln in schema_block.strip().splitlines()]
+    if normalized_lines != schema_lines:
         raise SystemExit(
             "[apply_p311_rung] the rung DDL drifted from the schema "
             "file's own §13 v1.2.103 block — re-extract the block "
@@ -137,6 +141,17 @@ def apply(db: str, psql: str, env: dict[str, str]) -> str:
     if verdict == "already-ahead":
         print(f"[apply_p311_rung] {db}: SKIPPED — the ledger carries a newer rung")
         return "skipped"
+    if verdict == "refused":
+        # P313/B1: the damaged-volume verdict is a HARD STOP (the family
+        # precedent: apply_p294_rung.py's gated_databases doctrine —
+        # never apply DDL over a refused volume, never stamp it).
+        print(
+            f"[apply_p311_rung] {db}: REFUSED — the pre-flight gate answered "
+            "'refused' (a damaged volume: the core schema present but the "
+            "rung ledger missing, a failed probe, a failed ledger read); "
+            "the DDL is NOT applied (fail-closed)"
+        )
+        return "refused"
 
     print(f"[apply_p311_rung] {db}: applying the v1.2.103 rung …")
     proc = subprocess.run(  # noqa: S603 — the fixed-argv family contract

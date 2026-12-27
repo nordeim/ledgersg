@@ -1,0 +1,3 @@
+# Session 634 — P313 (the P312 self-audit register)
+
+The complete log of this wave: see docs/REMEDIATION_PLAN_2026-12-27_P313.md (the validated register) and worklog.md's Session 634 entry. Summary: Waves A (the drill's own truth — baseline 663a2e06, real RESTRICT population, live refusal probe, fail-closed probes, leak closed), B (the refused hard stop + the ported guard), C (the reversal walk, the verbatim skip cause, the single amendment record), D (the URL envelope + the CI psql install) — all landed and verified (13 wave tests green + 60 targeted family tests green + the drill's live PARITY execution). The corpus re-pin (manifest 5278→5288, version cells, CHANGELOG, API guide) is the registered follow-up, exactly as P312's session log carried it forward.

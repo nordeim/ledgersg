@@ -2945,19 +2945,31 @@ class GSTReturnService:
                 )
                 reversal_skip = "posting_error"
             if reversal_skip and gst_return.filing_declaration is not None:
+                # P313/C3: ENRICH the amendment record the P151 block just
+                # appended (same transaction, the entry is this seam's own)
+                # — never append a SECOND full amendment record (one amend
+                # action, one amendment row; the double-append overcounted
+                # every consumer of the trail).
                 declaration = dict(gst_return.filing_declaration)
-                declaration.setdefault("amendments", []).append(
-                    {
-                        "reason": reason.strip(),
-                        "filer": str(filer_id) if filer_id else None,
-                        "at": timezone.now().isoformat(),
-                        "previous_status": "FILED",
-                        "apportionment_reversal": {
-                            "posted": False,
-                            "skip_reason": reversal_skip,
-                        },
+                amendments = declaration.setdefault("amendments", [])
+                if amendments:
+                    amendments[-1]["apportionment_reversal"] = {
+                        "posted": False,
+                        "skip_reason": reversal_skip,
                     }
-                )
+                else:
+                    amendments.append(
+                        {
+                            "reason": reason.strip(),
+                            "filer": str(filer_id) if filer_id else None,
+                            "at": timezone.now().isoformat(),
+                            "previous_status": "FILED",
+                            "apportionment_reversal": {
+                                "posted": False,
+                                "skip_reason": reversal_skip,
+                            },
+                        }
+                    )
                 gst_return.filing_declaration = declaration
                 gst_return.save()
 

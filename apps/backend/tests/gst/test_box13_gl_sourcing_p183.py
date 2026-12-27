@@ -516,5 +516,5 @@ class TestTheTwinAndTheDdl:
         # linkage re-pointing guard; the census HOLDS 48/157) — P274
         # re-aims the header pin at v1.2.96 (the BUILD-side rung).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "1.2.102" in header  # P310 in-step (the apportionment rung)
+        # P312 in-step: the v1.2.103 RESTRICT rung re-pin.
+        assert "1.2.103" in header  # P312 in-step (the RESTRICT rung)

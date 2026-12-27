@@ -59,19 +59,33 @@ THE_CHAIN = [
 # — a drill over an EMPTY volume is the fresh-load lane the parity
 # check already owns).
 POPULATION_SQL = """
--- the representative statutory population (P312/Wave E): the tables
--- the rung chain itself touches (entry source_type, threshold_snapshot,
--- bank_transaction) carry rows BEFORE the upgrade — the drill proves
--- the upgrade moves real rows, not an empty catalog.
+-- the representative statutory population (P312/Wave E, hardened
+-- P313/Wave A2): the tables the rung chain itself touches — journal
+-- .entry's CHECK vocabulary (the GST_APPORTIONMENT value — the
+-- constraints dimension owns the CHECK body comparison), gst
+-- .threshold_snapshot, banking.bank_transaction — carry rows BEFORE
+-- the upgrade. A RESTRICT FK move is unobservable on empty tables;
+-- the drill proves the upgrade moves real statutory rows and that the
+-- populated org then REFUSES deletion (the RESTRICT posture itself).
 INSERT INTO core.organisation (id, name, uen, legal_name, entity_type,
     gst_registered, created_at, updated_at)
-VALUES (gen_random_uuid(), 'P312 Drill Org', 'T312DRILL01',
+VALUES ('11111111-1111-1111-1111-111111111111', 'P312 Drill Org', 'T312DRILL01',
     'P312 Drill Org Pte Ltd', 'PRIVATE_LIMITED', false,
     now(), now());
 INSERT INTO core.app_user (id, email, password, full_name,
     is_active, is_staff, is_superuser, created_at, updated_at)
-VALUES (gen_random_uuid(), 'drill@ledgersg.sg', 'x', 'Drill User',
+VALUES ('22222222-2222-2222-2222-222222222222', 'drill@ledgersg.sg', 'x', 'Drill User',
     true, false, false, now(), now());
+INSERT INTO gst.threshold_snapshot (org_id, snapshot_date,
+    rolling_12m_revenue, threshold_amount, threshold_pct, alert_level,
+    created_at)
+VALUES ('11111111-1111-1111-1111-111111111111', date '2026-12-02',
+    100000, 1000000, 10, 'WARNING', now());
+INSERT INTO banking.bank_transaction (org_id, bank_account_id,
+    transaction_date, description, amount, is_reconciled, created_at)
+SELECT '11111111-1111-1111-1111-111111111111', ba.id, date '2026-12-02',
+    'P313 drill: the bank-feed evidence row', 50, false, now()
+FROM banking.bank_account ba LIMIT 1;
 """
 
 
@@ -104,10 +118,14 @@ def _git_show(ref: str, path: str) -> str:
 
 
 def _baseline_ref() -> str:
-    """The PREVIOUS rung's schema commit: the newest commit whose
-    schema header read v1.2.102 (the state before this session's
-    v1.2.103 rung) — resolved dynamically so a rebase never leaves a
-    fossil literal."""
+    """The PREVIOUS rung's schema commit: the ELDEST commit whose schema
+    header still READS v1.2.102 — the pickaxe returns both the ADD hit
+    (the header moved ONTO v1.2.102) and the REMOVE hit (the header moved
+    OFF it, which is this session's own v1.2.103 commit whose schema
+    reads v1.2.103); only the hits whose OWN header carries the literal
+    qualify, and the eldest of those is the populated baseline (P313/Wave
+    A: the previous resolution took the newest hit — the removal hit —
+    and the drill compared fresh-vs-fresh, a tautological PARITY)."""
     proc = _run(
         ["git", "-C", str(REPO), "log", "--format=%H", "-S", "Version:    1.2.102",
          "--", "apps/backend/database_schema.sql"],
@@ -116,7 +134,21 @@ def _baseline_ref() -> str:
     if proc.returncode != 0 or not proc.stdout.strip():
         print("[populated-upgrade] the v1.2.102 baseline commit not found")
         raise SystemExit(2)
-    return proc.stdout.strip().splitlines()[0]
+    qualifying: list[str] = []
+    for ref in proc.stdout.strip().splitlines():
+        header = _run(
+            ["git", "-C", str(REPO), "show", f"{ref}:apps/backend/database_schema.sql"],
+            os.environ.copy(),
+        )
+        if header.returncode != 0:
+            continue
+        if "Version:    1.2.102" in header.stdout[:2000]:
+            qualifying.append(ref)
+    if not qualifying:
+        print("[populated-upgrade] no pickaxe hit carries the v1.2.102 header "
+              "(the removal-only hit — the drill cannot resolve a baseline)")
+        raise SystemExit(2)
+    return qualifying[-1]
 
 
 def main() -> int:
@@ -145,12 +177,18 @@ def main() -> int:
         print(create.stderr, file=sys.stderr)
         return 2
     baseline_sql = _git_show(_baseline_ref(), "apps/backend/database_schema.sql")
-    load = _run(base_args + ["-d", SCRATCH], env)
     import tempfile
-    with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as fh:
-        fh.write(baseline_sql)
-        baseline_path = fh.name
-    load = _run(base_args + ["-d", SCRATCH, "-f", baseline_path], env)
+    baseline_path = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".sql", delete=False
+        ) as fh:
+            fh.write(baseline_sql)
+            baseline_path = fh.name
+        load = _run(base_args + ["-d", SCRATCH, "-f", baseline_path], env)
+    finally:
+        if baseline_path:
+            Path(baseline_path).unlink(missing_ok=True)  # P313/A4: no leak
     if load.returncode != 0:
         print("[populated-upgrade] the baseline load FAILED (infra, not drift)")
         print(load.stderr[-2000:], file=sys.stderr)
@@ -222,6 +260,9 @@ def main() -> int:
         freshrun = _run(base_args + ["-d", fresh, "-tAc", query], env)
         if upgraded.returncode != 0 or freshrun.returncode != 0:
             print(f"[populated-upgrade] the {dimension} probe FAILED (infra)")
+            print("[populated-upgrade] a failed probe is NOT parity "
+                  "(the comparison lane is fail-closed, like the load lane)")
+            drift = True
             continue
         if upgraded.stdout != freshrun.stdout:
             drift = True
@@ -232,6 +273,24 @@ def main() -> int:
                 print(f"  fresh-only: {row}")
             for row in sorted(up - fr)[:10]:
                 print(f"  upgraded-only: {row}")
+
+    # 3b. the RESTRICT refusal probe (P313/A2): the populated org — with
+    # its threshold_snapshot + bank_transaction statutory rows — must
+    # REFUSE deletion on the upgraded volume (the rung's own CASCADE ->
+    # RESTRICT move, observed against live rows, not an empty catalog).
+    refusal = _run(
+        base_args + ["-d", SCRATCH, "-tAc",
+                     "DELETE FROM core.organisation "
+                     "WHERE uen = 'T312DRILL01'"],
+        env,
+    )
+    if refusal.returncode == 0:
+        print("[populated-upgrade] DRIFT: the populated org DELETED — the "
+              "org FK is not RESTRICT on the upgraded volume")
+        drift = True
+    else:
+        print("[populated-upgrade] the populated org refuses deletion "
+              "(the RESTRICT posture holds over live rows)")
 
     # 4. cleanup (both scratches)
     for db in (SCRATCH, fresh):
