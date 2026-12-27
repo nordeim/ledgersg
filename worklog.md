@@ -1,4 +1,15 @@
 
+## Session 640 — 2026-12-27 (P316: the P315 register's own self-audit)
+
+The remote's only new commit was session_639.md — no new independent audit reports. The register: the P315 own-changeset fresh-eyes audit (6 findings, all validated at source) + the baseline-suite stale-by-one.
+
+- **C1 (HIGH)**: the §11e pair's "reverts with the savepoint" claim was false — SET LOCAL outlives RELEASE SAVEPOINT, so the pair stayed armed for the rest of the request transaction on the success/no-apportionment lanes (a latent bypass). The seam now **disarms at the with-block end**; the new c1/c1b family proves both arms at the DB trigger directly (armed carries a locked-window INSERT; disarmed is refused check_violation; the post-amend fresh write refused).
+- **C2/C3**: the P315 test docstrings re-worded to the honest claims (the past-period fixture's today-first candidate passes the trigger on its own; b1c's refusal is the app guard's).
+- **C4**: the manifest's stale-by-one closed — re-measured 5291/6772 (P314's own definitive was 5288, its cell said 5287; +3 = 5291); all derived cells in-step.
+- **C5**: the second audit row on the enrichment save — standing note only. **C6**: the elif indent.
+- **Gates**: the 82nd consecutive mobile-nav no-Tailwind-v4-bug proof + the P316 screenshots; ruff bare gate clean; the mypy ratchets GREEN (3428/3428); vitest/tsc hold.
+- **The corpus re-pin**: the manifest (5291/6772/P316/session_640), the version cells 3.136.0 + skill 2.90.0 + CLAUDE 2.200.0, CHANGELOG 3.136.0, the API guide 3.104.0 + the honesty row, the poster + all count rows + the z-sandbox family in-step.
+
 ## Session 638 — 2026-12-27 (P315: the P314 register's self-audit + the outstanding ratchet closure)
 
 The remote's only new commit was session_637.md (the P314 log) — no new independent audit reports. The register: the P314 plan's one outstanding item (the tests-tree mypy ratchet +2) closed FIRST, then the P314 own-changeset fresh-eyes audit (5 findings, all validated at source).

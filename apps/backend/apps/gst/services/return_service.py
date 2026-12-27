@@ -682,10 +682,7 @@ def _race_fallback_answer(
     fallback now computes the same comparison: a mismatch answers
     the typed ``idempotency_payload_mismatch``; a match answers the
     row (the duplicate-retry contract)."""
-    if (
-        raced.request_hash is not None
-        and raced.request_hash != fingerprint
-    ):
+    if raced.request_hash is not None and raced.request_hash != fingerprint:
         raise ValidationError(
             "This idempotency key was already used with a "
             "DIFFERENT payload — a retry must repeat the "
@@ -2699,9 +2696,7 @@ class GSTReturnService:
                     build_coverage_ledger,
                 )
 
-                build_coverage_ledger(
-                    Organisation.objects.get(id=org_id), gst_return
-                )
+                build_coverage_ledger(Organisation.objects.get(id=org_id), gst_return)
             except Exception as coverage_exc:  # noqa: BLE001 — logged, re-raised: the filing must not silently pass with a stale statutory ledger
                 logging.getLogger(__name__).error(
                     "coverage ledger rebuild failed at filing: org=%s return=%s: %s",
@@ -2942,51 +2937,72 @@ class GSTReturnService:
                         # the evidence trigger emitting the
                         # PERIOD_LOCK_OVERRIDE audit row (a legitimate
                         # correction and a misuse are distinguishable BY
-                        # RECORD). The GUC reverts with the savepoint.
+                        # RECORD).
+                        # P316/C1: set_config(..., true) is SET LOCAL —
+                        # it lasts to the END of the transaction, NOT to
+                        # the savepoint (RELEASE SAVEPOINT does not cancel
+                        # it), so on the success/no-apportionment lanes
+                        # the pair would stay ARMED for the rest of the
+                        # outer request transaction (a latent bypass for
+                        # any later journal write). The seam DISARMS the
+                        # pair at the block's end — the tight local
+                        # invariant, independent of what the outer
+                        # transaction does later.
                         with connection.cursor() as guc_cursor:
-                            guc_cursor.execute("SELECT set_config("
-                                "'ledgersg.period_lock_override', 'on', true)")
-                            guc_cursor.execute("SELECT set_config("
+                            guc_cursor.execute(
+                                "SELECT set_config('ledgersg.period_lock_override', 'on', true)"
+                            )
+                            guc_cursor.execute(
+                                "SELECT set_config("
                                 "'ledgersg.period_lock_override_ticket', %s, true)",
-                                [f"amend:{gst_return.id}:{reason.strip()[:120]}"])
+                                [f"amend:{gst_return.id}:{reason.strip()[:120]}"],
+                            )
                         reversal = apportionment_service.reverse_apportionment_adjustment(
                             org_row, gst_return, filer_id
                         )
+                        # the C1 disarm: the pair never outlives the seam
+                        # (the ROLLBACK lane — an exception above — cancels
+                        # it naturally; every other lane disarms here)
+                        with connection.cursor() as guc_cursor:
+                            guc_cursor.execute(
+                                "SELECT set_config('ledgersg.period_lock_override', 'off', true)"
+                            )
+                            guc_cursor.execute(
+                                "SELECT set_config("
+                                "'ledgersg.period_lock_override_ticket', '', true)"
+                            )
                     if reversal is None:
                         reversal_skip = "no_apportionment_entry"
-                    elif (
-                        reversal is not None
-                        and gst_return.filing_declaration is not None
-                    ):
+                    elif reversal is not None and gst_return.filing_declaration is not None:
                         # P315/B2: the SUCCESS lane discloses too (the
                         # P312 doctrine — the GL note is operator-visible
                         # on EVERY lane, never silent on the happy path):
                         # the posted entry_id + entry_date ride the same
                         # amendment record the skip lanes enrich.
-                            declaration = dict(gst_return.filing_declaration)
-                            amendments = declaration.setdefault("amendments", [])
-                            if amendments:
-                                amendments[-1]["apportionment_reversal"] = {
-                                    "posted": True,
-                                    "entry_id": str(reversal.id),
-                                    "entry_date": reversal.entry_date.isoformat(),
+                        declaration = dict(gst_return.filing_declaration)
+                        amendments = declaration.setdefault("amendments", [])
+                        if amendments:
+                            amendments[-1]["apportionment_reversal"] = {
+                                "posted": True,
+                                "entry_id": str(reversal.id),
+                                "entry_date": reversal.entry_date.isoformat(),
+                            }
+                        else:
+                            amendments.append(
+                                {
+                                    "reason": reason.strip(),
+                                    "filer": str(filer_id) if filer_id else None,
+                                    "at": timezone.now().isoformat(),
+                                    "previous_status": "FILED",
+                                    "apportionment_reversal": {
+                                        "posted": True,
+                                        "entry_id": str(reversal.id),
+                                        "entry_date": reversal.entry_date.isoformat(),
+                                    },
                                 }
-                            else:
-                                amendments.append(
-                                    {
-                                        "reason": reason.strip(),
-                                        "filer": str(filer_id) if filer_id else None,
-                                        "at": timezone.now().isoformat(),
-                                        "previous_status": "FILED",
-                                        "apportionment_reversal": {
-                                            "posted": True,
-                                            "entry_id": str(reversal.id),
-                                            "entry_date": reversal.entry_date.isoformat(),
-                                        },
-                                    }
-                                )
-                            gst_return.filing_declaration = declaration
-                            gst_return.save()
+                            )
+                        gst_return.filing_declaration = declaration
+                        gst_return.save()
             except Exception:  # noqa: BLE001 — never block a statutory amendment
                 import logging
 
@@ -4732,9 +4748,7 @@ class GSTReturnService:
                         amount=amount,
                         payment_date=payment_date,
                         payment_reference=payment_reference,
-                        reverses_allocation_id=(
-                            target.id if target is not None else None
-                        ),
+                        reverses_allocation_id=(target.id if target is not None else None),
                         request_hash=_allocation_request_hash(
                             allocation_type=allocation_type,
                             amount=amount,
@@ -4960,9 +4974,7 @@ class GSTReturnService:
                     .values_list("gl_account_id", flat=True)
                 )
                 cash_lines = [
-                    line
-                    for line in evidence.lines.all()
-                    if line.account_id in cash_gl_ids
+                    line for line in evidence.lines.all() if line.account_id in cash_gl_ids
                 ]
                 if not cash_lines:
                     raise ValidationError(
@@ -5069,12 +5081,14 @@ class GSTReturnService:
             else:
                 state = "REFUND_RECEIVED"
 
-        rows = GSTSettlementAllocation.objects.filter(gst_return_id=return_id).order_by(
-            "recorded_at", "id"
-        ).select_related(
-            "linked_payment__bank_account",
-            "linked_bank_transaction__bank_account",
-            "linked_journal_entry",
+        rows = (
+            GSTSettlementAllocation.objects.filter(gst_return_id=return_id)
+            .order_by("recorded_at", "id")
+            .select_related(
+                "linked_payment__bank_account",
+                "linked_bank_transaction__bank_account",
+                "linked_journal_entry",
+            )
         )
         allocations = [
             {
@@ -5124,6 +5138,7 @@ class GSTReturnService:
             or a.linked_bank_transaction_id is not None
             or a.linked_journal_entry_id is not None
         ]
+
         # P274 (R1-HIGH-02/LSG24-H02, the sign truth): the linked sum
         # is LIABILITY-SIGNED — against a positive liability the
         # PAYMENT allocations add and the REFUND allocations NET
@@ -5398,9 +5413,7 @@ class GSTReturnService:
         step = {"MONTHLY": 1, "QUARTERLY": 3}[frequency]
         # the ONE bulk fetch (the pre-fix N+1: a per-period .exists())
         existing: set[date] = set(
-            GSTReturn.objects.filter(org_id=org_id).values_list(
-                "period_start", flat=True
-            )
+            GSTReturn.objects.filter(org_id=org_id).values_list("period_start", flat=True)
         )
         missing: list[dict[str, Any]] = []
         if frequency == "QUARTERLY":

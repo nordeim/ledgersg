@@ -147,8 +147,10 @@ class TestTheAmendReversalOverridePairP315:
     ) -> None:
         """The override pair is the AMEND SEAM's own: an unrelated
         manual writer into the FILED return's window (no override pair
-        set) is still refused by the DB trigger — the gate did not
-        open for other writers."""
+        set) is still refused — by the app guard
+        (assert_not_gst_locked at create_entry, the honest first-line
+        defense; the DB trigger's own arm is the c1 family's proof).
+        The gate did not open for other writers."""
         from tests.gst.test_gl_f5_reconciliation_p310 import (
             _current_period,
             _draft_return,
@@ -183,5 +185,5 @@ class TestTheAmendReversalOverridePairP315:
                 user_id=test_user.id,
             )
         assert "GST-locked" in str(excinfo.value) or "locked" in str(excinfo.value).lower(), (
-            f"the DB trigger's refusal — got {excinfo.value!r}"
+            f"the app guard's refusal — got {excinfo.value!r}"
         )
