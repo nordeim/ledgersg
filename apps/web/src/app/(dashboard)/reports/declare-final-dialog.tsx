@@ -29,12 +29,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { integerDigitsOf, significantDecimalPlacesOf } from "@/lib/decimal-gate";
 
 const declareFinalSchema = z.object({
   retained_assets_total_omv: z
     .string()
     .min(1, "The stated total OMV is required")
-    .refine((v) => Number(v) >= 0, "The total must be non-negative"),
+    .refine((v) => Number(v) >= 0, "The total must be non-negative")
+    // P323/Wave B (the same-class sweep): the DRF DecimalField(19,4)'s
+    // own bounds mirrored — the Infinity class passed the non-negative
+    // refine and the >4dp / >=10^15 values rode the round-trip to the
+    // typed 400s. The counters ride the shared decimal-gate module
+    // (the significant-places variant — the DRF precision check is
+    // VALUE-based, so the API's own 4dp-rendered echoes pass).
+    .refine(
+      (v) => {
+        const places = significantDecimalPlacesOf(v);
+        const digits = integerDigitsOf(v);
+        return places !== null && digits !== null && places <= 4 && digits <= 15;
+      },
+      "The total must be a finite decimal number with at most 4 decimal places and less than 10^15 (the same bounds the declare API carries).",
+    ),
   retained_assets_none: z.boolean(),
   going_concern_exception: z.boolean(),
 });

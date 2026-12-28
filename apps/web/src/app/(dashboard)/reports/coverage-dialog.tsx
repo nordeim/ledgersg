@@ -35,6 +35,7 @@ import {
 } from "@/hooks/use-organisation";
 import type { CoveragePosition } from "@/hooks/use-organisation";
 import { ApiError } from "@/lib/api-client";
+import { decimalPlacesOf, integerDigitsOf } from "@/lib/decimal-gate";
 
 const STATUS_STYLES: Record<string, string> = {
   SUBMITTED: "bg-emerald-500/10 text-emerald-600",
@@ -213,6 +214,27 @@ export function CoverageDialog({
   });
   const [error, setError] = useState<string | null>(null);
   const [declared, setDeclared] = useState(false);
+
+  // P323/Wave B (the zero-gate member's closure — the same-class sweep's
+  // own register): the coverage service's `_amount` gates mirrored
+  // client-side — a malformed ("abc"), non-finite ("Infinity"),
+  // over-precise (>4 decimal places) or over-magnitude (>=10^15) amount
+  // rode the full HTTP round-trip to the typed 400 `coverage_invalid_amount`
+  // before the operator learned the bound. The counters ride the shared
+  // decimal-gate module (the string's expanded form, never the float).
+  const amountWithinBounds = (value: string): boolean => {
+    const places = decimalPlacesOf(value);
+    const digits = integerDigitsOf(value);
+    return (
+      places !== null && digits !== null && places <= 4 && digits <= 15
+    );
+  };
+  const netAmountError =
+    form.net_amount !== "" && !amountWithinBounds(form.net_amount);
+  const gstAmountError =
+    form.supply_type === "STANDARD_RATED" &&
+    form.gst_amount !== "" &&
+    !amountWithinBounds(form.gst_amount);
 
   const totals = data?.totals;
 
@@ -641,6 +663,17 @@ export function CoverageDialog({
                     setForm({ ...form, net_amount: e.target.value })
                   }
                 />
+                {netAmountError ? (
+                  <p
+                    role="alert"
+                    className="text-xs text-alert"
+                    data-testid="coverage-net-amount-error"
+                  >
+                    The net amount must be a finite decimal number with at
+                    most 4 decimal places and less than 10^15 (the same
+                    bounds the coverage API carries).
+                  </p>
+                ) : null}
                 <Input
                   aria-label="GST amount"
                   placeholder="GST amount"
@@ -655,6 +688,17 @@ export function CoverageDialog({
                     setForm({ ...form, gst_amount: e.target.value })
                   }
                 />
+                {gstAmountError ? (
+                  <p
+                    role="alert"
+                    className="text-xs text-alert"
+                    data-testid="coverage-gst-amount-error"
+                  >
+                    The GST amount must be a finite decimal number with at
+                    most 4 decimal places and less than 10^15 (the same
+                    bounds the coverage API carries).
+                  </p>
+                ) : null}
                 {form.supply_type === "OUT_OF_SCOPE" ? (
                   <Input
                     aria-label="Exclusion reason"
@@ -685,7 +729,17 @@ export function CoverageDialog({
                   !form.document_ref ||
                   !form.document_date ||
                   (form.supply_type === "OUT_OF_SCOPE" &&
-                    !form.exclusion_reason.trim())
+                    !form.exclusion_reason.trim()) ||
+                  // P323: the amounts must pass the mirrored gates — the
+                  // empty amount rides the same disabled state as the
+                  // empty ref/date (the backend's own `Decimal("")`
+                  // refusal), never a round-trip
+                  !amountWithinBounds(form.net_amount) ||
+                  !amountWithinBounds(
+                    form.supply_type === "STANDARD_RATED"
+                      ? form.gst_amount
+                      : "0"
+                  )
                 }
               >
                 Declare document

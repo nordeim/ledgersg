@@ -28,13 +28,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { integerDigitsOf, significantDecimalPlacesOf } from "@/lib/decimal-gate";
 
 const paymentSchema = z.object({
   payment_date: z.string().min(1, "The payment date is required"),
   payment_amount: z
     .string()
     .min(1, "The amount is required")
-    .refine((v) => Number(v) > 0, "The amount must be positive"),
+    .refine((v) => Number(v) > 0, "The amount must be positive")
+    // P323/Wave B (the same-class sweep): the DRF DecimalField(15,2)'s
+    // own bounds mirrored — the Infinity class passed the positive
+    // refine (Number("Infinity") > 0) and the >2dp / >=10^13 values
+    // rode the round-trip to the typed 400s. The counters ride the
+    // shared decimal-gate module (the significant-places variant — the
+    // DRF precision check is VALUE-based, so the form's own 4dp
+    // pre-filled default "90.0000" passes exactly as it does
+    // server-side).
+    .refine(
+      (v) => {
+        const places = significantDecimalPlacesOf(v);
+        const digits = integerDigitsOf(v);
+        return places !== null && digits !== null && places <= 2 && digits <= 13;
+      },
+      "The amount must be a finite decimal number with at most 2 decimal places and less than 10^13 (the same bounds the payment API carries).",
+    ),
   payment_reference: z.string().min(1, "The reference is required").max(100),
 });
 

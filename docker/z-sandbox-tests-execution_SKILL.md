@@ -39,21 +39,27 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P322** upstream brief (see the refresh summary) moves the target
-   to **5327 / 1424 / 86** at **v1.2.104** (NO rung this wave — the
-   review-figures bound-mirroring closure: the P321 dialog [the newest
-   reports-page dialog family member] gains the two input gates it never
-   mirrored client-side — the parseable-decimal per-box gate on CHANGED
-   boxes only [the delta-consistent semantics] + the reason's 500-char
-   cap [the HTML maxLength + the state-level belt-and-braces gate]; the
-   backend HOLDS at 5327, the web tier +6 vitest rows [the bound-mirroring
-   family — the malformed-decimal gate, the emptied-field gate, the
-   non-finite mirror, the >500-char reason cap, the maxlength attribute
-   row, the unchanged-source control], the e2e HOLDS at 86 — the live
-   full-stack UI walk carried the lane end-to-end: the malformed probe
-   rendered the inline error with the submit disabled [the round-trip
-   never fired], the corrected value certified through the running stack
-   [REVIEWED + the figures echoed]; the prior
+   the **P323** upstream brief (see the refresh summary) moves the target
+   to **5332 / 1451 / 86** at **v1.2.104** (NO rung this wave — the
+   box-lane NUMERIC(19,4) bound closure + the dialog family's decimal-gate
+   module: the review lane's box tender gains the two typed 400 gates the
+   column itself carries [the magnitude bound abs >= 10^15 + the precision
+   bound >4dp — the P274 class closed on the box lanes, +5 backend rows];
+   the web tier's same-class sweep lands the shared src/lib/decimal-gate.ts
+   module [the expanded-form counters ride the STRING never the float] now
+   backing FIVE dialogs' input gates [the review-figures exemplar EXTENDED
+   with the two new bounds; the coverage dialog — previously NO numeric
+   gate at all; the payment dialog's finite/2dp/10^13 mirrors —
+   Number("Infinity") > 0 passed the positive-only refine; the
+   declare-final + retained-assets dialogs' finite/4dp/10^15 mirrors],
+   +27 vitest rows; the e2e HOLDS at 86 — the LIVE UI walk through the
+   real dialogs carried the lane [the coverage + certify probes' inline
+   errors + the disabled submits — the round-trips never fired];
+   the prior P322 brief set the 5327/1424 target — the review-figures
+   bound-mirroring closure: the P321 dialog gains the two input gates it
+   never mirrored client-side [the parseable-decimal per-box gate on
+   CHANGED boxes only + the reason's 500-char cap], the web tier +6
+   vitest rows, the backend HOLDS at 5327; the prior
    P321 brief set the 5327/1418 target — the review-figures UI closure: the P319
    review-figures capability gains its own web lane [the "Certify
    figures" dialog — the 17 overridable boxes pre-filled, the

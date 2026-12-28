@@ -25,11 +25,16 @@
  * zod convention applied to its newest member): the two bounds that
  * rode a full HTTP round-trip to the backend's typed 400 now answer
  * client-side — every CHANGED box value must be Decimal-parseable and
- * finite (the `_validate_override_box_value` pair mirrored by
- * `isParseableDecimal`), and the override_reason carries the 500-char
- * cap (the serializer's CharField(max_length=500) mirrored by the
- * textarea's maxLength + the state-level belt-and-braces gate — the
- * same gates the P319/D dialogs carry in their zod schemas).
+ * finite (the `_validate_override_box_value` pair mirrored by the
+ * shared `decimal-gate` module), and the override_reason carries the
+ * 500-char cap (the serializer's CharField(max_length=500) mirrored by
+ * the textarea's maxLength + the state-level belt-and-braces gate —
+ * the same gates the P319/D dialogs carry in their zod schemas).
+ *
+ * The P323/Wave B extension: the backend's own new gates (the box
+ * columns' NUMERIC(19,4) precision + magnitude bounds — the wave's A
+ * row) ride the same predicate — the family's exact-mirror exemplar
+ * stays current with its API's full gate set.
  *
  * The form rides its own keyed inner component (the mount-time state
  * seed — the initialiser pattern, never an effect): the edits start
@@ -50,14 +55,23 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useGSTReturn } from "@/hooks/use-reports";
+import {
+  decimalPlacesOf,
+  integerDigitsOf,
+} from "@/lib/decimal-gate";
 
-/** The backend's `_validate_override_box_value` pair mirrored
- * client-side: the value must be Decimal-parseable AND finite — the
- * exact mirror (Decimal refuses "abc"/"50.00.00"/""; it PARSES
- * "inf"/"nan" so the finite gate refuses them; whitespace and
- * scientific notation tolerate, at both tiers). */
-function isParseableDecimal(value: string): boolean {
-  return value.trim() !== "" && Number.isFinite(Number(value));
+/** The P323 bound extension (the wave's own A row mirrored at the
+ * client): the box columns are NUMERIC(19,4) — the value must carry
+ * at most 4 decimal places and fewer than 10^15's 16 integer digits,
+ * the same bounds the backend's `_validate_override_box_value` now
+ * refuses at the boundary (the parse+finite+precision+magnitude
+ * family, one predicate — the shared module's counters). */
+function isWithinBoxBounds(value: string): boolean {
+  const places = decimalPlacesOf(value);
+  const digits = integerDigitsOf(value);
+  return (
+    places !== null && digits !== null && places <= 4 && digits <= 15
+  );
 }
 
 /** The 17 OVERRIDABLE_BOX_FIELDS (the backend's own frozenset — the
@@ -182,11 +196,12 @@ function ReviewFiguresForm({
   }
   const changedCount = Object.keys(changedBoxes).length;
   const reasonPasses = reason.trim().length >= 10;
-  // the P322 bound-mirroring: the malformed CHANGED value and the
-  // over-cap reason answer inline — never a typed-400 round-trip
+  // the P322 bound-mirroring + the P323 extension: the malformed,
+  // non-finite, over-precise and over-magnitude CHANGED values answer
+  // inline — never a typed-400 round-trip
   const reasonOverCap = reason.trim().length > 500;
   const hasInvalidBox = Object.values(changedBoxes).some(
-    (value) => !isParseableDecimal(value),
+    (value) => !isWithinBoxBounds(value),
   );
   const canSubmit =
     changedCount > 0 &&
@@ -223,14 +238,15 @@ function ReviewFiguresForm({
                 }))
               }
             />
-            {key in changedBoxes && !isParseableDecimal(changedBoxes[key]) ? (
+            {key in changedBoxes && !isWithinBoxBounds(changedBoxes[key]) ? (
               <p
                 role="alert"
                 className="text-xs text-alert"
                 data-testid={`review-figures-error-${key}`}
               >
-                The box value must be a finite decimal number (the same
-                gate the review API carries).
+                The box value must be a finite decimal number with at
+                most 4 decimal places and less than 10^15 (the same
+                bounds the review API carries).
               </p>
             ) : null}
           </div>

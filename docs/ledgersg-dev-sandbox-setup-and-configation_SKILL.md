@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5327/0F/0S — the P322 count; the corpus re-aims with
-every wave), web vitest (1424/1424), the Playwright e2e
+backend pytest (5332/0F/0S — the P323 count; the corpus re-aims with
+every wave), web vitest (1451/1451), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -172,6 +172,25 @@ first — they are the mistakes that repeat.
    the native `HTMLInputElement.prototype` value setter + the
    input/change events (the controlled-input contract), which the
    reports page's As-at year gate honors.
+   **P323 in-step (this session's own full-gate lessons)**: (a) the
+   resumption discipline — a wave interrupted mid-GREEN leaves the
+   working tree AHEAD of its session log (the uncommitted P323
+   implementation beside the prior session's committed log); on
+   resumption, re-verify the GREEN state in THIS sandbox before
+   trusting it (the P323 family re-run 5/5 + 27/27 green, the live
+   probes re-fired) — never trust a prior session's unexecuted
+   claims; (b) the corpus-pin first-run signature — a new plan
+   file in docs/ flips EXACTLY the poster's wave-label pin rows (the
+   prov line, the sprint tile, the foot-prov — 3 rows) on the
+   first full pytest run; the remedy is the re-pin, never a test
+   skip; (c) the dev-server autoreload seam — a modified
+   `return_service.py` is picked up by the RUNNING `runserver`
+   (autoreload); the live typed-400 probes double as the proof the
+   running process serves the new code; (d) the As-at date-input
+   discipline — the GST F5 tab carries THREE date inputs
+   (From/To/As at); the returns-table year filter is the THIRD one
+   — probe by aria-label or the third `input[type=date]`, never
+   the first match (the From filter is a decoy).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

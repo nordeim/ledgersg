@@ -276,6 +276,29 @@ def _validate_override_box_value(box_name: str, value: object) -> Decimal:
             f"Invalid value for '{box_name}': {value!s} — "
             "box values must be finite numbers"
         )
+    # P323 (the wave's own A row — the P274 class on the box lanes,
+    # live-verified before the fix: box1="1e15" rode these gates and
+    # answered DataError → HTTP 500; box1="1.00001" SILENTLY ROUNDED
+    # at the write while the response + the notes' delta trail echoed
+    # the un-rounded figure — the certified-vs-stored divergence, and
+    # the divergence derived a filing loop the re-review could never
+    # close). The two bounds every one of the 21 box columns carries
+    # (NUMERIC(19,4): 15 integer digits + 4 decimal places), the same
+    # as-tuple arithmetic the coverage service's _amount gate uses —
+    # the at-bound value 999999999999999.9999 stays legal.
+    if abs(box_value) >= Decimal("1000000000000000"):
+        raise ValidationError(
+            f"Invalid value for '{box_name}': {value!s} — "
+            "box values must be less than 10^15 (the column's own "
+            "NUMERIC(19,4) magnitude bound)."
+        )
+    exponent = box_value.as_tuple().exponent
+    if isinstance(exponent, int) and -exponent > 4:
+        raise ValidationError(
+            f"Invalid value for '{box_name}': {value!s} — "
+            "box values carry at most 4 decimal places (the column's "
+            "own NUMERIC(19,4) precision bound)."
+        )
     # P146 (F-04) + P179 (audit report 2's H-01): a negative tender on
     # BOX 13 is refused at ENTRY — the IRAS single exception.
     if box_value < 0 and box_name in NON_NEGATIVE_BOX_FIELDS:

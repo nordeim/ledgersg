@@ -279,7 +279,10 @@ class TestTheGuideRoutesResolve:
         # P322 in-step: 72000 -> 74000 (the P322 version entry — the
         # same growth class; the P215 note measured at byte 72324 with
         # the P214 note at 73167)
-        head = text[:74000]
+        # P323 in-step: 74000 -> 80000 (the P323 version entry — the
+        # two-new-typed-400s addendum, the same growth class; the P215
+        # note measured at byte 76050 with the P214 note at 76893)
+        head = text[:80000]
         assert "3.105.0" in head, "the guide's version header (P318 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
         assert "P214" in head, "the guide's P214 sprint note"

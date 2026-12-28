@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { RetainedAssetRow } from "@/hooks/use-reports";
+import { integerDigitsOf, significantDecimalPlacesOf } from "@/lib/decimal-gate";
 
 const assetSchema = z.object({
   description: z
@@ -41,7 +42,21 @@ const assetSchema = z.object({
   open_market_value: z
     .string()
     .min(1, "The open market value is required")
-    .refine((v) => Number(v) > 0, "The value must be positive"),
+    .refine((v) => Number(v) > 0, "The value must be positive")
+    // P323/Wave B (the same-class sweep): the DRF DecimalField(19,4)'s
+    // own bounds mirrored — the Infinity class passed the positive
+    // refine and the >4dp / >=10^15 values rode the round-trip to the
+    // typed 400s. The counters ride the shared decimal-gate module
+    // (the significant-places variant — the DRF precision check is
+    // VALUE-based, so the API's own 4dp-rendered echoes pass).
+    .refine(
+      (v) => {
+        const places = significantDecimalPlacesOf(v);
+        const digits = integerDigitsOf(v);
+        return places !== null && digits !== null && places <= 4 && digits <= 15;
+      },
+      "The value must be a finite decimal number with at most 4 decimal places and less than 10^15 (the same bounds the retained-assets API carries).",
+    ),
   input_tax_claimed: z.boolean(),
   going_concern_transfer: z.boolean(),
   acquired_as_going_concern: z.boolean(),
