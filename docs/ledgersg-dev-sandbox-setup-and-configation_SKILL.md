@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5327/0F/0S — the P320 count; the corpus re-aims with
-every wave), web vitest (1412/1412), the Playwright e2e
+backend pytest (5327/0F/0S — the P321 count; the corpus re-aims with
+every wave), web vitest (1418/1418), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -111,6 +111,41 @@ first — they are the mistakes that repeat.
    "the target HOLDS at" (the p234 pin's own P303 grammar — "holds
    the target at" breaks the pin's regex and reads as the
    overstatement class the wave polices).
+   **P321 in-step (this session's own full-gate lessons)**: (a) the
+   drill-row FILED-permanence posture — a live walk that FILES its
+   drill return leaves an IMMUTABLE FILED row: the DB trigger refuses
+   the delete (the statutory record), and the retention purge is
+   structurally closed for a same-day drill (the floor is
+   period_end + 5 years, DERIVED by trg_return_retention_floor,
+   never writable — an UPDATE of retention_until reports UPDATE 1 but
+   the BEFORE trigger silently restores the derived value, so the
+   purge inventory stays empty); plan the drill on a period OLDER
+   than the org's newest row (the e2e's own throwaway-period
+   doctrine) and leave the row as honest demo evidence; (b) the
+   agent-browser click-through-viewport seam — a 17-field dialog's
+   footer submit sits below the fold and BOTH the ref click AND
+   `scrollintoview` can fail with "outside the viewport"; `set
+   viewport 1920 1200` + the semantic locator (`find role button
+   click --name …`) is the working pair; (c) the corpus-pin first-run
+   shape: saving the new plan file into docs/ BEFORE the re-pin
+   answers 3 FAILED pin rows (the poster cells naming the latest
+   plan) on the otherwise-green baseline run — the correct read is
+   "the machinery works", not a regression; re-pin the surfaces,
+   re-run — and EXPECT the definitive run to find further UNPINNED
+   count surfaces the manual re-pin pass missed (the P321 wave's
+   second attempt measured 5323+4: the z-sandbox runner's web
+   expectation + the docker/README totals row + the poster's
+   meta-description badge + the p207 guide-head window [the new
+   version entry pushed the historical P215 note past the byte
+   window — widened 70000→72000 per the test's own documented
+   in-step convention]); sweep for the count literals across docker/
+   and the poster's meta BEFORE the definitive run, then re-run to
+   green; (d) the ESLint react-hooks/set-state-in-effect gate: a
+   dialog that seeds form state from a fetched detail must use the
+   KEYED inner-component + useState-initialiser pattern (the mount
+   seed), never an effect that setStates — the rule fires on the
+   effect shape and the split component is the family-consistent
+   fix.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

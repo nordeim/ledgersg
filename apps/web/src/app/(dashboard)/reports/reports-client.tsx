@@ -64,6 +64,7 @@ import { CoverageDialog } from "./coverage-dialog";
 import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
 import { F7RequestDialog } from "./f7-request-dialog";
+import { ReviewFiguresDialog } from "./review-figures-dialog";
 import { F7DeadlineDialog } from "./f7-deadline-dialog";
 import { RetainedAssetsDialog } from "./retained-assets-dialog";
 import { DeclareFinalDialog } from "./declare-final-dialog";
@@ -220,6 +221,15 @@ export function ReportsClient() {
   // declare-final declarations. Each rides the per-return id pattern
   // the Payment/Settlement/Coverage family established.
   const [requestingF7, setRequestingF7] = React.useState<{
+    id: string;
+    period_start: string;
+    period_end: string;
+  } | null>(null);
+  // P321/Wave A: the review-figures lane's own target — the row whose
+  // figures the reviewer certifies through the dialog (the P319
+  // capability's own UI lane; the plain one-click review stays the
+  // fast path beside it).
+  const [certifyingFiguresFor, setCertifyingFiguresFor] = React.useState<{
     id: string;
     period_start: string;
     period_end: string;
@@ -1099,6 +1109,29 @@ export function ReportsClient() {
                                   Review
                                 </Button>
                               )}
+                              {/* P321/Wave A: the review-figures lane — the
+                                  P319 capability's own UI surface (the
+                                  reg-34 note + the LPA hint's own remedy,
+                                  now performable). */}
+                              {canFileGst && row.status === "COMPUTED" && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 rounded-sm border-border"
+                                  disabled={reviewReturn.isPending}
+                                  title="Review with corrected figures — the certification lane (the filing files exactly what the reviewer saw)"
+                                  data-testid={`certify-figures-${row.id}`}
+                                  onClick={() =>
+                                    setCertifyingFiguresFor({
+                                      id: row.id,
+                                      period_start: row.period_start,
+                                      period_end: row.period_end,
+                                    })
+                                  }
+                                >
+                                  Certify figures
+                                </Button>
+                              )}
                               {canFileGst && (
                                 <Button
                                   variant="outline"
@@ -1587,6 +1620,30 @@ export function ReportsClient() {
                   flows' own dialogs — the F7 request, the deadline
                   extension, the retained-asset schedule, and the
                   declare-final declarations. */}
+              {/* P321/Wave A: the review-figures lane's own dialog (the
+                  P319 capability's UI closure — this session's own A
+                  row). */}
+              {certifyingFiguresFor && (
+                <ReviewFiguresDialog
+                  open={!!certifyingFiguresFor}
+                  onOpenChange={(open) => !open && setCertifyingFiguresFor(null)}
+                  isPending={reviewReturn.isPending}
+                  orgId={orgId ?? ""}
+                  returnId={certifyingFiguresFor.id}
+                  periodStart={certifyingFiguresFor.period_start}
+                  periodEnd={certifyingFiguresFor.period_end}
+                  onSubmit={({ boxes, override_reason }) => {
+                    reviewReturn.mutate(
+                      {
+                        returnId: certifyingFiguresFor.id,
+                        boxes,
+                        override_reason,
+                      },
+                      { onSuccess: () => setCertifyingFiguresFor(null) }
+                    );
+                  }}
+                />
+              )}
               {requestingF7 && (
                 <F7RequestDialog
                   open={!!requestingF7}

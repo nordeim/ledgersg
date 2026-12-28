@@ -565,16 +565,48 @@ export function usePayGSTReturn(orgId: string) {
 // P10/H-3 — the full F5 lifecycle wiring: review (the previously-unrouted
 // edge), amend (reason required by the backend), and the deadlines banner.
 
-/** POST /gst/returns/{id}/review/ — COMPUTED -> REVIEWED. */
+/**
+ * POST /gst/returns/{id}/review/ — COMPUTED -> REVIEWED.
+ *
+ * P321/Wave A: the two lanes — the PLAIN string (the P10 one-click
+ * review, posts the empty body — byte-identical) and the payload
+ * object (the P319 review-figures capability's own UI lane: the
+ * reviewer certifies the FINAL figures — {boxes, override_reason},
+ * the changed-boxes-only delta payload the ReviewFiguresDialog
+ * supplies).
+ */
 export function useReviewGSTReturn(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (returnId: string) =>
-      api.post(endpoints.gst(orgId).returnReview(returnId), {}),
-    onSuccess: () => {
+    mutationFn: async (
+      payload:
+        | string
+        | {
+            returnId: string;
+            boxes?: Record<string, string>;
+            override_reason?: string;
+          }
+    ) => {
+      const returnId = typeof payload === "string" ? payload : payload.returnId;
+      const body =
+        typeof payload === "string"
+          ? {}
+          : {
+              ...(payload.boxes !== undefined ? { boxes: payload.boxes } : {}),
+              ...(payload.override_reason !== undefined
+                ? { override_reason: payload.override_reason }
+                : {}),
+            };
+      return api.post(endpoints.gst(orgId).returnReview(returnId), body);
+    },
+    onSuccess: (_data, payload) => {
+      const certified =
+        typeof payload !== "string" && payload.boxes !== undefined;
       toast({
-        title: "GST return reviewed",
-        description: "The return is marked as reviewed.",
+        title: certified ? "Figures certified" : "GST return reviewed",
+        description: certified
+          ? "The certified figures ride the row — the filing files exactly what the reviewer saw."
+          : "The return is marked as reviewed.",
         variant: "success",
       });
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });

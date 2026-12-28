@@ -26,7 +26,7 @@
 #      RAISE as root — class M of the 2026-12-25 mirror-rebuild round,
 #      docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md
 #      §13; root reads through mode-000 files).
-#   4. Runs the web suite (1412) from the image tree (/app — its
+#   4. Runs the web suite (1418) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -48,7 +48,7 @@
 #   P299-tree count, its commit reverted the lines off the HEAD
 #   manifest; the round's invocation repairs (the unprivileged
 #   pytest leg, the image-side bakes) stay untouched):
-#   backend pytest 5327 passed · vitest 1412 passed · e2e 86 passed
+#   backend pytest 5327 passed · vitest 1418 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -393,7 +393,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — /docs symlink into the mounted repo"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1412 passed)"
+  log "web suite — vitest from /app (expect 1418 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
