@@ -559,7 +559,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 5326 passed + this 1 = 5327/5327 (the P245→P319 rows ride in the suite's own count now — the summand re-derives with every wave per the P226 arithmetic-rows doctrine)
+# → 5326 passed + this 1 = 5327/5327 (the P245→P320 rows ride in the suite's own count now — the summand re-derives with every wave per the P226 arithmetic-rows doctrine)
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,

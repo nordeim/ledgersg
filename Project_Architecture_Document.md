@@ -1,11 +1,11 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.140.0
+> **Version**: 3.141.0
 > **Last Updated**: 2026-12-28
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.
-> At P319: pytest 5327 · vitest 1412 (172 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 86 · mobile-nav 11/11 — the 85th consecutive no-Tailwind-v4-bug proof (the live agent-browser verification this wave, 375×812, the nav-open shot DOM-verified) · make schema-parity green (the 11 dimensions + the app-role battery) · badge 6825 · schema v1.2.104 · census 48/158.
+> At P320: pytest 5327 · vitest 1412 (172 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 86 · mobile-nav 11/11 — the 86th consecutive no-Tailwind-v4-bug proof (the live agent-browser verification this wave, 375×812, the nav-open shot DOM-verified) · make schema-parity green (the 11 dimensions + the app-role battery) · badge 6825 · schema v1.2.104 · census 48/158.
 > (P297 in-step: the badge cell was the P296 re-pin's one miss — the
 > counts flipped, this cell stayed 6565; the p233/g7 pin now rides the
 > manifest, killing the class.)
@@ -956,7 +956,7 @@ pytest --reuse-db --no-migrations
 cd apps/web
 npm test
 
-# Expected Output (post-P319, manifest-pinned):
+# Expected Output (post-P320, manifest-pinned — the evidence wave, counts hold):
 # Test Files: 172 passed (172)
 # Tests: 1412 passed (1412)
 # Duration: ~290s

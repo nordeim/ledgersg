@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5327/0F/0S — the P319 count; the corpus re-aims with
+backend pytest (5327/0F/0S — the P320 count; the corpus re-aims with
 every wave), web vitest (1412/1412), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -82,6 +82,35 @@ first — they are the mistakes that repeat.
    public folder (copy `node_modules/axe-core/axe.min.js` into
    `apps/web/public/` temporarily, `eval` a script-tag injection, run
    `axe.run` with the wcag tags — remove it before the commit).
+   **P320 in-step (this session's own full-gate lessons)**: (a) the
+   LIVE-WALK class — a green vitest family proves the component against
+   its MOCK, never against the real URL or the real serializer: before
+   claiming a flow "closed", walk it through the real HTTP stack (log
+   in, drive the API with the session cookie, read the detail back —
+   the P320 walks: the F7 deadline extension 200 + the disclosure
+   echo, the F8 retained-assets add 201/delete 200, declare-final +
+   the typed refusal probe all green live while their vitest families
+   were already green); (b) the demo substrate drills leave residue —
+   a walk that sets a deregistration date or creates a drill F8 must
+   REVERT its own substrate before the wave closes (the demo tenant's
+   own rows stay untouched); (c) the coverage tier's environment
+   drift: this sandbox measures the hooks tier ~2.5 points below the
+   pinned floor while the tree itself is unchanged (the CI gate does
+   not run the coverage tier) — record the measured pair, keep the
+   pin, carry the drift in the plan (never lower the pin to match
+   the environment); (d) the background-suite discipline: launch
+   long suites with `setsid` + nohup and POLL THE PYTEST PID (not the
+   wrapper shell's), or a mid-run SIGHUP kills the run silently at
+   ~14% and the log looks truncated; (e) `PG_BIN` is the FULL psql
+   BINARY path (`.../17/bin/psql`), never the bin directory — a
+   directory export answers PermissionError at the p295/p306
+   subprocess gates (this session's own first definitive run measured
+   5323 + 4: three of them exactly this operator seam, the fourth a
+   corpus verb form); (f) the counts-hold wave's verb form: a wave
+   that adds no rows writes the z-sandbox brief's target sentence as
+   "the target HOLDS at" (the p234 pin's own P303 grammar — "holds
+   the target at" breaks the pin's regex and reads as the
+   overstatement class the wave polices).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

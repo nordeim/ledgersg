@@ -39,9 +39,15 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P319** upstream brief (see the refresh summary) moves the target
-   to **5327 / 1412 / 86** at **v1.2.104** (NO rung this wave — the
-   segregation product-shape: the review seam's figures payload + the
+   the **P320** upstream brief (see the refresh summary): the target
+   HOLDS at **5327 / 1412 / 86** at **v1.2.104** (NO rung this wave — the
+   evidence wave: the P318/P319 fresh-eyes audit VERIFIED CLEAN at
+   source + the three un-walked F7/F8 flows walked live through the
+   real stack [the F7 deadline extension 200 + the disclosure echo,
+   the F8 retained-assets add 201/delete 200, declare-final + the
+   typed refusal probe] — the counts HOLD, no new rows; the prior
+   P319 brief set this target — the segregation product-shape: the
+   review seam's figures payload + the
    file-time divergence refusal, the parity drill's app-role battery,
    the zero-basis apportionment warning, the F7/F8 UI-flow closure, the
    hardening batch [the tv bool guard + the F8 SR-rate derivation + the

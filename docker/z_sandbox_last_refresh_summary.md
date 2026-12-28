@@ -1,4 +1,4 @@
-Wave label: P319 (the manifest wave row reads P319; the latest numbered session log is session_646).
+Wave label: P320 (the manifest wave row reads P320; the latest numbered session log is session_648).
 Objective
 - Keep the z-dev-sandbox Docker mirror (docker/docker-compose-z-dev-sandbox.yml) current with the codebase, rebuild/test/external-verify it, and keep docker/README.md, docker/run_z_sandbox_tests.sh, docker/z-sandbox-tests-execution_SKILL.md, docker/env_settings_explained.md, and docker/readme_cloudflare_tunnel_config.md matching execution reality.
 - Publish the mirror externally via Cloudflare Tunnel (https://ledgersg.jesspete.shop/ → web :3000, https://ledgersg-api.jesspete.shop/ → api :8000) and sanity-check/harden it per the P193 tunnel checklist.
