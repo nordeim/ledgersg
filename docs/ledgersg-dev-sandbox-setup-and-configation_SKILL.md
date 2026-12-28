@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5327/0F/0S — the P321 count; the corpus re-aims with
-every wave), web vitest (1418/1418), the Playwright e2e
+backend pytest (5327/0F/0S — the P322 count; the corpus re-aims with
+every wave), web vitest (1424/1424), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -146,6 +146,32 @@ first — they are the mistakes that repeat.
    seed), never an effect that setStates — the rule fires on the
    effect shape and the split component is the family-consistent
    fix.
+   **P322 in-step (this session's own full-gate lessons)**: (a) the
+   background-suite death class — a backgrounded `npm run test` WITHOUT
+   nohup dies silently (the log holds only the RUN header, never a
+   summary or an exit marker) while a nohup'd pytest survives; use
+   `nohup ... &` for every background suite, or run the foreground form
+   — and on a 4.1GB host NEVER run vitest + pytest + a live Chrome
+   concurrently (the OOM killer took Chrome AND the vitest workers; the
+   big suites are SEQUENTIAL: pytest → vitest → coverage → e2e:full,
+   with the agent-browser Chrome CLOSED before the web suites); (b)
+   the coverage-run timing band — the auth-provider session family's 3s
+   waitFor can flake once under coverage instrumentation + low free
+   memory (1 failed in the coverage run; the plain suite green, the
+   isolated re-run green) — the environmental drift class, never a
+   regression; the re-run is the remedy and the plain vitest run is
+   the count surface; (c) the idempotent-window probe — POST
+   /gst/returns/ against a start_date whose window already exists
+   answers `Created 0 return periods` (the P179 window contract, the
+   idempotent skip — NOT an error): LIST all rows at `?page_size=100`
+   first (the default listing paginates and an older throwaway row can
+   sit on page 2 — the 2025-Q3 drill row was already there) and reuse
+   the existing sibling before minting a "new" one; (d) the React
+   date-input seam — agent-browser's `fill` on a native date input's
+   spinbutton parts answers `malformed_value`; set the value through
+   the native `HTMLInputElement.prototype` value setter + the
+   input/change events (the controlled-input contract), which the
+   reports page's As-at year gate honors.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

@@ -21,6 +21,16 @@
  * the payload carries ONLY the changed boxes (the delta-certification
  * semantics — the same snapshot-delta trail the backend records).
  *
+ * The P322/Wave A closure (the bound-mirroring — this dialog family's
+ * zod convention applied to its newest member): the two bounds that
+ * rode a full HTTP round-trip to the backend's typed 400 now answer
+ * client-side — every CHANGED box value must be Decimal-parseable and
+ * finite (the `_validate_override_box_value` pair mirrored by
+ * `isParseableDecimal`), and the override_reason carries the 500-char
+ * cap (the serializer's CharField(max_length=500) mirrored by the
+ * textarea's maxLength + the state-level belt-and-braces gate — the
+ * same gates the P319/D dialogs carry in their zod schemas).
+ *
  * The form rides its own keyed inner component (the mount-time state
  * seed — the initialiser pattern, never an effect): the edits start
  * from the row's current values at mount, and the mount cycles with
@@ -40,6 +50,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useGSTReturn } from "@/hooks/use-reports";
+
+/** The backend's `_validate_override_box_value` pair mirrored
+ * client-side: the value must be Decimal-parseable AND finite — the
+ * exact mirror (Decimal refuses "abc"/"50.00.00"/""; it PARSES
+ * "inf"/"nan" so the finite gate refuses them; whitespace and
+ * scientific notation tolerate, at both tiers). */
+function isParseableDecimal(value: string): boolean {
+  return value.trim() !== "" && Number.isFinite(Number(value));
+}
 
 /** The 17 OVERRIDABLE_BOX_FIELDS (the backend's own frozenset — the
  * value boxes + the manual sections; the derived identities
@@ -163,7 +182,18 @@ function ReviewFiguresForm({
   }
   const changedCount = Object.keys(changedBoxes).length;
   const reasonPasses = reason.trim().length >= 10;
-  const canSubmit = changedCount > 0 && reasonPasses && !isPending;
+  // the P322 bound-mirroring: the malformed CHANGED value and the
+  // over-cap reason answer inline — never a typed-400 round-trip
+  const reasonOverCap = reason.trim().length > 500;
+  const hasInvalidBox = Object.values(changedBoxes).some(
+    (value) => !isParseableDecimal(value),
+  );
+  const canSubmit =
+    changedCount > 0 &&
+    reasonPasses &&
+    !reasonOverCap &&
+    !hasInvalidBox &&
+    !isPending;
 
   return (
     <div className="space-y-3 py-2">
@@ -193,6 +223,16 @@ function ReviewFiguresForm({
                 }))
               }
             />
+            {key in changedBoxes && !isParseableDecimal(changedBoxes[key]) ? (
+              <p
+                role="alert"
+                className="text-xs text-alert"
+                data-testid={`review-figures-error-${key}`}
+              >
+                The box value must be a finite decimal number (the same
+                gate the review API carries).
+              </p>
+            ) : null}
           </div>
         ))}
       </div>
@@ -206,6 +246,7 @@ function ReviewFiguresForm({
         <textarea
           id="review-figures-reason"
           rows={3}
+          maxLength={500}
           data-testid="review-figures-reason"
           className="w-full rounded-sm border border-border bg-void px-2 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary"
           placeholder="Why the certified figures differ from the computed subledger (at least 10 characters — the evidence trail)"
@@ -215,6 +256,16 @@ function ReviewFiguresForm({
         {reason.length > 0 && !reasonPasses ? (
           <p role="alert" className="text-xs text-alert">
             The evidence reason is at least 10 characters (the same gate the
+            review API carries).
+          </p>
+        ) : null}
+        {reasonOverCap ? (
+          <p
+            role="alert"
+            className="text-xs text-alert"
+            data-testid="review-figures-reason-cap-error"
+          >
+            The evidence reason is at most 500 characters (the same cap the
             review API carries).
           </p>
         ) : null}

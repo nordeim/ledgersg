@@ -39,20 +39,27 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P321** upstream brief (see the refresh summary) moves the target
-   to **5327 / 1418 / 86** at **v1.2.104** (NO rung this wave — the
-   review-figures UI closure: the P319 review-figures capability gains
-   its own web lane [the "Certify figures" dialog — the 17 overridable
-   boxes pre-filled, the changed-boxes-only delta payload, the >=10-char
-   evidence reason] + the two-lane review hook; the backend HOLDS at
-   5327, the web tier +6 vitest rows [the dialog's
-   pre-fill/gates/delta-payload/cancel + the hook's two lanes], the e2e
-   HOLDS at 86 — the live full-stack UI walk carried the lane
-   end-to-end: the dialog submitted the certified Box 6 through the
-   running stack, the row flipped REVIEWED, the figures echoed, the
-   divergent tender answered the typed refusal, the plain filing
-   filed exactly what the reviewer saw; the prior
-   P319 brief set this target — the segregation product-shape: the
+   the **P322** upstream brief (see the refresh summary) moves the target
+   to **5327 / 1424 / 86** at **v1.2.104** (NO rung this wave — the
+   review-figures bound-mirroring closure: the P321 dialog [the newest
+   reports-page dialog family member] gains the two input gates it never
+   mirrored client-side — the parseable-decimal per-box gate on CHANGED
+   boxes only [the delta-consistent semantics] + the reason's 500-char
+   cap [the HTML maxLength + the state-level belt-and-braces gate]; the
+   backend HOLDS at 5327, the web tier +6 vitest rows [the bound-mirroring
+   family — the malformed-decimal gate, the emptied-field gate, the
+   non-finite mirror, the >500-char reason cap, the maxlength attribute
+   row, the unchanged-source control], the e2e HOLDS at 86 — the live
+   full-stack UI walk carried the lane end-to-end: the malformed probe
+   rendered the inline error with the submit disabled [the round-trip
+   never fired], the corrected value certified through the running stack
+   [REVIEWED + the figures echoed]; the prior
+   P321 brief set the 5327/1418 target — the review-figures UI closure: the P319
+   review-figures capability gains its own web lane [the "Certify
+   figures" dialog — the 17 overridable boxes pre-filled, the
+   changed-boxes-only delta payload, the >=10-char evidence reason] + the
+   two-lane review hook; the prior
+   P319 brief set the 5327 target — the segregation product-shape: the
    review seam's figures payload + the
    file-time divergence refusal, the parity drill's app-role battery,
    the zero-basis apportionment warning, the F7/F8 UI-flow closure, the

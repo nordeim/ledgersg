@@ -1468,8 +1468,8 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 1418 vitest tests (174 files, on vitest 4.1.12;
-                            #  post-2026-12-28 P321: the review-figures UI closure — +6 the P321 family [the ReviewFiguresDialog's pre-fill/gates/delta-payload/cancel + the review hook's two lanes]; post-P320 was +0 rows (the live walks); post-P319 was +17 the F7/F8 dialog + hook
+npm test                    # 1424 vitest tests (175 files, on vitest 4.1.12;
+                            #  post-2026-12-28 P322: the review-figures bound-mirroring closure — +6 the P322 family [the malformed-decimal per-box gate, the emptied-field gate, the non-finite mirror, the >500-char reason cap, the maxlength attribute row, the unchanged-source control]; post-P321: the review-figures UI closure — +6 the P321 family [the ReviewFiguresDialog's pre-fill/gates/delta-payload/cancel + the review hook's two lanes]; post-P320 was +0 rows (the live walks); post-P319 was +17 the F7/F8 dialog + hook
                             #  families (the UI-flow closure: the Request F7
                             #  dialog, the deadline extension, the retained-assets
                             #  schedule, the declare-final declarations + the
