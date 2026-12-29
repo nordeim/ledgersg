@@ -1222,6 +1222,12 @@ class GSTReturnFileSerializer(serializers.Serializer[dict[str, Any]]):
     # overrides are present — the evidence trail for filed figures that
     # diverge from the computed subledger.
     override_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    # P325/L-3 (r5's register row): the filer's attestation for the
+    # zero-basis residual state — a return with residual input tax and
+    # NO attribution basis refuses without it (the typed
+    # residual_input_tax_unacknowledged gate at the service); with it
+    # the filing proceeds and the declaration carries the attestation.
+    residual_acknowledged = serializers.BooleanField(required=False)
 
 
 class GSTReturnAmendSerializer(serializers.Serializer[dict[str, Any]]):

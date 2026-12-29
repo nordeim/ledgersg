@@ -28,6 +28,19 @@ from common.models import TenantModel
 class PdpaBreachLog(TenantModel):
     """One suspected-breach record in the org's PDPA s26 log."""
 
+    # P325/L-4: the PDPA breach assessment records are STATUTORY-
+    # RETENTION — the DDL rung v1.2.106 moves core.pdpa_breach_log's
+    # org FK to RESTRICT, and the ORM mirror (the P282/P318/P324
+    # Payment convention) keeps the collector from deleting the breach
+    # log BEFORE the DB restriction ever fires. PROTECT.
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+        editable=False,
+        related_name="pdpabreachlog_set",
+    )
+
     CLASSES = [
         ("UNAUTHORISED_ACCESS", "Unauthorised access"),
         ("UNAUTHORISED_DISCLOSURE", "Unauthorised disclosure"),

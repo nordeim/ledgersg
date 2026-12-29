@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5356/0F/0S — the P324 count; the corpus re-aims with
+backend pytest (5375/0F/0S — the P325 count; the corpus re-aims with
 every wave), web vitest (1452/1452), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -207,6 +207,25 @@ first — they are the mistakes that repeat.
    NOTHING if the PG data dir survives — the schema rungs are in
    the repo, the databases carry them, and the code re-derives
    from the session log.
+   **P325 in-step (this session's own full-gate lessons)**: (a) the
+   schema-header pin census is WIDE — a rung bump (v1.2.105 →
+   v1.2.106) re-aims ~26 pinned sites across the test tree (the
+   direct `Version:    X` pins, the header-group comparisons, the
+   E111 stubbed ledgers, the END-banner pair — the header EDIT
+   itself initially missed the END banner; the p242 tail row caught
+   it) — run the first baseline EARLY after the rung lands, then
+   re-aim each named site in-step, then the definitive re-run; (b)
+   the drill after a rung: THE_CHAIN must gain the new applier THE
+   SAME SESSION (the a5 never-trail row pins it — run the drill
+   live right after the schema edit; a DRIFT answer means the chain
+   trails); (c) the M-5 sweep's c3-style dynamic proof needs a
+   CLEAN org (a raw `Organisation.objects.create` — the shared
+   `test_organisation` fixture's membership→role PROTECT pair
+   answers the delete refusal for unrelated reasons); (d) the
+   ledger's `core.schema_rung_history` versions compare
+   TEXT-lexicographically in psql (`'1.2.99' > '1.2.106'` — order
+   by `string_to_array(version,'.')::int[]` or check the specific
+   row, never `ORDER BY version DESC LIMIT 1`).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

@@ -21,6 +21,20 @@ from common.models import TenantModel
 class ConsentRecord(TenantModel):
     """One consent event in a contact's marketing-consent history."""
 
+    # P325/L-4 (r5's register row, validated live: 18 org FKs still
+    # CASCADE): the PDPA consent evidence is STATUTORY-RETENTION — the
+    # DDL rung v1.2.106 moves core.consent_record's org FK to RESTRICT,
+    # and the ORM mirror (the P282/P318/P324 Payment convention) keeps
+    # the collector from deleting the consent history BEFORE the DB
+    # restriction ever fires. PROTECT.
+    org = models.ForeignKey(
+        "core.Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+        editable=False,
+        related_name="consentrecord_set",
+    )
+
     PURPOSES = [("MARKETING", "Marketing")]
     CHANNELS = [
         ("EMAIL", "Email"),

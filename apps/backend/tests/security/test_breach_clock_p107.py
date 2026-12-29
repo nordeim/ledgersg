@@ -233,7 +233,7 @@ class TestTheClockColumns:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P312 in-step: the v1.2.103 statutory-evidence rung re-pin.
-        assert header and header.group(1) == "1.2.105", (
+        assert header and header.group(1) == "1.2.106", (
             "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
@@ -252,7 +252,7 @@ class TestTheClockColumns:
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the changelog's newest-row pin (the v1.2.86 row).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "v1.2.105" in changelog_head, (
+        assert "v1.2.106" in changelog_head, (
             "newest row (P324 in-step — the filing-evidence integrity rung)"
         )
 

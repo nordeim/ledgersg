@@ -581,7 +581,7 @@ class TestTheDDLRungP182:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.105" in text
+        assert "Version:    1.2.106" in text
         # the rung's own columns are in the CREATE TABLE block
         assert "statutory_cy_revenue" in text
         assert "forecast_amount" in text

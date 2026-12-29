@@ -1986,6 +1986,7 @@ class GSTReturnService:
         boxes: dict[str, Decimal] | None = None,
         override_reason: str | None = None,
         actor_sid: str | None = None,
+        residual_acknowledged: bool = False,
     ) -> GSTReturn:
         """
         File a GST return.
@@ -1999,6 +2000,12 @@ class GSTReturnService:
             override_reason: REQUIRED with boxes (P14/H-05b) — the evidence
                 trail; persisted into notes together with the
                 computed-vs-filed deltas
+            residual_acknowledged: P325/L-3 (r5's register row): the
+                filer's attestation for the zero-basis residual state —
+                a return with residual input tax and NO attribution
+                basis (rate None) refuses without it (the typed
+                ``residual_input_tax_unacknowledged`` gate) and
+                carries it on the declaration with it.
 
         Returns:
             Filed GSTReturn instance
@@ -2092,6 +2099,39 @@ class GSTReturnService:
             # audit's own named regression: file_refused_when_
             # overlapping_filed_period_exists).
             _refuse_overlapping_filed_p193(org_id, gst_return)
+
+            # P325/L-3 (r5's register row, the P319/C warning's own
+            # filing-seam half): the zero-basis residual state —
+            # residual input tax exists with NO attribution basis
+            # (compute_apportionment's fail-closed total<=0 lane, rate
+            # None) — must never file silently un-attributed (the
+            # audit's "not blocked or acknowledged"). The filer's own
+            # attestation is the acknowledged lane (never a hard
+            # block — the statutory act proceeds with it): the typed
+            # refusal names the state and the same remedy copy the
+            # serializer warning carries; WITH the flag the filing
+            # proceeds and the declaration records who attested, when.
+            # Quiet when the residual is zero or a real rate exists
+            # (the warning pair's own quiet conditions mirrored).
+            if (
+                (gst_return.residual_input_tax or Decimal("0")) > 0
+                and gst_return.apportionment_rate is None
+                and not residual_acknowledged
+            ):
+                raise ValidationError(
+                    "Residual input tax S$"
+                    f"{gst_return.residual_input_tax} has no attribution "
+                    "basis this period (no supplies — nothing was "
+                    "apportioned into Box 7). Acknowledge the "
+                    "un-attributed residual to file (residual_acknowledged "
+                    "= true — the filer's attestation on the declaration), "
+                    "or apply a tax-approved longer-period rate via the "
+                    "box override with workings (the same evidence-trail "
+                    "lane the review warning names), or let the residual "
+                    "wait for a period with supplies — never a silent "
+                    "filing of the no-basis state.",
+                    code="residual_input_tax_unacknowledged",
+                )
 
             # P195 (report 2's M-07): the F8 finalization gate — the
             # final return cannot complete the registration's record
@@ -2717,6 +2757,32 @@ class GSTReturnService:
                     box_value = _validate_override_box_value(box_name, value)
                     setattr(gst_return, box_name, box_value)
 
+            # P325/D (this session's fresh-eyes find, the N-2 label
+            # residual): the "computed"-LABELED per-box readers — the
+            # notes' delta trail and the structured overrides' own
+            # "computed" key — re-source from the SAME baseline the
+            # declaration's computed_snapshot block uses (the persisted
+            # snapshot; the in-row figure only on the legacy pre-rung
+            # lane). The in-row pre-override figures (computed_snapshot)
+            # stay the DIVERGENCE block's own word — that block's fields
+            # are labeled "reviewed" and compare filed vs REVIEWED (the
+            # P318/C contract — honest); only the "computed" label
+            # re-sources.
+            label_baseline: dict[str, Decimal | None] = {}
+            for box_name in (boxes or {}):
+                snap_value = (
+                    persisted_snapshot.get(box_name)
+                    if persisted_snapshot is not None
+                    else None
+                )
+                if snap_value is not None:
+                    try:
+                        label_baseline[box_name] = Decimal(str(snap_value))
+                    except (TypeError, ValueError, ArithmeticError):
+                        label_baseline[box_name] = computed_snapshot.get(box_name)
+                else:
+                    label_baseline[box_name] = computed_snapshot.get(box_name)
+
             # P14/H-05b: persist the override evidence BEFORE the derived
             # boxes are recomputed — capture the computed-vs-filed deltas
             # while the computed values are still on the instance.
@@ -2724,7 +2790,7 @@ class GSTReturnService:
             if boxes:
                 deltas = []
                 for box_name, filed_value in boxes.items():
-                    computed_value = computed_snapshot.get(box_name)
+                    computed_value = label_baseline.get(box_name)
                     if computed_value is not None and Decimal(str(filed_value)) != computed_value:
                         deltas.append(
                             f"{box_name}: computed={computed_value} "
@@ -2832,7 +2898,10 @@ class GSTReturnService:
             filed_at_stamp = timezone.now()
             structured_overrides: list[dict[str, object]] = []
             for box_name, filed_value in (boxes or {}).items():
-                computed_value = computed_snapshot.get(box_name)
+                # P325/D: the record's "computed" key reads the SAME
+                # re-sourced baseline (the persisted snapshot's word —
+                # the N-2 label consistency the fresh-eyes find closed).
+                computed_value = label_baseline.get(box_name)
                 structured_overrides.append(
                     {
                         "box": box_name,
@@ -2925,7 +2994,7 @@ class GSTReturnService:
                         "reviewed values above"
                     ),
                 }
-            declaration = {
+            declaration: dict[str, object] = {
                 "filer": str(filed_by_id),
                 "filed_at": filed_at_stamp.isoformat(),
                 "boxes": declaration_boxes,
@@ -2945,6 +3014,17 @@ class GSTReturnService:
                 "filing_reference": filing_reference or "",
                 "amendments": [],
             }
+            # P325/L-3: the acknowledged-lane attestation — the flag
+            # rode the tender for a zero-basis residual state (the
+            # typed gate above); the declaration records WHO attested
+            # and WHEN (the evidence the audit demanded: the filing
+            # never again silently carries the un-attributed residual).
+            if residual_acknowledged:
+                declaration["residual_acknowledged"] = True
+                declaration["residual_acknowledged_by"] = str(filed_by_id)
+                declaration["residual_acknowledged_at"] = (
+                    filed_at_stamp.isoformat()
+                )
             if override_divergence is not None:
                 declaration["override_divergence"] = override_divergence
             # P153/M-04 — the F7 confirm trail (the M-02 delta-trail

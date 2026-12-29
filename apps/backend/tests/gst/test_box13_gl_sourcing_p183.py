@@ -517,4 +517,4 @@ class TestTheTwinAndTheDdl:
         # re-aims the header pin at v1.2.96 (the BUILD-side rung).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P318 in-step: the v1.2.104 ledger-seed rung re-pin.
-        assert "1.2.105" in header  # P318 in-step (the seed rung)
+        assert "1.2.106" in header  # P325 in-step (the statutory-retention rung)

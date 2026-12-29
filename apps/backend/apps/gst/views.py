@@ -835,6 +835,10 @@ class GSTReturnFileView(APIView):
             # P14/H-05b: the override evidence trail (validated at the
             # service: required with boxes, persisted into notes).
             override_reason=data.get("override_reason"),
+            # P325/L-3: the filer's attestation for the zero-basis
+            # residual state (the typed gate at the service; the
+            # declaration carries the acknowledgment with it).
+            residual_acknowledged=data.get("residual_acknowledged", False),
             # P149/Leg B: the step-up window is session-lineage-bound
             actor_sid=mfa_service.actor_sid(request),
         )

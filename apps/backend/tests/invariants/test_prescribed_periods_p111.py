@@ -120,7 +120,7 @@ class TestSchemaP111:
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P312 in-step: the v1.2.103 statutory-evidence rung re-pin.
-        assert header and header.group(1) == "1.2.105", (
+        assert header and header.group(1) == "1.2.106", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"

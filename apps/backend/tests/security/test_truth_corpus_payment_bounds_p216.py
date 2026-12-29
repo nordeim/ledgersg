@@ -113,10 +113,10 @@ class TestTruthCorpusSurfaces(TestCase):
         # P319 in-step: the v1.2.104 re-pin (the P318 residual this
         #   wave inherits — the 1.2.104 rung landed while this literal
         #   sat at 1.2.103; P319 holds the rung).
-        # P324 in-step: the v1.2.105 re-pin (the filing-evidence
+        # P325 in-step: the v1.2.106 re-pin (the statutory-retention
         #   integrity rung — the compute-time snapshot + the review
         #   evidence columns; the census HOLDS 48/158).
-        self.assertIn("v1.2.105", sentence, msg=sentence)
+        self.assertIn("v1.2.106", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -172,7 +172,7 @@ class TestTruthCorpusSurfaces(TestCase):
         #   partial unique index uq_event_log_recovery_completes on
         #   audit.event_log; the census HOLDS 48/158).
         # P324 in-step: the v1.2.105 re-pin.
-        self.assertIn("v1.2.105", head)
+        self.assertIn("v1.2.106", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()

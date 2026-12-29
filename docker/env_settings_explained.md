@@ -289,7 +289,7 @@ environment or the compose environment blocks, never in
 | `DOCKER_HEALTH_TOKEN` | `tests/check_docker_health.py` | empty (falls back to `HEALTH_DETAIL_TOKEN`) | the `X-Health-Token` value for the detail-gated probe — the P193 gate's docker-side twin |
 | `TEST_REDIS_URL` | `config/settings/testing.py` | `redis://localhost:6379/1` | the test cache/broker location — set it when the test Redis serves a non-default port (the sandbox's 6383 forwarder) |
 
-The `Z_SANDBOX_*` family is unchanged by the P285–P324 waves (the
+The `Z_SANDBOX_*` family is unchanged by the P285–P325 waves (the
 recorded mirror refreshes end at P284; the standing-register rungs
 since are schema/service-level). The mirror rebuild itself stays with
 the owner per the standing instruction (z-mirror handled

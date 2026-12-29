@@ -87,7 +87,7 @@ class TestTheE111NumericContractP300:
             cursor = mock_conn.cursor.return_value.__enter__.return_value
             cursor.fetchall.return_value = [
                 ("1.2.98",), ("1.2.99",), ("1.2.100",), ("1.2.101",),
-                ("1.2.102",), ("1.2.104",), ("1.2.105",),
+                ("1.2.102",), ("1.2.104",), ("1.2.105",), ("1.2.106",),
             ]
             aligned = check_schema_rung_ledger()
         assert aligned == [], (

@@ -62,7 +62,11 @@ class UENClaim(models.Model):
     )
     org = models.ForeignKey(
         "Organisation",
-        on_delete=models.CASCADE,
+        # P325/L-4: the UEN identity-claim evidence is STATUTORY-
+        # RETENTION (the DDL rung v1.2.106 moves core.uen_claim's org
+        # FK to RESTRICT; the ORM mirror keeps the collector honest).
+        # PROTECT.
+        on_delete=models.PROTECT,
         db_column="org_id",
         editable=False,
         related_name="uen_claims",

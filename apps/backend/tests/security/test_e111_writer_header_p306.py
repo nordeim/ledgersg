@@ -144,14 +144,15 @@ class TestTheWriterHeaderDoctrineP306:
             mock.Mock(
                 **{
                     "read_text.return_value": (
-                        "-- LedgerSG schema\nVersion: 1.2.105\n"
+                        "-- LedgerSG schema\nVersion: 1.2.106\n"
                     ),
                     "read_bytes.return_value": b"x",
                 }
             ),
         )
-        # P318 in-step: the v1.2.104 ledger-seed rung re-pin.
-        assert mod._header_version() == "1.2.105", (
+        # P325 in-step: the mock + the assert re-aimed together (the
+        # canonical-capture control rides the current header rung).
+        assert mod._header_version() == "1.2.106", (
             "the canonical capture is byte-identical (the control)"
         )
 

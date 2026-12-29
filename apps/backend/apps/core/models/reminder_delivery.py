@@ -58,7 +58,11 @@ class ReminderDelivery(models.Model):
     )
     org = models.ForeignKey(
         "Organisation",
-        on_delete=models.CASCADE,
+        # P325/L-4: the statutory reminder delivery log is STATUTORY-
+        # RETENTION (the DDL rung v1.2.106 moves gst.reminder_delivery's
+        # org FK to RESTRICT; the ORM mirror keeps the collector from
+        # deleting the notification evidence). PROTECT.
+        on_delete=models.PROTECT,
         db_column="org_id",
         editable=False,
         related_name="reminder_deliveries",

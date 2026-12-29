@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.105                                                     ║
+-- ║   Version:    1.2.106                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10781,6 +10781,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.106 (2026-12-29) — the P325 statutory-retention classification rung (per docs/REMEDIATION_PLAN_2026-12-29_P325.md §1 Wave C, the 2026-12-28 audit report 5's L-4 row, validated live: 18 org FKs still CASCADE — the five STATUTORY-EVIDENCE tables move to RESTRICT: core.consent_record [the PDPA consent evidence], core.pdpa_breach_log [the breach assessment records], core.filing_break_glass [the break-glass audit trail], core.uen_claim [the UEN identity-claim evidence], gst.reminder_delivery [the statutory reminder delivery log]; the thirteen cascade-intended config/workspace tables keep the cascade by the documented classification — banking.bank_account, coa.account, core.document_sequence, core.email_invitation, core.exchange_rate, core.fiscal_period, core.fiscal_year, core.organisation_setting, core.role, core.user_organisation, gst.organisation_peppol_settings, gst.tax_code, invoicing.contact — the intended org-teardown shape, and the downstream NO ACTION web [journal.line → coa.account, journal.entry → the fiscal pair] already refuses the deletion for any org with history, so the cascade lane is the EMPTY-org lane only; the ORM PROTECT mirrors land on the five models the same rung). Five FK-action moves change neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.105 (2026-12-29) — the P324 filing-evidence integrity rung (per docs/REMEDIATION_PLAN_2026-12-29_P324.md §1 Wave A, the 2026-12-28 audit report 5's N-2: the filing declaration's computed_snapshot/overrides/snapshot_sha256 were built from the row the review already overwrote — the statutory evidence recorded REVIEWED figures as "computed" and hashed the wrong baseline). The rung adds the two nullable JSONB evidence columns the fix rides: gst."return".computed_boxes_snapshot (the immutable full-21-box snapshot persisted AT THE COMPUTE, before any review override writes the row) + gst."return".review_evidence (the per-box review-stage override records — box, computed, reviewed, reviewer, reason, at — the r5 audit's own demanded shape). NULL = a pre-rung row (honestly: no compute-time snapshot exists; the declaration falls back to the row-at-filing read with the snapshot_source disclosure — the P151 NULL-declaration tolerance doctrine). Two ADD COLUMNs move neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.104 (2026-12-27) — the P318 fresh-boot ledger-seed rung (per docs/REMEDIATION_PLAN_2026-12-27_P318.md §1 D: the 2026-12-27 audit report 3's L-01 — the block commented "the v1.2.102 fresh-boot seed" INSERTed 1.2.103, so a fresh boot's rung ledger skipped the 1.2.102 row entirely while an upgraded volume carried it; the E111 numeric-tuple gate was silent either way — the MAX matched the header — but the ledger's own per-rung history was wrong, and the populated-parity drill's schema_rungs comparison would flag it beyond the 102→103 chain). The rung inserts the 1.2.102 FRESH-BOOT row in its own convention block ahead of the 1.2.103 row. A seed-row insert moves neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.103 (2026-12-27) — the P312 statutory-evidence org-FK RESTRICT rung (per docs/REMEDIATION_PLAN_2026-12-27_P312.md §1 Wave C: gst.threshold_snapshot + banking.bank_transaction org FKs move CASCADE -> RESTRICT — the ADR-P182 turnover evidence and the imported bank-feed evidence; an org with statutory rows refuses deletion, the p286/p294 precedents; the FK-action move is census-blind, the census HOLDS 48/158).
@@ -14033,6 +14034,67 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.106 (2026-12-29, P325 — the statutory-retention RESTRICT five).  ║
+-- ║  RUNG v1.2.105 (2026-12-29, P324 — the filing-evidence integrity columns).  ║
+-- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row). ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                ║
+-- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The P325 Wave C arm (docs/REMEDIATION_PLAN_2026-12-29_P325.md §1 Wave C, the
+-- 2026-12-28 audit report 5's L-4, validated live: 18 org FKs still CASCADE):
+-- the five STATUTORY-EVIDENCE org FKs move CASCADE -> RESTRICT — core
+-- .consent_record (the PDPA consent evidence), core.pdpa_breach_log (the
+-- breach assessment records), core.filing_break_glass (the break-glass
+-- audit trail), core.uen_claim (the UEN identity-claim evidence), gst
+-- .reminder_delivery (the statutory reminder delivery log). The
+-- cascade-intended THIRTEEN (the L-4 classification, documented at the
+-- v1.2.106 changelog row): banking.bank_account, coa.account, core
+-- .document_sequence, core.email_invitation, core.exchange_rate, core
+-- .fiscal_period, core.fiscal_year, core.organisation_setting, core
+-- .role, core.user_organisation, gst.organisation_peppol_settings,
+-- gst.tax_code, invoicing.contact — the intended org-teardown shape
+-- (the EMPTY-org lane only; the downstream NO ACTION web — journal
+-- .line -> coa.account, journal.entry -> the fiscal pair — already
+-- refuses the deletion for any org with history). The ORM PROTECT
+-- mirrors land on the five models the same rung (the P282/P318/P324
+-- convention — the collector never deletes the evidence rows). Five
+-- FK-action moves are census-blind — the census HOLDS 48/158.
+
+DO $$
+DECLARE
+    t record;
+BEGIN
+    FOR t IN
+        SELECT tbl, fkey FROM (VALUES
+            ('core.consent_record', 'consent_record_org_id_fkey'),
+            ('core.pdpa_breach_log', 'pdpa_breach_log_org_id_fkey'),
+            ('core.filing_break_glass', 'filing_break_glass_org_id_fkey'),
+            ('core.uen_claim', 'uen_claim_org_id_fkey'),
+            ('gst.reminder_delivery', 'reminder_delivery_org_id_fkey')
+        ) AS v(tbl, fkey)
+    LOOP
+        IF EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conrelid = t.tbl::regclass
+              AND conname = t.fkey
+              AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'
+        ) THEN
+            RAISE NOTICE 'P325: % org FK already RESTRICT — the idempotent no-op', t.tbl;
+        ELSE
+            EXECUTE format(
+                'ALTER TABLE %s DROP CONSTRAINT IF EXISTS %I',
+                t.tbl, t.fkey
+            );
+            EXECUTE format(
+                'ALTER TABLE %s ADD CONSTRAINT %I '
+                'FOREIGN KEY (org_id) REFERENCES core.organisation(id) '
+                'ON DELETE RESTRICT',
+                t.tbl, t.fkey
+            );
+        END IF;
+    END LOOP;
+END $$;
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.105 (2026-12-29, P324 — the filing-evidence integrity columns).  ║
 -- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row). ║
 -- ║  RUNG v1.2.103 (2026-12-27, P312 — the statutory-evidence org-FK RESTRICT). ║
@@ -14060,6 +14122,12 @@ ALTER TABLE gst."return"
 -- file's OWN header rung lands with the sentinel checksum).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.105', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- the v1.2.106 fresh-boot seed (the ledger family's convention: the
+-- file's OWN header rung lands with the sentinel checksum).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.106', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
 
@@ -14108,5 +14176,5 @@ END $$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.105 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.106 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

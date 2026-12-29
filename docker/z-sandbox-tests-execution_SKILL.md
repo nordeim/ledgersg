@@ -39,13 +39,13 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P324** upstream brief (see the refresh summary) moves the target
-   to **5356 / 1452 / 86** at **v1.2.105** (the filing-evidence integrity
-   rung — the compute-time snapshot + the review evidence columns; the
-   box-lane NUMERIC(19,4) bound closure + the dialog family's decimal-gate
-   module: the review lane's box tender gains the two typed 400 gates the
-   column itself carries [the magnitude bound abs >= 10^15 + the precision
-   bound >4dp — the P274 class closed on the box lanes, +5 backend rows];
+   the **P325** upstream brief (see the refresh summary) moves the target
+   to **5375 / 1452 / 86** at **v1.2.106** (the statutory-retention
+   rung: the five statutory-evidence org FKs RESTRICT + the ORM PROTECT
+   mirrors; the populated-upgrade chain completes — the drill's applier
+   family [p318/p324/p325] answers PARITY, the never-trail invariant
+   pinned; the residual-input-tax filing acknowledgment + the
+   computed-label re-sourcing ride the same wave [+19 backend rows];
    the web tier's same-class sweep lands the shared src/lib/decimal-gate.ts
    module [the expanded-form counters ride the STRING never the float] now
    backing FIVE dialogs' input gates [the review-figures exemplar EXTENDED

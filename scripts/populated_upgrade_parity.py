@@ -14,7 +14,8 @@ chain has no replay drill. This script is that drill:
    (the era scripts, then the ledger-era scripts, then the modern
    family — the exact order a live volume would meet them);
 3. the normalized catalog comparison runs: the upgraded scratch vs a
-   FRESH v1.2.104 load (the parity family's own 11 dimensions —
+   FRESH load of the CURRENT schema file (the header rung — at P325,
+   v1.2.106; the parity family's own 11 dimensions —
    tables, columns, RLS policies, constraints, indexes, triggers,
    function bodies, RLS flags, views, sequences, app-role grants;
    P319/B widened the drill's original 4 to the full set);
@@ -51,13 +52,25 @@ SCRATCH = "ledgersg_populated_upgrade_drill"
 # the applier chain, IN ORDER (the live-volume order): the era scripts
 # are baseline-conditional (the FROM-pair guard); the ledger-era and
 # modern family replay their DDL idempotently.
-# the chain this drill replays: the LAST-RUNG upgrade family (the
-# v1.2.102 -> v1.2.103 lane this session's own rung took over the live
-# populated volumes). The full v1.2.89 replay (the audits' 18-scenario
-# class) stays REGISTERED as the CI-lane follow-up.
+# the chain this drill replays: the COMPLETE applier family since the
+# v1.2.102 baseline (p311/p318/p324/p325 — the M-7 closure at P325:
+# the chain never again trails the rungs the schema file itself
+# carries). The full v1.2.89 replay (the audits' 18-scenario class)
+# stays REGISTERED as the CI-lane follow-up.
 THE_CHAIN = [
     "apply_p311_rung.py",
+    "apply_p318_rung.py",
+    "apply_p324_rung.py",
+    "apply_p325_rung.py",
 ]
+# P325/Wave A (r5's M-7 row, grown live: the chain ended at the v1.2.103
+# applier while the schema header read v1.2.105 — the drill answered
+# DRIFT with the two v1.2.105 evidence columns fresh-only, a populated
+# volume upgrading through the applier family missing the columns the
+# P324 code itself writes). The chain now carries EVERY rung applier
+# since the v1.2.102 baseline — and the a5 row of the P325 family pins
+# the never-trail invariant: the chain's LAST applier's rung version
+# must equal the schema header's rung version.
 
 # the representative statutory rows (the audit's own demand: "populated"
 # — a drill over an EMPTY volume is the fresh-load lane the parity
@@ -443,7 +456,7 @@ def main() -> int:
         print("[populated-upgrade] DRIFT — the populated upgrade diverges from the fresh load")
         return 1
     print("[populated-upgrade] PARITY — the populated v1.2.102 volume upgrades "
-          "to the fresh v1.2.104 shape through the applier chain (the 11 "
+          "to the fresh (current-header) shape through the applier chain (the 11 "
           "catalog dimensions + the RESTRICT refusal + the app-role "
           "negative probes)")
     return 0

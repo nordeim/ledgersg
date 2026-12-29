@@ -58,7 +58,10 @@ class FilingBreakGlass(models.Model):
     )
     org = models.ForeignKey(
         "Organisation",
-        on_delete=models.CASCADE,
+        # P325/L-4: the break-glass audit trail is STATUTORY-RETENTION
+        # (the DDL rung v1.2.106 moves core.filing_break_glass's org FK
+        # to RESTRICT; the ORM mirror keeps the collector honest). PROTECT.
+        on_delete=models.PROTECT,
         db_column="org_id",
         editable=False,
         related_name="filing_break_glass_records",
