@@ -29,6 +29,15 @@ the steady-state probe list — both databases' gst.return must carry
 ``computed_boxes_snapshot`` + ``review_evidence`` (the r5 N-2 rung;
 a stale volume predating the rung refuses the compute's snapshot
 write with an undefined-column error).
+
+P326 (2026-12-29): the v1.2.106 statutory-retention probe joins the
+steady-state probe list — both databases' five statutory-evidence org
+FKs (consent_record, pdpa_breach_log, filing_break_glass, uen_claim,
+reminder_delivery) must read ON DELETE RESTRICT (the P325/L-4 rung;
+a stale volume predating the rung silently carries the CASCADE org
+FKs the ORM PROTECT mirrors would then fight at runtime — the
+stale-volume remedy is reinit or re-run scripts/apply_p325_rung.py
+host-side).
 """
 
 from __future__ import annotations
@@ -381,6 +390,24 @@ P324_EVIDENCE_COLUMNS_SQL = (
     "SELECT count(*) FROM information_schema.columns "
     "WHERE table_schema = 'gst' AND table_name = 'return' "
     "AND column_name IN ('computed_boxes_snapshot', 'review_evidence')"
+)
+# P326 (the statutory-retention rung v1.2.106 — the P325/L-4 closure):
+# the five statutory-evidence org FKs read ON DELETE RESTRICT on a
+# fresh volume (consent_record, pdpa_breach_log, filing_break_glass,
+# uen_claim, reminder_delivery — an FK-action move is census-blind,
+# the p294/p312 precedent; the steady-state twin of 02-test-db.sh's
+# verify_p325_rung_or_die first-boot mirror — a stale pre-v1.2.106
+# volume silently carries the CASCADE org FKs the ORM PROTECT mirrors
+# fight at runtime; the remedy: reinit or re-run
+# scripts/apply_p325_rung.py host-side)
+P325_RESTRICT_SQL = (
+    "SELECT count(*) FROM pg_constraint "
+    "WHERE conrelid IN ('core.consent_record'::regclass, "
+    "'core.pdpa_breach_log'::regclass, 'core.filing_break_glass'::regclass, "
+    "'core.uen_claim'::regclass, 'gst.reminder_delivery'::regclass) "
+    "AND contype = 'f' "
+    "AND confrelid = 'core.organisation'::regclass "
+    "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
 )
 P310_SOURCE_TYPE_SQL = (
     "SELECT count(*) FROM pg_constraint "
@@ -1126,6 +1153,9 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the filing-evidence columns (v1.2.105 — "
          "computed_boxes_snapshot + review_evidence)",
          P324_EVIDENCE_COLUMNS_SQL, "2"),
+        ("the statutory-retention org FK RESTRICT posture (v1.2.106 — "
+         "the five statutory-evidence tables)",
+         P325_RESTRICT_SQL, "5"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

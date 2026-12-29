@@ -9,6 +9,24 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.49.0 (P326 — the container-lane v1.2.106 parity mirror, a
+#            RUNG-lane wave [no schema change this wave — the P325 rung
+#            already landed on the bare-metal lane; this is its container
+#            mirror]: the P325/L-4 statutory-retention closure's own
+#            container half — tests/check_docker_health.py gains the
+#            P325_RESTRICT probe [a fresh boot must carry the five
+#            statutory-evidence org FKs — core.consent_record,
+#            core.pdpa_breach_log, core.filing_break_glass,
+#            core.uen_claim, gst.reminder_delivery — as ON DELETE
+#            RESTRICT in both databases; a stale pre-v1.2.106 volume
+#            silently carries the CASCADE org FKs the ORM PROTECT
+#            mirrors fight at runtime] and docker-initdb/02-test-db.sh
+#            carries the same verify_p325_rung_or_die first-boot mirror
+#            + refusal posture). The compose contract UNCHANGED — both
+#            databases take the rung at initdb from the schema file
+#            itself. The orchestrator's own contract otherwise UNCHANGED
+#            — no new env knob, no port change; the health sweep picks
+#            up the new probe automatically).
 # Version : 2.48.0 (P324 — the filing-evidence integrity, a RUNG wave
 #            [v1.2.104 -> v1.2.105; the census holds 48/158 — column-only,
 #            census-blind]: the 2026-12-28 audit report 5's N-2 — the schema

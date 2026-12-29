@@ -26,7 +26,10 @@ vi.mock("@/hooks/use-reports", () => ({
   useGSTReturns: vi.fn(),
   useGenerateGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useFileGSTReturn: vi.fn(() => ({ mutate: fileMutateMock, isPending: false })),
-  useGSTReturn: vi.fn(),
+  // P326/Wave B: the filing dialog's own detail read — the default
+  // shape keeps the pre-existing rows' cache quiet (the dialog is
+  // closed there; the zero-basis lane mocks its own detail).
+  useGSTReturn: vi.fn(() => ({ data: undefined, isLoading: false })),
   useReviewGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useAmendGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   // P150/Leg B: the payment mutation (the dialog's own)

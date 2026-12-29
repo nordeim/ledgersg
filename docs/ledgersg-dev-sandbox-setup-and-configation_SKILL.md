@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5375/0F/0S — the P325 count; the corpus re-aims with
-every wave), web vitest (1452/1452), the Playwright e2e
+backend pytest (5383/0F/0S — the P326 count; the corpus re-aims with
+every wave), web vitest (1459/1459), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -409,6 +409,21 @@ The four observed recycle shapes (all walked live, sessions 76–188):
   FATAL names one directory — keep restarting until the FATAL list is
   empty (the last one to surface was `pg_tblspc`, three attempts).
 - **Full wipe**: everything gone — run every section below.
+- **PG process-alive/socket-dead** (the 2026-12-29 P326 shape, walked
+  live): the postmaster PROCESS survives between sessions (double-fork
+  daemonized) but its listen sockets do NOT — `pg_isready` answers
+  "no response" on both the TCP port and the socket directory while
+  `ps` shows the postmaster + its background workers alive and
+  `/home/z/redis`'s daemon answers PONG on the socket (the classic
+  mixed-survival posture). The recovery: send the stale postmaster a
+  FAST shutdown (`kill -INT <pid>` — its `postmaster.pid` may already
+  be gone or must be removed), wait for the process to exit, then a
+  normal `pg_ctl start -D /home/z/my-project/pg/data` — the databases,
+  the rung ledger, and the substrate all survive (verified at
+  v1.2.106 this session). Do NOT re-initdb on this shape; do NOT
+  delete `postmaster.pid` of a RUNNING postmaster and then try to
+  start a second one (the shared-memory FATAL is the guard — stop the
+  old one first).
 - (The historical third shape — repo-only loss with services alive —
   folds into full survival: `git pull` when the local repo exists, or
   re-clone per below.)

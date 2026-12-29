@@ -332,6 +332,25 @@ export function ReportsClient() {
   } | null>(null);
   const [filingReferenceError, setFilingReferenceError] =
     React.useState(false);
+  // P326/Wave B (the P325/L-3 API lane's own UI half): the filer's
+  // attestation for the zero-basis residual state — the dialog rides
+  // the return detail's apportionment block (residual input tax with
+  // NO attribution basis — recovery_rate null, the serializer's own
+  // mirror of the service gate's apportionment_rate) and gates the
+  // submit on the checkbox (the P176 required-reference precedent —
+  // never a wasted round trip).
+  const [filingResidualAcknowledged, setFilingResidualAcknowledged] =
+    React.useState(false);
+  const [filingResidualAlert, setFilingResidualAlert] = React.useState(false);
+  const filingDetail = useGSTReturn(
+    orgId,
+    filingConfirm ? filingConfirm.id : null
+  );
+  const filingApportionment = filingDetail.data?.apportionment;
+  const zeroBasisResidual =
+    !!filingApportionment &&
+    Number(filingApportionment.residual_input_tax) > 0 &&
+    (filingApportionment.recovery_rate ?? null) === null;
   const [showCreatePeriods, setShowCreatePeriods] = React.useState(false);
   const [expandedBoxes, setExpandedBoxes] = React.useState<string | null>(null);
   // P137/H-02 (the second leg): the filing action's step-up state —
@@ -351,6 +370,10 @@ export function ReportsClient() {
   const [filingStepUpPending, setFilingStepUpPending] = React.useState<{
     returnId: string;
     filing_reference?: string;
+    // P326/Wave B: the full-payload-capture doctrine — the verified
+    // retry re-fires the ACKNOWLEDGED filing (the attestation must
+    // not silently drop on the MFA path).
+    residual_acknowledged?: boolean;
   } | null>(null);
   // P154 (audit 1's M-07): the segregation refusal's in-dialog
   // disclosure — the typed reviewer_filer_same refusal renders the
@@ -1146,13 +1169,15 @@ export function ReportsClient() {
                                       ? "Only COMPUTED or REVIEWED returns can be filed (compute it first)"
                                       : "File this F5 return"
                                   }
-                                  onClick={() =>
+                                  onClick={() => {
                                     // P145 (audit 1's H-02): the confirmation
                                     // dialog opens instead of the one-click
                                     // mutation; the step-up branch rides the
                                     // dialog's confirm action below.
-                                    setFilingConfirm({ id: row.id, reference: "" })
-                                  }
+                                    setFilingConfirm({ id: row.id, reference: "" });
+                                    setFilingResidualAcknowledged(false);
+                                    setFilingResidualAlert(false);
+                                  }}
                                 >
                                   File
                                 </Button>
@@ -1306,6 +1331,45 @@ export function ReportsClient() {
                         receipt.
                       </li>
                     </ol>
+                    {/* P326/Wave B: the zero-basis residual disclosure +
+                        the filer's attestation — rendered ONLY on the
+                        state the typed L-3 gate keys on (residual
+                        input tax with NO attribution basis; the quiet
+                        controls stay quiet). The checkbox is the lane
+                        the typed 400's own remedy copy names. */}
+                    {zeroBasisResidual && (
+                      <div
+                        data-testid="residual-disclosure"
+                        className="rounded-sm border border-alert/40 bg-alert/10 px-3 py-2"
+                      >
+                        <p className="text-sm font-medium text-text-primary">
+                          Residual input tax S$
+                          {filingApportionment?.residual_input_tax} has no
+                          attribution basis this period
+                        </p>
+                        <label className="mt-2 flex items-start gap-2 text-sm text-text-secondary">
+                          <input
+                            type="checkbox"
+                            data-testid="residual-acknowledgment"
+                            checked={filingResidualAcknowledged}
+                            onChange={(event) => {
+                              setFilingResidualAcknowledged(
+                                event.target.checked
+                              );
+                              setFilingResidualAlert(false);
+                            }}
+                            className="mt-0.5"
+                          />
+                          <span>
+                            I acknowledge the un-attributed residual — the
+                            filing records my attestation on the declaration
+                            (the filer&rsquo;s own lane; a tax-approved
+                            longer-period rate may ride the box override with
+                            workings instead).
+                          </span>
+                        </label>
+                      </div>
+                    )}
                     <label
                       className="text-sm font-medium"
                       htmlFor="filing-reference"
@@ -1339,6 +1403,23 @@ export function ReportsClient() {
                         Copy the myTax acknowledgement from your submission
                         receipt and record it here — the filed record&rsquo;s
                         statutory evidence.
+                      </p>
+                    )}
+                    {/* P326/Wave B: the typed-400 belt-and-braces lane —
+                        the client gate never wastes the round trip, and
+                        the server refusal surfaces the same actionable
+                        copy in-dialog (the dialog stays open on it). */}
+                    {filingResidualAlert && (
+                      <p
+                        role="alert"
+                        className="text-sm text-alert"
+                        data-testid="residual-unacknowledged-alert"
+                      >
+                        Acknowledge the un-attributed residual input tax to
+                        file (the checkbox above) — or apply a tax-approved
+                        longer-period rate via the box override with
+                        workings, or let the residual wait for a period with
+                        supplies.
                       </p>
                     )}
                     <DialogFooter>
@@ -1387,6 +1468,15 @@ export function ReportsClient() {
                             setFilingReferenceError(true);
                             return;
                           }
+                          // P326/Wave B: the zero-basis residual gate —
+                          // the unacknowledged state never reaches the
+                          // mutation (the same never-waste-the-round-trip
+                          // doctrine; the API's own typed 400 is the
+                          // belt-and-braces lane)
+                          if (zeroBasisResidual && !filingResidualAcknowledged) {
+                            setFilingResidualAlert(true);
+                            return;
+                          }
                           setFilingSegregationError(false);
                           setFilingSegregationSoleFiler(false);
                           setFilingReferenceError(false);
@@ -1394,6 +1484,11 @@ export function ReportsClient() {
                             {
                               returnId: filingConfirm.id,
                               filing_reference: filingConfirm.reference.trim(),
+                              // P326/Wave B: the attestation rides the
+                              // payload exactly when the filer checked it
+                              // (the legacy shape stays byte-identical).
+                              residual_acknowledged:
+                                filingResidualAcknowledged || undefined,
                             },
                             {
                               onSuccess: () => setFilingConfirm(null),
@@ -1417,6 +1512,12 @@ export function ReportsClient() {
                                     // present on this path
                                     filing_reference:
                                       filingConfirm.reference.trim(),
+                                    // P326/Wave B: the attestation rides
+                                    // the captured payload (the P175
+                                    // doctrine — the verified retry
+                                    // re-fires the acknowledged filing).
+                                    residual_acknowledged:
+                                      filingResidualAcknowledged || undefined,
                                   });
                                   setFilingConfirm(null);
                                   setFilingStepUp(true);
@@ -1436,6 +1537,16 @@ export function ReportsClient() {
                                   // prompt: the member has no factor).
                                   setFilingConfirm(null);
                                   setEnrolmentRequired(true);
+                                } else if (
+                                  error instanceof ApiError &&
+                                  error.code === "residual_input_tax_unacknowledged"
+                                ) {
+                                  // P326/Wave B: the typed 400 keeps the
+                                  // dialog OPEN with the actionable copy
+                                  // (the P154 segregation doctrine's own
+                                  // shape — the client gate's belt and
+                                  // braces lane).
+                                  setFilingResidualAlert(true);
                                 } else if (
                                   error instanceof ApiError &&
                                   error.code === "reviewer_filer_same"

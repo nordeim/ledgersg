@@ -149,6 +149,35 @@ describe("use-reports (P8/R-7)", () => {
     );
   });
 
+  it("P326: the file hook rides the residual_acknowledged attestation through the POST body (the L-3 UI half)", async () => {
+    // P326/Wave B (the P325/L-3 API lane's own UI half): the payload's
+    // boolean rides the file endpoint's body verbatim — the dialog's
+    // checkbox is the lane the typed 400's remedy copy names.
+    vi.mocked(apiClient.api.post).mockResolvedValueOnce({} as never);
+
+    const { result } = renderHook(() => useFileGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        filing_reference: "MTX-2026-000123",
+        residual_acknowledged: true,
+      });
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(apiClient.api.post).toHaveBeenCalledWith(
+      "/api/v1/org-1/gst/returns/r1/file/",
+      {
+        filing_reference: "MTX-2026-000123",
+        residual_acknowledged: true,
+      }
+    );
+  });
+
   it("P175: the file hook's typed 403 step-up refusal is NOT a failure toast (the dialog's prompt contract)", async () => {
     // P175 (the cycle's NEW-E): the file/pay hooks follow the P174
     // allocate doctrine — a typed mfa_step_up_required refusal is the

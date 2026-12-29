@@ -66,7 +66,10 @@ vi.mock("@/hooks/use-reports", () => ({
   useGSTReturns: vi.fn(),
   useGenerateGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useFileGSTReturn: vi.fn(() => ({ mutate: fileMutateMock, isPending: false })),
-  useGSTReturn: vi.fn(),
+  // P326/Wave B: the filing dialog's own detail read — the default
+  // shape keeps the pre-existing rows' cache quiet (the dialog is
+  // closed there; the zero-basis lane mocks its own detail).
+  useGSTReturn: vi.fn(() => ({ data: undefined, isLoading: false })),
   useReviewGSTReturn: vi.fn(() => ({ mutate: reviewMutateMock, isPending: false })),
   useAmendGSTReturn: vi.fn(() => ({ mutate: amendMutateMock, isPending: false })),
   // P150/Leg B: the payment mutation (the dialog's own); P173: the
@@ -1235,6 +1238,14 @@ describe("ReportsClient filing flow — the step-up prompt wiring (P175)", () =>
     );
     vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
       mockQuery({ data: { results: [], count: 0 } })
+    );
+    // P326/Wave B: the filing dialog now rides the return detail (the
+    // zero-basis residual lane) — this substrate must declare it quiet
+    // rather than inherit a stale mockReturnValue from the P109
+    // family's rate-NULL fixture (the dialog would gate on a phantom
+    // residual and the MFA-path rows would never reach the mutation).
+    vi.mocked(reportHooks.useGSTReturn).mockReturnValue(
+      mockQuery({ data: undefined })
     );
   }
 

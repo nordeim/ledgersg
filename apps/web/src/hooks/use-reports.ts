@@ -389,6 +389,12 @@ export function useFileGSTReturn(orgId: string) {
     mutationFn: async (payload: {
       returnId: string;
       filing_reference?: string;
+      // P326/Wave B (the P325/L-3 API lane's own UI half): the filer's
+      // attestation for the zero-basis residual state — the typed 400's
+      // remedy lane (residual input tax with NO attribution basis
+      // refuses without it; with it the declaration carries the
+      // attestation).
+      residual_acknowledged?: boolean;
     }) => {
       const { returnId, ...body } = payload;
       return api.post(endpoints.gst(orgId).returnFile(returnId), body);

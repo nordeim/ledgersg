@@ -402,4 +402,30 @@ verify_p324_rung_or_die() {
 verify_p324_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p324_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the P263-armed rung-history stamp (the initdb-apply provenance)"
+# P326 (the statutory-retention rung v1.2.106, initdb-time — the
+# P325/L-4 closure): the same posture check_docker_health.py runs at
+# steady state — the FIRST boot must land the five statutory-evidence
+# org FKs as ON DELETE RESTRICT (a stale schema volume predating the
+# rung silently carries the CASCADE org FKs the ORM PROTECT mirrors
+# would then fight at runtime — the collector's refusal shape).
+verify_p325_rung_or_die() {
+    local db="$1" label="$2"
+    local restrict_value
+    restrict_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM pg_constraint         WHERE conrelid IN ('core.consent_record'::regclass, 'core.pdpa_breach_log'::regclass, 'core.filing_break_glass'::regclass, 'core.uen_claim'::regclass, 'gst.reminder_delivery'::regclass)         AND contype = 'f' AND confrelid = 'core.organisation'::regclass         AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'" | tr -d '[:space:]')
+    if [ "$restrict_value" != "5" ]; then
+        echo "[02-test-db] ERROR: ${label}'s five statutory-evidence org" >&2
+        echo "[02-test-db] FKs (consent_record / pdpa_breach_log /" >&2
+        echo "[02-test-db] filing_break_glass / uen_claim /" >&2
+        echo "[02-test-db] reminder_delivery) do not all read ON DELETE" >&2
+        echo "[02-test-db] RESTRICT — the schema file predates the P325" >&2
+        echo "[02-test-db] statutory-retention rung v1.2.106 (the CASCADE" >&2
+        echo "[02-test-db] org FKs would fight the ORM PROTECT mirrors at" >&2
+        echo "[02-test-db] runtime). Aborting here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: the five statutory-evidence org FKs read ON DELETE RESTRICT (the P325 statutory-retention rung v1.2.106)"
+}
+verify_p325_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p325_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the v1.2.105 filing-evidence columns / the v1.2.106 statutory-retention RESTRICT five / the P263-armed rung-history stamp (the initdb-apply provenance)"
