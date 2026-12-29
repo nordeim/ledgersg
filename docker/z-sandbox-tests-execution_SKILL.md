@@ -39,7 +39,7 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P328** upstream brief (see the refresh summary) — the target HOLDS at **5386 / 1467 / 86** at **v1.2.106** (the settlement-link + step-up-retry
+   the **P329** upstream brief (see the refresh summary) — the target HOLDS at **5386 / 1469 / 86** at **v1.2.106** (the step-up retry's enrolment
    feedback closures are web-tier only, the backend count HOLDS; the vitest
    count moves with the wave's own rows; the container-lane v1.2.106
    parity mirror — check_docker_health.py's P325_RESTRICT steady-state

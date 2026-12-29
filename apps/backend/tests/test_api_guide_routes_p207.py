@@ -298,7 +298,13 @@ class TestTheGuideRoutesResolve:
         # P328 in-step: the window widened 87000 -> 90000 (the 3.115.0
         # entry's own length pushed the P215 note to byte 85175 and the
         # P214 note to 86018).
+        # P329 in-step: the 3.116.0 entry landed (the step-up retry's
+        # enrolment lane — no API-visible change); the P215 note measured
+        # at byte 86051 with the P214 note at 86894 — INSIDE the 90000
+        # window (3106 bytes of headroom); the window HOLDS this wave.
         head = text[:90000]
+        assert "3.116.0" in head, "the guide's version header (P329 in-step)"
+        assert "P329" in head, "the guide's P329 sprint note"
         assert "3.115.0" in head, "the guide's version header (P328 in-step)"
         assert "P328" in head, "the guide's P328 sprint note"
         assert "3.114.0" in head, "the guide's version header (P327 in-step)"

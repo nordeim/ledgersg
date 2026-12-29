@@ -316,6 +316,18 @@ export function ReportsClient() {
               error.details?.factor === "webauthn" ? "webauthn" : "totp"
             );
             setPayStepUp(true);
+          } else if (
+            // P329 (the P328 closure's own missing third code, the
+            // pay twin): the enrolment code the pay hook skips (the
+            // P177 row) has no surface at the retry — the persistent
+            // panel is the feedback, the captured payload clears (the
+            // banking retry handlers' own doctrine: "every retry path
+            // handles the typed refusals it can meet").
+            error instanceof ApiError &&
+            error.code === "mfa_enrolment_required"
+          ) {
+            setEnrolmentRequired(true);
+            setPayStepUpPending(null);
           }
         },
       });
@@ -437,6 +449,22 @@ export function ReportsClient() {
               description: error.message,
               variant: "error",
             });
+            setFilingStepUpPending(null);
+          } else if (
+            // P329 (the P328 closure's own missing third code): the
+            // enrolment flavour the hook ALSO skips (the P177 row —
+            // "the panel IS the feedback") has no surface at the
+            // retry — setEnrolmentRequired is set only by the
+            // first-submit dialog branch, which never runs here —
+            // so the branch the banking retry handlers already carry
+            // ("every retry path handles the typed refusals it can
+            // meet", receive-payment-form's own doctrine) lands on
+            // the reports lane: the persistent panel renders, the
+            // captured payload clears.
+            error instanceof ApiError &&
+            error.code === "mfa_enrolment_required"
+          ) {
+            setEnrolmentRequired(true);
             setFilingStepUpPending(null);
           }
         },

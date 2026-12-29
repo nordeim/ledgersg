@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5386/0F/0S — the P328 count; the corpus re-aims with
-every wave), web vitest (1467/1467), the Playwright e2e
+backend pytest (5386/0F/0S — the P329 count; the corpus re-aims with
+every wave), web vitest (1469/1469), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -265,6 +265,20 @@ first — they are the mistakes that repeat.
    re-implementing the ceremony — mock the module with a button
    whose onClick calls the prop, then click it through the real
    component's own wiring.
+   **P329 in-step (this session's own full-survival lessons)**: (a)
+   the second consecutive full-survival shape — when BOTH dev
+   servers answer their readiness probes, no setup leg is needed
+   at all and the baseline matrix can start immediately; the
+   corpus-pin first-run signature (the poster's plan-link rows
+   detecting the new plan file saved mid-run) is EXPECTED on the
+   baseline — re-pin the poster family, re-run. (b) the P328
+   blast-radius doctrine's own follow-through: after any skip-list
+   edit, enumerate the RETRY handlers too — the first-submit
+   dialog branches and the retry callsites are DIFFERENT consumers
+   of the same skipped code (the banking forms' own comment names
+   the rule: "every retry path handles the typed refusals it can
+   meet"); the reports page needed the enrolment branch the
+   banking lanes already carried.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which
