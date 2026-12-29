@@ -9,6 +9,21 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.48.0 (P324 — the filing-evidence integrity, a RUNG wave
+#            [v1.2.104 -> v1.2.105; the census holds 48/158 — column-only,
+#            census-blind]: the 2026-12-28 audit report 5's N-2 — the schema
+#            rung v1.2.105 rides the compose contract UNCHANGED (the two
+#            evidence columns gst."return".computed_boxes_snapshot +
+#            review_evidence are JSONB ADD COLUMN IF NOT EXISTS at initdb;
+#            a STALE volume refuses the compute's immutable snapshot write
+#            with an undefined-column error, so tests/check_docker_health.py
+#            gains the P324_EVIDENCE_COLUMNS probe [a fresh boot must carry
+#            both columns in both databases] and docker-initdb/02-test-db.sh
+#            carries the same first-boot mirror + refusal posture). The
+#            contained test lane (stack_test) rides the P307 seam exports
+#            verbatim. The orchestrator's own contract otherwise UNCHANGED —
+#            no new env knob, no port change; the health sweep picks up the
+#            new probe automatically).
 # Version : 2.47.0 (P310 — the apportionment's own provenance, a RUNG
 #            wave [v1.2.101 -> v1.2.102; the census holds 48/158 — a
 #            CHECK move is census-blind, the p294/p295 precedent]):

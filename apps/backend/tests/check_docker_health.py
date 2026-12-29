@@ -23,6 +23,12 @@ Exit contract (deliberate — see docs/REMEDIATION_PLAN_2026-12-04_P94.md):
 stubbed HTTP layer — no daemon, no network, deterministic everywhere;
 the P93 stack gate (tests/security/test_docker_backend_stack_p93.py)
 asserts it.
+
+P324 (2026-12-29): the v1.2.105 filing-evidence columns probe joins
+the steady-state probe list — both databases' gst.return must carry
+``computed_boxes_snapshot`` + ``review_evidence`` (the r5 N-2 rung;
+a stale volume predating the rung refuses the compute's snapshot
+write with an undefined-column error).
 """
 
 from __future__ import annotations
@@ -364,6 +370,17 @@ P312_RESTRICT_SQL = (
     "WHERE conrelid IN ('gst.threshold_snapshot'::regclass, "
     "'banking.bank_transaction'::regclass) "
     "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
+)
+
+# P324 (the filing-evidence integrity rung v1.2.105 — the r5 N-2):
+# both evidence columns exist on gst.return in BOTH databases (a
+# stale schema volume predating the rung refuses the compute's
+# snapshot write with an undefined-column error — the probe pins the
+# fresh-boot posture the compute + declaration lanes ride).
+P324_EVIDENCE_COLUMNS_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema = 'gst' AND table_name = 'return' "
+    "AND column_name IN ('computed_boxes_snapshot', 'review_evidence')"
 )
 P310_SOURCE_TYPE_SQL = (
     "SELECT count(*) FROM pg_constraint "
@@ -1106,6 +1123,9 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the statutory-evidence org FK RESTRICT posture (v1.2.103 — "
          "threshold_snapshot + bank_transaction)",
          P312_RESTRICT_SQL, "2"),
+        ("the filing-evidence columns (v1.2.105 — "
+         "computed_boxes_snapshot + review_evidence)",
+         P324_EVIDENCE_COLUMNS_SQL, "2"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

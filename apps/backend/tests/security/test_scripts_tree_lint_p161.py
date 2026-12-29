@@ -58,16 +58,20 @@ class TestScriptsTreeLintP161:
             text=True,
             cwd=REPO,
         )
-        # locate ruff beside the backend venv if -m is unavailable
+        # locate ruff if -m is unavailable: beside the RUNNING
+        # interpreter first (P324/L-2 — the venv-portable shape), then
+        # the repo-venv fallback
         if result.returncode != 0 and "No module named ruff" in result.stderr:
-            ruff = (
-                REPO
-                / "apps"
-                / "backend"
-                / ".venv"
-                / "bin"
-                / "ruff"
-            )
+            ruff = Path(sys.executable).parent / "ruff"
+            if not ruff.is_file():
+                ruff = (
+                    REPO
+                    / "apps"
+                    / "backend"
+                    / ".venv"
+                    / "bin"
+                    / "ruff"
+                )
             result = subprocess.run(
                 [str(ruff), "check", "scripts/"],
                 capture_output=True,

@@ -1645,6 +1645,49 @@ class GSTReturnService:
 
             gst_return.status = "COMPUTED"
             gst_return.computed_at = timezone.now()
+            # P324/N-2 (r5's own headline evidence gap): the immutable
+            # compute-time snapshot — the full 21-box form + the
+            # apportionment block, frozen AT THE COMPUTE before any
+            # review lane writes the row. The filing declaration's
+            # computed_baseline/overrides/hash build from THIS (never
+            # the row the review already overwrote — the pre-fix
+            # declaration recorded REVIEWED figures as "computed" and
+            # hashed the wrong baseline). The force-recompute path
+            # re-freezes the fresh word under the same row lock.
+            def _snap_value(box_value: Decimal | None) -> str | None:
+                """The snapshot's canonical 4dp string — the compute's
+                in-memory Decimals carry the arithmetic's own exponent
+                (2dp sums), the declaration form is the exact 4dp string
+                (the hash's determinism — the _declaration_value shape
+                normalised BEFORE persistence)."""
+                if box_value is None:
+                    return None
+                return str(
+                    box_value.quantize(
+                        Decimal("0.0001"), rounding=ROUND_HALF_UP
+                    )
+                )
+
+            gst_return.computed_boxes_snapshot = {
+                "boxes": {
+                    box_name: _snap_value(getattr(gst_return, box_name, None))
+                    for box_name in F5_DECLARATION_BOX_KEYS
+                },
+                "apportionment": {
+                    "residual_input_tax": _snap_value(
+                        gst_return.residual_input_tax or Decimal("0")
+                    ),
+                    "apportioned_input_tax": _snap_value(
+                        gst_return.apportioned_input_tax or Decimal("0")
+                    ),
+                    "apportionment_rate": (
+                        gst_return.apportionment_rate
+                        if gst_return.apportionment_rate is not None
+                        else None
+                    ),
+                },
+                "computed_at": gst_return.computed_at.isoformat(),
+            }
             # P158 (audit 1's L-04): the review stamps die with the
             # status they certify. The force path regresses a REVIEWED
             # row to COMPUTED; the pre-P158 shape left the stale
@@ -1656,6 +1699,7 @@ class GSTReturnService:
             # write: a row with NULL stamps stays NULL.
             gst_return.reviewed_at = None
             gst_return.reviewed_by_id = None
+            gst_return.review_evidence = None
             gst_return.save()
 
             # P256 (the 2026-12-19 audits' H03 wiring row): the F5
@@ -1897,6 +1941,34 @@ class GSTReturnService:
                 gst_return.notes = (
                     f"{gst_return.notes}\n{trail}" if gst_return.notes else trail
                 )
+                # P324/N-2 (r5's demanded shape): the structured
+                # review evidence — the per-box records ({box,
+                # computed, reviewed, reviewer, reason, at}) the
+                # filing declaration's overrides array builds from
+                # (never only the free-text notes line). The records
+                # carry the full evidence: who reviewed, why, when,
+                # and the computed-vs-reviewed pair per box.
+                review_stamp = timezone.now()
+                review_records = []
+                for box_name, reviewed_value in boxes.items():
+                    computed_value = computed_snapshot.get(box_name)
+                    review_records.append(
+                        {
+                            "box": box_name,
+                            "computed": _declaration_value(computed_value),
+                            "reviewed": _declaration_value(
+                                Decimal(str(reviewed_value))
+                            ),
+                            "reviewer": str(reviewed_by_id),
+                            "reason": reason,
+                            "at": review_stamp.isoformat(),
+                        }
+                    )
+                gst_return.review_evidence = {
+                    "reviewed_by": str(reviewed_by_id),
+                    "reviewed_at": review_stamp.isoformat(),
+                    "overrides": review_records,
+                }
 
             gst_return.status = "REVIEWED"
             gst_return.reviewed_at = timezone.now()
@@ -2561,12 +2633,15 @@ class GSTReturnService:
                         "The return was reviewed with different figures — "
                         "the figures actually filed must be the figures the "
                         f"reviewer saw ({', '.join(sorted(divergent_boxes))} "
-                        "diverge). Route the corrections through the review "
-                        "seam (POST /gst/returns/{id}/review/ carries the "
-                        "final box figures — the reviewer certifies them), "
-                        "or force-recompute the corrected books and review "
-                        "them again; a confirming tender that matches the "
-                        "reviewed figures still files.",
+                        "diverge). This row is already REVIEWED and cannot "
+                        "be re-reviewed — the honest remedies: file the "
+                        "matching figures as-is (a confirming tender that "
+                        "matches the reviewed figures still files, "
+                        "box-by-box), or force-recompute the corrected books "
+                        "(POST the generation seam with force_recalculate "
+                        "— the row regresses to COMPUTED, the review stamps "
+                        "clear, and the fresh figures can be reviewed "
+                        "again).",
                         code="reviewed_boxes_divergent",
                     )
 
@@ -2603,10 +2678,34 @@ class GSTReturnService:
             computed_snapshot = {
                 box_name: getattr(gst_return, box_name, None) for box_name in (boxes or {})
             }
-            declaration_snapshot = {
-                box_name: _declaration_value(getattr(gst_return, box_name, None))
-                for box_name in F5_DECLARATION_BOX_KEYS
-            }
+            # P324/N-2 (r5's headline): the declaration's
+            # computed_baseline is the COMPUTE'S OWN WORD — the
+            # immutable persisted snapshot (frozen at generate_f5,
+            # before any review lane wrote the row), NEVER the row
+            # the review already overwrote (the pre-fix declaration
+            # recorded REVIEWED figures as "computed" and hashed the
+            # wrong baseline). A pre-v1.2.105 row (NULL snapshot —
+            # no compute-time snapshot exists) falls back to the
+            # row-at-filing read with the honest ``row_at_filing``
+            # disclosure (the P151 NULL-declaration tolerance
+            # doctrine — never a fabricated computed-at source).
+            persisted_snapshot: dict[str, str | None] | None = None
+            if isinstance(gst_return.computed_boxes_snapshot, dict):
+                _snap_boxes = gst_return.computed_boxes_snapshot.get("boxes")
+                if isinstance(_snap_boxes, dict):
+                    persisted_snapshot = _snap_boxes
+            if persisted_snapshot is not None:
+                declaration_snapshot = {
+                    box_name: persisted_snapshot.get(box_name)
+                    for box_name in F5_DECLARATION_BOX_KEYS
+                }
+                snapshot_source = "computed_boxes_snapshot"
+            else:
+                declaration_snapshot = {
+                    box_name: _declaration_value(getattr(gst_return, box_name, None))
+                    for box_name in F5_DECLARATION_BOX_KEYS
+                }
+                snapshot_source = "row_at_filing"
 
             # Apply box overrides from a STRICT allow-list (H-12: the old
             # hasattr() check accepted org_id, id, status, filed_by... and
@@ -2731,7 +2830,7 @@ class GSTReturnService:
             # the myTax confirmation, the empty amendments array. The
             # notes line above stays (display); this is the receipt.
             filed_at_stamp = timezone.now()
-            structured_overrides = []
+            structured_overrides: list[dict[str, object]] = []
             for box_name, filed_value in (boxes or {}).items():
                 computed_value = computed_snapshot.get(box_name)
                 structured_overrides.append(
@@ -2744,6 +2843,31 @@ class GSTReturnService:
                         "at": filed_at_stamp.isoformat(),
                     }
                 )
+            # P324/N-2 (r5's second exhibit: ``overrides = []`` though
+            # an override happened): the REVIEW-STAGE records ride the
+            # same structured query surface — a review override is an
+            # override, with the reviewer's own evidence (who, why,
+            # when, the computed-vs-reviewed pair). The
+            # ``stage`` discriminator separates the review-lane
+            # records from the filer's own file-time tenders.
+            review_evidence_records: list[dict[str, object]] = []
+            if isinstance(gst_return.review_evidence, dict):
+                for record in gst_return.review_evidence.get("overrides", []):
+                    if not isinstance(record, dict):
+                        continue
+                    review_evidence_records.append(
+                        {
+                            "box": record.get("box"),
+                            "computed": record.get("computed"),
+                            "filed": record.get("reviewed"),
+                            "reason": record.get("reason"),
+                            "filer": record.get("reviewer"),
+                            "at": record.get("at"),
+                            "stage": "review",
+                            "reviewer": record.get("reviewer"),
+                        }
+                    )
+            structured_overrides.extend(review_evidence_records)
             declaration_boxes = {
                 box_name: _declaration_value(getattr(gst_return, box_name, None))
                 for box_name in F5_DECLARATION_BOX_KEYS
@@ -2806,6 +2930,11 @@ class GSTReturnService:
                 "filed_at": filed_at_stamp.isoformat(),
                 "boxes": declaration_boxes,
                 "computed_snapshot": declaration_snapshot,
+                # P324/N-2: which surface the computed_baseline built
+                # from — the persisted compute-time snapshot, or the
+                # legacy row-at-filing read (the honest disclosure,
+                # never a fabricated source).
+                "snapshot_source": snapshot_source,
                 "snapshot_sha256": hashlib.sha256(
                     json.dumps(
                         {"boxes": declaration_boxes, "computed_snapshot": declaration_snapshot},
@@ -2952,48 +3081,20 @@ class GSTReturnService:
                 }
                 apportionment_skip = "posting_error"
 
-            gst_return.save()
-
-            # the statutory deadline pair re-materialises AT THE
-            # FILING SEAM. The F5 compute seam (P256's wiring) refuses
-            # FILED returns, so an early filing must not leave the
-            # pre-filing provisional deadlines (the filing due date)
-            # stale in the coverage rows — the moment the return
-            # files, every stored deadline collapses to
-            # min(filed_at, filing_due_date) (the IRAS earlier-of
-            # pair). A build failure refuses the filing's transaction
-            # (the coverage ledger is a statutory surface — the same
-            # never-silently-stale doctrine the compute seam carries).
-            try:
-                from apps.peppol.services.coverage_service import (
-                    build_coverage_ledger,
-                )
-
-                build_coverage_ledger(Organisation.objects.get(id=org_id), gst_return)
-            except Exception as coverage_exc:  # noqa: BLE001 — logged, re-raised: the filing must not silently pass with a stale statutory ledger
-                logging.getLogger(__name__).error(
-                    "coverage ledger rebuild failed at filing: org=%s return=%s: %s",
-                    org_id,
-                    gst_return.id,
-                    coverage_exc,
-                )
-                raise
-
-            # P241/M07-deeper: the break-glass accountability row — the
-            # statutory record NAMES its emergency evidence. The USED
-            # row lands ONLY on the successful FILED mutation (never
-            # at the gate — a later gate refusal must not record a use
-            # that never happened), in the filing's own transaction
-            # (critical — the P126 doctrine: the filing under
-            # break-glass and its audit row are atomic).
-            if _break_glass_used is not None:
-                from apps.core.services import filing_break_glass_service
-
-                filing_break_glass_service.emit_break_glass_used(
-                    _break_glass_used,  # type: ignore[arg-type]
-                    filed_by_id,
-                    gst_return,
-                )
+            # P324/M-1 (r5, re-validated at source): the supersession
+            # stamp + reversal block RELOCATED above the filing's own
+            # save — the pre-fix order mutated the in-memory
+            # declaration AFTER the row's last save, so the
+            # supersession_reversal evidence never persisted (the POST
+            # response showed it; a later GET returned none). The
+            # FILED-row immutability trigger forbids a second save of
+            # the statutory row — the fix is ordering, never a re-save.
+            # P324/M-2: the reversal now rides the TYPED result (the
+            # refusal distinguishable from nothing-to-reverse), and it
+            # walks its date candidates BEFORE the F7's own FILED save
+            # lands — the not-yet-FILED F7 never locks its own period
+            # against the source's reversal (the pre-fix refusal cause
+            # the r5 audit exhibited).
 
             # P231 (c1 — LSG9-M03): the supersession stamp. The F7's
             # FILED transition marks its SOURCE return AMENDED — the
@@ -3065,8 +3166,13 @@ class GSTReturnService:
                     # outcome (the never-block doctrine: the
                     # statutory act is the F7's own filing); the
                     # outcome rides the F7's declaration.
-                    supersession_reversal = None
-                    supersession_skip: str | None = None
+                    # P324/M-2: the typed result — the refusal cause
+                    # distinguishable from nothing-to-reverse (the
+                    # pre-fix bare None labelled both
+                    # ``no_apportionment_entry``; r5's exhibit: the
+                    # ledger silently stayed at the stale figure while
+                    # the declaration said nothing-to-reverse).
+                    reversal_result: dict[str, object] | None = None
                     try:
                         from apps.gst.services import apportionment_service
 
@@ -3087,7 +3193,7 @@ class GSTReturnService:
                                             f"{gst_return.id}:{superseded.id}"
                                         ],
                                     )
-                                supersession_reversal = (
+                                reversal_result = (
                                     apportionment_service.reverse_apportionment_adjustment(
                                         org_row, superseded, filed_by_id
                                     )
@@ -3104,19 +3210,24 @@ class GSTReturnService:
                                         "'ledgersg.period_lock_override_ticket',"
                                         " '', true)"
                                     )
-                        if supersession_reversal is not None:
-                            declaration["supersession_reversal"] = {
-                                "posted": True,
-                                "entry_id": str(supersession_reversal.id),
-                                "entry_date": str(
-                                    supersession_reversal.entry_date
-                                ),
-                            }
+                        if reversal_result is not None:
+                            landed = reversal_result.get("reversed")
+                            if landed is not None:
+                                _landed_entry = landed  # the JournalEntry the typed result carries
+                                declaration["supersession_reversal"] = {
+                                    "posted": True,
+                                    "entry_id": str(getattr(_landed_entry, "id", "")),
+                                    "entry_date": str(getattr(_landed_entry, "entry_date", "")),
+                                }
+                            else:
+                                declaration["supersession_reversal"] = {
+                                    "posted": False,
+                                    "skip_reason": reversal_result.get("skipped"),
+                                }
                         else:
-                            supersession_skip = "no_apportionment_entry"
                             declaration["supersession_reversal"] = {
                                 "posted": False,
-                                "skip_reason": supersession_skip,
+                                "skip_reason": "no_apportionment_entry",
                             }
                     except Exception:  # noqa: BLE001 — never block the statutory filing
                         import logging
@@ -3133,6 +3244,50 @@ class GSTReturnService:
                             "posted": False,
                             "skip_reason": "reversal_error",
                         }
+
+            gst_return.save()
+
+            # the statutory deadline pair re-materialises AT THE
+            # FILING SEAM. The F5 compute seam (P256's wiring) refuses
+            # FILED returns, so an early filing must not leave the
+            # pre-filing provisional deadlines (the filing due date)
+            # stale in the coverage rows — the moment the return
+            # files, every stored deadline collapses to
+            # min(filed_at, filing_due_date) (the IRAS earlier-of
+            # pair). A build failure refuses the filing's transaction
+            # (the coverage ledger is a statutory surface — the same
+            # never-silently-stale doctrine the compute seam carries).
+            try:
+                from apps.peppol.services.coverage_service import (
+                    build_coverage_ledger,
+                )
+
+                build_coverage_ledger(Organisation.objects.get(id=org_id), gst_return)
+            except Exception as coverage_exc:  # noqa: BLE001 — logged, re-raised: the filing must not silently pass with a stale statutory ledger
+                logging.getLogger(__name__).error(
+                    "coverage ledger rebuild failed at filing: org=%s return=%s: %s",
+                    org_id,
+                    gst_return.id,
+                    coverage_exc,
+                )
+                raise
+
+            # P241/M07-deeper: the break-glass accountability row — the
+            # statutory record NAMES its emergency evidence. The USED
+            # row lands ONLY on the successful FILED mutation (never
+            # at the gate — a later gate refusal must not record a use
+            # that never happened), in the filing's own transaction
+            # (critical — the P126 doctrine: the filing under
+            # break-glass and its audit row are atomic).
+            if _break_glass_used is not None:
+                from apps.core.services import filing_break_glass_service
+
+                filing_break_glass_service.emit_break_glass_used(
+                    _break_glass_used,  # type: ignore[arg-type]
+                    filed_by_id,
+                    gst_return,
+                )
+
 
             # P196 (the P195-registered edge): an F5's filing moves the
             # F8's world — a live (DRAFT/COMPUTED/REVIEWED) F8 whose
@@ -3278,6 +3433,11 @@ class GSTReturnService:
             # reversal rides its own savepoint so a DB-level failure
             # rolls back cleanly (the L-2 lane's own doctrine).
             reversal_skip: str | None = None
+            typed_skip: str | None = None
+            # P324: the safe initialization — the absent-org lane never
+            # reaches the assignment inside the try (the latent
+            # NameError hole the org_row-None path carried).
+            reversal = None
             try:
                 from apps.gst.services import apportionment_service
 
@@ -3317,9 +3477,17 @@ class GSTReturnService:
                                 "'ledgersg.period_lock_override_ticket', %s, true)",
                                 [f"amend:{gst_return.id}:{reason.strip()[:120]}"],
                             )
-                        reversal = apportionment_service.reverse_apportionment_adjustment(
-                            org_row, gst_return, filer_id
+                        # P324/M-2: the typed result — the refusal
+                        # cause distinguishable from nothing-to-reverse
+                        # (the pre-fix bare None labelled both lanes
+                        # ``no_apportionment_entry``).
+                        reversal_result = (
+                            apportionment_service.reverse_apportionment_adjustment(
+                                org_row, gst_return, filer_id
+                            )
                         )
+                        reversal = reversal_result.get("reversed")
+                        typed_skip = reversal_result.get("skipped")
                         # the C1 disarm: the pair never outlives the seam
                         # (the ROLLBACK lane — an exception above — cancels
                         # it naturally; every other lane disarms here)
@@ -3332,7 +3500,11 @@ class GSTReturnService:
                                 "'ledgersg.period_lock_override_ticket', '', true)"
                             )
                     if reversal is None:
-                        reversal_skip = "no_apportionment_entry"
+                        # P324/M-2: the typed skip (never the blanket
+                        # ``no_apportionment_entry`` label — the typed
+                        # result's own reason when the walk ran, the
+                        # absent-org lane keeps the no-entry word).
+                        reversal_skip = typed_skip or "no_entry_to_reverse"
                     elif reversal is not None and gst_return.filing_declaration is not None:
                         # P315/B2: the SUCCESS lane discloses too (the
                         # P312 doctrine — the GL note is operator-visible

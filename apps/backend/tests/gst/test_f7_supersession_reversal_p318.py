@@ -27,6 +27,7 @@ every reversal outcome (the never-block doctrine).
 
 from __future__ import annotations
 
+import calendar
 import uuid as uuid_module
 from datetime import date
 from decimal import Decimal
@@ -96,7 +97,13 @@ def _current_period(org: Organisation) -> None:
             "fiscal_year": fy,
             "period_number": today.month,
             "start_date": date(today.year, today.month, 1),
-            "end_date": date(today.year, today.month, 28),
+            # P324/M-4 (r5): the month-end form — a day-28 period
+            # end fails on the 29th-31st (today falls outside the
+            # period and the filing-day candidate refuses).
+            "end_date": date(
+                today.year, today.month,
+                calendar.monthrange(today.year, today.month)[1],
+            ),
             "is_open": True,
         },
     )
@@ -467,6 +474,9 @@ class TestF7SupersessionReversalP318:
         )
         declaration = dict(filed_f7.filing_declaration or {})
         block = declaration.get("supersession_reversal") or {}
-        assert block.get("skip_reason") == "no_apportionment_entry", (
+        # P324/M-2 in-step: the typed word — the nothing-to-reverse
+        # lane carries its own honest label (the pre-fix blanket
+        # ``no_apportionment_entry`` masked the refusal lane).
+        assert block.get("skip_reason") == "no_entry_to_reverse", (
             f"the typed skip rides the declaration: {block}"
         )

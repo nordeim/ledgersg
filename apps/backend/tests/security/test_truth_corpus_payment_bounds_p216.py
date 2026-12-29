@@ -113,7 +113,10 @@ class TestTruthCorpusSurfaces(TestCase):
         # P319 in-step: the v1.2.104 re-pin (the P318 residual this
         #   wave inherits — the 1.2.104 rung landed while this literal
         #   sat at 1.2.103; P319 holds the rung).
-        self.assertIn("v1.2.104", sentence, msg=sentence)
+        # P324 in-step: the v1.2.105 re-pin (the filing-evidence
+        #   integrity rung — the compute-time snapshot + the review
+        #   evidence columns; the census HOLDS 48/158).
+        self.assertIn("v1.2.105", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -168,7 +171,8 @@ class TestTruthCorpusSurfaces(TestCase):
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
         #   partial unique index uq_event_log_recovery_completes on
         #   audit.event_log; the census HOLDS 48/158).
-        self.assertIn("v1.2.104", head)
+        # P324 in-step: the v1.2.105 re-pin.
+        self.assertIn("v1.2.105", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -210,7 +214,8 @@ class TestTruthCorpusSurfaces(TestCase):
 # P295 in-step: the v1.2.101 recovery-completion rung re-pin (the
 #   partial unique index uq_event_log_recovery_completes on
 #   audit.event_log; the census HOLDS 48/158).
-        self.assertIn("v1.2.104", db_row, msg=db_row[:200])
+# P324 in-step: the v1.2.105 re-pin.
+        self.assertIn("v1.2.105", db_row, msg=db_row[:200])
         self.assertIn("47 domain tables + 1 view", db_row, msg=db_row[:200])
         self.assertIn("158 policies", db_row, msg=db_row[:200])
 

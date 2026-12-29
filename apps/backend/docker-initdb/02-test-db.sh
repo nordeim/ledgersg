@@ -379,4 +379,27 @@ verify_p312_rung_or_die() {
 verify_p312_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p312_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
+# P324 (the filing-evidence integrity rung v1.2.105, initdb-time): the
+# same posture check_docker_health.py runs at steady state — the FIRST
+# boot must land BOTH evidence columns on gst.return (a stale schema
+# volume predating the rung refuses the compute's snapshot write with
+# an undefined-column error; the declaration's computed_baseline lane
+# rides them).
+verify_p324_rung_or_die() {
+    local db="$1" label="$2"
+    local columns_value
+    columns_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM information_schema.columns          WHERE table_schema = 'gst' AND table_name = 'return'          AND column_name IN ('computed_boxes_snapshot', 'review_evidence')" | tr -d '[:space:]')
+    if [ "$columns_value" != "2" ]; then
+        echo "[02-test-db] ERROR: ${label}'s gst.return lacks the v1.2.105" >&2
+        echo "[02-test-db] evidence columns (computed_boxes_snapshot /" >&2
+        echo "[02-test-db] review_evidence — the schema file predates the" >&2
+        echo "[02-test-db] P324 filing-evidence integrity rung; the compute's" >&2
+        echo "[02-test-db] immutable snapshot write would fail). Aborting here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: gst.return carries both v1.2.105 evidence columns (the P324 filing-evidence rung)"
+}
+verify_p324_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p324_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
 echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the P263-armed rung-history stamp (the initdb-apply provenance)"

@@ -72,17 +72,27 @@ function expandDecimal(value: string): ExpandedDecimal | null {
       fractionDigits: fractionPart,
     };
   }
-  const [mantissa, exponentRaw] = body.toLowerCase().split("e");
+  const mantissa = body.toLowerCase().split("e")[0];
+  const exponentRaw = body.toLowerCase().split("e")[1];
   const exponent = Number.parseInt(exponentRaw, 10);
   if (!Number.isFinite(exponent) || !/^\d*(\.\d*)?$/.test(mantissa)) {
     return null;
   }
   const [integerPart = "", fractionPart = ""] = mantissa.split(".");
-  const digits = (integerPart + fractionPart).replace(/^0+/, "");
-  const point = integerPart.replace(/^0+/, "").length + exponent;
+  // P324/L-01 (r5's own row + the same-class finds, validated live):
+  // the point position counts the UNSTRIPPED integer-part digits —
+  // the pre-fix branch stripped the leading zeros from ``digits``
+  // BEFORE computing the point, so "0.0000001e0" counted 1 decimal
+  // place instead of 7 and "0.001e2" counted 0 instead of 1 (the
+  // magnitude the leading zeros carry was silently erased; the plain
+  // no-exponent branch was always correct). The strip moves to the
+  // integer-digits OUTPUT only — the fraction keeps its
+  // magnitude-carrying zeros.
+  const digits = integerPart + fractionPart;
+  const point = integerPart.length + exponent;
   if (point >= digits.length) {
     return {
-      integerDigits: digits + "0".repeat(point - digits.length),
+      integerDigits: (digits + "0".repeat(point - digits.length)).replace(/^0+/, ""),
       fractionDigits: "",
     };
   }
@@ -93,7 +103,7 @@ function expandDecimal(value: string): ExpandedDecimal | null {
     };
   }
   return {
-    integerDigits: digits.slice(0, point),
+    integerDigits: digits.slice(0, point).replace(/^0+/, ""),
     fractionDigits: digits.slice(point),
   };
 }

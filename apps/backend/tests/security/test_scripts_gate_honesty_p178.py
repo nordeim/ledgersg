@@ -33,6 +33,7 @@ The contract this file pins (RED first, then GREEN):
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 from django.test import TestCase
@@ -59,6 +60,11 @@ BUMP_FAMILY = sorted(SCRIPTS.glob("bump_status_corpus_p*.py"))
 
 
 def _ruff() -> str:
+    """P324/L-2 (r5): resolved beside the RUNNING interpreter first
+    (the venv-portable shape), the repo-venv path stays the fallback."""
+    beside = Path(sys.executable).parent / "ruff"
+    if beside.is_file():
+        return str(beside)
     return str(BACKEND / ".venv" / "bin" / "ruff")
 
 

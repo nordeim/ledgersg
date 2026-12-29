@@ -53,6 +53,20 @@ describe("decimalPlacesOf — the expanded-form fraction count", () => {
     expect(decimalPlacesOf("1e3")).toBe(0); // 1000
   });
 
+  it("P324/L-01: keeps the magnitude the exponent branch's leading zeros carry", () => {
+    // r5's own row + the fresh-eyes same-class finds (validated live
+    // this session): the pre-fix branch stripped the leading zeros
+    // BEFORE computing the point, so "0.0000001e0" counted 1 decimal
+    // place instead of 7 — the exponent-form-only class (the plain
+    // branch was always correct).
+    expect(decimalPlacesOf("0.0000001e0")).toBe(7); // 0.0000001
+    expect(decimalPlacesOf("0.0000001e1")).toBe(6); // 0.000001
+    expect(decimalPlacesOf("0.001e2")).toBe(1); // 0.1
+    expect(decimalPlacesOf("0.5e0")).toBe(1); // 0.5
+    expect(decimalPlacesOf("00.5e0")).toBe(1); // 0.5 — doubled leading zeros
+    expect(decimalPlacesOf("10e-1")).toBe(1); // 1.0 — the trailing zero counts
+  });
+
   it("answers null for the non-parseable forms", () => {
     expect(decimalPlacesOf("abc")).toBeNull();
     expect(decimalPlacesOf("")).toBeNull();
@@ -87,6 +101,11 @@ describe("integerDigitsOf — the expanded-form whole count", () => {
     expect(integerDigitsOf("0.5")).toBe(0);
     expect(integerDigitsOf("0005.10")).toBe(1);
     expect(integerDigitsOf("123")).toBe(3);
+    // P324/L-01: the exponent-branch magnitude rows — the pre-fix
+    // leading-zero strip miscounted these too
+    expect(integerDigitsOf("0.001e2")).toBe(0); // 0.1 -> 0 integer digits
+    expect(integerDigitsOf("0.5e0")).toBe(0); // 0.5 -> 0
+    expect(integerDigitsOf("10e-1")).toBe(1); // 1.0 -> 1
   });
 
   it("expands the exponent form exactly the way Decimal does", () => {

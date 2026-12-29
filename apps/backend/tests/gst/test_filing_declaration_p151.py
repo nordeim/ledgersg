@@ -264,7 +264,7 @@ class TestTheRungSourceGatesP151:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.104" in sql, "the header bump"
+        assert "Version:    1.2.105" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
     def test_the_model_carries_the_field(self) -> None:

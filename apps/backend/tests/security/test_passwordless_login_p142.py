@@ -522,7 +522,7 @@ class TestTheRouteAndPosture:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.104" in schema, "the header version must read 1.2.75"
+        assert "Version:    1.2.105" in schema, "the header version must read 1.2.75"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

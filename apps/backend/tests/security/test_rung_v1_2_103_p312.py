@@ -30,7 +30,7 @@ class TestTheRungV1_2_103:  # noqa: N801 — the era naming convention
     def test_c1_the_schema_file_carries_the_rung(self) -> None:
         schema = _schema_sql()
         assert "RUNG v1.2.103" in schema, "the §13 ladder block"
-        assert schema.count("1.2.104") >= 2, "the banner pair"
+        assert schema.count("1.2.105") >= 2, "the banner pair (P324 in-step)"
         assert "ON DELETE RESTRICT" in schema.split(
             "CREATE TABLE gst.threshold_snapshot"
         )[1].split(");")[0]
@@ -103,7 +103,7 @@ class TestTheFreshBootLedgerSeedChainP318:
         sql = (
             Path(__file__).resolve().parents[2] / "database_schema.sql"
         ).read_text(encoding="utf-8")
-        assert "Version:    1.2.104" in sql, "the header bump"
+        assert "Version:    1.2.105" in sql, "the header bump"
         assert "RUNG v1.2.104" in sql, "the §13 ladder block"
         assert "VALUES ('1.2.102', 'FRESH-BOOT', 'fresh-boot')" in sql, (
             "the 1.2.102 seed row's own convention block"

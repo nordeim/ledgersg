@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5332/0F/0S — the P323 count; the corpus re-aims with
-every wave), web vitest (1451/1451), the Playwright e2e
+backend pytest (5356/0F/0S — the P324 count; the corpus re-aims with
+every wave), web vitest (1452/1452), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -191,6 +191,22 @@ first — they are the mistakes that repeat.
    (From/To/As at); the returns-table year filter is the THIRD one
    — probe by aria-label or the third `input[type=date]`, never
    the first match (the From filter is a decoy).
+   **P324 in-step (this session's own full-gate lessons)**: (a) the
+   recycle-recovery loop walked live — a recycled sandbox can leave
+   the PG data dir alive but missing its subdirectories
+   (`pg_notify`, `pg_logical/snapshots`, `pg_logical/mappings` and
+   friends: create them at mode 700 and `pg_ctl start` recovers the
+   cluster with both databases + the rung columns intact — no
+   re-initdb unless PG_VERSION itself is gone); (b) the
+   populated-upgrade drill's row needs psql ON PATH — export
+   `PATH=<pgbin>:$PATH` (or PGBIN_PSQL) for the full pytest
+   invocation or the drill exits 2 before the probes; (c) the
+   day-28 fiscal-period fixture class fires LIVE on the 29th-31st
+   of a month (the M-4 register) — the monthrange month-end form
+   is the portable shape; (d) a mid-wave context compaction loses
+   NOTHING if the PG data dir survives — the schema rungs are in
+   the repo, the databases carry them, and the code re-derives
+   from the session log.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

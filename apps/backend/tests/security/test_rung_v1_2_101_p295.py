@@ -230,8 +230,8 @@ class TestTheRungScriptP295:
         fresh load's own version truth)."""
         src = SCHEMA_FILE.read_text(encoding="utf-8")
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.104" in src, "the header banner"
-        assert "LedgerSG v1.2.104" in src, "the END banner"
+        assert "Version:    1.2.105" in src, "the header banner"
+        assert "LedgerSG v1.2.105" in src, "the END banner (P324 in-step)"
 
 
 class TestTheExtractionGuardP296:

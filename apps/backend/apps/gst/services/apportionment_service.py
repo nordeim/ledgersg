@@ -179,7 +179,57 @@ def post_apportionment_adjustment(
     from apps.core.models import JournalEntry
     from apps.journal.services import JournalService
 
-    apportioned = getattr(gst_return, "apportioned_input_tax", None) or Decimal("0.00")
+    # P324/N-1 (r5's critical, re-validated at source): the journal
+    # amount derives from the figure ACTUALLY FILED — filed Box 7 −
+    # directly-attributable input tax — NEVER the stale computed
+    # apportioned figure. The review seam's boxes lane writes
+    # ``box7_input_tax_claimable`` but never re-derives
+    # ``apportioned_input_tax`` (r5's exhibit: computed Box 7 = 135,
+    # reviewer certified 0.00, the row filed 0 — account 1600 was
+    # debited 135.00, the GL claiming input tax IRAS was never asked
+    # for). directly-attributable = computed Box 7 − the computed
+    # apportioned figure (the compute's own split, so the override's
+    # delta flows 1:1 into the posted figure); computed Box 7 reads
+    # the IMMUTABLE compute-time snapshot (a pre-rung row — no
+    # snapshot — falls back to the row's current figure, which at
+    # this seam on the legacy lane is the filed figure: the
+    # derivation reduces to the identity and the legacy posting is
+    # byte-identical). The derived figure quantises to cents (the GL
+    # accounts' own granularity, HALF_UP — a 4dp residue never posts
+    # against 2dp legs); a NEGATIVE derived figure is the typed
+    # ``derived_negative`` skip (the audit's own refuse lane,
+    # disclosed on the declaration, never a block on the statutory
+    # filing itself).
+    apportioned_computed = (
+        getattr(gst_return, "apportioned_input_tax", None) or Decimal("0.00")
+    )
+    computed_box7: Decimal | None = None
+    snapshot = getattr(gst_return, "computed_boxes_snapshot", None)
+    if isinstance(snapshot, dict):
+        snap_boxes = snapshot.get("boxes")
+        if isinstance(snap_boxes, dict):
+            snap_box7 = snap_boxes.get("box7_input_tax_claimable")
+            if snap_box7 is not None:
+                try:
+                    computed_box7 = Decimal(str(snap_box7))
+                except (TypeError, ValueError, ArithmeticError):
+                    computed_box7 = None
+    if computed_box7 is None:
+        computed_box7 = (
+            getattr(gst_return, "box7_input_tax_claimable", None)
+            or Decimal("0.00")
+        )
+    filed_box7 = (
+        getattr(gst_return, "box7_input_tax_claimable", None) or Decimal("0.00")
+    )
+    directly_attributable = computed_box7 - apportioned_computed
+    derived_raw = filed_box7 - directly_attributable
+    if derived_raw < 0:
+        return {
+            "posted": None,
+            "skipped": "derived_negative",
+        }
+    apportioned = derived_raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if apportioned <= 0:
         return {"posted": None, "skipped": "no_apportioned_figure"}
 
@@ -267,11 +317,23 @@ def post_apportionment_adjustment(
 
 def reverse_apportionment_adjustment(
     org: Organisation, gst_return: GSTReturn, user_id: UUID | None
-) -> Any:
+) -> dict[str, Any]:
     """The AMENDMENT seam's reversal (the corrections-are-reversals
     doctrine): the return's apportionment entry — if one exists —
     takes its reversal entry (the flipped legs, ``is_reversed`` on
-    the original, the linkage the §11c trigger verifies)."""
+    the original, the linkage the §11c trigger verifies).
+
+    P324/M-2 (r5's own row, re-validated at source): the TYPED result
+    ``{"reversed": entry | None, "skipped": reason | None}`` — the
+    pre-fix bare ``None`` made a REFUSED reversal indistinguishable
+    from nothing-to-reverse (both lanes labelled
+    ``no_apportionment_entry``; r5's exhibit: with no open period for
+    the filing day both candidates refuse and the ledger silently
+    stays at the stale figure). The skip reasons:
+    ``no_entry_to_reverse`` (no GST_APPORTIONMENT entry exists),
+    ``already_reversed`` (the entry took its reversal),
+    ``reversal_refused: <the verbatim last refusal cause>`` (both
+    date candidates refused — the operator's posting remedy)."""
     from django.utils import timezone
 
     from apps.core.models import JournalEntry
@@ -282,8 +344,10 @@ def reverse_apportionment_adjustment(
         source_type="GST_APPORTIONMENT",
         source_id=gst_return.id,
     ).first()
-    if entry is None or entry.is_reversed:
-        return None
+    if entry is None:
+        return {"reversed": None, "skipped": "no_entry_to_reverse"}
+    if entry.is_reversed:
+        return {"reversed": None, "skipped": "already_reversed"}
     # P313/C1: the reversal mirrors the filing seam's candidate walk —
     # [today, period_end] (an early-filed return amended inside its own
     # period self-locks at today; the period_end candidate posts the
@@ -291,6 +355,7 @@ def reverse_apportionment_adjustment(
     from common.exceptions import ValidationError as _Ve
 
     reversal = None
+    last_refusal = "no candidate landed"
     for candidate in (timezone.localdate(), gst_return.period_end):
         try:
             # P314/A2: the walk passes the return's OWN id as the lock
@@ -311,9 +376,14 @@ def reverse_apportionment_adjustment(
                 user_id=user_id,
             )
             break
-        except _Ve:
+        except _Ve as exc:
             # a REFUSED candidate is the lane's own shape (a GST-locked
             # covering period): try the next candidate; a DB-level error
             # propagates to the caller (the L-2 lane, never swallowed).
+            # P324/M-2: the verbatim refusal cause (the walk's LAST
+            # refusal — the typed skip's own evidence).
+            last_refusal = str(exc)
             continue
-    return reversal
+    if reversal is None:
+        return {"reversed": None, "skipped": f"reversal_refused: {last_refusal}"}
+    return {"reversed": reversal, "skipped": None}

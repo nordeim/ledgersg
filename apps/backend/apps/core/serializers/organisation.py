@@ -903,7 +903,29 @@ class OrganisationUpdateSerializer(serializers.Serializer[dict[str, Any]]):
         """P17/BE-M3: the detail PATCH normalizes + format-validates the
         UEN/GST identity fields exactly like create — the raw path stored
         unnormalized values and dodged the case-sensitive duplicate
-        pre-check in the view."""
+        pre-check in the view.
+
+        P324/M-3 (r5's live exhibit, the P223 settings twin): an
+        UNKNOWN key in the payload is the typed 400 — DRF's default
+        silently drops undeclared keys, so the PATCH answered 200 with
+        the field never written (r5's exhibit: gst_filing_frequency
+        and gst_dereg_date both dropped, both PATCHes 200 — the user
+        believed the monthly filing / the deregistration was
+        recorded). The declared-field set below IS the allowlist; the
+        refusal is whole-payload (never a partial apply)."""
+        if self.initial_data is not None and isinstance(self.initial_data, dict):
+            _known = set(self.fields.keys())
+            _unknown = set(self.initial_data.keys()) - _known
+            if _unknown:
+                raise serializers.ValidationError(
+                    dict.fromkeys(
+                        sorted(_unknown),
+                        "Unsupported field on the organisation detail "
+                        "PATCH — this endpoint does not write it (the "
+                        "settings/registration surfaces own their own "
+                        "fields); nothing in this payload was written.",
+                    )
+                )
         return _normalize_uen_fields(data)
 
 

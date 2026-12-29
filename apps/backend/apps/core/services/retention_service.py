@@ -250,6 +250,11 @@ def _serialize_return(ret: GSTReturn) -> dict[str, Any]:
         ),
         "filing_declaration": ret.filing_declaration,
         "retained_asset_declaration": ret.retained_asset_declaration,
+        # P324 (v1.2.105): the filing-evidence integrity pair — the
+        # immutable compute-time snapshot + the review-stage override
+        # evidence (the complete-export contract the P285 census pins).
+        "computed_boxes_snapshot": ret.computed_boxes_snapshot,
+        "review_evidence": ret.review_evidence,
         "residual_input_tax": str(ret.residual_input_tax),
         "apportionment_rate": ret.apportionment_rate,
         "apportioned_input_tax": str(ret.apportioned_input_tax),

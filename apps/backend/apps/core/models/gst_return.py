@@ -156,6 +156,40 @@ class GSTReturn(TenantModel):
         max_digits=19, decimal_places=4, default=0, db_column="box21_imports_under_scheme"
     )
 
+    # P324/N-2 (v1.2.105): the immutable compute-time snapshot — the
+    # full 21-box form + the apportionment block persisted AT THE
+    # COMPUTE, before any review override writes the row. The filing
+    # declaration's computed_snapshot/overrides/snapshot_sha256 build
+    # from THIS (never the row the review already overwrote — the r5
+    # audit's N-2: the statutory evidence recorded reviewed figures as
+    # "computed" and hashed the wrong baseline). NULL = a pre-rung row
+    # (the honest no-snapshot state; the declaration falls back to the
+    # row-at-filing read with the snapshot_source disclosure).
+    computed_boxes_snapshot = models.JSONField(
+        null=True,
+        blank=True,
+        db_column="computed_boxes_snapshot",
+        help_text=(
+            "the immutable full-21-box compute-time snapshot + the "
+            "apportionment block (P324/N-2 — the filing declaration's "
+            "computed_baseline source)"
+        ),
+    )
+    # P324/N-2 (v1.2.105): the review-stage override evidence — the
+    # per-box records ({box, computed, reviewed, reviewer, reason, at})
+    # written by review_return's boxes lane; the declaration's
+    # overrides/override_divergence arrays build from THIS.
+    review_evidence = models.JSONField(
+        null=True,
+        blank=True,
+        db_column="review_evidence",
+        help_text=(
+            "the per-box review-stage override evidence records "
+            "(P324/N-2 — the reviewer, the reason, the time, the "
+            "computed-vs-reviewed pair per box)"
+        ),
+    )
+
     # P189/M-08 (v1.2.52): the F8's three explicit retained-asset
     # declarations — the operator's filing-declaration evidence (the
     # audit's "explicit zero/exception declarations"): the stated

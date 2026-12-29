@@ -285,13 +285,19 @@ def test_update_organisation_address_fields(auth_client, test_organisation) -> N
 @pytest.mark.django_db
 def test_update_organisation_phantom_address_is_noop(auth_client, test_organisation) -> None:
     """P6/F-10: a PATCH carrying the old phantom `address` key must not
-    corrupt anything — the key does not map to a model field."""
+    corrupt anything — the key does not map to a model field. P324
+    (r5's M-3) tightened the contract further: the unknown key is the
+    TYPED 400 naming it (the P226 create-lane doctrine, extended to
+    the PATCH lane — never again the silent 200 + drop that masked
+    payload mistakes; the audit's own gst_filing_frequency /
+    gst_dereg_date repro). Nothing is written."""
     url = f"/api/v1/{test_organisation.id}/"
     original_line_1 = test_organisation.address_line_1
 
     response = auth_client.patch(url, {"address": "123 Nowhere Street"}, format="json")
 
-    assert response.status_code == status.HTTP_200_OK, response.data
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    assert "address" in str(response.data)
     test_organisation.refresh_from_db()
     assert test_organisation.address_line_1 == original_line_1
 

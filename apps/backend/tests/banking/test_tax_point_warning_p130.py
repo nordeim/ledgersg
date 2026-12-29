@@ -21,6 +21,7 @@ The contract this file pins (the audit's own remedy, option (1)):
 
 from __future__ import annotations
 
+import calendar
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -142,7 +143,11 @@ def filed_crossing_fixture(
         org=org, fiscal_year=fy, label=f"Today {_today.year}",
         period_number=4,
         start_date=_today.replace(day=1),
-        end_date=_today.replace(day=28),
+        # P324/M-4 (r5): the month-end form — a day-28 period end
+        # fails on the 29th-31st (today falls outside the period).
+        end_date=_today.replace(
+            day=calendar.monthrange(_today.year, _today.month)[1]
+        ),
         is_open=True,
     )
     bank = BankAccount.objects.create(

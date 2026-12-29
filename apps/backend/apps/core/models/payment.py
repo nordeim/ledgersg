@@ -37,6 +37,21 @@ class Payment(TenantModel):
     payment_number = models.CharField(max_length=30, db_column="payment_number")
     payment_date = models.DateField(db_column="payment_date")
 
+    # P324/M-5 (r5, re-validated at source + live catalog): the ORM
+    # RESTRICT mirror — the DDL constraint banking_payment_org_id_fkey
+    # says RESTRICT (v1.2.100/P294) while the inherited TenantModel FK
+    # kept CASCADE, so Django's collector deleted the statutory
+    # payment evidence BEFORE the DB restriction ever fired. The
+    # P282/P318 convention governs (the threshold_snapshot/
+    # bank_transaction/journal_entry mirrors): PROTECT.
+    org = models.ForeignKey(
+        "Organisation",
+        on_delete=models.PROTECT,
+        db_column="org_id",
+        editable=False,
+        related_name="payment_set",
+    )
+
     # Parties
     contact = models.ForeignKey("Contact", on_delete=models.RESTRICT, db_column="contact_id")
     bank_account = models.ForeignKey(

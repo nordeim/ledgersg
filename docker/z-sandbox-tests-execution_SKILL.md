@@ -39,8 +39,9 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P323** upstream brief (see the refresh summary) moves the target
-   to **5332 / 1451 / 86** at **v1.2.104** (NO rung this wave — the
+   the **P324** upstream brief (see the refresh summary) moves the target
+   to **5356 / 1452 / 86** at **v1.2.105** (the filing-evidence integrity
+   rung — the compute-time snapshot + the review evidence columns; the
    box-lane NUMERIC(19,4) bound closure + the dialog family's decimal-gate
    module: the review lane's box tender gains the two typed 400 gates the
    column itself carries [the magnitude bound abs >= 10^15 + the precision
@@ -70,7 +71,10 @@ legs manually, triage failures, and never re-derive the workarounds.
    file-time divergence refusal, the parity drill's app-role battery,
    the zero-basis apportionment warning, the F7/F8 UI-flow closure, the
    hardening batch [the tv bool guard + the F8 SR-rate derivation + the
-   axe family]; the prior P318 brief read the target at 5306/1395/86 at
+   axe family]; the prior P323 brief read the target at 5332/1451/86
+   at v1.2.104 (the box-lane NUMERIC(19,4) bound closure + the
+   dialog family's decimal-gate module); the prior P318 brief read
+   the target at 5306/1395/86 at
    v1.2.104 — the P318 register (the F7 supersession's own reversal, the
    ORM RESTRICT mirrors, the
    override-divergence disclosure, THE RUNG v1.2.104 (the 1.2.102

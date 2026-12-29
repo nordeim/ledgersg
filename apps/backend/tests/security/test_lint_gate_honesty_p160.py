@@ -26,6 +26,7 @@ The contract this file pins (RED first, then GREEN):
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 from django.test import TestCase
@@ -52,11 +53,21 @@ def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _ruff_bin() -> str:
+    """P324/L-2 (r5): the ruff binary — resolved beside the RUNNING
+    interpreter first (the venv-portable shape; a venv at any path
+    runs the gate), the repo-venv path stays the fallback."""
+    beside = Path(sys.executable).parent / "ruff"
+    if beside.is_file():
+        return str(beside)
+    return str(BACKEND / ".venv" / "bin" / "ruff")
+
+
 class TestTheBareLintGateIsCleanP160(TestCase):
     """``ruff check .`` — the invocation the P159 verification named."""
 
     def test_the_bare_gate_exits_zero(self) -> None:
-        ruff = str(BACKEND / ".venv" / "bin" / "ruff")
+        ruff = _ruff_bin()
         result = _run([ruff, "check", "."])
         self.assertEqual(
             result.returncode,
@@ -66,7 +77,7 @@ class TestTheBareLintGateIsCleanP160(TestCase):
         )
 
     def test_the_mechanical_selector_stays_zero(self) -> None:
-        ruff = str(BACKEND / ".venv" / "bin" / "ruff")
+        ruff = _ruff_bin()
         result = _run(
             [ruff, "check", "--select", MECHANICAL_SELECT, "apps", "common", "config", "tests"]
         )

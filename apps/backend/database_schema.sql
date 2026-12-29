@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.104                                                     ║
+-- ║   Version:    1.2.105                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -10781,6 +10781,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.105 (2026-12-29) — the P324 filing-evidence integrity rung (per docs/REMEDIATION_PLAN_2026-12-29_P324.md §1 Wave A, the 2026-12-28 audit report 5's N-2: the filing declaration's computed_snapshot/overrides/snapshot_sha256 were built from the row the review already overwrote — the statutory evidence recorded REVIEWED figures as "computed" and hashed the wrong baseline). The rung adds the two nullable JSONB evidence columns the fix rides: gst."return".computed_boxes_snapshot (the immutable full-21-box snapshot persisted AT THE COMPUTE, before any review override writes the row) + gst."return".review_evidence (the per-box review-stage override records — box, computed, reviewed, reviewer, reason, at — the r5 audit's own demanded shape). NULL = a pre-rung row (honestly: no compute-time snapshot exists; the declaration falls back to the row-at-filing read with the snapshot_source disclosure — the P151 NULL-declaration tolerance doctrine). Two ADD COLUMNs move neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.104 (2026-12-27) — the P318 fresh-boot ledger-seed rung (per docs/REMEDIATION_PLAN_2026-12-27_P318.md §1 D: the 2026-12-27 audit report 3's L-01 — the block commented "the v1.2.102 fresh-boot seed" INSERTed 1.2.103, so a fresh boot's rung ledger skipped the 1.2.102 row entirely while an upgraded volume carried it; the E111 numeric-tuple gate was silent either way — the MAX matched the header — but the ledger's own per-rung history was wrong, and the populated-parity drill's schema_rungs comparison would flag it beyond the 102→103 chain). The rung inserts the 1.2.102 FRESH-BOOT row in its own convention block ahead of the 1.2.103 row. A seed-row insert moves neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.103 (2026-12-27) — the P312 statutory-evidence org-FK RESTRICT rung (per docs/REMEDIATION_PLAN_2026-12-27_P312.md §1 Wave C: gst.threshold_snapshot + banking.bank_transaction org FKs move CASCADE -> RESTRICT — the ADR-P182 turnover evidence and the imported bank-feed evidence; an org with statutory rows refuses deletion, the p286/p294 precedents; the FK-action move is census-blind, the census HOLDS 48/158).
 -- v1.2.102 (2026-12-26) — the P310 apportionment-posting rung (per docs/REMEDIATION_PLAN_2026-12-26_P310.md §1 Wave C, the 2026-12-26 audit reports 4/5's H-02/H-03 row, r4 verified live: the F5 apportionment grows Box 7 by the apportioned residual while the GL never re-classes it — the ledger's 1600 misses the apportioned amount exactly, r4's live exhibit 180 vs 264.60); journal.entry.source_type gains 'GST_APPORTIONMENT' — the honest provenance for the filing seam's statutory adjustment entry (Dr 1600 / Cr the residual pool's expense accounts pro-rata, largest-remainder to the exact total; the amendment seam posts its reversal). The CHECK move changes neither the object nor the policy count — the census HOLDS 48/158 (the p294/p295 precedent: an FK/CHECK action move is census-blind).
@@ -14032,6 +14033,37 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.105 (2026-12-29, P324 — the filing-evidence integrity columns).  ║
+-- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row). ║
+-- ║  RUNG v1.2.103 (2026-12-27, P312 — the statutory-evidence org-FK RESTRICT). ║
+-- ║  The census HOLDS 48 objects / 158 policies.                                ║
+-- ╚════════════════════════════════════════════════════════════════════════════╝
+-- The P324 Wave A arm (docs/REMEDIATION_PLAN_2026-12-29_P324.md §1 Wave A,
+-- the 2026-12-28 audit report 5's N-2, re-validated at source this session):
+-- the two evidence columns the declaration-snapshot fix rides —
+-- column-add-only, the idempotent IF NOT EXISTS shape the v1.2.40/v1.2.52
+-- column rungs set (gst."return".computed_boxes_snapshot — the immutable
+-- full-21-box snapshot persisted AT THE COMPUTE, before any review
+-- override writes the row; gst."return".review_evidence — the per-box
+-- review-stage override records). NULL = a pre-rung row (the honest
+-- no-snapshot state; the declaration falls back to the row-at-filing
+-- read with the snapshot_source disclosure — the P151 NULL-declaration
+-- doctrine). Two ADD COLUMNs move neither the object nor the policy
+-- count — the census HOLDS 48/158.
+
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS computed_boxes_snapshot JSONB;
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS review_evidence JSONB;
+
+-- the v1.2.105 fresh-boot seed (the ledger family's convention: the
+-- file's OWN header rung lands with the sentinel checksum).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.105', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+
+-- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row).  ║
 -- ║  RUNG v1.2.103 (2026-12-27, P312 — the statutory-evidence org-FK RESTRICT).  ║
 -- ║  The census HOLDS 48 objects / 158 policies.                                 ║
@@ -14076,5 +14108,5 @@ END $$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.104 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.105 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

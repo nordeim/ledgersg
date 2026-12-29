@@ -563,7 +563,7 @@ class TestTheFileTruthPinsP236:
         # the census HOLDS 48/158).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.104" in text, (
+        assert "Version:    1.2.105" in text, (
             "the top banner must read v1.2.77"
         )
         # the END banner (the V7 finding: it read v1.2.75 at P235)
@@ -585,7 +585,7 @@ class TestTheFileTruthPinsP236:
 # P245 in-step: the v1.2.84 settlement cash/GL linkage rung re-pin (the census HOLDS 46/151).
         # P251 in-step: the END banner moves with the header.
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        assert "LedgerSG v1.2.104 — PostgreSQL 16+ Database Initialization" in (
+        assert "LedgerSG v1.2.105 — PostgreSQL 16+ Database Initialization" in (
             text
         ), (
             "the END OF SCHEMA banner must agree with the top banner "

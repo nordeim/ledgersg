@@ -150,8 +150,12 @@ class TestTheQuantizeRoundingGate:
         # P310 in-step: 88 -> 89 (Wave D1 — the bank-account
         # serializer's current_balance figure, cents-quantized
         # ROUND_HALF_UP — the same filing-presentation doctrine).
-        assert total == 89, (
-            f"the production quantize population moved ({total} != 88) — "
+        # P324 in-step: 89 -> 91 (Wave A — the snapshot writer's
+        # _snap_value 4dp quantize + the apportionment posting's
+        # derived-figure cent quantize, both ROUND_HALF_UP — the
+        # same filing-presentation doctrine).
+        assert total == 91, (
+            f"the production quantize population moved ({total} != 90) — "
             "re-pin this row in-step when a rung adds one"
         )
 
