@@ -426,5 +426,5 @@ Tests use factories and fixtures to create test data:
 ---
 
 **Last Updated**: 2026-12-28  
-**Test Count**: 5386 (manifest-pinned — `scripts/status_manifest.json`)  
+**Test Count**: 5386 (holds at P328 — web-tier wave; manifest-pinned — `scripts/status_manifest.json`)  
 **Status**: The standing suite — the manifest is the live truth (the P84 corpus-truth doctrine)

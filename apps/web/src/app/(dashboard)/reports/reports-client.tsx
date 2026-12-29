@@ -9,6 +9,11 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+// P328/Wave B: the step-up retry path's feedback lane — the two codes
+// the P327 hook-level skip silenced need their explicit callsite branch
+// (the retry runs with the filing dialog closed; the callsite is the
+// only surface left).
+import { toast } from "@/hooks/use-toast";
 // P21/FE-M3: the shared date helpers (isoYearOf + localTodayISO).
 import { isoYearOf, localTodayISO } from "@/shared/format";
 import { Badge } from "@/components/ui/badge";
@@ -410,6 +415,29 @@ export function ReportsClient() {
               error.details?.factor === "webauthn" ? "webauthn" : "totp"
             );
             setFilingStepUp(true);
+          } else if (
+            // P328/Wave B (the P327 skip's own blast radius, closed):
+            // the two codes the hook-level skip silenced surface HERE
+            // first on an MFA-enabled filer — the step-up gate runs
+            // BEFORE the segregation/residual gates, so the first
+            // submit never evaluated them; the retry does, with the
+            // filing dialog CLOSED (it yielded to this prompt) — so
+            // the in-dialog surfaces the P327 skip cited cannot
+            // render. The callsite toasts the refusal's own message:
+            // the retry path's explicit branch (the P176 blast-radius
+            // doctrine — every consumer of a removed surface gets the
+            // new surface or an explicit branch; the retry was the
+            // consumer the P327 wave missed).
+            error instanceof ApiError &&
+            (error.code === "residual_input_tax_unacknowledged" ||
+              error.code === "reviewer_filer_same")
+          ) {
+            toast({
+              title: "Filing refused",
+              description: error.message,
+              variant: "error",
+            });
+            setFilingStepUpPending(null);
           }
         },
       });

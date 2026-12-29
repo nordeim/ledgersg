@@ -295,7 +295,12 @@ class TestTheGuideRoutesResolve:
         # P327 in-step: the window widened 84000 -> 87000 (the 3.114.0
         # entry's own length pushed the P215 note to byte 84100 and the
         # P214 note to 84943).
-        head = text[:87000]
+        # P328 in-step: the window widened 87000 -> 90000 (the 3.115.0
+        # entry's own length pushed the P215 note to byte 85175 and the
+        # P214 note to 86018).
+        head = text[:90000]
+        assert "3.115.0" in head, "the guide's version header (P328 in-step)"
+        assert "P328" in head, "the guide's P328 sprint note"
         assert "3.114.0" in head, "the guide's version header (P327 in-step)"
         assert "P327" in head, "the guide's P327 sprint note"
         assert "3.113.0" in head, "the guide's version header (P326 in-step)"

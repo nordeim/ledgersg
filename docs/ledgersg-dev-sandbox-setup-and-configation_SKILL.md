@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5386/0F/0S — the P327 count; the corpus re-aims with
-every wave), web vitest (1461/1461), the Playwright e2e
+backend pytest (5386/0F/0S — the P328 count; the corpus re-aims with
+every wave), web vitest (1467/1467), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -247,6 +247,24 @@ first — they are the mistakes that repeat.
    any login-dependent probe) — pytest 5383/0/0 and vitest
    1459/1459 (178 files) measured on the untouched tree before any
    wave edit, the cleanest possible baseline evidence.
+   **P328 in-step (this session's own full-survival lessons)**: (a)
+   the full-survival shape can carry the dev servers WITH the
+   databases — a `git pull` + the readiness probes (pg_isready →
+   redis PING → the demo login 200 → web 307) suffice before the
+   baseline matrix; re-running the setup legs on a survived stack
+   is wasted minutes (the setup scripts' guards are idempotent but
+   the schema reload would WIPE the substrate). (b) saving the new
+   plan file into docs/ DURING a background baseline run flips
+   EXACTLY the poster's plan-link pin rows (the p213 sprint-surfaces
+   + the p228 foot-prov — 3 rows) on that run — the same
+   corpus-pin first-run signature as P321; the correct read is "the
+   machinery works", not a regression; re-pin the poster family,
+   re-run. (c) a vitest family that mocks a component to capture
+   its onVerified-style callback (the StepUpPrompt mock-capture
+   idiom) can drive a full multi-step retry cycle without
+   re-implementing the ceremony — mock the module with a button
+   whose onClick calls the prop, then click it through the real
+   component's own wiring.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

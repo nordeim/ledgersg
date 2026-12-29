@@ -525,6 +525,20 @@ export function useLinkCashEvidence(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
     },
     onError: (error: Error) => {
+      // P328/Wave A (the P327 duplicate-feedback doctrine on the
+      // settlement link lane): a TYPED refusal (any non-null code)
+      // renders in the SettlementDialog's own alert surface — the
+      // mapped REFUSAL_COPY copy for the five link codes, the fallback
+      // line for any other typed code — so the hook-level toast
+      // alongside it is the doubled feedback surface. A code-less
+      // ApiError (an untyped 4xx/5xx — `code` is optional) and a
+      // transport fault keep their toasts: the dialog renders nothing
+      // for them, so the toast is the ONLY feedback (the P176
+      // blast-radius lesson — every consumer of the removed surface
+      // enumerated).
+      if (error instanceof ApiError && error.code) {
+        return;
+      }
       if (error instanceof ApiError) {
         toast({
           title: "Link refused",

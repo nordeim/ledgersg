@@ -21,6 +21,7 @@ import {
   useGenerateGSTReturn,
   useFileGSTReturn,
   usePayGSTReturn,
+  useLinkCashEvidence,
 } from "../use-reports";
 
 vi.mock("@/lib/api-client", async (importOriginal) => {
@@ -46,6 +47,10 @@ vi.mock("@/lib/api-client", async (importOriginal) => {
         returnFile: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/file/`,
         returnPay: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/pay/`,
         f7Proposal: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/f7-proposal/`,
+        // P328/Wave A: the settlement link lane's own builder (the
+        // allocation-link-cash endpoint the hook posts to)
+        allocationLinkCash: (returnId: string, allocationId: string) =>
+          `/api/v1/${orgId}/gst/returns/${returnId}/settlement/allocations/${allocationId}/link-cash/`,
       }),
     },
   };
@@ -506,5 +511,137 @@ describe("use-reports (P8/R-7)", () => {
     });
     expect(result.current.data).toBeUndefined();
     expect(apiClient.api.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("P328 — the settlement link lane's duplicate-feedback closure (the P327 class's remaining member)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("a typed link refusal (the mapped cash_evidence_already_linked code) is NOT a toast — the settlement dialog's REFUSAL_COPY alert is the feedback", async () => {
+    // P328/Wave A: the SettlementDialog renders the typed refusal
+    // in-dialog (REFUSAL_COPY[linkErrorCode] with role="alert" — the
+    // callsite feeds it error.code for every ApiError), so the
+    // hook-level "Link refused" toast firing alongside it is the
+    // doubled feedback surface the P175/P177/P327 doctrine polices.
+    const { ApiError } = await import("@/lib/api-client");
+    const typed409 = new ApiError(
+      409,
+      "This payment already backs a live allocation — one cash object backs at most one live allocation.",
+      undefined,
+      "cash_evidence_already_linked"
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed409);
+
+    const { result } = renderHook(() => useLinkCashEvidence("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        allocationId: "alloc-1",
+        paymentId: "pay-1",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Link refused" })
+    );
+  });
+
+  it("an unmapped-but-typed code is NOT a toast either — the dialog's fallback line renders for every non-null code", async () => {
+    // P328/Wave A: the dialog's surface is REFUSAL_COPY[code] ??
+    // "The link was refused — check the evidence and retry." — ANY
+    // non-null code renders in-dialog (the mapped copy or the
+    // fallback), so the skip covers the unmapped codes too.
+    const { ApiError } = await import("@/lib/api-client");
+    const typed400 = new ApiError(
+      400,
+      "The cash-evidence link was refused.",
+      undefined,
+      "some_future_unmapped_code"
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed400);
+
+    const { result } = renderHook(() => useLinkCashEvidence("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        allocationId: "alloc-1",
+        paymentId: "pay-1",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Link refused" })
+    );
+  });
+
+  it("a code-less ApiError KEEPS the toast — the dialog renders nothing for it (the only-feedback control)", async () => {
+    // P328/Wave A: ApiError.code is optional (`code?: string`); a
+    // code-less ApiError (an untyped 4xx/5xx) sets linkErrorCode null
+    // at the callsite — the dialog renders NO alert for it, so the
+    // hook toast is the ONLY feedback (the P176 blast-radius lesson:
+    // enumerate every consumer of a removed surface before removing
+    // it — this is the consumer that keeps the toast).
+    const { ApiError } = await import("@/lib/api-client");
+    const untyped = new ApiError(500, "Internal error");
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(untyped);
+
+    const { result } = renderHook(() => useLinkCashEvidence("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        allocationId: "alloc-1",
+        paymentId: "pay-1",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Link refused" })
+    );
+  });
+
+  it("a transport fault KEEPS the 'Link failed' toast (the unchanged control)", async () => {
+    // P328/Wave A: a non-ApiError (network down) renders nothing in
+    // the dialog either — the generic toast stays its only feedback.
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(
+      new Error("Network unreachable")
+    );
+
+    const { result } = renderHook(() => useLinkCashEvidence("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        allocationId: "alloc-1",
+        paymentId: "pay-1",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Link failed" })
+    );
   });
 });
