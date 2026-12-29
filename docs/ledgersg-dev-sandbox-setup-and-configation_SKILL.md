@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5383/0F/0S — the P326 count; the corpus re-aims with
-every wave), web vitest (1459/1459), the Playwright e2e
+backend pytest (5386/0F/0S — the P327 count; the corpus re-aims with
+every wave), web vitest (1461/1461), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -226,6 +226,27 @@ first — they are the mistakes that repeat.
    TEXT-lexicographically in psql (`'1.2.99' > '1.2.106'` — order
    by `string_to_array(version,'.')::int[]` or check the specific
    row, never `ORDER BY version DESC LIMIT 1`).
+   **P327 in-step (this session's own full-wipe-rebuild lessons)**:
+   (a) the background-suite death class has a second shape — a
+   bare `nohup bash -c '…' > /dev/null &` inside a Bash tool call
+   dies INSTANTLY on this sandbox class (the reaper kills the whole
+   process group before the leg ever starts; the log file stays
+   empty, no marker file appears). The working shapes remain: the
+   tool's own background mode (its task runner holds the process),
+   the repo's `scripts/daemonize.py` for the dev servers, and the
+   foreground form for short legs. (b) the workspace's two repo
+   paths can be ONE directory (bind-mounted): `git clone` into the
+   session's project dir may materialize `/home/z/my-project/ledgersg`
+   as the SAME inodes — verify with `stat -c '%i'` on a file before
+   assuming two trees; every canonical script then works with its
+   documented `/home/z/my-project` paths unchanged. (c) the fresh
+   full-wipe rebuild reproduces the P326 counts EXACTLY when the
+   §0 conventions are honored in order (PG_BIN export for the drill
+   family, the §3 grants + the full §15 re-POSTURE, the app-role
+   password BEFORE the first pytest, the substrate bootstrap before
+   any login-dependent probe) — pytest 5383/0/0 and vitest
+   1459/1459 (178 files) measured on the untouched tree before any
+   wave edit, the cleanest possible baseline evidence.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

@@ -291,8 +291,13 @@ class TestTheGuideRoutesResolve:
         # change entry — the container-lane mirror + the web affordance);
         # the P215 note measured at byte 82906 with the P214 note at
         # 83749 — INSIDE the 84000 window (251 bytes of headroom); the
-        # window HOLDS this wave.
-        head = text[:84000]
+        # window HELD that wave.
+        # P327 in-step: the window widened 84000 -> 87000 (the 3.114.0
+        # entry's own length pushed the P215 note to byte 84100 and the
+        # P214 note to 84943).
+        head = text[:87000]
+        assert "3.114.0" in head, "the guide's version header (P327 in-step)"
+        assert "P327" in head, "the guide's P327 sprint note"
         assert "3.113.0" in head, "the guide's version header (P326 in-step)"
         assert "P326" in head, "the guide's P326 sprint note"
         assert "3.105.0" in head, "the guide's version header (P318 in-step)"

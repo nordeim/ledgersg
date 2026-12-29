@@ -421,6 +421,24 @@ export function useFileGSTReturn(orgId: string) {
       if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
         return;
       }
+      // P327 (the filing dialog's OWN refusal codes — the same
+      // doctrine, the two rows the prior waves left on the toast
+      // lane): both typed refusals surface IN the still-open dialog —
+      // the P326 residual alert (residual_input_tax_unacknowledged —
+      // the belt-and-braces server lane the dialog's own onError
+      // handler renders) and the P154 segregation disclosure
+      // (reviewer_filer_same — the in-dialog copy the P154 test header
+      // itself says renders "instead of the generic failure toast").
+      // The hook-level toast fired ALONGSIDE them on the real round
+      // trip (both TanStack callbacks run on the same refusal) — the
+      // duplicated feedback surface this skip closes.
+      if (
+        error instanceof ApiError &&
+        (error.code === "residual_input_tax_unacknowledged" ||
+          error.code === "reviewer_filer_same")
+      ) {
+        return;
+      }
       toast({
         title: "Filing failed",
         description: error.message,

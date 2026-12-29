@@ -271,6 +271,74 @@ describe("use-reports (P8/R-7)", () => {
     );
   });
 
+  it("P327: the file hook's typed residual_input_tax_unacknowledged refusal is NOT a failure toast (the dialog's inline alert is the feedback)", async () => {
+    // P327 (the P326 residual-acknowledgment lane's own duplicate-
+    // feedback residual): the typed 400 keeps the filing dialog OPEN
+    // with the inline residual alert (reports-client's belt-and-braces
+    // lane) — the P175/P177 doctrine extended to the filing dialog's
+    // own refusal codes. The hook-level generic toast fired ALONGSIDE
+    // it (both TanStack callbacks run on the same refusal), doubling
+    // the feedback surface on the round trip the client gate could
+    // not save.
+    const { ApiError } = await import("@/lib/api-client");
+    const typed400 = new ApiError(
+      400,
+        "Residual input tax S$135.0000 has no attribution basis this "
+        + "period — acknowledge the un-attributed residual to file.",
+      undefined,
+      "residual_input_tax_unacknowledged"
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed400);
+
+    const { result } = renderHook(() => useFileGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({ returnId: "r1" });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Filing failed" })
+    );
+  });
+
+  it("P327: the file hook's typed reviewer_filer_same refusal is NOT a failure toast (the dialog's segregation disclosure is the feedback)", async () => {
+    // P327 (the P154 lane's own duplicate-feedback residual, the same
+    // class): the segregation refusal's own test header says "instead
+    // of the generic failure toast" — but the dialog-level handler and
+    // the hook-level toast BOTH fired on the real round trip (the
+    // dialog tests mock the hook, so only the hook-level rows can pin
+    // the skip).
+    const { ApiError } = await import("@/lib/api-client");
+    const typed400 = new ApiError(
+      400,
+      "The reviewer and the filer must be different people — have "
+      + "another member with filing rights file this return.",
+      undefined,
+      "reviewer_filer_same"
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed400);
+
+    const { result } = renderHook(() => useFileGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({ returnId: "r1" });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Filing failed" })
+    );
+  });
+
   it("P177: the pay hook's typed mfa_enrolment_required refusal is NOT a failure toast (the panel's contract)", async () => {
     const { ApiError } = await import("@/lib/api-client");
     const enrolment403 = new ApiError(

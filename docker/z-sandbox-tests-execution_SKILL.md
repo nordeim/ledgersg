@@ -39,8 +39,9 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P326** upstream brief (see the refresh summary) moves the target
-   to **5383 / 1459 / 86** at **v1.2.106** (the container-lane v1.2.106
+   the **P327** upstream brief (see the refresh summary) moves the target
+   to **5386 / 1461 / 86** at **v1.2.106** (the audit-index truth gate + the
+   file-hook duplicate-feedback closure; the container-lane v1.2.106
    parity mirror — check_docker_health.py's P325_RESTRICT steady-state
    probe + 02-test-db.sh's verify_p325_rung_or_die first-boot mirror +
    the orchestrator's 2.49.0 entry; the web file lane's
