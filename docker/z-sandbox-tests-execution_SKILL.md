@@ -39,7 +39,7 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P333** upstream brief (see the refresh summary) — the wave moves the target to **5627 / 1485 / 86** at **v1.2.108** (the rung HOLDS this wave; the P332 posture rung:
+   the **P334** upstream brief (see the refresh summary) — the wave moves the target to **5700 / 1493 / 89** at **v1.2.108** (the rung HOLDS this wave; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless

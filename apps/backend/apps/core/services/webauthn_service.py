@@ -427,6 +427,7 @@ def begin_registration(user: AppUser, password: str) -> dict[str, object]:
         password,
         message="Invalid password — the re-auth is required to add a "
         "passkey.",
+        reauth=True,
     )
     from webauthn import generate_registration_options
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
@@ -476,6 +477,7 @@ def finish_registration(
         password,
         message="Invalid password — the re-auth is required to add a "
         "passkey.",
+        reauth=True,
     )
     from webauthn import verify_registration_response
 
@@ -1112,6 +1114,7 @@ def remove_credential(
         user,
         password,
         message="Invalid password — the password re-auth is required to remove a passkey.",
+    reauth=True,
     )
     # P194/M-08: the step-up gate — the disarm's own parity (the
     # passkey ceremony or a fresh TOTP window; the typed

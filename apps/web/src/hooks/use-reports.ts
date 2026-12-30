@@ -776,6 +776,16 @@ export function useExtendF7Deadline(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
     },
     onError: (error: Error) => {
+      // P334/G1 (the P174/P177 doctrine): the two MFA flavours are the
+      // reports page's StepUpPrompt / EnrolmentRequiredPanel contract —
+      // the prompt IS the feedback, never a failure toast alongside it.
+      if (
+        error instanceof ApiError &&
+        (error.code === "mfa_step_up_required" ||
+          error.code === "mfa_enrolment_required")
+      ) {
+        return;
+      }
       toast({
         title: "Extending the deadline failed",
         description: error.message,

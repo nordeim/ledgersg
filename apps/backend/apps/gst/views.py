@@ -923,11 +923,16 @@ class GSTReturnExtendF7DeadlineView(APIView):
 
         serializer = GSTReturnExtendF7DeadlineSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        from apps.core.services import mfa_service
+
         gst_return = GSTReturnService.extend_f7_deadline(
             org_id=UUID(str(org_id)),
             f7_return_id=UUID(str(return_id)),
             new_deadline=serializer.validated_data["new_deadline"],
             reason=serializer.validated_data["reason"],
+            # P334/G1: the actor threads to the filing step-up gate
+            actor_id=_authenticated_user_id(request),
+            actor_sid=mfa_service.actor_sid(request),
         )
         return Response(
             {

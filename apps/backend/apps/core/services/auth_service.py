@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import F, QuerySet
@@ -870,7 +871,66 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
         raise ValidationError("Invalid or expired refresh token.")
 
 
-def verify_password_with_lockout(user: AppUser, password: str, message: str | None = None) -> None:
+# ── P334/D1 (report 4's L-02): the re-auth lockout LANE ────────────────
+# The token-bearing password re-auth seams (MFA enrol / confirm /
+# deactivate, passkey add ×2 / remove, change-password) count a wrong
+# password HERE — in the cache, never on the account row — so a stolen
+# session can no longer lock the legitimate user out (five wrong
+# re-auth passwords used to land the ACCOUNT_LOCKED row against the
+# victim). Same policy as the login lane (5 / 15 min); the atomic
+# ``cache.incr`` keeps concurrent failures from under-counting.
+_REAUTH_FAILURES = "reauth:failures:{pk}"
+_REAUTH_LOCKED = "reauth:locked:{pk}"
+
+
+def _reauth_lock_minutes(user: AppUser) -> int:
+    """Minutes left on a live re-auth lock (0 when none) — the typed
+    refusal's copy mirrors the account lock's. The lock's VALUE is its
+    own expiry (an ISO timestamp): no cache-backend TTL API is assumed."""
+    expires_at = cache.get(_REAUTH_LOCKED.format(pk=user.pk))
+    if not isinstance(expires_at, str):
+        return 0
+    try:
+        remaining = (
+            datetime.fromisoformat(expires_at) - timezone.now()
+        ).total_seconds()
+    except ValueError:
+        return 0
+    return max(1, math.ceil(remaining / 60)) if remaining > 0 else 0
+
+
+def _count_reauth_failure(user: AppUser) -> None:
+    """One wrong re-auth password: +1 on the lane; the threshold plants
+    the lane lock for ``LOCKOUT_MINUTES``."""
+    failures_key = _REAUTH_FAILURES.format(pk=user.pk)
+    try:
+        count = cache.incr(failures_key)
+    except ValueError:
+        cache.add(failures_key, 1, timeout=LOCKOUT_MINUTES * 60)
+        count = 1
+    if count >= LOCKOUT_THRESHOLD:
+        expires_at = timezone.now() + timedelta(minutes=LOCKOUT_MINUTES)
+        cache.set(
+            _REAUTH_LOCKED.format(pk=user.pk),
+            expires_at.isoformat(),
+            timeout=LOCKOUT_MINUTES * 60,
+        )
+        cache.delete(failures_key)
+
+
+def clear_reauth_failures(user: AppUser) -> None:
+    """A correct re-auth proves the password: the lane's consecutive
+    window resets (the account counter is the login lane's alone)."""
+    cache.delete_many([_REAUTH_FAILURES.format(pk=user.pk)])
+
+
+def verify_password_with_lockout(
+    user: AppUser,
+    password: str,
+    message: str | None = None,
+    *,
+    reauth: bool = False,
+) -> None:
     """P145 (audit 1's M-03): the shared lockout-aware password
     verifier — the ``login_user`` accounting at every
     password-verified seam (``change_password``, the MFA
@@ -889,6 +949,14 @@ def verify_password_with_lockout(user: AppUser, password: str, message: str | No
     ``message`` lets a seam keep its own wrong-password copy (the
     re-auth sites' actionable text); the ``account_locked``
     refusal is always the canonical minutes message.
+
+    P334/D1 (report 4's L-02): ``reauth=True`` is the token-bearing
+    seam's lane — the ACCOUNT lock is still honoured (fail closed),
+    but a wrong password counts in the cache (``_count_reauth_failure``)
+    and the threshold answers the typed ``reauth_locked``; the account
+    row's counter and lock are never written, so a stolen session can
+    no longer lock the user out. The login ceremony (``begin_login``,
+    ``login_user``) keeps the default account lane.
     """
     now = timezone.now()
 
@@ -905,7 +973,25 @@ def verify_password_with_lockout(user: AppUser, password: str, message: str | No
         AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
         user.refresh_from_db()
 
+    if reauth and cache.get(_REAUTH_LOCKED.format(pk=user.pk)):
+        raise ValidationError(
+            f"Too many incorrect password attempts. Try again in "
+            f"{_reauth_lock_minutes(user)} minutes.",
+            code="reauth_locked",
+        )
+
     if not user.check_password(password):
+        if reauth:
+            _count_reauth_failure(user)
+            if cache.get(_REAUTH_LOCKED.format(pk=user.pk)):
+                raise ValidationError(
+                    f"Too many incorrect password attempts. Try again in "
+                    f"{LOCKOUT_MINUTES} minutes.",
+                    code="reauth_locked",
+                )
+            raise ValidationError(
+                message or "Invalid email or password.", code="invalid_credentials"
+            )
         # the atomic F() increment is race-safe (two concurrent
         # failures may both land — conservative direction only)
         # atomic-commit-intent: the failed-attempt increment must
@@ -926,6 +1012,12 @@ def verify_password_with_lockout(user: AppUser, password: str, message: str | No
                 code="account_locked",
             )
         raise ValidationError(message or "Invalid email or password.", code="invalid_credentials")
+
+    if reauth:
+        # the re-auth lane's consecutive window resets; the account
+        # counter is the login lane's alone
+        clear_reauth_failures(user)
+        return
 
     # a success resets the failure window
     AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(failed_login_attempts=0)
@@ -961,6 +1053,7 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
         user,
         old_password,
         message="Current password is incorrect.",
+    reauth=True,
     )
 
     # P230: the write+stamp pair lands inside ONE atomic block (the

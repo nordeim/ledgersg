@@ -49,6 +49,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+from django.core.cache import cache
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -203,12 +204,20 @@ class TestTheDeactivateBypass:
         INCREMENTS ``failed_login_attempts`` exactly like the login
         path. The pre-P145 bypass (``authenticate()`` direct, never
         touching the lockout state) was the audit's own finding; the
-        per-user knob stays as the view-level flood guard."""
+        per-user knob stays as the view-level flood guard.
+
+        P334/D1 re-aim (report 4's L-02): the deactivate is a
+        token-bearing re-auth seam — its wrong password counts on the
+        per-user RE-AUTH LANE (five lock the lane for 15 minutes with
+        the typed ``reauth_locked``; the P145 lane rows pin that), never
+        on the account's login counter, so a stolen session cannot lock
+        the real user out of LOGIN. The bypass stays closed."""
         user = _user("p140-bypass@t.sg")
         client = _api(user)
 
         user.refresh_from_db()
         before = user.failed_login_attempts
+        cache.delete(f"reauth:failures:{user.pk}")
 
         resp = client.post(
             "/api/v1/auth/mfa/deactivate/",
@@ -220,9 +229,13 @@ class TestTheDeactivateBypass:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
         user.refresh_from_db()
-        assert user.failed_login_attempts == before + 1, (
+        assert user.failed_login_attempts == before, (
+            "the account counter is the LOGIN counter (P334/D1)"
+        )
+        assert cache.get(f"reauth:failures:{user.pk}") == 1, (
             "the deactivate path rides the shared lockout accounting — "
-            "the P145 verifier increments on a wrong password"
+            "the P145 verifier increments on a wrong password (on the "
+            "re-auth lane)"
         )
         assert user.locked_until is None
 
@@ -261,4 +274,12 @@ class TestTheDeactivateBypass:
 
         resp = client.get("/api/v1/auth/mfa/")
         assert resp.status_code == status.HTTP_200_OK
-        assert resp.json() == {"enabled": False, "pending": True}
+        # P334/D3 re-aim (report 4's L-06b): ``status()`` also carries
+        # ``recovery_codes_remaining`` — 0 for a pending, unconfirmed
+        # enrolment (no codes minted yet). The exact-shape pin stays an
+        # exact-shape pin: the contract is three keys now.
+        assert resp.json() == {
+            "enabled": False,
+            "pending": True,
+            "recovery_codes_remaining": 0,
+        }

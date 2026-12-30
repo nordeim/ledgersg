@@ -76,6 +76,11 @@ if TYPE_CHECKING:
     import pyotp
 
 # the P101 account-lockout mirror, DEVICE-scoped
+
+#: P334/D2 — a pending TOTP enrolment older than this (minutes) is
+#: revoked on confirm with the typed ``enrolment_expired``.
+ENROLMENT_PENDING_MINUTES = 10
+
 DEVICE_LOCKOUT_THRESHOLD = 5
 DEVICE_LOCKOUT_MINUTES = 15
 RECOVERY_CODE_COUNT = 8
@@ -672,6 +677,7 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
         password,
         message="Invalid password — the re-auth is required to start "
         "multi-factor enrollment.",
+        reauth=True,
     )
     import pyotp
 
@@ -723,6 +729,7 @@ def confirm_enrollment(
         password,
         message="Invalid password — the re-auth is required to enable "
         "multi-factor authentication.",
+        reauth=True,
     )
     # P146 (audit report _3's F-01d): the confirm's device read takes
     # the row FOR UPDATE — the check-then-set on confirmed_at (two
@@ -742,6 +749,21 @@ def confirm_enrollment(
         raise ValidationError(
             "Multi-factor authentication is already enabled on this account.",
             code="mfa_already_enabled",
+        )
+    # P334/D2 (report 4's L-06 member): a pending enrolment is a
+    # short-lived intent, not a standing state — past the window the
+    # stale row is revoked (the status surface stops reporting
+    # ``pending``) and the caller starts again. The WebAuthn challenge
+    # expiry is the precedent.
+    pending_age = timezone.now() - device.created_at
+    if pending_age > timedelta(minutes=ENROLMENT_PENDING_MINUTES):
+        device.revoked_at = timezone.now()
+        # atomic-commit-intent: the stale pending row STAYS revoked behind the
+        # typed refusal — the status surface must stop reporting it pending
+        device.save(update_fields=["revoked_at"])
+        raise ValidationError(
+            "This enrollment started too long ago — start it again.",
+            code="enrolment_expired",
         )
 
     _gate_locked(device)
@@ -830,6 +852,7 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
         password,
         message="Invalid password — the password re-auth is required to "
         "disable multi-factor authentication.",
+        reauth=True,
     )
 
     device = _live_device(user)
@@ -868,15 +891,31 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
     security_notification_service.notify_mfa_disabled(user)
 
 
-def status(user: AppUser) -> dict[str, bool]:
-    """The caller's MFA posture (the status surface — zero extra
-    queries beyond the row the lifecycle needs)."""
+def status(user: AppUser) -> dict[str, bool | int]:
+    """The caller's MFA posture (the status surface — one extra COUNT
+    only for an enabled device).
+
+    P334/D3 (report 4's L-06 member): ``recovery_codes_remaining`` —
+    the unused, unrevoked codes on the live device (the one-time reveal
+    shows the full set once; this is the standing count)."""
     device = _live_device(user)
     if device is None:
-        return {"enabled": False, "pending": False}
+        return {"enabled": False, "pending": False, "recovery_codes_remaining": 0}
+    enabled = device.confirmed_at is not None
+    remaining = (
+        TotpRecoveryCode.objects.filter(
+            device=device, used_at=None, revoked_at=None
+        ).count()
+        if enabled
+        else 0
+    )
+    pending = device.confirmed_at is None and (
+        timezone.now() - device.created_at
+    ) <= timedelta(minutes=ENROLMENT_PENDING_MINUTES)
     return {
-        "enabled": device.confirmed_at is not None,
-        "pending": device.confirmed_at is None,
+        "enabled": enabled,
+        "pending": pending,
+        "recovery_codes_remaining": remaining,
     }
 
 

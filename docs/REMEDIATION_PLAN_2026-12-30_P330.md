@@ -26,13 +26,18 @@ commits through `38baa1ad`):**
 
 ## §0 Validation ledger (what the five reports claim vs what the tree shows)
 
+> **P334 citation correction:** report 4's own IDs for four rows this ledger
+> cited under reports 1/5's scheme — the root causes and dispositions
+> were correct throughout; only the attribution is sharpened here
+> (r4: H-04 below-direct, M-04 unbounded read, M-05 drill, M-09 BCRS).
+
 | Report ID | Claim | Validated at source | Disposition |
 |---|---|---|---|
-| 1/4/5 H-02 | below-direct Box-7 files with GL 1600 ≠ filed Box 7 | `apportionment_service.py:227-231` returns `skipped="derived_negative"` without posting; `test_filing_evidence_snapshot_p324.py:582` asserts GL 18.00 against a filed 10.00 | **OPEN — Wave A** |
+| 1/5 H-02, 4 H-04 | below-direct Box-7 files with GL 1600 ≠ filed Box 7 | `apportionment_service.py:227-231` returns `skipped="derived_negative"` without posting; `test_filing_evidence_snapshot_p324.py:582` asserts GL 18.00 against a filed 10.00 | **OPEN — Wave A** |
 | 1 H-04, 2/4/5 H-03 | RS reverse-charge rows classify `STANDARD_RATED`/overdue | `_component_amounts` maps any rate>0 line to `SR`; `is_reverse_charge` never read under `apps/peppol/`; IRAS: "Invoice data for the following transactions need not be submitted to IRAS: … Reverse charge transactions" | **OPEN — Wave B1** |
-| 2/4/5 | BCRS deposit inflates coverage `net_amount` | `coverage_service.py:543,571,888` use `doc.total_excl` = Σ all line_amount incl. deposit lines | **OPEN — Wave B2** (report 1's "fixed at source" corrected: only classification changed) |
-| 1/2/4/5 M-02 | default coverage read unbounded | `coverage_position` materialises every ACTIVE row; the view slices after; `parse_limit_offset` bounds only EXPLICIT limits | **OPEN — Wave B3** |
-| 1/4/5 M-01 | drill skips a missing applier | `populated_upgrade_parity.py:263-265` `if not applier.is_file(): continue` | **OPEN — Wave C** |
+| 2/5 H-03, 4 M-09 | BCRS deposit inflates coverage `net_amount` | `coverage_service.py:543,571,888` use `doc.total_excl` = Σ all line_amount incl. deposit lines | **OPEN — Wave B2** (report 1's "fixed at source" corrected: only classification changed) |
+| 1/2/5 M-02, 4 M-04 | default coverage read unbounded | `coverage_position` materialises every ACTIVE row; the view slices after; `parse_limit_offset` bounds only EXPLICIT limits | **OPEN — Wave B3** |
+| 1/5 M-01, 4 M-05 | drill skips a missing applier | `populated_upgrade_parity.py:263-265` `if not applier.is_file(): continue` | **OPEN — Wave C** |
 | 4 M-02 | web login shows a passkey lockout as "Invalid email or password" | `login/page.tsx:147` handles `mfa_locked` only; `webauthn_locked` is a typed 400 | **OPEN — Wave D1** (RED measured) |
 | 4 M-03 | no web step-up for `gst_amend` | `reports-client.tsx:1886-1899` submits without a prompt; backend `return_service.py:3476` requires the `gst_amend` window | **OPEN — Wave D2** |
 | 4 M-01 | passkey lock survives password reset / admin unlock | `auth_service.unlock_member_account` clears only the AppUser lock; `_reset_live_set_ladder` exists but is never called from either seam | **OPEN — Wave D3** |

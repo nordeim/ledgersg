@@ -777,6 +777,9 @@ stack_seed() {
     # the file on BOTH outcomes. The operator's own E2E_BACKEND_LOG wins.
     local api_log=""
     api_log="$(mktemp "${TMPDIR:-/tmp}/ledgersg-api-log.XXXXXX")"
+    # P334/F4: a Ctrl-C during the bootstrap must not leak the temp log —
+    # the EXIT trap covers the seed window only (cleared on the normal path)
+    trap 'rm -f "$api_log"' EXIT INT TERM
     local streamer_pid=""
     if [[ -z "${E2E_BACKEND_LOG:-}" ]]; then
         docker logs -f "$API_CONTAINER" > "$api_log" 2>&1 &
@@ -794,6 +797,7 @@ stack_seed() {
         wait "$streamer_pid" 2>/dev/null || true
     fi
     rm -f "$api_log"
+    trap - EXIT INT TERM
     if [[ "$seed_rc" -ne 0 ]]; then
         log_error "the substrate bootstrap exited $seed_rc — read the lines above; the api log: $SCRIPT_NAME logs api 200"
         exit "$seed_rc"
@@ -1017,7 +1021,7 @@ stack_test() {
         -e TEST_PG_HOST=db \
         -e PGHOST=db \
         -e RUFF_CACHE_DIR=/tmp/ruff-cache \
-        api sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client git ripgrep >/dev/null 2>&1; cd /app && pip install -q -e '.[dev]' && cd /repo/apps/backend && python -m pytest --reuse-db --no-migrations -q"
+        api sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client git ripgrep >/dev/null 2>&1 || { echo 'stack_test: apt-get could not install postgresql-client/git/ripgrep — aborting before the suite' >&2; exit 1; }; cd /app && pip install -q -e '.[dev]' && cd /repo/apps/backend && python -m pytest --reuse-db --no-migrations -q"
     log_success "the contained suite passed — the 02-test-db.sh database served its purpose"
 }
 

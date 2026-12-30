@@ -23,6 +23,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from django.core.cache import cache
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -71,15 +72,28 @@ class TestEnrollReAuthP147:
         )
 
     def test_the_wrong_password_refuses_and_increments(self) -> None:
-        """A wrong password is the lockout-aware refusal — the P101
-        counter increments (the shared verifier's accounting)."""
+        """A wrong password is the lockout-aware refusal — the shared
+        verifier's accounting.
+
+        P334/D1 re-aim (report 4's L-02): the token-bearing re-auth
+        seam counts on the per-user RE-AUTH LANE (the Redis key), never
+        on the account's login counter — five wrong re-auth passwords
+        from a stolen session used to lock the real user out of LOGIN.
+        The refusal is unchanged; the accounting moved (the P145 rows
+        carry the same re-aim)."""
         from common.exceptions import ValidationError
 
         user = _user("p147-enroll-wrong@t.sg")
+        cache.delete(f"reauth:failures:{user.pk}")
         with pytest.raises(ValidationError, match="[Ii]nvalid"):
             mfa_service.begin_enrollment(user, "not-the-password")
         user.refresh_from_db()
-        assert user.failed_login_attempts == 1, "the re-auth failure counts"
+        assert user.failed_login_attempts == 0, (
+            "the account counter is the LOGIN counter (P334/D1)"
+        )
+        assert cache.get(f"reauth:failures:{user.pk}") == 1, (
+            "the re-auth failure counts — on the lane"
+        )
 
     def test_the_right_password_mints_the_enrollment(self) -> None:
         """The correct password proceeds — the secret + the
@@ -105,16 +119,21 @@ class TestConfirmReAuthP147:
             mfa_service.confirm_enrollment(user, _totp_for(secret).now(), "")
 
     def test_the_wrong_password_refuses(self) -> None:
+        """P334/D1 re-aim: the confirm's re-auth failure counts on the
+        lane (the shared verifier's re-auth accounting) — never on the
+        account's login counter."""
         from common.exceptions import ValidationError
 
         user = _user("p147-confirm-wrong@t.sg")
         secret = mfa_service.begin_enrollment(user, PW)["secret"]
+        cache.delete(f"reauth:failures:{user.pk}")
         with pytest.raises(ValidationError, match="[Ii]nvalid"):
             mfa_service.confirm_enrollment(
                 user, _totp_for(secret).now(), "not-the-password"
             )
         user.refresh_from_db()
-        assert user.failed_login_attempts == 1
+        assert user.failed_login_attempts == 0
+        assert cache.get(f"reauth:failures:{user.pk}") == 1
 
     def test_the_right_password_confirms(self) -> None:
         user = _user("p147-confirm-right@t.sg")
@@ -138,13 +157,17 @@ class TestWebauthnRegisterReAuthP147:
             webauthn_service.begin_registration(user, "")
 
     def test_the_begin_wrong_password_refuses(self) -> None:
+        """P334/D1 re-aim: the passkey-register begin's re-auth failure
+        counts on the lane — never on the account's login counter."""
         from common.exceptions import ValidationError
 
         user = _user("p147-pk-wrong@t.sg")
+        cache.delete(f"reauth:failures:{user.pk}")
         with pytest.raises(ValidationError, match="[Ii]nvalid"):
             webauthn_service.begin_registration(user, "not-the-password")
         user.refresh_from_db()
-        assert user.failed_login_attempts == 1
+        assert user.failed_login_attempts == 0
+        assert cache.get(f"reauth:failures:{user.pk}") == 1
 
     def test_the_finish_without_password_is_refused(self) -> None:
         """The finish re-verifies too — a begin-authenticated ceremony

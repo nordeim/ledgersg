@@ -161,9 +161,20 @@ REST_FRAMEWORK = {
 # LOGGING (Testing - Minimal)
 # =============================================================================
 
+# P334/F9: disable_existing_loggers is False ON PURPOSE. `django.setup()`
+# is idempotent for the app registry, NEVER for logging — every re-run
+# (an in-process script load such as tests/peppol/test_transmission_lifecycle_p81
+# loading scripts/seed_beat_tasks.py, which calls setup() at import) re-runs
+# dictConfig(LOGGING). With True, CPython marks every logger created before
+# the call `disabled` — a disabled logger emits NOTHING regardless of handlers
+# or levels, so every later caplog-based "not logged" assertion was vacuous
+# and every "logged" assertion a surprise full-run-only failure (P161's
+# "third reproduction"; traced to the exact test in P334 — the fourth).
+# Pinned by tests/security/test_logging_orphan_hazard_p334.py.
+
 LOGGING = {
     "version": 1,
-    "disable_existing_loggers": True,
+    "disable_existing_loggers": False,
     "handlers": {
         "null": {
             "class": "logging.NullHandler",

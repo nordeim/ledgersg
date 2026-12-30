@@ -22,8 +22,8 @@ envelope — no mocks):
   A1-b  the 409 body carries ``error.details`` with the documented keys,
         and the 400 frequency-conflict branch carries its documented
         details too (every typed branch);
-  A1-c  the envelope keeps its shape when ``details`` is absent (no
-        empty ``details`` key is invented);
+  A1-c  the envelope keeps its documented shape when ``details`` is absent
+        (``details: {}`` — re-aimed at P334/F2 to the guide's unified envelope);
   A1-d  the happy path still creates every requested period (the
         enclosing atomic block never swallows a successful create).
 """
@@ -192,8 +192,13 @@ class TestThePeriodCreateRefusalIsAtomicP333:
 
         assert not_found.status_code == status.HTTP_404_NOT_FOUND
         assert not_found.data["error"]["code"] == "not_found"
-        assert set(not_found.data["error"]) == {"code", "message"}, (
-            "P333 A1-c: no empty details key when the exception carries none"
+        # P334/F2 re-aim: the API guide documents the unified envelope
+        # with ``details`` ALWAYS present (``{}`` when the exception
+        # carries none — the P209 403/404 examples). The P333 A1-c pin
+        # asserted the opposite for this one path; one exception now has
+        # ONE envelope whichever path renders it.
+        assert not_found.data["error"]["details"] == {}, (
+            "the documented shape: details present, empty when none"
         )
 
     def test_a1d_the_happy_path_still_creates_every_period(

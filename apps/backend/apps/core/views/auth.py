@@ -1225,6 +1225,15 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
     """
     from apps.core.services import mfa_service, webauthn_service
 
+    # P334/C1: the fourth cookie-minting site joins the P333 C2 guard —
+    # a browser-reported ``Sec-Fetch-Site: cross-site`` request is
+    # refused with the typed 403 before the payload is read, so the
+    # login branch's ``set_session_cookies`` can never be driven by a
+    # cross-site page (``_same_site`` carries the doctrine).
+    refusal = refuse_cross_site(request)
+    if refusal is not None:
+        return refusal
+
     serializer = WebauthnBrowserPayloadSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     # P202 (report 7's R5-I2): the optional scope rides BESIDE the

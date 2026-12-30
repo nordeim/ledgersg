@@ -271,7 +271,19 @@ export function Shell({ children }: ShellProps) {
         aria-modal={sidebarOpen ? "true" : undefined}
         aria-label={sidebarOpen ? "Navigation" : undefined}
         className={cn(
-          "fixed md:sticky top-0 h-screen w-64 bg-carbon border-r border-border z-50",
+          // P334/E1: below md the drawer is a scroll COLUMN sized to the
+          // dynamic viewport BELOW the sticky header (top-16 = the header's
+          // h-16) — on the P333 tree it was a fixed h-screen box from y=0
+          // with no overflow, so (a) the z-50 header painted over its
+          // first 64px (the logo link — the trap's first focusable — was
+          // entirely obscured: WCAG 2.2 SC 2.4.11) and (b) in phone
+          // landscape its 481px of content could not scroll: Banking /
+          // Reports / Settings rendered below the box, unreachable. The
+          // close toggle stays in the header ABOVE the drawer (P13/M-1);
+          // h-dvh (not h-screen) keeps the bottom clear of mobile
+          // browser chrome. md+ keeps the persistent full-height sidebar,
+          // now scrollable on short windows too.
+          "fixed md:sticky top-16 md:top-0 h-[calc(100dvh-4rem)] md:h-screen w-64 bg-carbon border-r border-border z-50 flex flex-col overflow-y-auto",
           // P13/H-2: the closed drawer is visibility-hidden below md — a
           // transform alone leaves the off-screen focusables in the tab
           // order (WCAG 2.4.3/2.4.7). visibility is discretely-animatable:
@@ -341,7 +353,10 @@ export function Shell({ children }: ShellProps) {
         </nav>
 
         {/* Footer: User & Org Info */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-border">
+        {/* P334/E1: a static flex tail (mt-auto) — the absolute bottom-0
+            footer covered nav links whenever the drawer's content was
+            taller than the viewport. */}
+        <div className="mt-auto p-4 border-t border-border">
           {/* Org Selector (P17/FE-L4: the Radix menu contract — aria
               state on the trigger, Escape/outside-click close,
               arrow-key navigation with wrap-around) */}

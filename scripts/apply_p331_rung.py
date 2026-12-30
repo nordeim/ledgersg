@@ -65,9 +65,18 @@ def extract_append_event(schema: str) -> str:
     earlier evolution body). The extracted text MUST carry the rung's
     word — an extraction that missed the body refuses before any
     database is touched."""
-    start = schema.rindex(_MARKER)
-    idx = schema.index("END;\n$$", start)
-    eol = schema.index("\n", idx + 6)
+    # P334/F5: a missing marker must refuse with a typed message, never a
+    # raw ValueError traceback (the P332 twin's shape)
+    try:
+        start = schema.rindex(_MARKER)
+        idx = schema.index("END;\n$$", start)
+        eol = schema.index("\n", idx + 6)
+    except ValueError:
+        raise SystemExit(
+            "[apply_p331_rung] the schema file's audit.append_event body "
+            "could not be located — the function marker or its END; drifted; "
+            "re-extract the block (the M02 drift class)"
+        ) from None
     body = schema[start : eol + 1]
     if "RECOVERY_CODE_USED" not in body:
         raise SystemExit(

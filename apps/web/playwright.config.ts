@@ -35,6 +35,10 @@ const fullMatrix = process.env.PLAYWRIGHT_PROJECTS === "all";
 // runs serially in the config itself.
 const liveBackend = Boolean(process.env.E2E_API_URL);
 
+// P333/P334: the mobile-navigation contract's spec set (the dedicated
+// Pixel 5 project owns it; every other project ignores it)
+const MOBILE_NAV_SPECS = /mobile-nav.*\.spec\.ts/;
+
 export default defineConfig({
   testDir: "./e2e",
 
@@ -116,34 +120,26 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /mobile-nav.*\.spec\.ts/,
+      testIgnore: MOBILE_NAV_SPECS,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "mobile-nav",
-      testMatch: /mobile-nav.*\.spec\.ts/,
+      testMatch: MOBILE_NAV_SPECS,
       use: { ...devices["Pixel 5"] },
     },
 
+    // P334/E4: the mobile-nav specs belong to the `mobile-nav` project
+    // alone — the full matrix used to run them again in every browser
+    // (four duplicate passes). The shared ignore keeps each spec in
+    // exactly one project.
     ...(fullMatrix
       ? [
-          {
-            name: "firefox",
-            use: { ...devices["Desktop Firefox"] },
-          },
-          {
-            name: "webkit",
-            use: { ...devices["Desktop Safari"] },
-          },
-          {
-            name: "Mobile Chrome",
-            use: { ...devices["Pixel 5"] },
-          },
-          {
-            name: "Mobile Safari",
-            use: { ...devices["iPhone 12"] },
-          },
-        ]
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+          { name: "Mobile Chrome", use: { ...devices["Pixel 5"] } },
+          { name: "Mobile Safari", use: { ...devices["iPhone 12"] } },
+        ].map((project) => ({ ...project, testIgnore: MOBILE_NAV_SPECS }))
       : []),
   ],
 

@@ -253,6 +253,48 @@ export function ReportsClient() {
   );
   const requestF7 = useRequestF7(orgId ?? "");
   const extendF7Deadline = useExtendF7Deadline(orgId ?? "");
+  // P334/G1 (report 4's L-09): the deadline extension rides the FILING
+  // step-up window (the backend gate landed this wave) — the P330/D2
+  // amend pattern: the typed 403 yields the dialog to the prompt, and
+  // the verified retry re-fires the captured extension.
+  const [extendStepUp, setExtendStepUp] = React.useState(false);
+  const [extendStepUpFactor, setExtendStepUpFactor] = React.useState<"totp" | "webauthn">(
+    "totp"
+  );
+  const [extendStepUpPending, setExtendStepUpPending] = React.useState<{
+    returnId: string;
+    new_deadline: string;
+    reason: string;
+  } | null>(null);
+  const handleExtendStepUpVerified = () => {
+    const pending = extendStepUpPending;
+    setExtendStepUp(false);
+    if (pending) {
+      extendF7Deadline.mutate(pending, {
+        onSuccess: () => {
+          setExtendingF7(null);
+          setExtendStepUpPending(null);
+        },
+        onError: (error: Error) => {
+          if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+            setExtendStepUpPending(pending);
+            setExtendStepUpFactor(
+              error.details?.factor === "webauthn" ? "webauthn" : "totp"
+            );
+            setExtendStepUp(true);
+          } else if (
+            error instanceof ApiError &&
+            error.code === "mfa_enrolment_required"
+          ) {
+            setEnrolmentRequired(true);
+            setExtendStepUpPending(null);
+          } else {
+            setExtendStepUpPending(null);
+          }
+        },
+      });
+    }
+  };
   const addRetainedAsset = useAddRetainedAsset(orgId ?? "");
   const removeRetainedAsset = useDeleteRetainedAsset(orgId ?? "");
   const declareFinal = useDeclareFinal(orgId ?? "");
@@ -306,7 +348,12 @@ export function ReportsClient() {
     setAmendStepUp(false);
     if (pending) {
       amendReturn.mutate(pending, {
-        onSuccess: () => setAmending(null),
+        // P334/E3: clear the captured payload on success too — the filing
+        // twin's symmetry; a stale reason never survives a completed amend
+        onSuccess: () => {
+          setAmending(null);
+          setAmendStepUpPending(null);
+        },
         onError: (error: Error) => {
           if (error instanceof ApiError && error.code === "mfa_step_up_required") {
             setAmendStepUpPending(pending);
@@ -1895,14 +1942,45 @@ export function ReportsClient() {
                   isPending={extendF7Deadline.isPending}
                   currentDeadline={extendingF7.filing_due_date}
                   onSubmit={({ new_deadline, reason }) => {
-                    extendF7Deadline.mutate(
-                      {
-                        returnId: extendingF7.id,
-                        new_deadline,
-                        reason,
+                    const payload = {
+                      returnId: extendingF7.id,
+                      new_deadline,
+                      reason,
+                    };
+                    extendF7Deadline.mutate(payload, {
+                      onSuccess: () => setExtendingF7(null),
+                      onError: (error: Error) => {
+                        if (
+                          error instanceof ApiError &&
+                          error.code === "mfa_step_up_required"
+                        ) {
+                          // the dialog yields to the prompt (P175)
+                          setExtendStepUpPending(payload);
+                          setExtendStepUpFactor(
+                            error.details?.factor === "webauthn" ? "webauthn" : "totp"
+                          );
+                          setExtendStepUp(true);
+                          setExtendingF7(null);
+                        } else if (
+                          error instanceof ApiError &&
+                          error.code === "mfa_enrolment_required"
+                        ) {
+                          setEnrolmentRequired(true);
+                          setExtendingF7(null);
+                        }
                       },
-                      { onSuccess: () => setExtendingF7(null) }
-                    );
+                    });
+                  }}
+                />
+              )}
+              {extendStepUp && (
+                <StepUpPrompt
+                  factor={extendStepUpFactor}
+                  scope="filing"
+                  onVerified={handleExtendStepUpVerified}
+                  onCancel={() => {
+                    setExtendStepUp(false);
+                    setExtendStepUpPending(null);
                   }}
                 />
               )}

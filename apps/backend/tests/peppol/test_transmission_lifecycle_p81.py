@@ -197,8 +197,11 @@ class TestBeatTaskSeeding:
                 "(crontab/interval/solar/clocked/periodictask/periodictasks)"
             )
 
-        # import the script as a module (its Django setup is a no-op
-        # under pytest — the settings are already configured)
+        # import the script as a module (its import-time django.setup()
+        # re-runs the LOGGING dictConfig — it was never a no-op: it
+        # orphaned every pre-existing logger for the rest of the session
+        # until P334/F9; harmless now, pinned by
+        # tests/security/test_logging_orphan_hazard_p334.py)
         spec = importlib.util.spec_from_file_location("seed_beat_tasks", script_path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)

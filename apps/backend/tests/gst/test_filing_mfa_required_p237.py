@@ -157,7 +157,15 @@ class TestTheSettingsTruthP237:
         """The settings-truth file pins (the P236 b*f convention):
         base.py defines the flag with the dev/testing default False;
         production.py overrides its own default to True — the secure
-        public-filing posture."""
+        public-filing posture.
+
+        P334/B re-aim: the flag now rides the blank-tolerant
+        ``_config_bool`` reader (a PRESENT-BUT-BLANK value is the
+        profile's default — the documented ``.env.example → .env`` deploy
+        shape no longer silently disables filing MFA; an explicit
+        ``false``/``0`` stays the documented opt-out). The two defaults
+        this row pins are UNCHANGED; the behaviour is
+        tests/security/test_require_filing_mfa_blank_p334.py."""
         base_src = (_BACKEND / "config" / "settings" / "base.py").read_text(
             encoding="utf-8"
         )
@@ -165,11 +173,11 @@ class TestTheSettingsTruthP237:
             encoding="utf-8"
         )
         assert (
-            'REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=False, cast=bool)'
+            'REQUIRE_FILING_MFA = _config_bool("REQUIRE_FILING_MFA", default=False)'
             in base_src
         ), "base.py carries the False default (the P150 grandfather doctrine)"
         assert (
-            'REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=True, cast=bool)'
+            'REQUIRE_FILING_MFA = _config_bool("REQUIRE_FILING_MFA", default=True)'
             in prod_src
         ), "production.py overrides the default to True (the secure posture)"
 

@@ -28,6 +28,18 @@ export interface FilingDeclaration {
     at: string;
     previous_status: string;
   }>;
+  // P334/E5 (report 4's L-13): the two GL lanes the backend threads
+  // onto the declaration at filing — each posts, or skips with a reason
+  apportionment_gl?: FilingLedgerLane;
+  supersession_reversal?: FilingLedgerLane;
+}
+
+export interface FilingLedgerLane {
+  posted: boolean;
+  skip_reason?: string;
+  direction?: string | null;
+  entry_id?: string;
+  entry_date?: string;
 }
 
 export function FilingDeclarationCard({
@@ -41,6 +53,21 @@ export function FilingDeclarationCard({
   const shortHash = hash.length > 16 ? `${hash.slice(0, 8)}…${hash.slice(-8)}` : hash;
   const overrides = declaration.overrides ?? [];
   const amendments = declaration.amendments ?? [];
+  // P334/E5: only the lanes the declaration actually carries render
+  const lanes = (
+    [
+      {
+        key: "apportionment_gl",
+        label: "Box-7 apportionment adjustment",
+        lane: declaration.apportionment_gl,
+      },
+      {
+        key: "supersession_reversal",
+        label: "F7 supersession reversal",
+        lane: declaration.supersession_reversal,
+      },
+    ] as const
+  ).filter((item): item is typeof item & { lane: FilingLedgerLane } => Boolean(item.lane));
   // P176 (audit 1's H-03 residual): a FILED record with NO myTax
   // acknowledgement (a legacy row, or a direct service-construction —
   // the API boundary now refuses new blank references) must never LOOK
@@ -106,6 +133,39 @@ export function FilingDeclarationCard({
         word at filing) — recompute it from the declaration to verify
         the record against your myTax receipt.
       </p>
+      {lanes.length > 0 ? (
+        <div className="mt-1.5 space-y-1 border-t border-border pt-1.5">
+          <p className="font-medium text-text-primary">GST ledger lanes</p>
+          {lanes.map(({ key, label, lane }) => (
+            <div
+              key={key}
+              data-testid={`filing-lane-${key}`}
+              data-posted={lane.posted ? "true" : "false"}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
+              <dt className="text-text-secondary">{label}</dt>
+              <dd
+                className={
+                  lane.posted
+                    ? "font-mono text-text-primary"
+                    : "rounded-sm border border-warning bg-warning/10 px-1.5 py-0.5 font-mono text-warning"
+                }
+              >
+                {lane.posted
+                  ? `posted${lane.direction ? ` — ${lane.direction}` : ""}`
+                  : `not posted — ${lane.skip_reason ?? "unknown reason"}`}
+              </dd>
+            </div>
+          ))}
+          {lanes.some(({ lane }) => !lane.posted) ? (
+            <p className="text-text-secondary" data-testid="filing-lane-warning">
+              A lane that did not post leaves the GST ledger out of step
+              with the filed return — reconcile account 1600 against the
+              filed Box 7 before relying on the ledger.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

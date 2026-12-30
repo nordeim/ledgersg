@@ -432,5 +432,5 @@ Tests use factories and fixtures to create test data:
 ---
 
 **Last Updated**: 2026-12-28  
-**Test Count**: 5627 (moves to P333, +170 — the atomic GST period-create + the zero-cent apportionment leg + the typed 409 return_filed_immutable + the F7 date-expired refusals + the same-site auth guard + the decoded-bytes key denylists + the ops robustness family; the P332 rows, +12 — the populated-database guard + the v1.2.108 posture rung + the container-lane posture mirror + the P331 review follow-through; manifest-pinned — `scripts/status_manifest.json`)  
+**Test Count**: 5700 (moves to P334, +73 — the reload guard's value check + the blank REQUIRE_FILING_MFA production default + the re-auth lockout lane + the mobile drawer geometry + the F7 deadline step-up + the F7 date-expired refusals + the same-site auth guard + the decoded-bytes key denylists + the ops robustness family; the P332 rows, +12 — the populated-database guard + the v1.2.108 posture rung + the container-lane posture mirror + the P331 review follow-through; manifest-pinned — `scripts/status_manifest.json`)  
 **Status**: The standing suite — the manifest is the live truth (the P84 corpus-truth doctrine)

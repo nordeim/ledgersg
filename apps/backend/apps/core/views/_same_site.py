@@ -25,6 +25,14 @@ untouched, so the single-site deployments are unaffected:
 Callers place ``refuse_cross_site(request)`` as the view's FIRST
 statement, before any serializer, credential or cookie work: the
 refusal mints nothing, rotates nothing and carries no Set-Cookie.
+
+The guarded sites (P334/C1 completes the set): login, refresh, logout
+and the WebAuthn assertion finish (the login-kind challenge mints the
+session cookies there). Register mints no cookie and is unguarded.
+Named residual (registered, not closed): only the exact ``cross-site``
+token is refused — a ``same-site`` sibling origin and a browser without
+Fetch Metadata pass; the narrow Origin arm that would close both is
+recorded in docs/REMEDIATION_PLAN_2026-12-30_P334.md §3.
 """
 
 from __future__ import annotations

@@ -145,6 +145,13 @@ export default function LoginPage() {
         // same masking class. The mfa_locked branch's own shape: the
         // backend's actionable message renders verbatim.
         if (err.code === "mfa_state_changed") {
+          // P334/E2: the remedy is "start the sign-in again" — return
+          // the form to the password step so it can be followed (the
+          // code input is `required`; leaving mfaStep true made the
+          // restart impossible without typing a code the backend no
+          // longer reads). A re-enrolled account answers mfa_required
+          // on the next submit and the step reappears.
+          setMfaStep(false);
           setError(err.message);
           return;
         }

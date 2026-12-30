@@ -36,7 +36,7 @@ differences, stated plainly:
 > (the P274–P284 waves; backend 4637 → 4807, web 1361 → 1381 —
 > incl. the P274 eight-audits convergence through the P284
 > archive-completeness FK census). Run 1 read backend
-> 4805/2-failed with web 1381 + e2e 86 green: both failures were
+> 4805/2-failed with web 1381 + e2e 89 green: both failures were
 > the p235 mypy slice over ONE error — P274's precision check at
 > `coverage_service.py:1051` negated `Decimal.as_tuple().exponent`
 > (typed `Literal['n','N','F'] | int`; 3429 > pin 3428) —
@@ -404,7 +404,7 @@ stays in `/app`.
 | 15 | email-token specs find no/stale tokens | `/tmp/backend.log` absent or replayed history | streamer started **last** (dies on any recreate); fresh forced-reset pair per run |
 | 16 | `mkdir …/test-results` ENOENT under `/repo/apps/web` | Playwright outputDir on ro mount | run the runner from `/app` |
 | 17 | anything freshly installed "disappears" | recreates wipe the container layer (apt packages, chromium, forwarders, symlinks, `cp`'d fixes) | order: recreates first, installs second, streamer last; rebuild images for code changes |
-| 18 | e2e single-test navigation timeout (`page.goto` load exceeded / click never leaves the list URL), a *different* test each run, on a freshly rebuilt mirror | Next dev compiles routes on demand; first-hit compile under container CPU contention can exceed the spec's 15–30s navigation budgets (observed 2026-12-11: banking, then quotes; third leg 86/86) | rerun the e2e leg (`--e2e-only`) on the warm stack; the same test failing deterministically twice is a real find, not this flake |
+| 18 | e2e single-test navigation timeout (`page.goto` load exceeded / click never leaves the list URL), a *different* test each run, on a freshly rebuilt mirror | Next dev compiles routes on demand; first-hit compile under container CPU contention can exceed the spec's 15–30s navigation budgets (observed 2026-12-11: banking, then quotes; third leg 89/89) | rerun the e2e leg (`--e2e-only`) on the warm stack; the same test failing deterministically twice is a real find, not this flake |
 | 19 | external (tunnel) browser: CSP blocks API calls / `connect-src` names `api:8000` | web recreated without the external `NEXT_PUBLIC_API_URL` (bundle + CSP both follow that env) | recreate web with `NEXT_PUBLIC_API_URL=https://<api-host>` (see External access above); verify the CSP header |
 | 20 | external login works, full reload bounces to `/login` (split web/api hostnames) | host-only `session_hint` cookie on the API hostname is invisible to JS on the web hostname — no pre-flight refresh after reload | single-hostname tunnel routing (option 1), or **the P202 `SESSION_HINT_COOKIE_DOMAIN` knob (option 2 — SHIPPED; applied + verified live at the P205 refresh: both CLI browsers stay on `/dashboard/` across a full reload)**: set it to the shared registrable domain (the mirror's passthrough is `Z_SANDBOX_SESSION_HINT_DOMAIN`) and the hint morsel carries `Domain=`; the HttpOnly refresh token stays host-only; see External access above |
 | 21 | substrate bootstrap: `FAIL: no verification token in /tmp/backend.log` on a fresh DB | since P197 the verify-email token is delivered to the api container's stdout (console backend; the outbox row still stamps SENT inline) — the host has no `/tmp/backend.log` unless one is streamed | stream `sudo docker logs -f z_sandbox_api` to the file `E2E_BACKEND_LOG` points at for the bootstrap (the runner does this since 2026-12-12; the e2e leg's in-web streamer is the same channel) |
@@ -502,7 +502,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **5627 passed** · web **1485 passed (183 files)** · e2e **86 passed** — the counts track
+Expected suite totals: backend **5700 passed** · web **1493 passed (186 files)** · e2e **89 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the

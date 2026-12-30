@@ -42,16 +42,53 @@ REPO = Path(__file__).resolve().parent.parent
 # common/exceptions.py ledger — every subclass of LedgerSGException;
 # ValidationError is the LedgerSG subclass, the DRF shape never lives in
 # the services tree's raises)
-TYPED_RAISE_NAMES = {
-    "ValidationError",
-    "ResourceNotFound",
-    "PermissionDeniedError",
-    "ConflictError",
-    "LedgerSGException",
-    "AuthenticationFailedError",
-    "RateLimitExceededError",
-    "ImmutabilityError",
-}
+#
+# P334/F1: the set is RESOLVED from the ledger by AST, never hand-copied.
+# The literal it replaces named six of the twelve subclasses and four
+# names that exist nowhere — DuplicateResource was absent, so the P333
+# A1 defect (raise DuplicateResource after a create(), outside atomic())
+# was never lintable. A new typed refusal joins the gate the moment it
+# joins the ledger.
+_EXCEPTION_LEDGERS = (
+    REPO / "apps" / "backend" / "common" / "exceptions.py",
+)
+_TYPED_NAMES: set[str] | None = None
+
+
+def typed_raise_names() -> set[str]:
+    """Every transitive ``LedgerSGException`` subclass declared in the
+    ledger (cached per process — the ledger is read, never imported)."""
+    global _TYPED_NAMES
+    if _TYPED_NAMES is not None:
+        return _TYPED_NAMES
+    names: set[str] = {"LedgerSGException"}
+    for ledger in _EXCEPTION_LEDGERS:
+        if not ledger.is_file():
+            continue
+        tree = ast.parse(ledger.read_text(encoding="utf-8"))
+        classes = {
+            node.name: [ast.unparse(base) for base in node.bases]
+            for node in tree.body
+            if isinstance(node, ast.ClassDef)
+        }
+        changed = True
+        while changed:
+            changed = False
+            for name, bases in classes.items():
+                if name not in names and any(
+                    base.split(".")[-1] in names for base in bases
+                ):
+                    names.add(name)
+                    changed = True
+    _TYPED_NAMES = names
+    return names
+
+
+# the pre-P334 name, kept as an alias for any external importer
+def __getattr__(name: str):  # noqa: D103 — module-level alias
+    if name == "TYPED_RAISE_NAMES":
+        return frozenset(typed_raise_names())
+    raise AttributeError(name)
 
 WRITE_METHODS = {
     "save",
@@ -76,9 +113,9 @@ def _is_typed_raise(node: ast.Raise) -> bool:
     if isinstance(target, ast.Call):
         target = target.func
     if isinstance(target, ast.Name):
-        return target.id in TYPED_RAISE_NAMES
+        return target.id in typed_raise_names()
     if isinstance(target, ast.Attribute):
-        return target.attr in TYPED_RAISE_NAMES
+        return target.attr in typed_raise_names()
     return False
 
 
@@ -97,6 +134,22 @@ def _atomic_depth(stmt: ast.stmt, depths: dict[int, int]) -> int:
     """The atomic() nesting depth a statement sits at (the function body
     = 0; each `with transaction.atomic():` block adds one)."""
     return depths.get(id(stmt), 0)
+
+
+def _has_atomic_decorator(func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """P334/F1: ``@transaction.atomic()`` (bare or called) on the function
+    is an atomic block too — the depth walk only ever counted
+    ``with transaction.atomic():`` blocks, so every decorated service
+    method (``PaymentService.allocate`` among them) was reported as
+    write-then-raise-outside-atomic the moment the raise set was
+    completed. The whole body sits at depth 1 under the decorator."""
+    for dec in func.decorator_list:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if isinstance(target, ast.Attribute) and target.attr == "atomic":
+            return True
+        if isinstance(target, ast.Name) and target.id == "atomic":
+            return True
+    return False
 
 
 def _build_depths(func: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[int, int]:
@@ -147,7 +200,8 @@ def _build_depths(func: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[int, int
                 if isinstance(sub, (ast.If, ast.Try, ast.With, ast.AsyncWith)):
                     _walk_nested(sub, depth, depths)
 
-    walk(func.body, 0)
+    # P334/F1: a decorated method's whole body sits at depth 1
+    walk(func.body, 1 if _has_atomic_decorator(func) else 0)
     return depths
 
 

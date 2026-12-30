@@ -81,13 +81,30 @@
 -- and never execute this head. Gate: tests/security/
 -- test_schema_reload_guard_p332.py (a real-PG rehearsal on a scratch
 -- database — the sentinel survives the refused load).
+-- P334: the flag's VALUE is checked too — the P332 probe asked only
+-- whether the variable was DEFINED, so `-v ledgersg_force_reload=0` (or
+-- `=false`, the shape a compose default `${LEDGERSG_FORCE_RELOAD:-0}`
+-- produces) took the FORCE branch. The nested \if below admits only a
+-- truthy value (1/true/yes/on); a non-boolean aborts under
+-- ON_ERROR_STOP, the safe direction. Gate:
+-- tests/security/test_schema_reload_guard_value_p334.py.
 SELECT EXISTS (
     SELECT 1 FROM pg_tables
     WHERE schemaname IN ('core', 'coa', 'gst', 'journal', 'invoicing',
                          'banking', 'audit')
 ) AS ledger_schema_populated \gset
 \if :ledger_schema_populated
+    -- P334: "force" means DEFINED and TRUTHY. The P332 probe asked only
+    -- whether the variable was defined, so `-v ledgersg_force_reload=0`
+    -- (the shape a compose default `${LEDGERSG_FORCE_RELOAD:-0}` produces)
+    -- took the force branch and destroyed the populated volume.
+    \set ledgersg_force_requested 0
     \if :{?ledgersg_force_reload}
+        \if :ledgersg_force_reload
+            \set ledgersg_force_requested 1
+        \endif
+    \endif
+    \if :ledgersg_force_requested
         \echo 'LEDGERSG: ledgersg_force_reload is set — reloading OVER a populated database (the DROP SCHEMA block below destroys its data).'
     \else
         \echo 'LEDGERSG: REFUSED — this database already carries the LedgerSG schemas and database_schema.sql opens with DROP SCHEMA ... CASCADE. Load it into a FRESH database, or re-run with -v ledgersg_force_reload=1 to reload deliberately. Nothing was touched.'

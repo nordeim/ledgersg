@@ -308,7 +308,18 @@ class TestTheGuideRoutesResolve:
         # window widens 90000 -> 93000 (the P215 note measured at byte
         # 89857 with the P214 note at 90700 — past the 90000 window; the
         # same growth class as every entry before it).
-        head = text[:93000]
+        # P334 in-step: the 3.120.0 entry landed (nine API-visible
+        # changes — the guide's (1)–(9): the F7 extension's step-up,
+        # the re-auth lane, the enrolment TTL, the recovery-code count,
+        # the fourth cross-site mint site, the unified typed envelope
+        # and its expected-refusal log level, the blank filing-MFA
+        # default, the reload guard's value check). The 3.119.0 entry
+        # had left the P215 note at byte 91883 with the P214 note at
+        # 92726 — INSIDE the 93000 window (274 bytes of headroom); this
+        # entry pushed them to 95009 / 95862 — past the window; it
+        # widens 93000 -> 98000, the same growth class.
+        head = text[:98000]
+        assert "3.120.0" in head, "the guide's version header (P334 in-step)"
         assert "3.118.0" in head, "the guide's version header (P331 in-step)"
         assert "3.117.0" in head, "the guide's version header (P330 in-step)"
         assert "P330" in head, "the guide's P330 sprint note"

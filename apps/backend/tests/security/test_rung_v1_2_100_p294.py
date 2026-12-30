@@ -220,7 +220,7 @@ class TestTheRungScriptP294:
             "one canonical rung block in the ladder"
         )
 
-    def test_d2c_the_missing_psql_answers_the_typed_refusal(self) -> None:
+    def test_d2c_the_missing_psql_answers_the_typed_refusal(self, tmp_path: Path) -> None:
         """P295/L-1 — the applier's own portability contract: a missing
         psql (PG_BIN pointing nowhere, nothing on PATH) answers the
         TYPED exit-2 refusal, never an untyped FileNotFoundError
@@ -242,9 +242,11 @@ class TestTheRungScriptP294:
         # P318/F(ii): a guaranteed-empty temp dir, never /usr/bin:/bin
         # (a host with the client installed there answered the
         # credentials refusal, not the typed exit 2 — r1's M-03)
-        import tempfile
-        empty_bin = tempfile.mkdtemp(prefix="p318-pathless-")
-        env["PATH"] = empty_bin
+        # P334/F6: pytest's managed tmp_path replaces the mkdtemp that
+        # was left under /tmp on every run
+        empty_bin = tmp_path / "empty-bin"
+        empty_bin.mkdir()
+        env["PATH"] = str(empty_bin)
         proc = subprocess.run(
             [sys.executable, str(RUNG_SCRIPT)],
             env=env,

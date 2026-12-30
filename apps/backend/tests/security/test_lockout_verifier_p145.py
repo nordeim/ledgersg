@@ -63,29 +63,44 @@ Ratelimits_FILE = (
 
 
 class TestLockoutVerifierP145:
-    def test_five_wrong_change_password_calls_lock_the_account(self, test_user) -> None:
-        """The audit's own first test: 5 wrong ``change-password``
-        attempts lock the account (the P101 threshold + the typed
-        ``account_locked`` + the ACCOUNT_LOCKED audit row)."""
+    def test_five_wrong_change_password_calls_lock_the_reauth_lane(self, test_user) -> None:
+        """P334/D1 re-aim (report 4's L-02 — this row pinned the DEFECT):
+        5 wrong ``change-password`` attempts lock the RE-AUTH LANE (the
+        typed ``reauth_locked``), never the account — a stolen session
+        must not be able to lock the user out, and no ACCOUNT_LOCKED
+        audit row is forged against them. The P101 threshold itself is
+        unchanged (the login ceremony's rows below carry it)."""
+        from django.core.cache import cache
+
         test_user.set_password(_OLD_PW)
         test_user.save(update_fields=["password"])
-        for _ in range(4):
-            with pytest.raises(ValidationError):
+        cache.delete_many(
+            [f"reauth:failures:{test_user.pk}", f"reauth:locked:{test_user.pk}"]
+        )
+        try:
+            for _ in range(4):
+                with pytest.raises(ValidationError) as excinfo:
+                    auth_service.change_password(
+                        user=test_user, old_password=_WRONG_PW, new_password="BrandNewP@ssw0rd9"
+                    )
+                assert getattr(excinfo.value, "code", None) != "reauth_locked"
+            test_user.refresh_from_db()
+            assert test_user.locked_until is None, "the lane locks AT the threshold"
+            with pytest.raises(ValidationError) as excinfo:
                 auth_service.change_password(
                     user=test_user, old_password=_WRONG_PW, new_password="BrandNewP@ssw0rd9"
                 )
-        test_user.refresh_from_db()
-        assert test_user.locked_until is None, "the lock lands AT the threshold"
-        with pytest.raises(ValidationError) as excinfo:
-            auth_service.change_password(
-                user=test_user, old_password=_WRONG_PW, new_password="BrandNewP@ssw0rd9"
+            assert getattr(excinfo.value, "code", None) == "reauth_locked"
+            test_user.refresh_from_db()
+            assert test_user.locked_until is None, "the account is NOT locked"
+            assert test_user.failed_login_attempts == 0
+            assert not AuditEventLog.objects.filter(
+                user_id=test_user.id, action="ACCOUNT_LOCKED"
+            ).exists(), "no ACCOUNT_LOCKED row against the user"
+        finally:
+            cache.delete_many(
+                [f"reauth:failures:{test_user.pk}", f"reauth:locked:{test_user.pk}"]
             )
-        assert "locked" in str(excinfo.value).lower()
-        test_user.refresh_from_db()
-        assert test_user.locked_until is not None, "the 5th wrong attempt locks"
-        assert AuditEventLog.objects.filter(
-            user_id=test_user.id, action="ACCOUNT_LOCKED"
-        ).exists(), "the lock lands with the audit row"
 
     def test_wrong_passwords_at_the_webauthn_begin_increment_the_counter(
         self, test_user: AppUser
@@ -105,23 +120,53 @@ class TestLockoutVerifierP145:
             "accounting"
         )
 
-    def test_wrong_passwords_at_the_mfa_deactivate_increment(self, test_user) -> None:
-        test_user.set_password(_OLD_PW)
-        test_user.save(update_fields=["password"])
-        with pytest.raises(ValidationError):
-            mfa_service.deactivate(user=test_user, password=_WRONG_PW)
-        test_user.refresh_from_db()
-        assert test_user.failed_login_attempts == 1
+    def test_wrong_passwords_at_the_mfa_deactivate_count_on_the_reauth_lane(
+        self, test_user
+    ) -> None:
+        """P334/D1 re-aim: the token-bearing re-auth seams never write
+        the account counter — the lane's cache key counts instead."""
+        from django.core.cache import cache
 
-    def test_wrong_passwords_at_the_passkey_removal_increment(self, test_user) -> None:
         test_user.set_password(_OLD_PW)
         test_user.save(update_fields=["password"])
-        with pytest.raises(ValidationError):
-            webauthn_service.remove_credential(
-                user=test_user, credential_id="nonexistent", password=_WRONG_PW
+        cache.delete(f"reauth:failures:{test_user.pk}")
+        try:
+            with pytest.raises(ValidationError):
+                mfa_service.deactivate(user=test_user, password=_WRONG_PW)
+            test_user.refresh_from_db()
+            assert test_user.failed_login_attempts == 0, (
+                "a re-auth failure must not count against the account"
             )
-        test_user.refresh_from_db()
-        assert test_user.failed_login_attempts == 1
+            assert cache.get(f"reauth:failures:{test_user.pk}") == 1, (
+                "the lane's own counter counts it"
+            )
+        finally:
+            cache.delete_many(
+                [f"reauth:failures:{test_user.pk}", f"reauth:locked:{test_user.pk}"]
+            )
+
+    def test_wrong_passwords_at_the_passkey_removal_count_on_the_reauth_lane(
+        self, test_user
+    ) -> None:
+        """P334/D1 re-aim: as the deactivate row — the account counter
+        is the login ceremony's alone."""
+        from django.core.cache import cache
+
+        test_user.set_password(_OLD_PW)
+        test_user.save(update_fields=["password"])
+        cache.delete(f"reauth:failures:{test_user.pk}")
+        try:
+            with pytest.raises(ValidationError):
+                webauthn_service.remove_credential(
+                    user=test_user, credential_id="nonexistent", password=_WRONG_PW
+                )
+            test_user.refresh_from_db()
+            assert test_user.failed_login_attempts == 0
+            assert cache.get(f"reauth:failures:{test_user.pk}") == 1
+        finally:
+            cache.delete_many(
+                [f"reauth:failures:{test_user.pk}", f"reauth:locked:{test_user.pk}"]
+            )
 
     def test_a_correct_password_resets_the_consecutive_window(self, test_user) -> None:
         """The login_user semantics at the shared seam: a successful

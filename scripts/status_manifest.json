@@ -1,13 +1,13 @@
 {
-  "backend": 5627,
-  "web_unit": 1485,
-  "e2e": 86,
-  "e2e_always": 15,
+  "backend": 5700,
+  "web_unit": 1493,
+  "e2e": 89,
+  "e2e_always": 18,
   "e2e_gated": 71,
-  "badge_total": 7198,
+  "badge_total": 7282,
   "generated_at": "2026-12-30",
-  "note": "P333 (session 671 \u2014 the P330\u2013P332 diffs under fresh eyes + the report-4 residual rows: the atomic period-create block with details on the typed 409, the zero-cent apportionment leg, the posting-types direct pool, the typed 409 return_filed_immutable, the date-expired F7 compute/review refusals, the stable coverage order, the amend-lane feedback, the mfa_state_changed login copy, the cross-site auth guard, the decoded-bytes key denylists, the recovery/drill/probe robustness). backend 5627 (+170), vitest 1485 (183 files, +10), e2e 86 (holds; the mobile-nav project), badge 7198.",
+  "note": "P334 (session 673 — the P331–P333 diffs under fresh eyes + the eight 2026-12-28/29 reports' un-dispositioned rows + the P333 §3 standing register re-validated: the reload guard's value check, the blank REQUIRE_FILING_MFA production default, the fourth cross-site mint site, the re-auth lockout lane (r4 L-02), the enrolment TTL + recovery-code count (r4 L-06), the mobile drawer geometry (the owner's concern — landscape reachability + WCAG 2.4.11), the GL-lane render (r4 L-13), the F7 deadline step-up (r4 L-09), the ledger-resolved P159 lint, the single typed arm, the ops/test hygiene, the logging-orphan root fix [the testing profile's disable_existing_loggers — the fourth reproduction of P161's full-run class, traced to its exact source by this wave's own full run]). backend 5700 (+73), vitest 1493 (186 files, +8), e2e 89 (18 always + 71 gated; the mobile-nav geometry spec), badge 7282.",
   "mypy_tests": 3428,
-  "wave": "P333",
-  "session_log": "session_671"
+  "wave": "P334",
+  "session_log": "session_673"
 }

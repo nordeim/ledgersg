@@ -3874,6 +3874,8 @@ class GSTReturnService:
         f7_return_id: UUID,
         new_deadline: date,
         reason: str,
+        actor_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> GSTReturn:
         """P231/B4 (LSG9-M03) — the IRAS officer's different deadline.
 
@@ -3941,6 +3943,16 @@ class GSTReturnService:
                     "request unfileable in the same breath that extends it).",
                     code="invalid_deadline",
                 )
+            # P334/G1 (report 4's L-09): the extension moves a statutory due
+            # date on an officer's direction — the same crown-jewel class as
+            # filing, so it rides the SAME ``filing`` step-up window every
+            # sibling seam demands (after the row lock, before the write; the
+            # non-MFA actor is untouched). The pre-P334 seam carried the
+            # status/date/reason gates only and took no actor at all.
+            if actor_id is not None:
+                from apps.core.services import mfa_service
+
+                mfa_service.require_step_up(actor_id, scope="filing", sid=actor_sid)
             previous_deadline = f7.filing_due_date
             f7.filing_due_date = new_deadline
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")

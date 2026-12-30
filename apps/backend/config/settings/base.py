@@ -61,11 +61,26 @@ MFA_RECOVERY_PEPPER = config("MFA_RECOVERY_PEPPER", default="")
 # filing-governance secure default): when True, the filing seam
 # refuses a factor-less PRIVILEGED filer even inside the 14-day
 # enrolment grace (statutory filing waits for the factor). The
+# P334: a boolean knob's BLANK/whitespace value means UNSET (the
+# P106/F-0 idiom carried to `cast=bool`). python-decouple resolves a
+# present-but-empty key to "" and `bool("")` is False, while a
+# whitespace-padded value RAISES at import ("Invalid truth value") — so
+# the documented `.env.example` shape (`REQUIRE_FILING_MFA=`) silently
+# disabled the production default, and a stray space killed the boot.
+# Only the blank normalizes; an explicit false/0/no/off is the
+# operator's choice and still casts.
+def _config_bool(key: str, *, default: bool) -> bool:
+    raw = config(key, default=None)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return default
+    return bool(config(key, cast=bool))
+
+
 # dev/testing default is False — the P150 grandfather doctrine the
 # e2e-pinned bootstrap journey rides; production.py overrides the
 # default to True (the secure public-filing posture the reports
 # demanded). The sole-filer break-glass record stays REGISTERED.
-REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=False, cast=bool)
+REQUIRE_FILING_MFA = _config_bool("REQUIRE_FILING_MFA", default=False)
 # P240/M06-deeper (LSG11-M04 / LSG13-M04 / LSG14-M04 / LSG15-M08 — the
 # claim-then-verify UEN lifecycle): the PENDING (unverified) UEN
 # reservation's window, in days. A claim that is not verified inside

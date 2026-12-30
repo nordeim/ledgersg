@@ -29,6 +29,7 @@ from .base import (
     CONTENT_SECURITY_POLICY_REPORT_ONLY,  # noqa: F401
     DATABASES,
     REST_FRAMEWORK,  # noqa: F401 — the star-import shadow this rebind copies
+    _config_bool,
 )
 
 # P170: the production CSP is the base's report-only shape PROMOTED
@@ -253,7 +254,12 @@ LOG_DIR = config("LOG_DIR", default="/var/log/ledgersg")
 # the e2e bootstrap journey rides). Set REQUIRE_FILING_MFA=false to
 # restore the grace-window posture on a deployment that accepts the
 # documented risk (the sole-filer break-glass record stays REGISTERED).
-REQUIRE_FILING_MFA = config("REQUIRE_FILING_MFA", default=True, cast=bool)
+# P334: BLANK means UNSET (the P106/F-0 idiom). python-decouple resolves
+# a present-but-empty value to "" and bool("") is False — and the
+# documented deploy step (sed .env.example > .env) ships the key blank,
+# so every deployment that followed the guide silently turned filing
+# MFA OFF. An explicit false/0/no/off stays the documented opt-out.
+REQUIRE_FILING_MFA = _config_bool("REQUIRE_FILING_MFA", default=True)
 
 # P11/C-2: copy-on-write — the dict is SHARED with base via
 # `from .base import *`; assigning into LOGGING["handlers"] mutated
