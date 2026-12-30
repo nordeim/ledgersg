@@ -1,11 +1,11 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.151.0
+> **Version**: 3.152.0
 > **Last Updated**: 2026-12-29
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.
-> At P330: pytest 5423 · vitest 1474 (181 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 86 · mobile-nav 11/11 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 6983 · schema v1.2.106 · census 48/158.
+> At P331: pytest 5445 · vitest 1475 (181 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7006 · schema v1.2.107 · census 48/158.
 > (P297 in-step: the badge cell was the P296 re-pin's one miss — the
 > counts flipped, this cell stayed 6565; the p233/g7 pin now rides the
 > manifest, killing the class.)
@@ -566,7 +566,7 @@
 ### Key Metrics (manifest-pinned)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **6,983 Tests Passing** | 5423 Backend + 1474 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **7,006 Tests Passing** | 5445 Backend + 1475 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 48 domain objects (47 tables + 1 view — the §4 verification census; the P286 registered-rung family's measured count, consistent with the §4 row below), Row-Level Security Enforced (158 policies) |
@@ -584,10 +584,10 @@ suite and the standing p84 corpus gate.
 ### Test Breakdown (corrected 2026-12-11, P159 — the pre-P159 block carried the P57-era 2,026: 779 web / 1199 backend / 48 e2e)
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 1474 (181 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 5423 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Frontend Unit** | 1475 (181 files) | 100% | Vitest + RTL | ✅ Passing |
+| **Backend (pytest)** | 5445 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **6,983** | — | Mixed | ✅ Verified |
+| **Total Passing** | **7,006** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -956,9 +956,9 @@ pytest --reuse-db --no-migrations
 cd apps/web
 npm test
 
-# Expected Output (post-P330, manifest-pinned — the five 2026-12-29 reports' validated register):
+# Expected Output (post-P331, manifest-pinned — the audit auth-shape vocabulary rung v1.2.107 + the WebAuthn/MFA hygiene family + the P330 follow-through):
 # Test Files: 180 passed (180)
-# Tests: 1474 passed (1474)
+# Tests: 1475 passed (1475)
 # Duration: ~260s
 ```
 

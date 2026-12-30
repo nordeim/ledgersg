@@ -594,6 +594,13 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
         TotpDevice.objects.filter(user=user, revoked_at=None).update(
             failed_attempts=0, locked_until=None, lock_count=0
         )
+        # P331 (the 2026-12-29 audit report 4's L-06): the burned code
+        # leaves its audit row — the vocabulary has named
+        # RECOVERY_CODE_USED since the MFA rungs while the consume path
+        # never wrote it (the one MFA login lane with no evidence
+        # behind it). The DEFAULT leg: a login observability row never
+        # breaks the login it observes (the P184 loud-swallow contract).
+        _emit_mfa_audit(user, "RECOVERY_CODE_USED")
         # P211/F-09: the single-use consume's out-of-band notice, the
         # audit's own "N codes left" count riding the body (the calm
         # doctrine — the consume stands whatever the send does)

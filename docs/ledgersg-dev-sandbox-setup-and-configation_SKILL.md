@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5423/0F/0S — the P330 count; the corpus re-aims with
-every wave), web vitest (1474/1474), the Playwright e2e
+backend pytest (5445/0F/0S — the P331 count; the corpus re-aims with
+every wave), web vitest (1475/1475), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -303,6 +303,38 @@ first — they are the mistakes that repeat.
    harmless `role … already exists` error (before any database is
    created) — a `pg_dumpall` replay's gate is its ERROR census, never
    `ON_ERROR_STOP`.
+   **P331 in-step (the rung-wave lessons)**: (a) **a service-layer
+   audit emission is only half the fix — validate the SECURITY DEFINER
+   writer's OWN whitelist, not just the CHECK vocabulary.** The RED row
+   for `RECOVERY_CODE_USED` stayed RED after the emit was added: the
+   fail-open leg had swallowed a 42501 from `audit.append_event`'s
+   `core.app_user` action list (it lagged `chk_event_log_action`). The
+   tell was the ABSENCE of the "audit emission failed" warning in the
+   test's captured output — read the function body
+   (`grep -n "p_action NOT IN" database_schema.sql`) before theorising
+   about GUCs or RLS. (b) **a vocabulary extension is a function-body
+   rung** — the p240/p241/p249/p274 precedent: bump the schema header
+   (line 6) AND the §1 banner AND the §13 RUNG banner AND the
+   changelog row AND the fresh-boot ledger seed in the same edit; the
+   applier extracts the file's LAST definition verbatim (never a second
+   copy), rides `_rung_pre_flight.pre_flight_gate`, and stamps through
+   `_stamp_schema_rung.py --rung-version`; extend `THE_CHAIN` in
+   `scripts/populated_upgrade_parity.py` (the never-trail invariant)
+   and apply it to BOTH live databases
+   (`PGPASSWORD=… python3 scripts/apply_p331_rung.py` — the test DB is
+   `--reuse-db`, so it does NOT pick the function up by itself). The
+   header-pin family is ~45 `Version:    1.2.10x` / `header.group(1)`
+   / changelog-head sites plus the E111 ledger fixtures
+   (`test_e111_rung_drift_p300/p301.py` — the "fully-runged" tuple
+   list) and `apps/backend/README.md`'s `PostgreSQL schema vX` row; the
+   docker lane takes a steady-state probe + a `verify_pXXX_rung_or_die`
+   first-boot mirror + an orchestrator version entry (the P324/P326
+   class). (c) **a selection-wide logging config can silence a logger
+   a test asserts on** — the undecryptable-refusal row lost its
+   `caplog` ERROR records when it ran beside other files; the test now
+   records the module logger's `error` call through `monkeypatch` (the
+   assertion is about OUR call, never about the suite's logging
+   config).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

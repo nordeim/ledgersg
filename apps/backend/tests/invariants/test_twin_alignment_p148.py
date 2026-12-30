@@ -519,5 +519,5 @@ class TestTwinSourceGatesP148:
         # trigger + the two partial unique bank-identity indexes).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.106" in sql, "the header rung"
+        assert "Version:    1.2.107" in sql, "the header rung"
         assert "v1.2.69 (2026-12-16)" in sql, "the changelog row"

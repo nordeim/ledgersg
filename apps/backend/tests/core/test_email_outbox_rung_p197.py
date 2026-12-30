@@ -310,6 +310,6 @@ class TestTheSchemaHeaderRung:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.106" in text, (
+        assert "Version:    1.2.107" in text, (
             "the schema header must read 1.2.57"
         )

@@ -302,7 +302,14 @@ class TestTheGuideRoutesResolve:
         # enrolment lane — no API-visible change); the P215 note measured
         # at byte 86051 with the P214 note at 86894 — INSIDE the 90000
         # window (3106 bytes of headroom); the window HOLDS this wave.
-        head = text[:90000]
+        # P331 in-step: the 3.118.0 entry landed (four API-visible
+        # changes — the recovery-code audit row, the generic undecryptable
+        # bodies, the transports normalisation, the grouped-input cap); the
+        # window widens 90000 -> 93000 (the P215 note measured at byte
+        # 89857 with the P214 note at 90700 — past the 90000 window; the
+        # same growth class as every entry before it).
+        head = text[:93000]
+        assert "3.118.0" in head, "the guide's version header (P331 in-step)"
         assert "3.117.0" in head, "the guide's version header (P330 in-step)"
         assert "P330" in head, "the guide's P330 sprint note"
         assert "3.116.0" in head, "the guide's version header (P329 in-step)"

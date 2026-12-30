@@ -24,9 +24,13 @@ missing-key / rotation-drift shapes.
 
 from __future__ import annotations
 
+import logging
+
 from cryptography.fernet import Fernet, InvalidToken
 
 from common.exceptions import ValidationError
+
+logger = logging.getLogger(__name__)
 
 _ENC_PREFIX = "enc:"
 
@@ -102,11 +106,17 @@ def unseal(stored: str | None) -> str:
             return fernet.decrypt(token).decode()
         except InvalidToken:
             continue
+    # P331 (r4's I-01, the same class as the MFA envelope): the client
+    # body is GENERIC and typed — the operator detail is on the log.
+    logger.error(
+        "ap credential undecryptable: the AP_ENCRYPTION_KEY (and "
+        "AP_ENCRYPTION_KEY_PREVIOUS, if set in the rotation window) does "
+        "not match the sealed value — a rotated key needs re-sealing the "
+        "credential (see DEPLOYMENT §12.6)"
+    )
     raise ValidationError(
-        "The stored AP credential cannot be decrypted — the "
-        "AP_ENCRYPTION_KEY (and AP_ENCRYPTION_KEY_PREVIOUS, if set in "
-        "the rotation window) does not match the sealed value (a rotated "
-        "key needs re-sealing the credential — see DEPLOYMENT §12.6).",
+        "The stored AP credential cannot be decrypted — contact your "
+        "administrator.",
         code="ap_credential_undecryptable",
     )
 

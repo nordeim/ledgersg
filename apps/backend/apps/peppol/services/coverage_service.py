@@ -247,7 +247,9 @@ def _coverage_gst_amount(doc: Any, supply_type: str) -> Decimal:
     return getattr(doc, "gst_total", None) or Decimal("0")
 
 
-def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
+def _component_amounts(
+    doc: Any, *, lines: list[Any] | None = None
+) -> dict[str, tuple[Decimal, Decimal]]:
     """P281 (report 2's LSG26-M03 FIRST fix shape): the per-family
     component sums, derived by the SAME identity-driven scan
     ``_supply_type`` dispatches on — the composition is preserved
@@ -267,7 +269,11 @@ def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
     guards the totals elsewhere).
     """
     components: dict[str, tuple[Decimal, Decimal]] = {}
-    lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    # P331/C2: the caller's pre-evaluated line list when it has one
+    # (``_supply_type`` evaluates the line set ONCE and hands it to
+    # every arm); the direct callers' contract is unchanged.
+    if lines is None:
+        lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
     for line in lines:
         # P285/B3 (reports 4 F-H06, 6 M02): a BCRS deposit line is a
         # GST-exempt statutory pass-through (the Beverage Container
@@ -364,13 +370,16 @@ def _supply_type(doc: Any) -> str:
     # preserves (the P280 doctrine unchanged: 2+ families → the
     # MIXED_REVIEW_REQUIRED marker; the aggregate GST is the SR
     # component's own evidence inside _component_amounts)
-    families = set(_component_amounts(doc))
+    # P331/C2: ONE evaluation of the line set, shared by the component,
+    # the RC and the BCRS arms (the pre-P331 shape read it four times —
+    # cache-served under the prefetch, but a second source per arm).
+    lines_all = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    families = set(_component_amounts(doc, lines=lines_all))
     # P330: a reverse-charge line is a statutory exclusion, not a
     # component family — but it IS a distinct classification, so an RC
     # line beside another family reads MIXED_REVIEW_REQUIRED (the
     # operator resolves the composition; the P280 doctrine) while a
     # pure-RC document falls through to the OUT_OF_SCOPE arm below
-    lines_all = list(doc.lines.all()) if hasattr(doc, "lines") else []
     if any(_is_reverse_charge_line(line) for line in lines_all):
         families.add("RC")
     if len(families) > 1:
@@ -392,7 +401,7 @@ def _supply_type(doc: Any) -> str:
     # confident supply label, never the unknown-review marker over
     # a statutory exemption).
     if hasattr(doc, "lines"):
-        lines = list(doc.lines.all())
+        lines = lines_all
         if lines and all(
             getattr(line, "is_bcrs_deposit", False) for line in lines
         ):
@@ -406,7 +415,7 @@ def _supply_type(doc: Any) -> str:
     # beside another family stays MIXED_REVIEW_REQUIRED (the operator
     # resolves — the P280 doctrine).
     if hasattr(doc, "lines"):
-        lines = list(doc.lines.all())
+        lines = lines_all
         substantive = [
             line for line in lines
             if not getattr(line, "is_bcrs_deposit", False)

@@ -136,7 +136,7 @@ class TestTheSchemaRungP177:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.106" in sql, "the header bump"
+        assert "Version:    1.2.107" in sql, "the header bump"
         assert "v1.2.67 (2026-12-15)" in sql, (
             "the historical changelog ladder keeps its older rows "
             "(the newest is v1.2.89 — this row pins the ladder's "

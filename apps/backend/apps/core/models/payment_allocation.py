@@ -30,7 +30,11 @@ class PaymentAllocation(TenantModel):
 
         editable=False,
 
-        related_name="payment_allocation_set",
+        # P331/C1: the INHERITED TenantModel name (%(class)s_set →
+        # paymentallocation_set) — the P330 explicit snake_case name was
+        # a silent reverse-relation rename (the journal_line/invoice_line
+        # siblings kept the inherited name).
+        related_name="paymentallocation_set",
 
     )
 

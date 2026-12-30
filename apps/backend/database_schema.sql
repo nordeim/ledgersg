@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.106                                                     ║
+-- ║   Version:    1.2.107                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6090,17 +6090,26 @@ DECLARE
     v_key     TEXT;
 BEGIN
     IF p_entity_schema = 'core' AND p_entity_table = 'app_user' THEN
-        -- The auth shape: LOGIN/LOGOUT only; entity_id = the acting user;
-        -- the org is the user's DEFAULT membership (NULL pre-org). The
-        -- auth shape never carries an org-source anchor (its ground
-        -- truth is the membership itself) and always carries the actor
-        -- (the P11 emission contract).
+        -- The auth shape: the auth-shape vocabulary below; entity_id = the
+        -- acting user; the org is the user's DEFAULT membership (NULL
+        -- pre-org). The auth shape never carries an org-source anchor
+        -- (its ground truth is the membership itself) and always carries
+        -- the actor (the P11 emission contract).
+        -- P331 (v1.2.107, r4's L-06): the word RECOVERY_CODE_USED joins
+        -- the auth-shape whitelist — the CHECK vocabulary carried it
+        -- since the MFA rungs while THIS list lagged, so the service
+        -- layer's emission was refused 42501 and dropped on the
+        -- fail-open leg (a burned recovery code left no evidence). The
+        -- lesson the p222 doctrine already names for the CHECK list,
+        -- now pinned for this list too (tests/security/
+        -- test_recovery_code_audit_p331.py a4/a5: the LIVE whitelist
+        -- carries every action the MFA service emits on this shape).
         IF p_user_id IS NULL THEN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED', 'MFA_DEVICE_LOCKED', 'MFA_DEVICE_OPERATOR_UNLOCK') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED/MFA_DEVICE_LOCKED/MFA_DEVICE_OPERATOR_UNLOCK)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED', 'MFA_DEVICE_LOCKED', 'MFA_DEVICE_OPERATOR_UNLOCK', 'RECOVERY_CODE_USED') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED/MFA_DEVICE_LOCKED/MFA_DEVICE_OPERATOR_UNLOCK/RECOVERY_CODE_USED)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -10781,6 +10790,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.107 (2026-12-30) — the P331 audit auth-shape vocabulary rung (per docs/REMEDIATION_PLAN_2026-12-30_P331.md §1 A, the 2026-12-29 audit report 4's L-06 lifecycle gap, validated live: the chk_event_log_action CHECK vocabulary has carried RECOVERY_CODE_USED since the MFA rungs while audit.append_event's OWN auth-shape whitelist — the SECURITY DEFINER writer's core.app_user branch — lagged it, so the service layer's emission was refused 42501 and dropped on the fail-open leg: a burned recovery code, the one MFA login lane that left no evidence, stayed unevidenced. The rung re-creates audit.append_event with the word joined to the auth-shape whitelist (the p240/p241/p249/p274 precedent: a vocabulary extension is a function-body rung); the MFA service's consume path emits the row on the default non-critical leg. A function-body move changes neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.106 (2026-12-29) — the P325 statutory-retention classification rung (per docs/REMEDIATION_PLAN_2026-12-29_P325.md §1 Wave C, the 2026-12-28 audit report 5's L-4 row, validated live: 18 org FKs still CASCADE — the five STATUTORY-EVIDENCE tables move to RESTRICT: core.consent_record [the PDPA consent evidence], core.pdpa_breach_log [the breach assessment records], core.filing_break_glass [the break-glass audit trail], core.uen_claim [the UEN identity-claim evidence], gst.reminder_delivery [the statutory reminder delivery log]; the thirteen cascade-intended config/workspace tables keep the cascade by the documented classification — banking.bank_account, coa.account, core.document_sequence, core.email_invitation, core.exchange_rate, core.fiscal_period, core.fiscal_year, core.organisation_setting, core.role, core.user_organisation, gst.organisation_peppol_settings, gst.tax_code, invoicing.contact — the intended org-teardown shape, and the downstream NO ACTION web [journal.line → coa.account, journal.entry → the fiscal pair] already refuses the deletion for any org with history, so the cascade lane is the EMPTY-org lane only; the ORM PROTECT mirrors land on the five models the same rung). Five FK-action moves change neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.105 (2026-12-29) — the P324 filing-evidence integrity rung (per docs/REMEDIATION_PLAN_2026-12-29_P324.md §1 Wave A, the 2026-12-28 audit report 5's N-2: the filing declaration's computed_snapshot/overrides/snapshot_sha256 were built from the row the review already overwrote — the statutory evidence recorded REVIEWED figures as "computed" and hashed the wrong baseline). The rung adds the two nullable JSONB evidence columns the fix rides: gst."return".computed_boxes_snapshot (the immutable full-21-box snapshot persisted AT THE COMPUTE, before any review override writes the row) + gst."return".review_evidence (the per-box review-stage override records — box, computed, reviewed, reviewer, reason, at — the r5 audit's own demanded shape). NULL = a pre-rung row (honestly: no compute-time snapshot exists; the declaration falls back to the row-at-filing read with the snapshot_source disclosure — the P151 NULL-declaration tolerance doctrine). Two ADD COLUMNs move neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.104 (2026-12-27) — the P318 fresh-boot ledger-seed rung (per docs/REMEDIATION_PLAN_2026-12-27_P318.md §1 D: the 2026-12-27 audit report 3's L-01 — the block commented "the v1.2.102 fresh-boot seed" INSERTed 1.2.103, so a fresh boot's rung ledger skipped the 1.2.102 row entirely while an upgraded volume carried it; the E111 numeric-tuple gate was silent either way — the MAX matched the header — but the ledger's own per-rung history was wrong, and the populated-parity drill's schema_rungs comparison would flag it beyond the 102→103 chain). The rung inserts the 1.2.102 FRESH-BOOT row in its own convention block ahead of the 1.2.103 row. A seed-row insert moves neither the object nor the policy count — the census HOLDS 48/158.
@@ -14034,11 +14044,24 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.107 (2026-12-30, P331 — the audit auth-shape vocabulary word).   ║
 -- ║  RUNG v1.2.106 (2026-12-29, P325 — the statutory-retention RESTRICT five).  ║
 -- ║  RUNG v1.2.105 (2026-12-29, P324 — the filing-evidence integrity columns).  ║
 -- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row). ║
 -- ║  The census HOLDS 48 objects / 158 policies.                                ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The P331 arm (docs/REMEDIATION_PLAN_2026-12-30_P331.md §1 A, r4's
+-- L-06, validated live): a FUNCTION-BODY rung — the §9 audit.append_event
+-- definition above is re-created with RECOVERY_CODE_USED joined to the
+-- core.app_user auth-shape whitelist (the CHECK vocabulary carried the
+-- word; the definer's own list lagged it, so the consume path's emission
+-- was refused 42501 and dropped fail-open). The held-volume apply path
+-- is scripts/apply_p331_rung.py — it extracts THIS file's LAST
+-- append_event definition verbatim (the p274 doctrine: never a second
+-- source) and re-creates the function; a fresh load already carries
+-- the body. A function-body move is census-blind — the census HOLDS
+-- 48/158.
+
 -- The P325 Wave C arm (docs/REMEDIATION_PLAN_2026-12-29_P325.md §1 Wave C, the
 -- 2026-12-28 audit report 5's L-4, validated live: 18 org FKs still CASCADE):
 -- the five STATUTORY-EVIDENCE org FKs move CASCADE -> RESTRICT — core
@@ -14130,6 +14153,13 @@ INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.106', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
+-- the v1.2.107 fresh-boot seed (the P331 audit auth-shape vocabulary
+-- rung — a function-body move; the ledger family's convention: the
+-- file's OWN header rung lands with the sentinel checksum).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.107', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row).  ║
@@ -14176,5 +14206,5 @@ END $$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.106 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.107 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

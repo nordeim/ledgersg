@@ -426,5 +426,5 @@ Tests use factories and fixtures to create test data:
 ---
 
 **Last Updated**: 2026-12-28  
-**Test Count**: 5423 (moves to P330, +37 — the five 2026-12-29 reports' validated register; manifest-pinned — `scripts/status_manifest.json`)  
+**Test Count**: 5445 (moves to P331, +22 — the v1.2.107 audit auth-shape vocabulary rung + the WebAuthn/MFA hygiene family + the P330 follow-through + the container-lane audit-word mirror; manifest-pinned — `scripts/status_manifest.json`)  
 **Status**: The standing suite — the manifest is the live truth (the P84 corpus-truth doctrine)

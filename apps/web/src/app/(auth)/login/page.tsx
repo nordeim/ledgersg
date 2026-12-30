@@ -430,7 +430,11 @@ export default function LoginPage() {
                     name="totp_code"
                     inputMode="text"
                     autoComplete="one-time-code"
-                    maxLength={32}
+                    // P331 (r4's I-01): the 128-bit recovery code is 32
+                    // hex chars; a GROUPED entry (spaces/dashes — the
+                    // backend normalises them) is longer than the raw
+                    // form, so the cap must leave room for the separators.
+                    maxLength={64}
                     required
                     autoFocus
                     className={cn(

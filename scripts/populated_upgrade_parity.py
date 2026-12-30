@@ -62,6 +62,7 @@ THE_CHAIN = [
     "apply_p318_rung.py",
     "apply_p324_rung.py",
     "apply_p325_rung.py",
+    "apply_p331_rung.py",
 ]
 # P325/Wave A (r5's M-7 row, grown live: the chain ended at the v1.2.103
 # applier while the schema header read v1.2.105 — the drill answered

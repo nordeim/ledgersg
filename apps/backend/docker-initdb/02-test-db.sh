@@ -428,4 +428,30 @@ verify_p325_rung_or_die() {
 verify_p325_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p325_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the v1.2.105 filing-evidence columns / the v1.2.106 statutory-retention RESTRICT five / the P263-armed rung-history stamp (the initdb-apply provenance)"
+# P331 (the audit auth-shape vocabulary rung v1.2.107, initdb-time):
+# the same posture check_docker_health.py runs at steady state — the
+# FIRST boot must carry RECOVERY_CODE_USED in audit.append_event's
+# core.app_user whitelist (a stale schema volume predating the rung
+# carries the lagging whitelist: the MFA consume path's audit emission
+# is refused 42501 and dropped on the fail-open leg — a burned recovery
+# code leaves no evidence, silently).
+verify_p331_rung_or_die() {
+    local db="$1" label="$2"
+    local word_value
+    word_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace         WHERE n.nspname = 'audit' AND p.proname = 'append_event'         AND p.prosrc LIKE '%RECOVERY_CODE_USED%'" | tr -d '[:space:]')
+    if [ "$word_value" != "1" ]; then
+        echo "[02-test-db] ERROR: ${label}'s audit.append_event does not" >&2
+        echo "[02-test-db] carry RECOVERY_CODE_USED in its core.app_user" >&2
+        echo "[02-test-db] auth-shape whitelist — the schema file predates" >&2
+        echo "[02-test-db] the P331 audit auth-shape vocabulary rung" >&2
+        echo "[02-test-db] v1.2.107 (the consume path's audit emission would" >&2
+        echo "[02-test-db] be refused and dropped fail-open at runtime)." >&2
+        echo "[02-test-db] Aborting here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: audit.append_event carries RECOVERY_CODE_USED (the P331 audit auth-shape vocabulary rung v1.2.107)"
+}
+verify_p331_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p331_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the v1.2.105 filing-evidence columns / the v1.2.106 statutory-retention RESTRICT five / the v1.2.107 audit auth-shape vocabulary word / the P263-armed rung-history stamp (the initdb-apply provenance)"

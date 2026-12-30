@@ -9,6 +9,25 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.50.0 (P331 — the audit auth-shape vocabulary rung, a
+#            RUNG wave [v1.2.106 -> v1.2.107; the census HOLDS 48/158 —
+#            a function-body move is census-blind, the p274 precedent]:
+#            the 2026-12-29 audit report 4's L-06 — audit.append_event's
+#            own core.app_user whitelist lagged the chk_event_log_action
+#            CHECK vocabulary, so the MFA consume path's RECOVERY_CODE_USED
+#            emission was refused 42501 and dropped on the fail-open leg
+#            [a burned recovery code left no evidence]. The schema file's
+#            re-created function rides the compose contract UNCHANGED (a
+#            fresh boot carries the word at initdb); a STALE pre-v1.2.107
+#            volume silently drops the emission, so
+#            tests/check_docker_health.py gains the P331_AUDIT_WORD probe
+#            [a fresh boot must carry the word in audit.append_event in
+#            both databases] and docker-initdb/02-test-db.sh carries the
+#            same verify_p331_rung_or_die first-boot mirror + refusal
+#            posture [remedy: reinit or re-run scripts/apply_p331_rung.py
+#            host-side]). The orchestrator's own contract otherwise
+#            UNCHANGED — no new env knob, no port change; the health sweep
+#            picks up the new probe automatically).
 # Version : 2.49.0 (P326 — the container-lane v1.2.106 parity mirror, a
 #            RUNG-lane wave [no schema change this wave — the P325 rung
 #            already landed on the bare-metal lane; this is its container

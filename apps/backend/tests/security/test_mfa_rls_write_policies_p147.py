@@ -167,5 +167,5 @@ class TestMfaWritePolicySourceP147:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.106" in s, "the header rung (P285 in-step)"
+        assert "Version:    1.2.107" in s, "the header rung (P285 in-step)"
         assert "v1.2.67 (2026-12-15)" in s, "the changelog row"

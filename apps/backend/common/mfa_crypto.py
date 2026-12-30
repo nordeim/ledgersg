@@ -116,11 +116,18 @@ def unseal(stored: str | None) -> str:
             return fernet.decrypt(token).decode()
         except InvalidToken:
             continue
+    # P331 (r4's I-01): the client body is GENERIC and typed — the
+    # operator detail (the key names, the runbook section) is on the
+    # server log, never in a 400 the browser renders.
+    logger.error(
+        "mfa secret undecryptable: the MFA_ENCRYPTION_KEY (and "
+        "MFA_ENCRYPTION_KEY_PREVIOUS, if set in the rotation window) does "
+        "not match the sealed value — a rotated key needs re-sealing the "
+        "devices (see DEPLOYMENT §12.9; scripts/mfa_reseal_devices.py)"
+    )
     raise ValidationError(
-        "The stored TOTP secret cannot be decrypted — the "
-        "MFA_ENCRYPTION_KEY (and MFA_ENCRYPTION_KEY_PREVIOUS, if set in "
-        "the rotation window) does not match the sealed value (a rotated "
-        "key needs re-sealing the devices — see DEPLOYMENT §12.9).",
+        "The stored MFA secret cannot be decrypted — contact your "
+        "administrator.",
         code="mfa_secret_undecryptable",
     )
 

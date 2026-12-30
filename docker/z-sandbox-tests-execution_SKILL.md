@@ -39,15 +39,24 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P330** upstream brief (see the refresh summary) — the wave moves the target to **5423 / 1474 / 86** at **v1.2.106** (the step-up retry's enrolment
-   feedback closures are web-tier only, the backend count HOLDS; the vitest
-   count moves with the wave's own rows; the container-lane v1.2.106
+   the **P331** upstream brief (see the refresh summary) — the wave moves the target to **5445 / 1475 / 86** at **v1.2.107** (the audit auth-shape
+   vocabulary rung: RECOVERY_CODE_USED joins audit.append_event's own
+   core.app_user whitelist — a FUNCTION-BODY rung, the census HOLDS 48/158;
+   the container-lane audit-word mirror — check_docker_health.py's
+   P331_AUDIT_WORD steady-state probe + 02-test-db.sh's
+   verify_p331_rung_or_die first-boot mirror + the orchestrator's 2.50.0
+   entry; the WebAuthn/MFA hygiene family [the advisory transports
+   normalisation, the generic undecryptable bodies, the grouped
+   recovery-code input]; the P330 follow-through [+22 backend rows, +1
+   vitest row]; the drill chain ends at apply_p331_rung.py — the
+   never-trail invariant holds); the P330 brief (the step-up retry's
+   enrolment feedback closures are web-tier only; the container-lane v1.2.106
    parity mirror — check_docker_health.py's P325_RESTRICT steady-state
    probe + 02-test-db.sh's verify_p325_rung_or_die first-boot mirror +
    the orchestrator's 2.49.0 entry; the web file lane's
    residual-acknowledgment affordance — the filing dialog's checkbox +
    the client gate + the typed-400 inline lane [+8 backend rows, +7
-   vitest rows]; no schema change this wave — v1.2.106 holds);
+   vitest rows]);
    the web tier's same-class sweep lands the shared src/lib/decimal-gate.ts
    module [the expanded-form counters ride the STRING never the float] now
    backing FIVE dialogs' input gates [the review-figures exemplar EXTENDED

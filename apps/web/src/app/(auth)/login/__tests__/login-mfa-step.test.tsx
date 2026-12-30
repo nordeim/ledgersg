@@ -152,6 +152,35 @@ describe("login MFA second step (P136/H-02)", () => {
     );
   });
 
+  it("a GROUPED recovery code is deliverable — the input no longer truncates at the 32 hex chars (P331)", async () => {
+    // r4's I-01 (P331/Wave B3): the 128-bit recovery code is 32 hex
+    // chars; the backend normalises spaces and dashes (the "grouped
+    // entry" doctrine — mfa_service._consume_recovery_code), but the
+    // input's maxLength={32} physically truncated a grouped entry
+    // before it could reach the resubmit. The pre-P331 input capped a
+    // user who read the code off a grouped display out of the one
+    // fallback lane they had left.
+    behaviour = "mfa_required";
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(await screen.findByLabelText(/two-factor code/i)).toBeInTheDocument();
+    behaviour = "ok";
+    const codeInput = screen.getByLabelText(/two-factor code/i);
+    const grouped = "a1b2c3d4 e5f60718 293a4b5c 6d7e8f90";
+    expect(grouped.length).toBeGreaterThan(32);
+    await userEvent.type(codeInput, grouped);
+    expect(codeInput).toHaveValue(grouped);
+    await submit();
+    await waitFor(() =>
+      expect(loginMock).toHaveBeenLastCalledWith(
+        "demo@ledgersg.sg",
+        "demo1234pass",
+        grouped
+      )
+    );
+  });
+
   it("a plain 401 stays the no-leak copy with no code field", async () => {
     behaviour = () => {
       throw new ApiError(401, "Invalid email or password.", undefined, "invalid_credentials");

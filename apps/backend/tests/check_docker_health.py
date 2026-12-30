@@ -409,6 +409,20 @@ P325_RESTRICT_SQL = (
     "AND confrelid = 'core.organisation'::regclass "
     "AND pg_get_constraintdef(oid) LIKE '%ON DELETE RESTRICT%'"
 )
+# P331 (the audit auth-shape vocabulary rung v1.2.107): the SECURITY
+# DEFINER writer's core.app_user whitelist carries RECOVERY_CODE_USED in
+# both databases — a function-body move is census-blind (the p274
+# precedent; the steady-state twin of 02-test-db.sh's
+# verify_p331_rung_or_die first-boot mirror — a stale pre-v1.2.107
+# volume silently drops the MFA consume path's audit emission on the
+# fail-open leg; the remedy: reinit or re-run
+# scripts/apply_p331_rung.py host-side)
+P331_AUDIT_WORD_SQL = (
+    "SELECT count(*) FROM pg_proc p JOIN pg_namespace n "
+    "ON n.oid = p.pronamespace "
+    "WHERE n.nspname = 'audit' AND p.proname = 'append_event' "
+    "AND p.prosrc LIKE '%RECOVERY_CODE_USED%'"
+)
 P310_SOURCE_TYPE_SQL = (
     "SELECT count(*) FROM pg_constraint "
     "WHERE conrelid = 'journal.entry'::regclass "
@@ -1156,6 +1170,9 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the statutory-retention org FK RESTRICT posture (v1.2.106 — "
          "the five statutory-evidence tables)",
          P325_RESTRICT_SQL, "5"),
+        ("the audit auth-shape vocabulary word (v1.2.107 — "
+         "RECOVERY_CODE_USED in audit.append_event)",
+         P331_AUDIT_WORD_SQL, "1"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

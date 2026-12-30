@@ -449,6 +449,16 @@ def begin_registration(user: AppUser, password: str) -> dict[str, object]:
     return {"public_key": _options_json(options)}
 
 
+def _string_transports(raw: object) -> list[str]:
+    """The advisory transports list, normalised to its string members
+    (P331): a bare string is one member; anything else is dropped."""
+    if isinstance(raw, str):
+        return [raw]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [member for member in raw if isinstance(member, str)]
+
+
 def finish_registration(
     user: AppUser, payload: dict[str, object], password: str
 ) -> dict[str, object]:
@@ -504,7 +514,13 @@ def finish_registration(
         )
 
     response = cast("dict[str, object]", payload.get("response") or {})
-    transports = cast("list[str]", response.get("transports") or [])
+    # P331 (r4's I-01): the transports are ADVISORY metadata — the string
+    # members only. py_webauthn 3.0.1's parser passes a malformed list
+    # through (a number, a null — proven in-step), and the pre-P331
+    # join raised TypeError AFTER a successful attestation verification
+    # (a 500 on a ceremony that had already succeeded). A bare string is
+    # ONE transport (never the per-character split a naive list() gives).
+    transports = _string_transports(response.get("transports"))
     now = timezone.now()
     # P172 (audit 1's L-02 + the P159 atomic rule): the write and the
     # conditional consume share ONE atomic block — a lost consumption
