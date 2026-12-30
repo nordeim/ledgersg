@@ -194,6 +194,46 @@ def _baseline_ref() -> str:
     return qualifying[-1]
 
 
+def resolve_chain(repo: Path) -> list[Path]:
+    """P330 (the 2026-12-29 audit reports' M-01/M-03/M-05 row): the
+    chain resolves UP FRONT — every applier must exist, and the chain's
+    tail must carry the schema header's rung version (the never-trail
+    invariant, enforced by the drill itself rather than only by the
+    test family). The pre-P330 loop ``continue``d past a missing
+    applier, so a partial checkout still answered PARITY over the rungs
+    it happened to carry. Exit 2 names the absent file; nothing is
+    created before this returns."""
+    import re
+
+    resolved: list[Path] = []
+    for script in THE_CHAIN:
+        applier = repo / "scripts" / script
+        if not applier.is_file():
+            print(
+                f"[populated-upgrade] REQUIRED applier scripts/{script} is "
+                "MISSING from this checkout — the chain cannot replay every "
+                "rung (fail-closed; nothing was touched)"
+            )
+            raise SystemExit(2)
+        resolved.append(applier)
+    header = (repo / "apps" / "backend" / "database_schema.sql").read_text(
+        encoding="utf-8"
+    )[:4000]
+    header_version = re.search(r"Version:\s+(\d+\.\d+\.\d+)", header)
+    tail_source = resolved[-1].read_text(encoding="utf-8")
+    tail_version = re.search(r'RUNG_VERSION\s*=\s*"(\d+\.\d+\.\d+)"', tail_source)
+    if header_version and tail_version:
+        if header_version.group(1) != tail_version.group(1):
+            print(
+                f"[populated-upgrade] the chain tail {THE_CHAIN[-1]} carries "
+                f"rung {tail_version.group(1)} but the schema header reads "
+                f"{header_version.group(1)} — the chain trails the rungs the "
+                "file carries (fail-closed; nothing was touched)"
+            )
+            raise SystemExit(2)
+    return resolved
+
+
 def main() -> int:
     psql = _psql()
     password = os.environ.get("PGPASSWORD", "")
@@ -206,6 +246,10 @@ def main() -> int:
     user = os.environ.get("PGUSER", "ledgersg")
 
     base_args = [psql, "-v", "ON_ERROR_STOP=1", "-h", host, "-U", user]
+
+    # P330: the chain resolves BEFORE anything is created — a partial
+    # checkout never leaves a half-replayed drill volume behind
+    resolved_chain = resolve_chain(REPO)
 
     # 1. the scratch volume: drop-if-exists, load the v1.2.89 baseline
     drop = _run(base_args + ["-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"], env)
@@ -259,10 +303,7 @@ def main() -> int:
             return 2
 
     # 2. the applier chain replays over the populated volume
-    for script in THE_CHAIN:
-        applier = REPO / "scripts" / script
-        if not applier.is_file():
-            continue
+    for script, applier in zip(THE_CHAIN, resolved_chain, strict=True):
         chain_env = env.copy()
         chain_env["PGDATABASE"] = SCRATCH
         chain_env["PGTESTDATABASE"] = SCRATCH

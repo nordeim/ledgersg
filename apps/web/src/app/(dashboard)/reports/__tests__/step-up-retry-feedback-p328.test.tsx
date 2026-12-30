@@ -22,7 +22,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { act, render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportsClient } from "../reports-client";
@@ -158,7 +158,11 @@ async function driveStepUpRetry(retryRefusal: ApiError) {
     "mfa_step_up_required",
     { ttl_seconds: 300, scope: "filing" }
   );
-  (first[1] as { onError: (e: Error) => void }).onError(stepUp403);
+  // P330/E3: the manual callback drives ride act() — the state
+  // update a mutation callback triggers is a React update under test
+  act(() => {
+    (first[1] as { onError: (e: Error) => void }).onError(stepUp403);
+  });
 
   // the prompt now renders (the dialog yielded) — the mock's verify
   // click drives the REAL onVerified wiring: the retry re-fires the
@@ -169,7 +173,9 @@ async function driveStepUpRetry(retryRefusal: ApiError) {
   // the retry's refusal — the downstream gates running for the first
   // time on this path
   const retry = fileMutateMock.mock.calls[1];
-  (retry[1] as { onError: (e: Error) => void }).onError(retryRefusal);
+  act(() => {
+    (retry[1] as { onError: (e: Error) => void }).onError(retryRefusal);
+  });
   return dialog;
 }
 

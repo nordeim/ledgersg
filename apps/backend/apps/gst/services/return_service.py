@@ -3124,11 +3124,20 @@ class GSTReturnService:
                     if result.get("posted") is not None:
                         # the disclosure truth (the never-silently-skip
                         # doctrine): the declaration carries the GL
-                        # truth — the posting LANDED, dated and proven
+                        # truth — the posting LANDED, dated and proven;
+                        # P330: the entry's DIRECTION (apportionment /
+                        # reduction — the below-direct Box-7 lane's own
+                        # evidence) and the raw derived figure ride it
                         declaration["apportionment_gl"] = {
                             "posted": True,
                             "entry_date": str(result["posted"].entry_date),
                             "entry_id": str(result["posted"].id),
+                            "direction": result.get("direction"),
+                            "derived": str(
+                                Decimal(str(result.get("derived"))).quantize(
+                                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                                )
+                            ),
                             "at": filed_at_stamp.isoformat(),
                         }
                     elif apportionment_skip:

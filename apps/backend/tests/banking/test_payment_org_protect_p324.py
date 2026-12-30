@@ -98,8 +98,13 @@ class TestThePaymentOrgProtectMirrorP324:
         for model in django_apps.get_models():
             orm_actions[model._meta.db_table.replace('"', "")] = _org_fk_action(model)
 
+        # P330/E2: only tables that HAVE an ORM model can drift — an
+        # unmodelled table (invoicing.document_attachment) has no
+        # collector to mirror
         ddl_restrict_tables = {
-            tbl for tbl, action in ddl_rows.items() if action == "r"
+            tbl
+            for tbl, action in ddl_rows.items()
+            if action in {"r", "a"} and tbl in orm_actions
         }
         orm_protect_tables = {
             tbl for tbl, action in orm_actions.items() if action == "protect"
@@ -112,15 +117,18 @@ class TestThePaymentOrgProtectMirrorP324:
             "collector deletes the rows before the DB restriction "
             f"fires): {sorted(unmirrored)}"
         )
-        # every ORM PROTECT mirror must have a DDL RESTRICT (the
-        # reverse drift — an ORM guard without the DB-level constraint)
+        # every ORM PROTECT mirror must have a DDL FK that REFUSES the
+        # delete (the reverse drift — an ORM guard without the DB-level
+        # constraint). P330/E2: RESTRICT or NO ACTION both refuse at the
+        # database — the journal/invoice lines and the payment
+        # allocation carry NO ACTION org-FKs with PROTECT mirrors.
         orphaned = {
             tbl
             for tbl in orm_protect_tables
-            if ddl_rows.get(tbl) != "r"
+            if ddl_rows.get(tbl) not in {"r", "a"}
         }
         assert not orphaned, (
-            "ORM PROTECT org-FK mirrors with NO DDL RESTRICT (the "
+            "ORM PROTECT org-FK mirrors with NO DDL RESTRICT/NO ACTION (the "
             "DB-level guarantee missing): "
             f"{sorted(orphaned)} (catalog says: "
             f"{ {t: ddl_rows.get(t) for t in sorted(orphaned)} })"

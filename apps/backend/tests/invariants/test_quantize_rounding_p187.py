@@ -154,7 +154,11 @@ class TestTheQuantizeRoundingGate:
         # _snap_value 4dp quantize + the apportionment posting's
         # derived-figure cent quantize, both ROUND_HALF_UP — the
         # same filing-presentation doctrine).
-        assert total == 91, (
+        # P330 in-step: 91 -> 93 (Wave A — the below-direct REDUCTION's
+        # cent quantize in apportionment_service + the declaration's
+        # derived-figure quantize in return_service, both ROUND_HALF_UP
+        # — the same filing-presentation doctrine).
+        assert total == 93, (
             f"the production quantize population moved ({total} != 90) — "
             "re-pin this row in-step when a rung adds one"
         )

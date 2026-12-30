@@ -288,6 +288,55 @@ export function ReportsClient() {
   // persistent surface — shared by the pay and file flows (the same
   // panel, the login-page P157 copy class).
   const [enrolmentRequired, setEnrolmentRequired] = React.useState(false);
+  // P330/D2 (the 2026-12-29 audit report 4's M-03): the AMEND action's
+  // step-up — the backend requires the gst_amend window at the amend
+  // seam, but the page submitted with no prompt, so an MFA-enrolled
+  // filer met the typed 403 with only an error toast. The captured
+  // reason re-fires on verify (the P173/P328 captured-payload doctrine).
+  const [amendStepUp, setAmendStepUp] = React.useState(false);
+  const [amendStepUpFactor, setAmendStepUpFactor] = React.useState<
+    "totp" | "webauthn"
+  >("totp");
+  const [amendStepUpPending, setAmendStepUpPending] = React.useState<{
+    returnId: string;
+    reason: string;
+  } | null>(null);
+  const handleAmendStepUpVerified = () => {
+    const pending = amendStepUpPending;
+    setAmendStepUp(false);
+    if (pending) {
+      amendReturn.mutate(pending, {
+        onSuccess: () => setAmending(null),
+        onError: (error: Error) => {
+          if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+            setAmendStepUpPending(pending);
+            setAmendStepUpFactor(
+              error.details?.factor === "webauthn" ? "webauthn" : "totp"
+            );
+            setAmendStepUp(true);
+          } else if (
+            error instanceof ApiError &&
+            error.code === "mfa_enrolment_required"
+          ) {
+            // the P329 twin: the enrolment code the hook skips — the
+            // persistent panel is the feedback, the captured reason clears
+            setEnrolmentRequired(true);
+            setAmendStepUpPending(null);
+          } else if (error instanceof ApiError) {
+            toast({ title: "Amendment failed", description: error.message, variant: "error" });
+            setAmendStepUpPending(null);
+          } else {
+            toast({
+              title: "Amendment failed",
+              description: "The amendment could not be recorded — retry.",
+              variant: "error",
+            });
+            setAmendStepUpPending(null);
+          }
+        },
+      });
+    }
+  };
   const [payStepUpFactor, setPayStepUpFactor] = React.useState<
     "totp" | "webauthn"
   >("totp");
@@ -1011,6 +1060,21 @@ export function ReportsClient() {
                   onCancel={() => {
                     setPayStepUp(false);
                     setPayStepUpPending(null);
+                  }}
+                />
+              )}
+
+              {/* P330/D2: the amend action's step-up prompt — the gst_amend
+                  scope the backend's amend seam demands; the verified retry
+                  re-fires the amendment with the captured reason. */}
+              {amendStepUp && (
+                <StepUpPrompt
+                  factor={amendStepUpFactor}
+                  scope="gst_amend"
+                  onVerified={handleAmendStepUpVerified}
+                  onCancel={() => {
+                    setAmendStepUp(false);
+                    setAmendStepUpPending(null);
                   }}
                 />
               )}
@@ -1890,10 +1954,35 @@ export function ReportsClient() {
                   onOpenChange={(open) => !open && setAmending(null)}
                   isPending={amendReturn.isPending}
                   onSubmit={(reason) => {
-                    amendReturn.mutate(
-                      { returnId: amending, reason },
-                      { onSuccess: () => setAmending(null) }
-                    );
+                    const payload = { returnId: amending as string, reason };
+                    amendReturn.mutate(payload, {
+                      onSuccess: () => setAmending(null),
+                      onError: (error: Error) => {
+                        // P330/D2: the typed step-up refusal opens the
+                        // gst_amend prompt with the reason captured (the
+                        // hook skips the code — the P175/P328 doctrine)
+                        if (
+                          error instanceof ApiError &&
+                          error.code === "mfa_step_up_required"
+                        ) {
+                          setAmendStepUpPending(payload);
+                          setAmendStepUpFactor(
+                            error.details?.factor === "webauthn" ? "webauthn" : "totp"
+                          );
+                          setAmendStepUp(true);
+                          // the reason dialog yields to the prompt (the
+                          // filing dialog's own shape — the payload is
+                          // captured, the modal overlay never stacks)
+                          setAmending(null);
+                        } else if (
+                          error instanceof ApiError &&
+                          error.code === "mfa_enrolment_required"
+                        ) {
+                          setEnrolmentRequired(true);
+                          setAmending(null);
+                        }
+                      },
+                    });
                   }}
                 />
               )}

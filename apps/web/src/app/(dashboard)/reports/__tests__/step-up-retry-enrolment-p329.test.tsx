@@ -27,7 +27,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { act, render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportsClient } from "../reports-client";
@@ -168,13 +168,18 @@ async function driveFilingRetry(retryRefusal: ApiError) {
     await within(dialog).findByRole("button", { name: /mark as filed/i })
   );
   const first = fileMutateMock.mock.calls[0];
-  (first[1] as { onError: (e: Error) => void }).onError(STEP_UP_403());
+  // P330/E3: the manual callback drives ride act()
+  act(() => {
+    (first[1] as { onError: (e: Error) => void }).onError(STEP_UP_403());
+  });
 
   const verifyButton = await screen.findByTestId("step-up-verify-mock");
   await userEvent.click(verifyButton);
 
   const retry = fileMutateMock.mock.calls[1];
-  (retry[1] as { onError: (e: Error) => void }).onError(retryRefusal);
+  act(() => {
+    (retry[1] as { onError: (e: Error) => void }).onError(retryRefusal);
+  });
 }
 
 /** Drive the pay step-up cycle: Record payment → submit → step-up
@@ -198,21 +203,25 @@ async function drivePayRetry(retryRefusal: ApiError) {
     await within(dialog).findByRole("button", { name: /^record payment$/i })
   );
   const first = payMutateMock.mock.calls[0];
-  (first[1] as { onError: (e: Error) => void }).onError(
-    new ApiError(
-      403,
-      "This action needs a fresh two-factor code — verify with an authenticator code.",
-      undefined,
-      "mfa_step_up_required",
-      { ttl_seconds: 300, scope: "gst_payment" }
-    )
-  );
+  act(() => {
+    (first[1] as { onError: (e: Error) => void }).onError(
+      new ApiError(
+        403,
+        "This action needs a fresh two-factor code — verify with an authenticator code.",
+        undefined,
+        "mfa_step_up_required",
+        { ttl_seconds: 300, scope: "gst_payment" }
+      )
+    );
+  });
 
   const verifyButton = await screen.findByTestId("step-up-verify-mock");
   await userEvent.click(verifyButton);
 
   const retry = payMutateMock.mock.calls[1];
-  (retry[1] as { onError: (e: Error) => void }).onError(retryRefusal);
+  act(() => {
+    (retry[1] as { onError: (e: Error) => void }).onError(retryRefusal);
+  });
 }
 
 describe("P329 — the step-up retry's enrolment lane (the P328 closure's missing third code)", () => {

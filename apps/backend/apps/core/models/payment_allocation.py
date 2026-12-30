@@ -12,6 +12,28 @@ from common.models import TenantModel
 class PaymentAllocation(TenantModel):
     """Maps payments to invoices (supports partial payments)."""
 
+    # P330/E2 (the 2026-12-29 audit reports' L-02): the ORM RESTRICT
+
+    # mirror — banking.payment_allocation's DDL org-FK refuses the
+
+    # delete (NO ACTION) while the inherited TenantModel FK kept
+
+    # CASCADE. The P324 Payment convention governs: PROTECT.
+
+    org = models.ForeignKey(
+
+        "Organisation",
+
+        on_delete=models.PROTECT,
+
+        db_column="org_id",
+
+        editable=False,
+
+        related_name="payment_allocation_set",
+
+    )
+
     payment = models.ForeignKey("Payment", on_delete=models.CASCADE, db_column="payment_id")
     document = models.ForeignKey(
         "InvoiceDocument", on_delete=models.RESTRICT, db_column="document_id"

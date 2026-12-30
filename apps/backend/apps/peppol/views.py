@@ -393,33 +393,41 @@ class InvoiceNowCoverageView(APIView):
 
         gst_return = self._get_return(request, org_id)
         org = self._get_org(org_id)
-        position = coverage_position(org=org, gst_return=gst_return)
         # P312/D10 (the 12-23 family's M-04/M3/CON-M3 row): the additive
         # ?limit=&offset= pagination contract over the rows list (the
         # P26/BE-M4 envelope precedent — absent the knobs the response
         # stays byte-identical; with them the rows slice + the envelope)
         from common.pagination import parse_limit_offset
         limit, offset = parse_limit_offset(request)
-        rows = position.get("rows") or []
-        if limit is not None:
-            # P313/D1 + P314/A5: the family envelope contract —
-            # next/previous are RELATIVE-URL-or-None (the P201
-            # authority-leak doctrine: the family's _page_url never
-            # bakes the serving Host; the booleans lied about the
-            # shape, then the absolute URLs leaked the authority).
-            position["rows"] = rows[offset : offset + limit]
+        # P330 (the 2026-12-29 audit reports' M-02): the window lives in
+        # the SERVICE — an omitted ``limit`` over a period larger than
+        # the default returns the default page AND the envelope (never
+        # an unbounded materialisation, never a silent truncation); a
+        # period inside the default keeps the unpaginated shape.
+        position = coverage_position(
+            org=org, gst_return=gst_return, limit=limit, offset=offset
+        )
+        if limit is not None or position.get("windowed"):
             query = request.GET.copy()
+            if limit is None:
+                query.setlist("limit", [str(position["limit"])])
 
             def _page(off: int) -> str:
                 query.setlist("offset", [str(off)])
                 return f"{request.path}?{query.urlencode()}"
 
             position["pagination"] = {
-                "count": len(rows),
-                "limit": limit,
+                "count": position["row_count"],
+                "limit": position["limit"],
                 "offset": offset,
-                "next": _page(offset + limit) if offset + limit < len(rows) else None,
-                "previous": _page(max(0, offset - limit)) if offset > 0 else None,
+                "next": (
+                    _page(offset + position["limit"])
+                    if offset + position["limit"] < position["row_count"]
+                    else None
+                ),
+                "previous": (
+                    _page(max(0, offset - position["limit"])) if offset > 0 else None
+                ),
             }
         position["missing_source_rows"] = count_unmaterialised_source_documents(
             org, gst_return

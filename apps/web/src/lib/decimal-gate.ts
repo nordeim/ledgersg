@@ -49,6 +49,17 @@ type ExpandedDecimal = {
   fractionDigits: string;
 };
 
+/** P330/L-01 (the 2026-12-29 audit reports 1/2/4/5 — each EXECUTING
+ * this module): the expansion ceiling. "1e-999999999" and
+ * "0e999999999" are FINITE for Number() (they underflow or carry a
+ * zero mantissa), so the finiteness gate passed them and the point
+ * position then drove "0".repeat(~1e9) — a RangeError (or an enormous
+ * allocation) instead of a validation verdict. Any expansion beyond
+ * this many digits answers null (the unrepresentable verdict); within
+ * it the counts stay exact (the NUMERIC(19,4) domain gate downstream
+ * reads them — "1e-30" is honestly 30 places). */
+const MAX_EXPANSION_DIGITS = 64;
+
 /** The exact expansion of a numeric string into its integer and
  * fraction digit strings — null when the value does not parse.
  * The expansion is positional arithmetic on the literal digits
@@ -65,6 +76,9 @@ function expandDecimal(value: string): ExpandedDecimal | null {
       // "1.2.3" and friends: Number() already refused them, but the
       // guard keeps the expansion honest for callers that skip the
       // parse gate.
+      return null;
+    }
+    if (integerPart.length + fractionPart.length > MAX_EXPANSION_DIGITS) {
       return null;
     }
     return {
@@ -90,6 +104,13 @@ function expandDecimal(value: string): ExpandedDecimal | null {
   // magnitude-carrying zeros.
   const digits = integerPart + fractionPart;
   const point = integerPart.length + exponent;
+  if (
+    digits.length > MAX_EXPANSION_DIGITS ||
+    point > digits.length + MAX_EXPANSION_DIGITS ||
+    -point > MAX_EXPANSION_DIGITS
+  ) {
+    return null;
+  }
   if (point >= digits.length) {
     return {
       integerDigits: (digits + "0".repeat(point - digits.length)).replace(/^0+/, ""),

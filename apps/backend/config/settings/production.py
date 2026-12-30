@@ -75,6 +75,15 @@ _KNOWN_DEFAULT_KEYS = {
     "django-insecure-development-only-throwaway-key-0000000001",
     "ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef",
 }
+# P330/D4 (the 2026-12-29 audit reports' C-01 residue): the two Fernet
+# envelope literals development.py PUBLISHES — a production boot must
+# never seal or unseal AP credentials or TOTP secrets under a key any
+# repository reader knows (the dev profile keeps its documented
+# throwaways; the production gates refuse them by name).
+_PUBLISHED_DEV_FERNET_KEYS = {
+    "ZGV2LW9ubHktdGhyb3dhd2F5LWFwLWtleS0wMDAwMDA=",
+    "ZGV2LW9ubHktdGhyb3dhd2F5LW1mYS1rZXktMDAwMDA=",
+}
 if (
     SECRET_KEY in _KNOWN_DEFAULT_KEYS
     or len(SECRET_KEY) < 50
@@ -447,6 +456,20 @@ def check_ap_encryption_key(
     def _error(msg: str, hint: str = "") -> checks.Error:
         return checks.Error(msg, id="ledgersg.E097", hint=hint or None)
 
+    # (0) P330/D4: a PUBLISHED development literal is refused by name —
+    # a valid Fernet key the whole world can read is no custody at all
+    for slot, value in (("AP_ENCRYPTION_KEY", _key), ("AP_ENCRYPTION_KEY_PREVIOUS", _previous)):
+        if value in _PUBLISHED_DEV_FERNET_KEYS:
+            return [
+                _error(
+                    f"{slot} is a PUBLISHED development envelope key — the "
+                    "repository carries this literal, so every sealed "
+                    "credential would be readable by anyone.",
+                    "Generate a fresh Fernet key and re-seal the credentials "
+                    "(the rotation runbook: DEPLOYMENT §12.6).",
+                )
+            ]
+
     # (1) the key must be a valid Fernet key when set
     if _key:
         from cryptography.fernet import Fernet
@@ -572,6 +595,21 @@ def check_mfa_encryption_key(
 
     def _error(msg: str, hint: str = "") -> checks.Error:
         return checks.Error(msg, id="ledgersg.E098", hint=hint or None)
+
+    # (0) P330/D4: a PUBLISHED development literal is refused by name
+    # (the E097 twin — the TOTP secrets must never be sealed under a
+    # key the repository carries)
+    for slot, value in (("MFA_ENCRYPTION_KEY", _key), ("MFA_ENCRYPTION_KEY_PREVIOUS", _previous)):
+        if value in _PUBLISHED_DEV_FERNET_KEYS:
+            return [
+                _error(
+                    f"{slot} is a PUBLISHED development envelope key — the "
+                    "repository carries this literal, so every sealed TOTP "
+                    "secret would be readable by anyone.",
+                    "Generate a fresh Fernet key and re-seal the devices "
+                    "(the rotation runbook: DEPLOYMENT §12.6).",
+                )
+            ]
 
     # (1) the key must be a valid Fernet key when set
     if _key:

@@ -72,6 +72,28 @@ describe("decimalPlacesOf — the expanded-form fraction count", () => {
     expect(decimalPlacesOf("")).toBeNull();
     expect(decimalPlacesOf("Infinity")).toBeNull();
   });
+
+  it("P330/L-01: bounds the exponent expansion before any repeat/slice (the RangeError class)", () => {
+    // the 2026-12-29 audit reports 1/2/4/5, each EXECUTING the module:
+    // "1e-999999999" and "0e999999999" are finite for Number() (they
+    // underflow/overflow to a finite 0 or pass the isFinite gate) but
+    // the point position then drove "0".repeat(~1e9) — a RangeError
+    // (or an enormous allocation) instead of an inline validation
+    // verdict. An expansion beyond the ceiling answers null (the
+    // unrepresentable verdict), never a throw.
+    expect(() => decimalPlacesOf("1e-999999999")).not.toThrow();
+    expect(decimalPlacesOf("1e-999999999")).toBeNull();
+    expect(() => decimalPlacesOf("0e999999999")).not.toThrow();
+    expect(decimalPlacesOf("0e999999999")).toBeNull();
+    expect(decimalPlacesOf("1e-100")).toBeNull();
+    expect(integerDigitsOf("1e100")).toBeNull();
+    expect(decimalPlacesOf("1" + "0".repeat(80))).toBeNull();
+    // within the ceiling the counts stay exact (the honest verdicts
+    // the downstream NUMERIC(19,4) domain gate reads)
+    expect(decimalPlacesOf("1e-30")).toBe(30);
+    expect(integerDigitsOf("1e30")).toBe(31);
+    expect(decimalPlacesOf("1e-5")).toBe(5);
+  });
 });
 
 describe("significantDecimalPlacesOf — the DRF value-equality mirror", () => {

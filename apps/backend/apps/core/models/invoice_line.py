@@ -17,7 +17,11 @@ class InvoiceLine(BaseModel):
     document = models.ForeignKey(
         "InvoiceDocument", on_delete=models.CASCADE, db_column="document_id", related_name="lines"
     )
-    org = models.ForeignKey("Organisation", on_delete=models.CASCADE, db_column="org_id")
+    # P330/E2 (the 2026-12-29 audit reports' L-02): the ORM RESTRICT
+    # mirror — invoicing.document_line's DDL org-FK refuses the delete
+    # (NO ACTION) while this FK kept CASCADE (the collector's
+    # pre-restriction delete). The P282/P318/P324 convention: PROTECT.
+    org = models.ForeignKey("Organisation", on_delete=models.PROTECT, db_column="org_id")
     line_number = models.SmallIntegerField(db_column="line_number")
     description = models.CharField(max_length=500, db_column="description")
     account = models.ForeignKey("Account", on_delete=models.CASCADE, db_column="account_id")

@@ -988,6 +988,14 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
                 "updated_at",
             ]
         )
+        # P330/D3 (the 2026-12-29 audit report 4's M-01): the passkey
+        # set's probe ladder clears WITH the account lock — the old
+        # password was proven, so the holder is legitimate; a
+        # passkey-only account (no recovery codes) otherwise had no
+        # exit from a lock an attacker with the password could re-arm.
+        from apps.core.services import webauthn_service
+
+        webauthn_service._reset_live_set_ladder(user)
 
         # Revoke all outstanding refresh tokens for this user
         _blacklist_all_user_tokens(user)
@@ -1747,6 +1755,12 @@ def confirm_password_reset(token: str, new_password: str) -> AppUser:
         # H-05: a reset after suspected compromise leaves no attacker
         # session alive — every outstanding refresh token is revoked
         _blacklist_all_user_tokens(user)
+        # P330/D3: the mailbox-proven reset clears the passkey set's
+        # probe ladder too (the change_password twin — the legitimate
+        # holder's exit from a re-armable lock)
+        from apps.core.services import webauthn_service
+
+        webauthn_service._reset_live_set_ladder(user)
 
     _emit_account_audit(user, "PASSWORD_RESET")
     return user
@@ -1869,6 +1883,14 @@ def unlock_member_account(
             failed_login_attempts=0,
             locked_until=None,
         )
+        # P330/D3 (the 2026-12-29 audit report 4's M-01): the operator
+        # unlock is the passkey arm's recourse too — the live set's
+        # probe ladder clears with the account lock (a passkey-only
+        # account has no recovery codes; the lock otherwise outlived
+        # every admin action).
+        from apps.core.services import webauthn_service
+
+        webauthn_service._reset_live_set_ladder(target)
         # P243 (ADR-9): the emission is CRITICAL — an admin unlock
         # that cannot write its security evidence rolls back (the
         # P184 criticality doctrine; the pre-fix best-effort shape

@@ -303,6 +303,8 @@ class TestTheGuideRoutesResolve:
         # at byte 86051 with the P214 note at 86894 — INSIDE the 90000
         # window (3106 bytes of headroom); the window HOLDS this wave.
         head = text[:90000]
+        assert "3.117.0" in head, "the guide's version header (P330 in-step)"
+        assert "P330" in head, "the guide's P330 sprint note"
         assert "3.116.0" in head, "the guide's version header (P329 in-step)"
         assert "P329" in head, "the guide's P329 sprint note"
         assert "3.115.0" in head, "the guide's version header (P328 in-step)"

@@ -21,9 +21,12 @@ Usage:
 
 Exit codes: 0 = all steps green; 1 = at least one step failed.
 
-The destructive phase NEVER starts unless the preflight dump sniff passes
-(file present, plausible size, both CREATE DATABASE markers) — a missing or
-truncated snapshot aborts before anything is dropped.
+P330 (the 2026-12-29 audit report 4's H-05): the restore replays into FRESH
+names FIRST (``*_restore``), the replacement is VERIFIED (census + row
+parity on both databases), and only then are the live databases dropped and
+the restores renamed — a dump that passes the sniff but fails mid-replay
+leaves the live databases untouched (the pre-P330 order dropped both live
+databases BEFORE the replay).
 """
 
 from __future__ import annotations
@@ -54,13 +57,43 @@ EXPECTED_OBJECTS = int(os.environ.get("Z_SANDBOX_EXPECTED_OBJECTS", "48"))
 EXPECTED_POLICIES = int(os.environ.get("Z_SANDBOX_EXPECTED_POLICIES", "158"))
 RESTORE_LOG = os.environ.get("Z_SANDBOX_RESTORE_LOG", "/tmp/z_sandbox_restore_log.txt")
 FORWARDER = "/repo/docker/z-sandbox-loopback-forwarder.py"
+# P330: the census excludes the Django framework families too (auth_%
+# AND django_% AND token_% — the migrated dev database carries 11
+# core.django_*/token_blacklist_* tables that read 59 against the 48
+# domain objects; the pre-P330 filter false-alarmed a correct restore)
 CENSUS_SQL = (
     "SELECT count(*) FROM information_schema.tables WHERE table_schema IN "
     "('core','coa','gst','journal','invoicing','banking','audit') "
-    "AND table_name NOT LIKE 'auth\\_%'"
+    "AND table_name NOT LIKE 'auth\\_%' "
+    "AND table_name NOT LIKE 'django\\_%' "
+    "AND table_name NOT LIKE 'token\\_%'"
 )
 
 DOCKER: list[str] = ["sudo", "docker"]  # resolved in preflight
+RESTORE_SUFFIX = os.environ.get("Z_SANDBOX_RESTORE_SUFFIX", "_restore")
+RESTORE_DUMP_NAME = "dump_restore_names.sql"
+RESTORE_DUMP_PATH = f"/tmp/{RESTORE_DUMP_NAME}"
+# the single \b-anchored substitution: `_` is a word character, so
+# `test_ledgersg_dev` has NO word boundary before `ledgersg` and maps to
+# `test_ledgersg_dev_restore` in the same pass — the pre-P330 runbook's
+# two chained substitutions double-suffixed it (`..._restore_restore`)
+NAME_REWRITE_SED = (
+    f"s/\\bledgersg_dev\\b/ledgersg_dev{RESTORE_SUFFIX}/g; "
+    f"s/\\btest_ledgersg_dev\\b/test_ledgersg_dev{RESTORE_SUFFIX}/g"
+)
+
+
+def rewrite_dump_names(text: str, suffix: str = RESTORE_SUFFIX) -> str:
+    """The HOST-side spec of the name rewrite (the Docker lane runs the
+    equivalent sed inside the container). Only the two database names
+    move — the role names (``ledgersg``, ``ledgersg_app``) and every
+    other identifier stay byte-identical; the longer name is matched
+    first so it is never double-suffixed."""
+    text = re.sub(r"(?<![A-Za-z0-9_])test_ledgersg_dev(?![A-Za-z0-9_])",
+                  f"test_ledgersg_dev{suffix}", text)
+    text = re.sub(r"(?<![A-Za-z0-9_])ledgersg_dev(?![A-Za-z0-9_])",
+                  f"ledgersg_dev{suffix}", text)
+    return text
 
 
 # ── plumbing ─────────────────────────────────────────────────────────
@@ -218,50 +251,133 @@ def preflight() -> str:
     return s.detail.split("md5 ")[-1]
 
 
-# ── phase 2 — the restore itself (destructive) ───────────────────────
+# ── phase 2 — the restore itself (destructive ONLY at the cutover) ─────
 def restore_phase() -> None:
+    """P330 order: stop the api → rewrite the dump's database names →
+    replay into FRESH ``*_restore`` names → VERIFY both replacements
+    (census + row parity) → only then drop the live pair and rename the
+    restores into place. A replay that fails mid-way leaves the live
+    databases untouched (the pre-P330 order dropped them first)."""
+
     def _stop_api() -> tuple[bool, str]:
         docker("stop", API_CONTAINER, timeout=120)
         return True, f"{API_CONTAINER} stopped (DB connections released; R1 forwarder killed)"
 
     record("restore.stop_api", _stop_api)
 
+    def _rewrite() -> tuple[bool, str]:
+        # the single \b-anchored substitution INSIDE the container (GNU
+        # sed): both database names gain the suffix in one pass; the
+        # double-suffix guard and the two-CREATE-DATABASE census are
+        # ASSERTED, never assumed
+        rc, out = docker(
+            "exec", DB_CONTAINER, "sh", "-c",
+            f"sed '{NAME_REWRITE_SED}' {DUMP_PATH} > {RESTORE_DUMP_PATH} && "
+            f"grep -c 'restore_restore' {RESTORE_DUMP_PATH}; "
+            f"grep -c '^CREATE DATABASE .*{RESTORE_SUFFIX}' {RESTORE_DUMP_PATH}; "
+            f"md5sum {RESTORE_DUMP_PATH}",
+            timeout=300,
+        )
+        lines = [line for line in out.strip().splitlines() if line.strip()]
+        # grep -c prints 0 (and exits 1) when nothing matches — the sh
+        # chain's `;` keeps going; the FIRST count is the double-suffix
+        # census and must be exactly 0, the SECOND the restore-name census
+        double = lines[0].strip() if lines else "?"
+        creates = lines[1].strip() if len(lines) > 1 else "?"
+        md5 = lines[2].split()[0] if len(lines) > 2 else "?"
+        if double != "0":
+            return False, f"double-suffix guard tripped ({double} restore_restore hits) — refusing to replay"
+        if creates != "2":
+            return False, f"expected 2 CREATE DATABASE *{RESTORE_SUFFIX} markers, found {creates} — refusing"
+        return True, f"names rewritten (2 databases, md5 {md5}) -> {RESTORE_DUMP_PATH}"
+
+    if not record("restore.rewrite_dump_names", _rewrite).status == "PASS":
+        docker("start", API_CONTAINER, timeout=120)
+        raise Abort("dump rewrite failed — nothing was touched; api restarted")
+
+    def _replay_fresh() -> tuple[bool, str]:
+        # any stale *_restore pair from an earlier aborted run goes first
+        for db in (f"{TEST_DB}{RESTORE_SUFFIX}", f"{DEV_DB}{RESTORE_SUFFIX}"):
+            docker("exec", DB_CONTAINER, "dropdb", "-U", "ledgersg", "--if-exists", db, timeout=120)
+        rc, out = docker(
+            "exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", "postgres",
+            "-f", RESTORE_DUMP_PATH, timeout=600,
+        )
+        with open(RESTORE_LOG, "w", encoding="utf-8", errors="replace") as fh:
+            fh.write(out)
+        # the tolerated classes: roles pre-exist (cluster-global), a
+        # database OUTSIDE the renamed pair pre-exists (the dump
+        # recreates nothing there — a cluster carrying a third database),
+        # and the test database's known pytest-residue FK validation lane
+        n_role = len(re.findall(r"ERROR:.*role .* already exists", out))
+        n_db = len(re.findall(r'ERROR:\s+database ".*" already exists', out))
+        n_fk = len(re.findall(r"violates foreign key constraint", out))
+        n_other = len(re.findall(r"ERROR:", out)) - n_role - n_db - n_fk
+        ok = n_other == 0
+        detail = (
+            f"rc={rc}; {n_role} harmless role-exists + {n_db} pre-existing-database "
+            f"errors, {n_fk} FK validation failures (re-attached next phase), "
+            f"{n_other} unexpected errors; log -> {RESTORE_LOG}"
+        )
+        return ok, detail
+
+    s = record("restore.replay_fresh_names", _replay_fresh)
+    if s.status != "PASS":
+        # the LIVE databases were never touched — bring the api back and stop
+        docker("start", API_CONTAINER, timeout=120)
+        raise Abort(
+            "replay into the fresh names failed — the LIVE databases are untouched; "
+            f"api restarted, the *_restore pair left for inspection; inspect {RESTORE_LOG}"
+        )
+
+    def _verify_fresh() -> tuple[bool, str]:
+        # BOTH replacements carry the census, and the dev restore carries
+        # the live dev database's organisation rows (the data-parity read)
+        checks: list[tuple[str, str, str]] = []
+        for db in (f"{DEV_DB}{RESTORE_SUFFIX}", f"{TEST_DB}{RESTORE_SUFFIX}"):
+            rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", db, "-tAc",
+                             CENSUS_SQL, timeout=60)
+            checks.append((f"{db} objects", out.strip(), str(EXPECTED_OBJECTS)))
+            rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", db, "-tAc",
+                             "SELECT count(*) FROM pg_policies", timeout=60)
+            checks.append((f"{db} policies", out.strip(), str(EXPECTED_POLICIES)))
+        _, live_rows = psql(DEV_DB, "SELECT count(*) FROM core.organisation")
+        _, restore_rows = psql(f"{DEV_DB}{RESTORE_SUFFIX}", "SELECT count(*) FROM core.organisation")
+        checks.append(("dev organisation rows", restore_rows.strip(), live_rows.strip()))
+        failed = [f"{name}: got {got}, expected {want}" for name, got, want in checks if got != want]
+        if failed:
+            return False, "; ".join(failed)
+        return True, f"census {EXPECTED_OBJECTS}/{EXPECTED_POLICIES} on both restores; dev rows {restore_rows.strip()} == live"
+
+    if not record("restore.verify_fresh_names", _verify_fresh).status == "PASS":
+        docker("start", API_CONTAINER, timeout=120)
+        raise Abort(
+            "the fresh restores did not verify — the LIVE databases are untouched; "
+            "api restarted, the *_restore pair left for inspection"
+        )
+
     def _drop_both() -> tuple[bool, str]:
         for db in (DEV_DB, TEST_DB):
-            docker("exec", DB_CONTAINER, "dropdb", "-U", "ledgersg",
-                   "--if-exists", db, timeout=120)
+            docker("exec", DB_CONTAINER, "dropdb", "-U", "ledgersg", "--if-exists", db, timeout=120)
         rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg",
                          "-d", "postgres", "-tAc",
                          f"SELECT count(*) FROM pg_database WHERE datname IN ('{DEV_DB}','{TEST_DB}');",
                          timeout=60)
-        return rc == 0 and out.strip() == "0", f"both databases dropped ({out.strip()} remain)"
+        return rc == 0 and out.strip() == "0", f"both live databases dropped ({out.strip()} remain)"
 
-    s = record("restore.drop_both_dbs", _drop_both)
-    if s.status != "PASS":
-        raise Abort("drop failed — run the script again after inspecting the db container")
+    if not record("restore.cutover_drop_live", _drop_both).status == "PASS":
+        raise Abort("live drop failed AFTER the replacements verified — the *_restore pair is intact; rename manually")
 
-    def _replay() -> tuple[bool, str]:
-        rc, out = docker(
-            "exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", "postgres",
-            "-f", DUMP_PATH, timeout=600,
-        )
-        with open(RESTORE_LOG, "w", encoding="utf-8", errors="replace") as fh:
-            fh.write(out)
-        n_role = len(re.findall(r"ERROR:.*role .* already exists", out))
-        n_fk = len(re.findall(r"violates foreign key constraint", out))
-        n_other = len(re.findall(r"ERROR:", out)) - n_role - n_fk
-        ok = rc == 0 and n_other == 0
-        detail = (
-            f"rc={rc}; {n_role} harmless role-exists errors, {n_fk} FK validation "
-            f"failures (re-attached next step), {n_other} unexpected errors; log -> {RESTORE_LOG}"
-        )
-        return ok, detail
+    def _rename() -> tuple[bool, str]:
+        for db in (DEV_DB, TEST_DB):
+            rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", "postgres", "-c",
+                             f'ALTER DATABASE "{db}{RESTORE_SUFFIX}" RENAME TO "{db}";', timeout=60)
+            if rc != 0:
+                return False, f"rename of {db}{RESTORE_SUFFIX} failed: {out.strip()[-200:]}"
+        return True, f"{DEV_DB}{RESTORE_SUFFIX} -> {DEV_DB}, {TEST_DB}{RESTORE_SUFFIX} -> {TEST_DB}"
 
-    s = record("restore.replay", _replay)
-    if s.status != "PASS":
-        # best-effort: bring the api back before bailing out
-        docker("start", API_CONTAINER, timeout=120)
-        raise Abort(f"replay failed — api restarted, DBs left in replay state; inspect {RESTORE_LOG}")
+    if not record("restore.cutover_rename_restores", _rename).status == "PASS":
+        raise Abort("rename failed after the live drop — the *_restore pair is intact; rename manually")
 
 
 # ── phase 3 — the pytest-residue FK re-attach (NOT VALID) ─────────────
@@ -274,7 +390,10 @@ def fk_reattach(tmpdir: str, dump_host: str) -> None:
     for idx, line in enumerate(dump_lines, start=1):
         m = re.match(r'\\connect "?([a-z_0-9]+)"?', line)
         if m:
-            connects.append((idx, m.group(1)))
+            # the rewritten dump connects to the *_restore names; the
+            # cutover has renamed them back to the live names by the
+            # time this phase runs
+            connects.append((idx, m.group(1).removesuffix(RESTORE_SUFFIX)))
 
     def db_for_line(line_no: int) -> str:
         current = "?"
@@ -287,7 +406,7 @@ def fk_reattach(tmpdir: str, dump_host: str) -> None:
         with open(RESTORE_LOG, encoding="utf-8", errors="replace") as fh:
             log = fh.read()
         failed = sorted(set(int(n) for n in re.findall(
-            r"latest\.sql:(\d+): ERROR:.*violates foreign key constraint", log)))
+            re.escape(RESTORE_DUMP_NAME) + r":(\d+): ERROR:.*violates foreign key constraint", log)))
         per_db: dict[str, int] = {}
         for line_no in failed:
             prev = dump_lines[line_no - 2].strip()

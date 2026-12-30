@@ -144,7 +144,15 @@ export default function LoginPage() {
         // lockout notice, never the generic wrong-password copy (the
         // P101 account_locked precedent's cold-path application).
         // invalid_totp stays mfaStep-gated (the code-step-only code).
-        if (err.code === "mfa_locked" || (mfaStep && err.code === "invalid_totp")) {
+        // P330/D1: the passkey arm's typed webauthn_locked (the
+        // all-locked credential set answers it on the cold password
+        // submit) joins the explicit branch — the lockout notice never
+        // depends on the default arm's message passthrough.
+        if (
+          err.code === "mfa_locked" ||
+          err.code === "webauthn_locked" ||
+          (mfaStep && err.code === "invalid_totp")
+        ) {
           setError(err.message);
           return;
         }

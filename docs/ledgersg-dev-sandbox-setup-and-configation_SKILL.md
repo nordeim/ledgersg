@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5386/0F/0S — the P329 count; the corpus re-aims with
-every wave), web vitest (1469/1469), the Playwright e2e
+backend pytest (5423/0F/0S — the P330 count; the corpus re-aims with
+every wave), web vitest (1474/1474), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -279,6 +279,30 @@ first — they are the mistakes that repeat.
    the rule: "every retry path handles the typed refusals it can
    meet"); the reports page needed the enrolment branch the
    banking lanes already carried.
+   **P330 in-step (the recycled-sandbox + the recovery-rehearsal
+   lessons)**: (a) a RECYCLED sandbox keeps `/home/z/my-project/pg/data`
+   but loses the postmaster, the Redis build, the Playwright browsers
+   and both dev servers — `pg_ctl -D … start` on the surviving data
+   (the rung ledger and the substrate are intact), re-run
+   `docs/setup_leg_redis.sh`, `npx playwright install chromium`, then
+   the two `daemonize.py` legs; the venv and node_modules survive.
+   (b) **NEVER replay a `pg_dumpall` against `postgres` unrewritten and
+   NEVER drop `ledgersg_dev` in a cleanup line** — this session did
+   exactly that by hand while debugging a rehearsal (the dump's
+   `\connect` lines run the data statements INSIDE the live databases;
+   the cleanup then removed the dev database). The dev database was
+   rebuilt from §3 (create → schema load → blanket grant → the full
+   §15 re-REVOKE set → `manage.py migrate` → the substrate bootstrap →
+   the compactor); the canonical post-compaction substrate is ONE org
+   with 12 documents. The rehearsal row
+   (`tests/security/test_recovery_artefacts_p330.py`) is rewrite-first
+   and drops only the `_restore` pair. (c) the recovery census must
+   exclude the `django_%`/`token_%` families too — a migrated dev
+   database reads 59 against the 48 domain objects with the
+   `auth_%`-only filter. (d) `ON_ERROR_STOP=1` ABORTS on the first
+   harmless `role … already exists` error (before any database is
+   created) — a `pg_dumpall` replay's gate is its ERROR census, never
+   `ON_ERROR_STOP`.
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which

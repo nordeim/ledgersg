@@ -142,6 +142,48 @@ def _allocate(
     }
 
 
+def _direct_pool_composition(
+    org_id: UUID, period_start: Any, period_end: Any
+) -> dict[UUID, Decimal]:
+    """P330 (the 2026-12-29 audit reports' H-02): the period's DIRECTLY
+    ATTRIBUTABLE input tax by expense account — the compute's own Box-7
+    direct population (``calculation_service``: the PURCHASE-side
+    lines whose tax code carries ``f5_tax_box = 7`` AND
+    ``is_claimable = TRUE``) mirrored at the account grain. The
+    below-direct reduction debits THIS pool (the disallowed claim
+    re-expenses to the accounts that carried it), exactly as the
+    apportionment credits the residual pool."""
+    query = """
+        SELECT dl.account_id,
+               SUM(CASE
+                     WHEN d.document_type::text LIKE '%%CREDIT_NOTE'
+                          OR d.document_type::text = 'PURCHASE_DEBIT_NOTE'
+                     THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
+                     ELSE COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
+                   END) AS pool
+        FROM invoicing.document_line dl
+        JOIN invoicing.document d ON d.id = dl.document_id
+        JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
+        WHERE d.org_id = %s
+          AND COALESCE(d.tax_point_date, d.document_date) BETWEEN %s AND %s
+          AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
+          AND d.document_type::text LIKE 'PURCHASE%%'
+          AND COALESCE(dl.is_bcrs_deposit, FALSE) = FALSE
+          AND tc.f5_tax_box = 7
+          AND tc.is_claimable = TRUE
+          AND dl.account_id IS NOT NULL
+        GROUP BY dl.account_id
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(query, [str(org_id), period_start, period_end])
+        rows = cursor.fetchall()
+    return {
+        account_id: Decimal(pool or "0.00")
+        for account_id, pool in rows
+        if Decimal(pool or "0.00") != 0
+    }
+
+
 def _entry_date_candidates(gst_return: GSTReturn) -> list[Any]:
     """The P312/Wave-B date candidates (the M-1 lane's own fix): the
     posting used ``timezone.localdate()`` alone, so an early filing
@@ -177,7 +219,6 @@ def post_apportionment_adjustment(
     a silent None: the caller (the filing seam) discloses the skip in
     ``filing_declaration`` (the never-silently-skip doctrine)."""
     from apps.core.models import JournalEntry
-    from apps.journal.services import JournalService
 
     # P324/N-1 (r5's critical, re-validated at source): the journal
     # amount derives from the figure ACTUALLY FILED — filed Box 7 −
@@ -196,10 +237,11 @@ def post_apportionment_adjustment(
     # derivation reduces to the identity and the legacy posting is
     # byte-identical). The derived figure quantises to cents (the GL
     # accounts' own granularity, HALF_UP — a 4dp residue never posts
-    # against 2dp legs); a NEGATIVE derived figure is the typed
-    # ``derived_negative`` skip (the audit's own refuse lane,
-    # disclosed on the declaration, never a block on the statutory
-    # filing itself).
+    # against 2dp legs). A NEGATIVE derived figure — the filed Box 7
+    # below the directly-attributable input tax — posts the P330
+    # CONTROLLED REDUCTION (Cr 1600 / Dr the direct pool; the
+    # pre-P330 ``derived_negative`` skip left the ledger claiming the
+    # full direct figure against a smaller statutory row).
     apportioned_computed = (
         getattr(gst_return, "apportioned_input_tax", None) or Decimal("0.00")
     )
@@ -224,14 +266,6 @@ def post_apportionment_adjustment(
     )
     directly_attributable = computed_box7 - apportioned_computed
     derived_raw = filed_box7 - directly_attributable
-    if derived_raw < 0:
-        return {
-            "posted": None,
-            "skipped": "derived_negative",
-        }
-    apportioned = derived_raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    if apportioned <= 0:
-        return {"posted": None, "skipped": "no_apportioned_figure"}
 
     if JournalEntry.objects.filter(
         org_id=org.id, source_type="GST_APPORTIONMENT", source_id=gst_return.id
@@ -239,6 +273,48 @@ def post_apportionment_adjustment(
         # the idempotent skip (the filing seam is once-per-status by
         # construction; this guard is the belt-and-braces row)
         return {"posted": None, "skipped": "already_posted"}
+
+    if derived_raw < 0:
+        # P330 (the 2026-12-29 audit reports 1/4/5's H-02, reproduced
+        # live by two auditors): the filed Box 7 falls BELOW the
+        # directly-attributable input tax — the pre-P330 lane answered
+        # the ``derived_negative`` skip and left the ledger claiming
+        # the FULL direct figure against a smaller statutory row (the
+        # auditors' exhibit: filed 10.00, GL 1600 18.00). The GL must
+        # follow the filed figure (the P324 N-1 doctrine's negative
+        # arm): the disallowed claim posts its CONTROLLED REDUCTION —
+        # Cr 1600 / Dr the direct pool's expense accounts pro-rata —
+        # the same entry, the legs flipped.
+        reduction = (-derived_raw).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+        if reduction <= 0:
+            # a sub-cent negative residue never posts (the cent
+            # granularity lane — the A11 row's own shape)
+            return {"posted": None, "skipped": "no_apportioned_figure"}
+        pool = _direct_pool_composition(
+            org.id, gst_return.period_start, gst_return.period_end
+        )
+        if not pool:
+            # the direct pool is empty while the derived figure is
+            # negative — no honest expense target exists for the
+            # re-expense; the typed refusal, disclosed on the
+            # declaration (the filing itself proceeds)
+            return {"posted": None, "skipped": "degenerate_direct_pool"}
+        debit_legs = _allocate(reduction, pool)
+        if not debit_legs:
+            return {"posted": None, "skipped": "degenerate_direct_pool"}
+        return _post_entry(
+            org,
+            gst_return,
+            user_id,
+            amount=reduction,
+            expense_legs=debit_legs,
+            direction="reduction",
+            derived=derived_raw,
+        )
+
+    apportioned = derived_raw.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+    if apportioned <= 0:
+        return {"posted": None, "skipped": "no_apportioned_figure"}
 
     pool = _pool_composition(
         org.id, gst_return.period_start, gst_return.period_end
@@ -255,30 +331,78 @@ def post_apportionment_adjustment(
     if not credit_legs:
         return {"posted": None, "skipped": "degenerate_pool"}
 
+    return _post_entry(
+        org,
+        gst_return,
+        user_id,
+        amount=apportioned,
+        expense_legs=credit_legs,
+        direction="apportionment",
+        derived=derived_raw,
+    )
+
+
+def _post_entry(
+    org: Organisation,
+    gst_return: GSTReturn,
+    user_id: UUID | None,
+    *,
+    amount: Decimal,
+    expense_legs: dict[UUID, Decimal],
+    direction: str,
+    derived: Decimal,
+) -> dict[str, Any]:
+    """The one posting primitive both directions share: the 1600 leg and
+    the pro-rata expense legs (the reduction flips the pair — the
+    disallowed input tax re-expenses), the candidate date walk, the
+    typed result carrying the entry's ``direction`` and the raw
+    ``derived`` figure (the declaration's own evidence)."""
+    from apps.journal.services import JournalService
+
     gst_input = JournalService._get_gst_input_account(org.id)
-    lines = [
-        {
+    is_reduction = direction == "reduction"
+    period_label = f"{gst_return.period_start}..{gst_return.period_end}"
+    if is_reduction:
+        gst_line = {
             "account_id": gst_input.id,
-            "debit": apportioned,
-            "credit": Decimal("0.00"),
-            "description": (
-                f"GST apportionment claim for return "
-                f"{gst_return.period_start}..{gst_return.period_end}"
-            ),
+            "debit": Decimal("0.00"),
+            "credit": amount,
+            "description": f"GST input-tax reduction for return {period_label}",
         }
-    ]
-    for account_id, credit in credit_legs.items():
+    else:
+        gst_line = {
+            "account_id": gst_input.id,
+            "debit": amount,
+            "credit": Decimal("0.00"),
+            "description": f"GST apportionment claim for return {period_label}",
+        }
+    expense_description = (
+        f"Disallowed input-tax re-expense for return {period_label}"
+        if is_reduction
+        else f"Residual input-tax re-class for return {period_label}"
+    )
+    lines = [gst_line]
+    for account_id, leg in expense_legs.items():
         lines.append(
             {
                 "account_id": account_id,
-                "debit": Decimal("0.00"),
-                "credit": credit,
-                "description": (
-                    f"Residual input-tax re-class for return "
-                    f"{gst_return.period_start}..{gst_return.period_end}"
-                ),
+                "debit": leg if is_reduction else Decimal("0.00"),
+                "credit": Decimal("0.00") if is_reduction else leg,
+                "description": expense_description,
             }
         )
+
+    narration = (
+        f"GST input-tax reduction for return {period_label} "
+        f"(filed Box 7 {getattr(gst_return, 'box7_input_tax_claimable', None)} "
+        f"below the directly-attributable claim; derived {derived})"
+        if is_reduction
+        else (
+            f"GST apportionment adjustment for return {period_label} "
+            f"(rate {getattr(gst_return, 'apportionment_rate', None) or 0}%, "
+            f"residual {getattr(gst_return, 'residual_input_tax', None) or 0})"
+        )
+    )
 
     entry, skip_reason, last_refusal = None, None, "no candidate landed"
     for candidate in _entry_date_candidates(gst_return):
@@ -288,12 +412,7 @@ def post_apportionment_adjustment(
                 entry_date=candidate,
                 source_type="GST_APPORTIONMENT",
                 source_id=gst_return.id,
-                narration=(
-                    f"GST apportionment adjustment for return "
-                    f"{gst_return.period_start}..{gst_return.period_end} "
-                    f"(rate {getattr(gst_return, 'apportionment_rate', None) or 0}%, "
-                    f"residual {getattr(gst_return, 'residual_input_tax', None) or 0})"
-                ),
+                narration=narration,
                 lines=lines,
                 user_id=user_id,
             )
@@ -312,7 +431,12 @@ def post_apportionment_adjustment(
         # message) — "no_open_fiscal_period" was a false label for the
         # GST-locked and no-control-account refusals alike.
         skip_reason = f"posting_refused: {last_refusal}"
-    return {"posted": entry, "skipped": skip_reason}
+    return {
+        "posted": entry,
+        "skipped": skip_reason,
+        "direction": direction,
+        "derived": derived,
+    }
 
 
 def reverse_apportionment_adjustment(

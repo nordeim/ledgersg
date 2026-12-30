@@ -676,6 +676,12 @@ export function useAmendGSTReturn(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
     },
     onError: (error: Error) => {
+      // P330/D2: the typed step-up + enrolment codes render at the
+      // CALLSITE (the gst_amend prompt / the enrolment panel) — a
+      // toast here would duplicate the surface (the P175/P177 doctrine)
+      if (error instanceof ApiError && error.code) {
+        return;
+      }
       toast({
         title: "Amendment failed",
         description: error.message,

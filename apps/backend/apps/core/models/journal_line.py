@@ -23,7 +23,12 @@ class JournalLine(models.Model):
     entry = models.ForeignKey(
         "JournalEntry", on_delete=models.CASCADE, db_column="entry_id", related_name="lines"
     )
-    org = models.ForeignKey("Organisation", on_delete=models.CASCADE, db_column="org_id")
+    # P330/E2 (the 2026-12-29 audit reports' L-02): the ORM RESTRICT
+    # mirror — journal.line's DDL org-FK refuses the delete (NO ACTION)
+    # while this FK kept CASCADE, so the collector would have deleted
+    # the statutory lines before the DB restriction fired. The P282/
+    # P318/P324 convention governs: PROTECT.
+    org = models.ForeignKey("Organisation", on_delete=models.PROTECT, db_column="org_id")
     line_number = models.SmallIntegerField(db_column="line_number")
     account = models.ForeignKey("Account", on_delete=models.CASCADE, db_column="account_id")
     description = models.CharField(max_length=500, blank=True, db_column="description")

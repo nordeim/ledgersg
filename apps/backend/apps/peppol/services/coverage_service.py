@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from django.db import IntegrityError, connection, transaction
@@ -202,6 +203,50 @@ def _counterparty_name(contact: Any) -> str:
     return "Unknown counterparty"
 
 
+def _is_reverse_charge_line(line: Any) -> bool:
+    """P330 (the 2026-12-29 audit reports' H-04 / H-03 member): the
+    tax code's OWN reverse-charge identity — ``is_reverse_charge`` —
+    never rate inference (the RS code carries rate > 0 and the generic
+    scan read it as a STANDARD_RATED component)."""
+    tax_code = getattr(line, "tax_code", None)
+    return bool(getattr(tax_code, "is_reverse_charge", False))
+
+
+def _eligible_net_amount(doc: Any) -> Decimal:
+    """P330 (reports 2/4/5's BCRS amount row): the coverage net EXCLUDES
+    the refundable BCRS deposit lines — a pass-through is never supply
+    value (the P285 fix removed the deposit from the CLASSIFICATION
+    scan only; the persisted ``net_amount`` kept ``doc.total_excl`` and
+    an SR 1,500 invoice with a 10.00 deposit read 1,510). Deposit-free
+    documents keep their total exactly (the checksum basis is stable
+    for them; only the inflated rows read stale — and the rebuild
+    heals)."""
+    total = getattr(doc, "total_excl", None) or Decimal("0")
+    lines = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    deposit = sum(
+        (
+            getattr(line, "line_amount", None) or Decimal("0")
+            for line in lines
+            if getattr(line, "is_bcrs_deposit", False)
+        ),
+        Decimal("0"),
+    )
+    return total - deposit
+
+
+def _coverage_gst_amount(doc: Any, supply_type: str) -> Decimal:
+    """P330: the coverage ledger's GST basis honours the schema's own
+    doctrine — ``ck_coverage_gst_only_standard`` admits GST on the
+    STANDARD_RATED and MIXED_REVIEW_REQUIRED classes only. A document
+    the scan excludes (the reverse-charge bill carries its RC output
+    tax on the DOCUMENT; the coverage row records the InvoiceNow
+    SCOPE, never the tax) persists ``gst_amount = 0`` like every other
+    OUT_OF_SCOPE row."""
+    if supply_type == "OUT_OF_SCOPE":
+        return Decimal("0")
+    return getattr(doc, "gst_total", None) or Decimal("0")
+
+
 def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
     """P281 (report 2's LSG26-M03 FIRST fix shape): the per-family
     component sums, derived by the SAME identity-driven scan
@@ -231,6 +276,14 @@ def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
         # family, so an ordinary SR invoice with a deposit line
         # classifies STANDARD_RATED, never MIXED_REVIEW_REQUIRED.
         if getattr(line, "is_bcrs_deposit", False):
+            continue
+        # P330 (the 2026-12-29 audit reports' H-04): a reverse-charge
+        # line is a STATUTORY exclusion — IRAS: "Invoice data for the
+        # following transactions need not be submitted to IRAS: …
+        # Reverse charge transactions". It contributes no component
+        # family (the pre-P330 scan read the RS code's rate > 0 as a
+        # STANDARD_RATED component — the false-overdue exhibit).
+        if _is_reverse_charge_line(line):
             continue
         tax_code = getattr(line, "tax_code", None)
         if tax_code is None:
@@ -263,8 +316,11 @@ def _component_amounts(doc: Any) -> dict[str, tuple[Decimal, Decimal]]:
             gst + (getattr(line, "gst_amount", None) or Decimal("0")),
         )
     net_gst = doc.gst_total or Decimal("0")
-    if net_gst and net_gst > 0 and "SR" not in components:
-        # the charged GST is the SR component's own evidence
+    has_reverse_charge = any(_is_reverse_charge_line(line) for line in lines)
+    if net_gst and net_gst > 0 and "SR" not in components and not has_reverse_charge:
+        # the charged GST is the SR component's own evidence (P330: a
+        # document carrying reverse charge is NOT — its GST is the RC
+        # output tax, never a standard-rated supply)
         components["SR"] = (
             getattr(doc, "total_excl", None) or Decimal("0"), net_gst
         )
@@ -309,6 +365,14 @@ def _supply_type(doc: Any) -> str:
     # MIXED_REVIEW_REQUIRED marker; the aggregate GST is the SR
     # component's own evidence inside _component_amounts)
     families = set(_component_amounts(doc))
+    # P330: a reverse-charge line is a statutory exclusion, not a
+    # component family — but it IS a distinct classification, so an RC
+    # line beside another family reads MIXED_REVIEW_REQUIRED (the
+    # operator resolves the composition; the P280 doctrine) while a
+    # pure-RC document falls through to the OUT_OF_SCOPE arm below
+    lines_all = list(doc.lines.all()) if hasattr(doc, "lines") else []
+    if any(_is_reverse_charge_line(line) for line in lines_all):
+        families.add("RC")
     if len(families) > 1:
         return "MIXED_REVIEW_REQUIRED"
     if "SR" in families:
@@ -332,6 +396,22 @@ def _supply_type(doc: Any) -> str:
         if lines and all(
             getattr(line, "is_bcrs_deposit", False) for line in lines
         ):
+            return "OUT_OF_SCOPE"
+
+    # P330 (the 2026-12-29 audit reports' H-04): a pure reverse-charge
+    # document (every non-deposit line an RC line) is the statutory
+    # OUT_OF_SCOPE shape — IRAS excludes reverse-charge transactions
+    # from the InvoiceNow Requirement; the row carries the basis below
+    # and never enters the pending/overdue denominators. An RC line
+    # beside another family stays MIXED_REVIEW_REQUIRED (the operator
+    # resolves — the P280 doctrine).
+    if hasattr(doc, "lines"):
+        lines = list(doc.lines.all())
+        substantive = [
+            line for line in lines
+            if not getattr(line, "is_bcrs_deposit", False)
+        ]
+        if substantive and all(_is_reverse_charge_line(line) for line in substantive):
             return "OUT_OF_SCOPE"
 
     # the supply_class OVR quartet (the IDENTITY family — never
@@ -374,6 +454,15 @@ def _automatic_exclusion_reason(doc: Any) -> str | None:
             "Out-of-scope supply — source tax code "
             f"{'/'.join(seen)} (auto-classified; no InvoiceNow "
             "submission required)"
+        )
+    # P330: the reverse-charge basis — IRAS's InvoiceNow Requirement
+    # page: invoice data for reverse-charge transactions need not be
+    # submitted (the row's own statement of the statutory exclusion)
+    if any(_is_reverse_charge_line(line) for line in lines):
+        return (
+            "Reverse charge transaction — IRAS excludes reverse charge "
+            "transactions from the InvoiceNow Requirement (invoice data "
+            "need not be submitted; auto-classified)"
         )
     # no explicit code evidence (the supply_class fallback arm): the
     # generic statutory basis, still the build's own statement
@@ -540,8 +629,8 @@ def build_coverage_ledger(
             "counterparty_name": _counterparty_name(doc.contact),
             "counterparty_uen": getattr(doc.contact, "uen", None),
             "supply_type": supply_type,
-            "net_amount": doc.total_excl or Decimal("0"),
-            "gst_amount": doc.gst_total or Decimal("0"),
+            "net_amount": _eligible_net_amount(doc),
+            "gst_amount": _coverage_gst_amount(doc, supply_type),
             "deadline": _coverage_deadline(gst_return, doc.due_date),
             "channel": channel,
             # the evidence rides the transmission (the IRAS
@@ -568,8 +657,8 @@ def build_coverage_ledger(
                 counterparty_name=_counterparty_name(doc.contact),
                 counterparty_uen=getattr(doc.contact, "uen", None),
                 supply_type=supply_type,
-                net_amount=doc.total_excl or Decimal("0"),
-                gst_amount=doc.gst_total or Decimal("0"),
+                net_amount=_eligible_net_amount(doc),
+                gst_amount=_coverage_gst_amount(doc, supply_type),
                 deadline=_coverage_deadline(gst_return, doc.due_date),
             ),
             "build_version": SCHEMA_BUILD_VERSION,
@@ -885,8 +974,8 @@ def count_stale_source_documents(org: Organisation, gst_return: GSTReturn) -> in
             counterparty_name=_counterparty_name(doc.contact),
             counterparty_uen=getattr(doc.contact, "uen", None),
             supply_type=_supply_type(doc),
-            net_amount=doc.total_excl or Decimal("0"),
-            gst_amount=doc.gst_total or Decimal("0"),
+            net_amount=_eligible_net_amount(doc),
+            gst_amount=_coverage_gst_amount(doc, _supply_type(doc)),
             deadline=_coverage_deadline(gst_return, doc.due_date),
         )
         if (
@@ -905,8 +994,8 @@ def count_stale_source_documents(org: Organisation, gst_return: GSTReturn) -> in
             or row.counterparty_name != _counterparty_name(doc.contact)
             or row.counterparty_uen != getattr(doc.contact, "uen", None)
             or row.supply_type != _supply_type(doc)
-            or row.net_amount != (doc.total_excl or Decimal("0"))
-            or row.gst_amount != (doc.gst_total or Decimal("0"))
+            or row.net_amount != (_eligible_net_amount(doc))
+            or row.gst_amount != _coverage_gst_amount(doc, _supply_type(doc))
             or row.deadline != _coverage_deadline(gst_return, doc.due_date)
         ):
             stale += 1
@@ -1563,23 +1652,50 @@ def submit_manual_evidence(
     return row
 
 
-def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any]:
-    """The honest position: the rows with their computed status,
-    the totals, and the activation honesty (the AP presence vs
-    the C5/IRAS activation — the H03 naming ask).
+DEFAULT_ROW_LIMIT = 200
+"""P330 (the 2026-12-29 audit reports' M-02): the service-level default
+window for ``coverage_position`` — an omitted ``limit`` over a period
+larger than this returns the first page AND the window disclosure (the
+view's envelope), never an unbounded materialisation and never a silent
+truncation. A period within the default answers unwindowed (the
+P312/D10 byte-identical contract). Explicit limits keep the
+``MAX_PAGE_LIMIT`` ceiling ``parse_limit_offset`` already enforces."""
 
-    P271: the totals carry the FULL status vocabulary — the five
-    DISJOINT buckets (submitted / declared / pending / overdue /
-    excluded) count every row exactly once, and never_submitted
-    (the P249 r5 never-ATTEMPTED doctrine: PENDING + OVERDUE)
-    reports the IRAS gap figure beside them."""
-    from apps.peppol.models import OrganisationPeppolSettings
 
-    # the P13/B-6 discipline: timezone.localdate() (Asia/Singapore),
-    # never a naive date.today() (the container-UTC hazard)
-    today = _tz.localdate()
-    rows: list[dict[str, Any]] = []
-    totals = {
+def _status_and_effective(
+    row: Any, today: date, gst_return: GSTReturn
+) -> tuple[str, date | None]:
+    """One row's computed (status, effective deadline) — the single
+    implementation both the page rows and the totals scan read (the
+    pre-P330 shape computed status inline inside the one loop)."""
+    # P274 (the read-side projection, the P273 register's own
+    # disposition): a MANUAL row's stored deadline is its
+    # declaration-time provisional — immutable by the append-only
+    # trigger, CORRECT by projection at read time. The effective
+    # deadline is the return's own earlier-of arm once the return
+    # has filed (an early filing collapses the automatic rows at
+    # the filing seam; the manual rows' projection agrees here);
+    # pre-filing it equals the stored deadline (the filing due
+    # date — the P263 rule at declaration time). Source rows keep
+    # their stored deadline (the build's own materialisation).
+    effective = (
+        _coverage_deadline(gst_return, row.deadline)
+        if row.is_manual
+        else row.deadline
+    )
+    # P280 (R2's LSG26-M03): the classification review verdict
+    # pre-empts the submission status — a row whose supply class
+    # is under review reads REVIEW_REQUIRED (visible, never
+    # silently green, never counted overdue), and the position's
+    # compliant/overdue denominators exclude it until the source
+    # evidence is resolved (the rebuild re-classifies)
+    if row.supply_type in {"MIXED_REVIEW_REQUIRED", "UNKNOWN_REVIEW_REQUIRED"}:
+        return "REVIEW_REQUIRED", effective
+    return _row_status(row, today, effective), effective
+
+
+def _empty_totals() -> dict[str, int]:
+    return {
         "submitted": 0,
         "declared": 0,
         "pending": 0,
@@ -1600,76 +1716,104 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         "review_required": 0,
     }
 
+
+def _count_status(totals: dict[str, int], status: str) -> None:
+    """Fold ONE row's status into the totals (the P271 disjoint-bucket
+    vocabulary; the P249 r5 never-ATTEMPTED doctrine)."""
+    if status == "REVIEW_REQUIRED":
+        totals["review_required"] += 1
+        return
+    if status in {"SUBMITTED", "LATE_SUBMITTED", "TIMING_UNKNOWN"}:
+        # P285/B2: every EVIDENCED row counts as submitted —
+        # LATE_SUBMITTED and TIMING_UNKNOWN used to fall into
+        # NO bucket (two evidenced declarations read an
+        # all-zero totals dict; the dialog rendered
+        # "SUBMITTED 0" over them). The additive disclosure
+        # counters keep the timeliness honesty beside it.
+        totals["submitted"] += 1
+        if status == "LATE_SUBMITTED":
+            totals["late_submitted"] += 1
+        elif status == "TIMING_UNKNOWN":
+            totals["timing_unknown"] += 1
+    elif status == "DECLARED":
+        # P271 (the totals-grain arm of the P249→P270 read
+        # family): a submitted_at WITHOUT evidence_ref — the
+        # operator's own assertion of intent — has its OWN bucket
+        # (the all-zero-totals exhibit); never_submitted keeps the
+        # P249 r5 never-ATTEMPTED doctrine (PENDING + OVERDUE only —
+        # a declaration IS an attempt assertion).
+        totals["declared"] += 1
+    elif status == "PENDING":
+        totals["pending"] += 1
+    elif status == "OVERDUE_NEVER_SUBMITTED":
+        totals["overdue"] += 1
+    elif status == "EXCLUDED":
+        totals["excluded"] += 1
+    if status in {"PENDING", "OVERDUE_NEVER_SUBMITTED"}:
+        totals["never_submitted"] += 1
+
+
+def coverage_position(
+    org: Organisation,
+    gst_return: GSTReturn,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """The honest position: the rows with their computed status,
+    the totals, and the activation honesty (the AP presence vs
+    the C5/IRAS activation — the H03 naming ask).
+
+    P271: the totals carry the FULL status vocabulary — the five
+    DISJOINT buckets (submitted / declared / pending / overdue /
+    excluded) count every row exactly once, and never_submitted
+    (the P249 r5 never-ATTEMPTED doctrine: PENDING + OVERDUE)
+    reports the IRAS gap figure beside them.
+
+    P330 (the 2026-12-29 audit reports' M-02): the read is BOUNDED —
+    the totals scan the period over a lightweight ``values()``
+    projection (never a full ORM materialisation), and the ``rows``
+    list is an SQL window (``LIMIT``/``OFFSET``) of ``limit`` rows
+    (the ``DEFAULT_ROW_LIMIT`` when omitted). An omitted limit over a
+    period inside the default answers unwindowed — byte-identical to
+    the pre-P330 shape; over a larger period the page carries
+    ``windowed``/``row_count`` so the view discloses the envelope
+    (never a silent truncation)."""
+    from apps.peppol.models import OrganisationPeppolSettings
+
+    # the P13/B-6 discipline: timezone.localdate() (Asia/Singapore),
+    # never a naive date.today() (the container-UTC hazard)
+    today = _tz.localdate()
+    totals = _empty_totals()
+
     # P279: only the EFFECTIVE rows — the superseded chain never
     # counts toward the position (the report's "position reads must
     # use only the effective successor")
-    for row in InvoiceNowCoverageDocument.objects.filter(
+    effective_rows = InvoiceNowCoverageDocument.objects.filter(
         org=org, gst_return=gst_return, declaration_status="ACTIVE"
-    ).order_by(
-        "deadline", "document_ref"
+    ).order_by("deadline", "document_ref")
+    row_count = effective_rows.count()
+    windowed = limit is not None or row_count > DEFAULT_ROW_LIMIT
+    window = limit if limit is not None else DEFAULT_ROW_LIMIT
+
+    # the totals: the WHOLE period, over the lightweight projection
+    for values in effective_rows.values(
+        "supply_type", "is_manual", "deadline", "exclusion_reason",
+        "evidence_ref", "submitted_at",
     ):
-        # P274 (the read-side projection, the P273 register's own
-        # disposition): a MANUAL row's stored deadline is its
-        # declaration-time provisional — immutable by the append-only
-        # trigger, CORRECT by projection at read time. The effective
-        # deadline is the return's own earlier-of arm once the return
-        # has filed (an early filing collapses the automatic rows at
-        # the filing seam; the manual rows' projection agrees here);
-        # pre-filing it equals the stored deadline (the filing due
-        # date — the P263 rule at declaration time). Source rows keep
-        # their stored deadline (the build's own materialisation).
-        effective = (
-            _coverage_deadline(gst_return, row.deadline)
-            if row.is_manual
-            else row.deadline
+        status, _effective = _status_and_effective(
+            SimpleNamespace(**values), today, gst_return
         )
-        # P280 (R2's LSG26-M03): the classification review verdict
-        # pre-empts the submission status — a row whose supply class
-        # is under review reads REVIEW_REQUIRED (visible, never
-        # silently green, never counted overdue), and the position's
-        # compliant/overdue denominators exclude it until the source
-        # evidence is resolved (the rebuild re-classifies)
-        if row.supply_type in {
-            "MIXED_REVIEW_REQUIRED", "UNKNOWN_REVIEW_REQUIRED"
-        }:
-            status = "REVIEW_REQUIRED"
-            totals["review_required"] += 1
-        else:
-            status = _row_status(row, today, effective)
-            if status in {"SUBMITTED", "LATE_SUBMITTED", "TIMING_UNKNOWN"}:
-                # P285/B2: every EVIDENCED row counts as submitted —
-                # LATE_SUBMITTED and TIMING_UNKNOWN used to fall into
-                # NO bucket (two evidenced declarations read an
-                # all-zero totals dict; the dialog rendered
-                # "SUBMITTED 0" over them). The additive disclosure
-                # counters keep the timeliness honesty beside it.
-                totals["submitted"] += 1
-                if status == "LATE_SUBMITTED":
-                    totals["late_submitted"] += 1
-                elif status == "TIMING_UNKNOWN":
-                    totals["timing_unknown"] += 1
-            elif status == "DECLARED":
-            # P271 (the totals-grain arm of the P249→P270 read
-            # family): the P263 split gave the status vocabulary its
-            # fifth member — a submitted_at WITHOUT evidence_ref, the
-            # operator's own assertion of intent — but the P249-born
-            # totals were never widened, so a DECLARED row fell into
-            # NO bucket: an all-zero totals dict over a covered
-            # document, the UI's green all-clear FALSE over it (it
-            # carries neither evidence nor an exclusion), and the
-            # never_submitted callout blind to it. The additive
-            # member counts it; never_submitted keeps the P249 r5
-            # never-ATTEMPTED doctrine (PENDING + OVERDUE only — a
-            # declaration IS an attempt assertion).
-                totals["declared"] += 1
-            elif status == "PENDING":
-                totals["pending"] += 1
-            elif status == "OVERDUE_NEVER_SUBMITTED":
-                totals["overdue"] += 1
-            elif status == "EXCLUDED":
-                totals["excluded"] += 1
-            if status in {"PENDING", "OVERDUE_NEVER_SUBMITTED"}:
-                totals["never_submitted"] += 1
+        _count_status(totals, status)
+
+    page_rows = (
+        list(effective_rows[offset : offset + window]) if windowed
+        else list(effective_rows)
+    )
+
+    rows: list[dict[str, Any]] = []
+    for row in page_rows:
+        status, effective = _status_and_effective(row, today, gst_return)
 
         rows.append(
             {
@@ -1743,6 +1887,13 @@ def coverage_position(org: Organisation, gst_return: GSTReturn) -> dict[str, Any
         },
         "rows": rows,
         "totals": totals,
+        # P330: the window disclosure — present exactly when the rows
+        # list is (or may be) a page; the view's envelope rides it
+        **(
+            {"windowed": True, "row_count": row_count, "limit": window, "offset": offset}
+            if windowed
+            else {}
+        ),
         "activation": {
             "ap_configured": ap_configured,
             "c5_activation_verified": False,

@@ -41,6 +41,12 @@ PLAN_MAP: dict[str, str] = {
         "P319–P326 (docs/REMEDIATION_PLAN_2026-12-28_P319.md … "
         "the 2026-12-29 P324–P326 rows)"
     ),
+    "2026-12-29": (
+        "P330 (docs/REMEDIATION_PLAN_2026-12-30_P330.md — the five reports' "
+        "validated register: H-02 below-direct GL, InvoiceNow RS/BCRS/bounded, "
+        "the drill fail-closed, the MFA lanes, the decimal gate, the ORM "
+        "child-FK parity, the recovery artefacts)"
+    ),
 }
 
 
@@ -102,7 +108,7 @@ def main() -> None:
         # P327: the re-pin line carries the regenerating wave — the
         # index-truth gate (tests/security/test_audit_index_truth_p327.py)
         # pins both sides of the pair (the count and this line).
-        f"**{len(rows)} reports** · last re-pinned 2026-12-29 (P327).",
+        f"**{len(rows)} reports** · last re-pinned 2026-12-30 (P330).",
         "",
         "| Date | Seq | Focus (the report's own line) | Consumed by |",
         "|---|---|---|---|",

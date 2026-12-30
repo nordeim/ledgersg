@@ -546,19 +546,23 @@ class TestTheOverrideDerivedPostingP324:
             "the GL)"
         )
 
-    def test_a8_a_below_directly_derived_figure_is_the_typed_skip(
+    def test_a8_a_below_directly_derived_figure_posts_the_reduction(
         self,
         test_organisation: Organisation,
         test_user: AppUser,
         test_accounts: dict[str, Account],
         test_fiscal_period: FiscalPeriod,
     ) -> None:
-        """The negative lane (the audit's own "refuse if negative"):
-        Box 7 overridden BELOW the directly-attributable figure
-        (20.00-computed 23.49 → 10.00) — the derived figure is
-        negative, the posting is the typed ``derived_negative`` skip,
-        disclosed on the declaration, and the STATUTORY FILING itself
-        proceeds (the never-block doctrine)."""
+        """The negative lane, RE-PINNED at P330 (the 2026-12-29 audit
+        reports 1/4/5's H-02, reproduced live by two auditors): Box 7
+        overridden BELOW the directly-attributable figure (computed
+        23.49 → 10.00, direct 18.00) — the derived figure is negative
+        and the filing posts the CONTROLLED REDUCTION (Cr 1600 the
+        8.00 / Dr the direct pool), so ∑GL(1600) equals the FILED Box 7.
+        The P324 shape answered the ``derived_negative`` skip and this
+        row asserted GL 18.00 against a filed 10.00 — codifying the
+        divergence instead of detecting it. The statutory filing itself
+        proceeds as before (the never-block doctrine)."""
         org = test_organisation
         result = _computed_return(org, test_user, test_accounts)
         GSTReturnService.review_return(
@@ -571,16 +575,16 @@ class TestTheOverrideDerivedPostingP324:
             filing_reference="MYTAX-P324-A8",
         )
         assert filed.status == "FILED", (
-            "the filing stands — the GL skip is disclosed, never a block"
+            "the filing stands — the never-block doctrine"
         )
         d = dict(filed.filing_declaration or {})
         gl = d.get("apportionment_gl") or {}
-        assert gl.get("skip_reason") == "derived_negative", (
-            "the typed skip rides the declaration (the audit's refuse "
-            "lane — operator-visible)"
+        assert gl.get("posted") is True and gl.get("direction") == "reduction", (
+            "the reduction LANDED and the declaration discloses its direction"
         )
-        assert _gl(org.id, "1600") == Decimal("18.0000"), (
-            "the directly-attributable TX posting alone stands"
+        assert _gl(org.id, "1600") == Decimal("10.0000"), (
+            "∑GL(1600) == the FILED Box 7 (the direct 18.00 − the 8.00 "
+            "reduction — never the bare 18.00 the pre-P330 lane left)"
         )
 
     def test_a10_the_plain_filing_posture_is_unchanged(
