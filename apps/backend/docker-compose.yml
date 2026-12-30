@@ -108,7 +108,13 @@ services:
       # permanently disabled in this architecture — never run
       # manage.py migrate). NOTE: initdb scripts run only when the data
       # volume is EMPTY — re-initialising the schema after a schema-file
-      # change requires removing the postgres_data volume.
+      # change requires removing the postgres_data volume. P332: the
+      # schema file REFUSES a load over a populated database (the
+      # populated-database guard; `-v ledgersg_force_reload=1` is the
+      # deliberate override) — initdb only ever sees empty databases, and
+      # a STALE volume is flagged by `./backend_api_service_docker.sh
+      # health` (remedy: python3 scripts/apply_p332_rung.py host-side, or
+      # reinit).
       - ./database_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       # P93: the contained stack must serve the pytest suite too —
       # 02-test-db.sh creates test_ledgersg_dev when absent and loads the

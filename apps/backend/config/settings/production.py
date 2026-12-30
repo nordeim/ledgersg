@@ -9,6 +9,8 @@ Production settings for LedgerSG API.
 - Restricted CORS
 """
 
+import base64
+import binascii
 from typing import Any
 
 from django.core import checks
@@ -69,27 +71,83 @@ REST_FRAMEWORK: dict[str, object] = {  # type: ignore[no-redef]
 # (The runner's own fallback stays — the z_sandbox test machinery per
 # the owner's standing env instruction; this gate is the defense line
 # that makes the published literal production-unbootable.)
+# P333/D: the testing profile's labelled throwaway joins the inventory
+# (config/settings/testing.py — a published literal is a published
+# literal), and every arm below measures the STRIPPED value: base.py
+# reads the environment unstripped, so a leading space used to slip a
+# published literal past BOTH the exact-membership arm and the
+# ``django-insecure`` prefix arm (proven live pre-P333: it BOOTED).
 _KNOWN_DEFAULT_KEYS = {
     "django-insecure-change-in-production",
     "your-secret-key-here-change-in-production",
     "django-insecure-development-only-throwaway-key-0000000001",
     "ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef",
+    "django-insecure-testing-only-throwaway-key-00000000000001",
 }
 # P330/D4 (the 2026-12-29 audit reports' C-01 residue): the two Fernet
 # envelope literals development.py PUBLISHES — a production boot must
 # never seal or unseal AP credentials or TOTP secrets under a key any
 # repository reader knows (the dev profile keeps its documented
 # throwaways; the production gates refuse them by name).
+# P333/D: the two literals testing.py publishes join the list (the same
+# public-repository reasoning), and the gates compare DECODED key bytes
+# (_PUBLISHED_DEV_FERNET_KEY_BYTES below) — the exact-string membership
+# let a padded literal through (see _fernet_key_bytes).
 _PUBLISHED_DEV_FERNET_KEYS = {
     "ZGV2LW9ubHktdGhyb3dhd2F5LWFwLWtleS0wMDAwMDA=",
     "ZGV2LW9ubHktdGhyb3dhd2F5LW1mYS1rZXktMDAwMDA=",
+    # config/settings/testing.py:34 + :37 — the testing profile's
+    # labelled throwaways (the AP envelope + the MFA envelope)
+    "dGVzdC1vbmx5LXRocm93YXdheS1hcC1rZXktMDAwMDA=",
+    "dGVzdC1vbmx5LXRocm93YXdheS1tZmEta2V5LTAwMDA=",
 }
+
+
+def _fernet_key_bytes(value: str) -> bytes | None:
+    """P333/D: the key bytes ``Fernet(value.encode())`` would derive
+    from ``value`` — or None when the text is not decodable base64.
+
+    The exact-string denylist compared the TEXT while Fernet compares
+    the BYTES: ``Fernet`` tolerates surrounding whitespace (the base64
+    decoder discards non-alphabet characters) and a missing ``=``
+    padding, so the published key with a trailing newline — the shape
+    a file-sourced or docker-injected environment variable carries —
+    passed ``value in _PUBLISHED_DEV_FERNET_KEYS`` and booted. This
+    helper mirrors Fernet's own tolerance (strip, pad to the 4-character
+    boundary, decode) so every encoding of a denylisted key compares
+    equal; a decode error is the caller's to refuse (the standing
+    "not a valid Fernet key" arm — never a clean pass, never a crash).
+    """
+    text = value.strip()
+    text += "=" * (-len(text) % 4)
+    try:
+        return base64.urlsafe_b64decode(text)
+    except (binascii.Error, ValueError):
+        return None
+
+
+_PUBLISHED_DEV_FERNET_KEY_BYTES = frozenset(
+    decoded
+    for decoded in (_fernet_key_bytes(literal) for literal in _PUBLISHED_DEV_FERNET_KEYS)
+    if decoded is not None
+)
+
+
+def _is_published_fernet_key(value: str) -> bool:
+    """P333/D: whether ``value`` IS one of the published envelope keys,
+    compared as the decoded bytes Fernet uses (any whitespace or
+    padding encoding of a denylisted literal answers True)."""
+    decoded = _fernet_key_bytes(value)
+    return decoded is not None and decoded in _PUBLISHED_DEV_FERNET_KEY_BYTES
+
+
+_SECRET_KEY = SECRET_KEY.strip()
 if (
-    SECRET_KEY in _KNOWN_DEFAULT_KEYS
-    or len(SECRET_KEY) < 50
-    or SECRET_KEY.startswith("django-insecure")
-    or "change-me" in SECRET_KEY.lower()
-    or "change_me" in SECRET_KEY.lower()
+    _SECRET_KEY in _KNOWN_DEFAULT_KEYS
+    or len(_SECRET_KEY) < 50
+    or _SECRET_KEY.startswith("django-insecure")
+    or "change-me" in _SECRET_KEY.lower()
+    or "change_me" in _SECRET_KEY.lower()
 ):
     raise ImproperlyConfigured(
         "SECRET_KEY must be set to a strong random value (>= 50 chars) in "
@@ -457,9 +515,11 @@ def check_ap_encryption_key(
         return checks.Error(msg, id="ledgersg.E097", hint=hint or None)
 
     # (0) P330/D4: a PUBLISHED development literal is refused by name —
-    # a valid Fernet key the whole world can read is no custody at all
+    # a valid Fernet key the whole world can read is no custody at all.
+    # P333/D: the comparison is on the DECODED key bytes (whitespace- or
+    # padding-padded encodings of a published literal are refused too).
     for slot, value in (("AP_ENCRYPTION_KEY", _key), ("AP_ENCRYPTION_KEY_PREVIOUS", _previous)):
-        if value in _PUBLISHED_DEV_FERNET_KEYS:
+        if _is_published_fernet_key(value):
             return [
                 _error(
                     f"{slot} is a PUBLISHED development envelope key — the "
@@ -598,9 +658,10 @@ def check_mfa_encryption_key(
 
     # (0) P330/D4: a PUBLISHED development literal is refused by name
     # (the E097 twin — the TOTP secrets must never be sealed under a
-    # key the repository carries)
+    # key the repository carries). P333/D: compared as decoded key
+    # bytes — a padded encoding of a published literal is refused too.
     for slot, value in (("MFA_ENCRYPTION_KEY", _key), ("MFA_ENCRYPTION_KEY_PREVIOUS", _previous)):
-        if value in _PUBLISHED_DEV_FERNET_KEYS:
+        if _is_published_fernet_key(value):
             return [
                 _error(
                     f"{slot} is a PUBLISHED development envelope key — the "
@@ -825,11 +886,16 @@ def check_mfa_recovery_pepper(
         return checks.Error(msg, id="ledgersg.E100", hint=hint or None)
 
     # (1) the entropy floor — a pepper below 32 chars adds no work
-    # factor worth the name
-    if _pepper and len(_pepper) < 32:
+    # factor worth the name. P333/D: the floor measures the STRIPPED
+    # value — surrounding whitespace is no entropy (a 31-char pepper
+    # plus a space passed the raw-length floor pre-P333); the raw
+    # truthiness stays the gate, so a whitespace-ONLY pepper is still
+    # refused here (0 chars), never read as "a pepper is set".
+    _pepper_text = _pepper.strip()
+    if _pepper and len(_pepper_text) < 32:
         return [
             _error(
-                f"MFA_RECOVERY_PEPPER is too weak ({len(_pepper)} chars "
+                f"MFA_RECOVERY_PEPPER is too weak ({len(_pepper_text)} chars "
                 "— the floor is 32): the recovery digests' offline "
                 "brute-force resistance rides the pepper's entropy.",
                 "Generate a 32+ char random secret (e.g. openssl rand "

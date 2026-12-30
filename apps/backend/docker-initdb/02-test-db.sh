@@ -113,6 +113,15 @@ psql -v ON_ERROR_STOP=1 \
     --dbname "$TEST_DB" \
     -f "$SCHEMA_FILE"
 
+# P332 interplay (2026-12-30 note): database_schema.sql now opens with a
+# populated-database GUARD — a load over a database that already carries
+# the LedgerSG schemas REFUSES (ON_ERROR_STOP aborts, nothing touched)
+# unless psql is given -v ledgersg_force_reload=1. This chain only ever
+# loads FRESH databases (an empty volume; the CREATE DATABASE above), so
+# the guard passes by construction. NEVER add ledgersg_force_reload here:
+# a populated test database means the volume is not fresh — reinit
+# (down -v) or apply the rung host-side (scripts/apply_p332_rung.py).
+
 # P110: the fail-closed verification — BOTH databases (the dev
 # database's load happened in the 01-schema.sql step before this
 # script ran), the same pair the runtime health check pins.
@@ -438,7 +447,7 @@ verify_p325_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 verify_p331_rung_or_die() {
     local db="$1" label="$2"
     local word_value
-    word_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace         WHERE n.nspname = 'audit' AND p.proname = 'append_event'         AND p.prosrc LIKE '%''RECOVERY_CODE_USED'')%'" | tr -d '[:space:]')
+    word_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace         WHERE n.nspname = 'audit' AND p.proname = 'append_event'         AND p.prosrc LIKE '%''RECOVERY_CODE_USED''%'" | tr -d '[:space:]')
     if [ "$word_value" != "1" ]; then
         echo "[02-test-db] ERROR: ${label}'s audit.append_event does not" >&2
         echo "[02-test-db] carry RECOVERY_CODE_USED in its core.app_user" >&2

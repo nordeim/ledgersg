@@ -77,3 +77,5 @@ apps/backend/staticfiles/
 docker/logs/
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+# P333: `next dev` writes its own agent-rules block here on every start (not project source)
+apps/web/AGENTS.md

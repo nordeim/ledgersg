@@ -224,15 +224,32 @@ def resolve_chain(repo: Path) -> list[Path]:
     header_version = re.search(r"Version:\s+(\d+\.\d+\.\d+)", header)
     tail_source = resolved[-1].read_text(encoding="utf-8")
     tail_version = re.search(r'RUNG_VERSION\s*=\s*"(\d+\.\d+\.\d+)"', tail_source)
-    if header_version and tail_version:
-        if header_version.group(1) != tail_version.group(1):
-            print(
-                f"[populated-upgrade] the chain tail {THE_CHAIN[-1]} carries "
-                f"rung {tail_version.group(1)} but the schema header reads "
-                f"{header_version.group(1)} — the chain trails the rungs the "
-                "file carries (fail-closed; nothing was touched)"
-            )
-            raise SystemExit(2)
+    # P333: either miss is exit 2 — the pre-P333 `if header_version and
+    # tail_version:` guard fired only when BOTH regexes matched, so a
+    # malformed schema header or an applier without the
+    # `RUNG_VERSION = "x.y.z"` constant passed silently.
+    if not header_version:
+        print(
+            "[populated-upgrade] the schema header apps/backend/database_schema.sql "
+            "carries no readable `Version: x.y.z` line — the never-trail check "
+            "has nothing to compare (fail-closed; nothing was touched)"
+        )
+        raise SystemExit(2)
+    if not tail_version:
+        print(
+            f"[populated-upgrade] the chain tail {THE_CHAIN[-1]} carries no "
+            '`RUNG_VERSION = "x.y.z"` constant — the never-trail check has '
+            "nothing to compare (fail-closed; nothing was touched)"
+        )
+        raise SystemExit(2)
+    if header_version.group(1) != tail_version.group(1):
+        print(
+            f"[populated-upgrade] the chain tail {THE_CHAIN[-1]} carries "
+            f"rung {tail_version.group(1)} but the schema header reads "
+            f"{header_version.group(1)} — the chain trails the rungs the "
+            "file carries (fail-closed; nothing was touched)"
+        )
+        raise SystemExit(2)
     return resolved
 
 

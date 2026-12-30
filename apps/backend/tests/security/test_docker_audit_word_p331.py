@@ -124,9 +124,13 @@ class TestInitdbAuditWordP331:
         )
         assert mirror, "the verify_p331_rung_or_die function was not found"
         body = mirror.group(1)
-        # P332: the needle is the WHITELIST MEMBER (quote + word + quote +
-        # paren), never the bare word — the body's own comment names it too.
-        assert "prosrc LIKE '%''RECOVERY_CODE_USED'')%'" in body
+        # P332: the needle is the WHITELIST MEMBER (quote + word + quote),
+        # never the bare word — the body's own comment names it too.
+        # P333: the member ALONE — never member + the list's closing paren
+        # (that anchor held only while the word was the LAST member; the
+        # next rung to append one would read a current volume as stale).
+        assert "prosrc LIKE '%''RECOVERY_CODE_USED''%'" in body
+        assert "RECOVERY_CODE_USED'')" not in body
         assert '[ "$word_value" != "1" ]' in body
         assert "exit 1" in body
         assert "v1.2.107" in body and "P331" in body

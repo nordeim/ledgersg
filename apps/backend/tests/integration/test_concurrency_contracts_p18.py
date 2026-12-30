@@ -25,6 +25,7 @@ import pytest
 
 from apps.core.models import GSTReturn, InvoiceDocument
 from apps.gst.services import GSTReturnService
+from common.exceptions import ImmutabilityError
 from common.exceptions import ValidationError as ServiceValidationError
 
 if TYPE_CHECKING:
@@ -95,7 +96,7 @@ class TestGenerateF5LocksReturnRowP18:
         }
         filed_at = filed.filed_at
 
-        with pytest.raises(ServiceValidationError, match="(?i)immutable|statutory"):
+        with pytest.raises(ImmutabilityError, match="(?i)immutable|statutory"):
             GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=computed_return.id)
 
         after = GSTReturn.objects.get(id=computed_return.id)

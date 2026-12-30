@@ -15,7 +15,7 @@
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
 #      append_event bogus-organisation refusal) — the LSG8-M09 class.
-#   3. Runs the backend suite (5457, moves to P332) from the MOUNTED tree
+#   3. Runs the backend suite (5627, moves to P333) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
 #      testing settings — plus a loopback forwarder inside the api
@@ -26,7 +26,7 @@
 #      RAISE as root — class M of the 2026-12-25 mirror-rebuild round,
 #      docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md
 #      §13; root reads through mode-000 files).
-#   4. Runs the web suite (1475) from the image tree (/app — its
+#   4. Runs the web suite (1485) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -48,7 +48,7 @@
 #   P299-tree count, its commit reverted the lines off the HEAD
 #   manifest; the round's invocation repairs (the unprivileged
 #   pytest leg, the image-side bakes) stay untouched):
-#   backend pytest 5457 passed · vitest 1475 passed · e2e 86 passed
+#   backend pytest 5627 passed · vitest 1485 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -197,7 +197,7 @@ for db in ledgersg_dev test_ledgersg_dev; do
   pair=$(sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)")
   echo "$db: $pair"
-  [ "$pair" = "48 158" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
+  [ "$pair" = "48 158" ] || { echo "CENSUS MISMATCH on $db (read $pair, expected 48 158)"; echo "  -> a STALE volume: apply the current rung host-side on BOTH databases (python3 scripts/apply_p332_rung.py — the v1.2.108 posture rung) or wipe the volumes (compose down -v) and re-run"; exit 1; }
 done
 # P244 ledger arming (P254 refresh): the p244 a3 gate reads the apply-path
 # stamp (version = the schema header, applied_by != 'fresh-boot', checksum
@@ -352,7 +352,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql && echo "  p244 psql shim ready ($(psql --version | head -1))"'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 5457 passed — moves to P332)"
+  log "backend suite — pytest from /repo/apps/backend (expect 5627 passed — moves to P333)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -393,7 +393,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — /docs symlink into the mounted repo"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1475 passed)"
+  log "web suite — vitest from /app (expect 1485 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}

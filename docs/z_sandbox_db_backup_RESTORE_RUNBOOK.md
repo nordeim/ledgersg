@@ -25,13 +25,41 @@ restore goes into FRESH names first; the switch is the LAST step.
 
 ## Restore — fresh names first, verify, then switch
 
-    # 0. set -euo pipefail for the whole session — every step below
-    #    aborts on the first non-zero exit (no "allow-listed" errors:
-    #    see the replay note in step 2):
+The restore is a SCRIPT FILE, never a paste. Under `set -e` a failed
+`test` EXITS the shell running it — silently (bash prints nothing for a
+failed `test`) — so the pre-P333 step 0 ("set -euo pipefail for the whole
+session", pasted into the interactive shell) ended the OPERATOR'S OWN
+shell on the first failed assertion with the api container still stopped
+(step 1 stops it) and no restart note anywhere. The script below carries
+its own `set -euo pipefail`, an ERR trap that brings the api back on ANY
+failing command (the `test` assertions included) before it exits, and an
+EXIT trap that announces the abort.
+
+    # 0. save the recipe below as a file and run it — never paste the
+    #    recipe (or set -euo pipefail) into the interactive shell:
+    $EDITOR /tmp/z_sandbox_restore.sh     # paste the recipe block, save
+    bash /tmp/z_sandbox_restore.sh
+
+On any abort the api has already been restarted by the trap
+(`docker start z_sandbox_api`; confirm with `docker ps`). Before step 5
+the live databases are untouched and the `*_restore` pair is intact for
+inspection; from step 5 on, finish the rename by hand, then
+`docker start z_sandbox_api` and re-apply the forwarder (step 6).
+
+The recipe — `/tmp/z_sandbox_restore.sh`:
+
+    #!/usr/bin/env bash
+    # z_sandbox pg_dumpall restore — fresh names first, verify, then
+    # switch (the P330 order; the P333 script-file + api-restart traps).
+    # The strictness lives HERE, inside the file: a failed command — a
+    # `test` assertion included — restarts the api (step 1 stopped it)
+    # before the script exits non-zero, and the EXIT trap says so.
     set -euo pipefail
+    trap 'docker start z_sandbox_api' ERR
+    trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "RESTORE ABORTED (rc $rc) — the api restart was issued (docker start z_sandbox_api; confirm with docker ps); the live databases are untouched unless step 5 had begun; the *_restore pair is intact for inspection" >&2; fi' EXIT
 
     # 1. stop the api (releases DB connections; ALSO kills the R1
-    #    loopback forwarder — re-apply it after start, see step 5):
+    #    loopback forwarder — re-apply it after start, see step 6):
     docker stop z_sandbox_api
 
     # 2. rewrite the snapshot's TWO database names to the fresh
@@ -46,7 +74,8 @@ restore goes into FRESH names first; the switch is the LAST step.
             s/\btest_ledgersg_dev\b/test_ledgersg_dev_restore/g' \
           /backup/z_sandbox_pg_dumpall_latest.sql > /tmp/dump_restore_names.sql"
     # the rewrite is ASSERTED, never assumed — exactly two restore
-    # databases, zero double suffixes:
+    # databases, zero double suffixes (a failed test restarts the api
+    # and exits — the ERR trap above):
     test "$(docker exec z_sandbox_db grep -c '^CREATE DATABASE .*_restore' /tmp/dump_restore_names.sql)" = "2"
     test "$(docker exec z_sandbox_db grep -c 'restore_restore' /tmp/dump_restore_names.sql || true)" = "0"
 
@@ -76,9 +105,18 @@ restore goes into FRESH names first; the switch is the LAST step.
       test "$(docker exec z_sandbox_db psql -U ledgersg -d $DB -tAc 'SELECT count(*) FROM pg_policies')" = "158"
     done
     # the data-parity read: the dev restore carries the live dev
-    # database's organisation rows
-    test "$(docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc 'SELECT count(*) FROM core.organisation')" \
-      = "$(docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev_restore -tAc 'SELECT count(*) FROM core.organisation')"
+    # database's organisation rows. When the live database cannot be
+    # read at all (missing — the disaster this runbook exists for),
+    # psql answers an error string and this test would STOP a correct
+    # restore: in that case skip it and rely on the census + policy
+    # assertions above (the recovery script does the same, and logs the
+    # skip) —
+    LIVE_ROWS=$(docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc 'SELECT count(*) FROM core.organisation' 2>/dev/null || true)
+    if [ -n "$LIVE_ROWS" ]; then
+      test "$(docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev_restore -tAc 'SELECT count(*) FROM core.organisation')" = "$LIVE_ROWS"
+    else
+      echo "parity check SKIPPED — the live ledgersg_dev organisation count cannot be read; relying on the census + policy checks" >&2
+    fi
     # the rung ledger agrees with the snapshot's rung
     docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev_restore -tAc \
       'SELECT version FROM core.schema_rung_history ORDER BY applied_at DESC LIMIT 1'

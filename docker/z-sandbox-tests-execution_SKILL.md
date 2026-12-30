@@ -39,7 +39,7 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P332** upstream brief (see the refresh summary) — the wave moves the target to **5457 / 1475 / 86** at **v1.2.108** (the posture rung:
+   the **P333** upstream brief (see the refresh summary) — the wave moves the target to **5627 / 1485 / 86** at **v1.2.108** (the rung HOLDS this wave; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless
@@ -535,8 +535,13 @@ line and the exit code must both be in hand (convention 8).
   `NEXT_PUBLIC_API_URL=http://api:8000`; forwarders/streamers die
   with their recreates.
 - `down` stops the stack (volumes survive); `down -v` also drops
-  the databases — required after any `database_schema.sql` change
-  (initdb runs only on an empty volume).
+  the databases — initdb runs only on an empty volume, so a schema-rung
+  change reaches a HELD volume by one of two paths: apply the current
+  rung host-side on both databases (`python3 scripts/apply_p332_rung.py`
+  for the v1.2.108 posture rung) or wipe (`down -v`) and let the fresh
+  initdb reload the file. The schema file's P332 populated-database
+  guard REFUSES a bare reload over a populated database (nothing is
+  touched unless `-v ledgersg_force_reload=1` is passed deliberately).
 - **Never:** bare pytest in the api container (convention 4);
   `-n`/xdist pytest (per-worker schema-less DBs); suites in
   parallel with each other or probes; reuse a forced-reset pair;
@@ -553,8 +558,10 @@ When the mirror is published through a Cloudflare Tunnel
 2026-12-11, P179 rebuild):
 
 1. **Rebuild first if code moved** (`compose build api web`), volumes
-   survive — `down -v` only on a schema-rung change (P179 was
-   rung-free, v1.2.47 held).
+   survive — apply the current rung host-side on a schema-rung change
+   (`python3 scripts/apply_p332_rung.py`, both databases, for v1.2.108)
+   or `down -v` for a fresh initdb at the file's current banner; the
+   census gate (48/158) and the rung probes flag a stale volume first.
 2. **Pin web to the external API origin** (this is the "web CSP"
    configuration — bundle `API_BASE_URL` and CSP
    `connect-src 'self' ${apiUrl}` both read `NEXT_PUBLIC_API_URL` at

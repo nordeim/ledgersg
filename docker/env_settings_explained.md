@@ -289,9 +289,29 @@ environment or the compose environment blocks, never in
 | `DOCKER_HEALTH_TOKEN` | `tests/check_docker_health.py` | empty (falls back to `HEALTH_DETAIL_TOKEN`) | the `X-Health-Token` value for the detail-gated probe — the P193 gate's docker-side twin |
 | `TEST_REDIS_URL` | `config/settings/testing.py` | `redis://localhost:6379/1` | the test cache/broker location — set it when the test Redis serves a non-default port (the sandbox's 6383 forwarder) |
 
-The `Z_SANDBOX_*` family is unchanged by the P285–P332 waves (the
+The `Z_SANDBOX_*` family is unchanged by the P285–P333 waves (the
 recorded mirror refreshes end at P284; the standing-register rungs
 since are schema/service-level — P326's container-lane mirror touched
 only the backend-Docker family's probes, no env knob). The mirror rebuild itself stays with
 the owner per the standing instruction (z-mirror handled
 independently; this note documents the knob surface only).
+
+# Mirror note — 2026-12-30: the PG 17 mirror at the v1.2.108 rung
+
+The mirror's `db` image is `postgres:17-trixie` (digest-pinned, the
+same multi-platform manifest the P110 backend stack carries since
+P179) — the lead's sandbox runs Debian PostgreSQL 17.12; no PG 16 image
+remains in the mirror. Both databases boot from the schema file's
+CURRENT banner on an empty volume through the initdb chain
+(`01-schema.sql` → `02-test-db.sh`, which verifies both databases
+fail-closed at the 48/158 census and the rung probes → `03-app-role.sh`
+→ `04-demo-substrate.sh`). The schema file's populated-database GUARD
+(P332) refuses a load over a populated database unless
+`-v ledgersg_force_reload=1` is passed; initdb loads fresh databases
+only, so the guard never fires there. A stale volume is flagged by the
+runner's census gate or the health probes: apply the current rung
+host-side (`python3 scripts/apply_p332_rung.py`, both databases) or
+wipe the volumes. Expected suite totals are never typed into these
+notes — read `scripts/status_manifest.json` at run time. No new env
+knob ships with this note; the `Z_SANDBOX_*` family is unchanged and
+the dev-mirror posture (DEBUG on, demo credentials) is deliberate.

@@ -45,7 +45,7 @@ from django.utils import timezone as dj_timezone
 
 from apps.core.models import GSTReturn, Organisation
 from apps.gst.services import GSTReturnService
-from common.exceptions import ValidationError
+from common.exceptions import ImmutabilityError, ValidationError
 
 pytestmark = pytest.mark.django_db
 
@@ -171,19 +171,20 @@ class TestExpiredRemedyCopyP234:
         test_organisation: Organisation,
         test_user: Any,
     ) -> None:
-        """The FILED control at the compute seam (the unchanged
-        contract): the amendment flow IS the honest remedy for a
-        FILED record — the existing copy and the default
-        ``validation_error`` code ride unchanged."""
+        """The FILED control at the compute seam: the amendment flow IS
+        the honest remedy for a FILED record — the existing copy rides
+        unchanged, now under the typed 409 ``return_filed_immutable``
+        code (P333 / Wave E1 — pre-P333: the default
+        ``validation_error`` code)."""
         jan = _filed_f5(test_organisation, date(2026, 1, 1), date(2026, 1, 31))
-        with pytest.raises(ValidationError) as raised:
+        with pytest.raises(ImmutabilityError) as raised:
             GSTReturnService.generate_f5(
                 org_id=test_organisation.id,
                 return_id=jan.id,
                 force_recalculate=True,
             )
-        assert raised.value.code == "validation_error", (
-            "the FILED/AMENDED refusal keeps its existing default code"
+        assert raised.value.code == "return_filed_immutable", (
+            "the FILED/AMENDED refusal carries its own typed code (P333 E1)"
         )
         assert "amendment flow" in str(raised.value).lower(), (
             "the FILED record's honest remedy is the amendment flow — "

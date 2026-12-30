@@ -110,7 +110,19 @@ def _allocate(
     EXACTLY to ``total`` (the entry's balancing law) while staying
     pro-rata by the pool share. Only POSITIVE weights allocate (a
     negative share — a credit-note reversal dominating an account —
-    never credits that account for another account's claim)."""
+    never credits that account for another account's claim).
+
+    P333 (Wave A2): only legs with a share > 0 are RETURNED. The
+    pre-P333 shape kept every positive-weight account in the result even
+    when its share rounded to 0 cents, so a ``0.00`` leg rode the entry
+    — ``journal_service`` refuses a line with neither debit nor credit
+    ("Line must have either debit or credit amount"), the candidate walk
+    reads the refusal as a blocked date, and the WHOLE adjustment is
+    skipped (``posting_refused``): GL 1600 then diverges from the filed
+    Box 7 (the H-02 class). The remainder walk below is untouched — an
+    account whose share floors to zero still receives a residue cent
+    when it carries the largest remainder (such a leg is 0.01, kept);
+    dropping a zero leg cannot change the sum (it contributes nothing)."""
     positive = {k: v for k, v in weights.items() if v > 0}
     if not positive:
         # the degenerate pool (the residual rows all reversal-signed):
@@ -139,6 +151,7 @@ def _allocate(
     return {
         account_id: Decimal(c) * TWO_PLACES
         for account_id, c in allocations.items()
+        if c > 0
     }
 
 
@@ -152,8 +165,25 @@ def _direct_pool_composition(
     ``is_claimable = TRUE``) mirrored at the account grain. The
     below-direct reduction debits THIS pool (the disallowed claim
     re-expenses to the accounts that carried it), exactly as the
-    apportionment credits the residual pool."""
-    query = """
+    apportionment credits the residual pool.
+
+    P333 (Wave A3): the population is the THREE posting purchase types
+    — the same tuple ``_pool_composition`` and the compute use. The
+    pre-P333 shape filtered ``document_type::text LIKE 'PURCHASE%'``,
+    which admits PURCHASE_ORDER: an order is not a posting document (no
+    journal, no tax point), yet its lines weighted the direct pool and
+    would have absorbed a share of the below-direct reduction."""
+    posting_purchase_types = (
+        "PURCHASE_INVOICE",
+        "PURCHASE_CREDIT_NOTE",
+        "PURCHASE_DEBIT_NOTE",
+    )
+    placeholders = ", ".join(["%s"] * len(posting_purchase_types))  # noqa: S608 — the module-constant tuple builds the placeholder list only; every value flows through the params list (the P32 documented posture)
+    # P32/BE-P32-H1 (the family's own documented posture): the f-string
+    # interpolates ONLY the %s placeholder list built from the
+    # module-constant tuple; every value flows through the params
+    # list — no user input reaches the SQL text.
+    query = f"""
         SELECT dl.account_id,
                SUM(CASE
                      WHEN d.document_type::text LIKE '%%CREDIT_NOTE'
@@ -167,7 +197,7 @@ def _direct_pool_composition(
         WHERE d.org_id = %s
           AND COALESCE(d.tax_point_date, d.document_date) BETWEEN %s AND %s
           AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
-          AND d.document_type::text LIKE 'PURCHASE%%'
+          AND d.document_type IN ({placeholders})
           AND COALESCE(dl.is_bcrs_deposit, FALSE) = FALSE
           AND tc.f5_tax_box = 7
           AND tc.is_claimable = TRUE
@@ -175,7 +205,10 @@ def _direct_pool_composition(
         GROUP BY dl.account_id
     """
     with connection.cursor() as cursor:
-        cursor.execute(query, [str(org_id), period_start, period_end])
+        cursor.execute(
+            query,
+            [str(org_id), period_start, period_end, *posting_purchase_types],
+        )
         rows = cursor.fetchall()
     return {
         account_id: Decimal(pool or "0.00")

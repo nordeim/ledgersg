@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5457/0F/0S — the P332 count; the corpus re-aims with
-every wave), web vitest (1475/1475), the Playwright e2e
+backend pytest (5627/0F/0S — the P333 count; the corpus re-aims with
+every wave), web vitest (1485/1485), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -722,6 +722,78 @@ tests connect as `ledgersg_app` against `test_ledgersg_dev`. The
 blanket grant is only needed on the DEV database for the dev servers'
 framework-migrate convenience. The rider above is the belt-and-braces
 shape that keeps both databases byte-identical in posture.)
+
+### 3a. The P333 / session-671 rebuild notes (the steps that cost a gate run)
+
+On a fully recycled sandbox (2026-12-30) §1–§7 ran verbatim and the stack
+came up, with five deviations worth knowing:
+
+1. **The app role's dev-parity password.** A bare `psql -f database_schema.sql`
+   load leaves `ledgersg_app` with whatever password the §15 block minted on
+   that host; the 13 direct-connection RLS tests connect as `ledgersg_app`
+   with the documented parity literal. Symptom: `pytest` stops with
+   `password authentication failed for user "ledgersg_app"`. Fix (the
+   DEPLOYMENT §2 quick path already carries it — do not skip it):
+
+   ```bash
+   PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d postgres -c \
+     "ALTER ROLE ledgersg_app WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';"
+   ```
+
+   It is cluster-wide (one statement covers both databases).
+2. **`LOG_DIR` — through the daemon's environment, never through `.env`.**
+   `/var/log/ledgersg` is not writable on this sandbox class; the API still
+   boots but logs nowhere useful. Keep `.env` at the documented default (the
+   production-boot test `tests/security/test_production_boot_p11.py` reads
+   `LOG_DIR` through the same decouple `.env` and asserts the default) and
+   pass the override when you start the daemon:
+
+   ```bash
+   cd apps/backend && mkdir -p logs
+   LOG_DIR="$PWD/logs" python3 ../../scripts/daemonize.py backend /tmp/backend.log \
+     "$PWD" .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
+   ```
+
+   (Exporting `LOG_DIR` for the pytest shell does not help: decouple reads the
+   repository `.env` for the settings module regardless of the shell.)
+3. **`PG_BIN` for the whole suite.** `tests/security/test_populated_upgrade_drill_p313.py::TestTheDrillFailClosedP313::test_a3_a_failed_probe_never_answers_parity`
+   calls the real drill's `main()`, which exits 2 with a bare `SystemExit` when
+   `psql` is not reachable, and the two real-PG drill rows skip without it.
+   Export the binary's full path (and, to run those two rows instead of
+   skipping them, `PGPASSWORD` for the `ledgersg` role):
+
+   ```bash
+   export PG_BIN=/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql
+   export PGPASSWORD=ledgersg_secret_to_change   # optional: un-skips the drill rows
+   ```
+4. **Run the gates one at a time; the test database persists.** The suite's
+   `django_db_setup` is overridden to "use the existing `test_ledgersg_dev`"
+   (no fresh clone per run), so residue from an interrupted or overlapping run
+   stays there. The outbox dispatch tests claim EVERY pending
+   `core.email_outbox` row — four rows left behind while pytest and the e2e
+   runner executed at the same time made five of those tests read `5 == 1`.
+   Clean with `DELETE FROM core.email_outbox o WHERE o.user_id IS NOT NULL AND
+   NOT EXISTS (SELECT 1 FROM core.app_user u WHERE u.id = o.user_id)` as the
+   `postgres` role, then run pytest alone, e2e alone.
+5. **Open the web app as `http://localhost:3000`, not `127.0.0.1:3000`.** Since
+   P333 the cookie-bearing auth endpoints refuse a browser request whose
+   `Sec-Fetch-Site` is `cross-site`; `127.0.0.1:3000` → `localhost:8000` is
+   cross-site, so a scripted login against the IP-originated page times out
+   on the dashboard wait. The e2e runner already uses `localhost`.
+
+Path note: this sandbox exposes the workspace both as `/home/z/my-project`
+and as a `/home/z/projects/<draft-id>/` mount — the scripts' hard-coded
+`/home/z/my-project/...` paths resolve; use them verbatim.
+
+Gate chain used for the baseline and the final run (pytest → ruff ×3 → mypy
+×2 → atomic lint → vitest → tsc → eslint; `make` targets need the venv on
+`PATH`): run each leg from `apps/backend` with `DB_NAME=test_ledgersg_dev
+DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change DB_HOST=127.0.0.1
+DJANGO_SETTINGS_MODULE=config.settings.testing` exported, and put
+`apps/backend/.venv/bin` on `PATH` first. The mobile-navigation contract:
+`node scripts/mobile-nav-audit.js` (17/17 expected) and the Playwright
+`mobile-nav` project (`npx playwright test --project=mobile-nav`, 4 passed
++ 7 backend-gated skips without `E2E_API_URL`).
 
 ## 4. Redis (rootless, built from source — required)
 

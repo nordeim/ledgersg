@@ -12,7 +12,32 @@ from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.response import Response
 
-from common.exceptions import DuplicateResource, ResourceNotFound, ValidationError
+from common.exceptions import (
+    DuplicateResource,
+    ImmutabilityError,
+    LedgerSGException,
+    ResourceNotFound,
+    ValidationError,
+)
+
+
+def _typed_envelope(exc: LedgerSGException, status_code: int) -> Response:
+    """P333 (Wave A1): the ONE typed-envelope builder for the wrapper's
+    refusal branches — ``code`` + ``message`` always; ``details`` ONLY
+    when the exception carries a non-empty mapping.
+
+    The pre-P333 branches rendered the two-key body and dropped
+    ``exc.details`` for every typed refusal: the API guide documents the
+    409 ``overlapping_period`` with ``details`` naming the conflicting
+    window (``conflicting_return_id`` + the four period members) and the
+    400 ``filing_frequency_conflict`` with the org's own value — a client
+    rendering the conflict dialog from the body never saw them. A
+    details-less refusal (the 404 family) stays byte-identical to the
+    two-key shape — no empty ``details`` key is invented."""
+    error: dict[str, Any] = {"code": exc.code, "message": exc.message}
+    if exc.details:
+        error["details"] = exc.details
+    return Response({"error": error}, status=status_code)
 
 
 # P170: the widened honest contract — the audit CSV export view
@@ -27,6 +52,7 @@ def wrap_response(func: Callable[..., HttpResponse]) -> Callable[..., HttpRespon
     - ValidationError -> 400 Bad Request
     - ResourceNotFound -> 404 Not Found
     - DuplicateResource -> 409 Conflict
+    - ImmutabilityError -> 409 Conflict
     - Generic exceptions -> 500 Internal Server Error
 
     Usage:
@@ -44,35 +70,19 @@ def wrap_response(func: Callable[..., HttpResponse]) -> Callable[..., HttpRespon
         try:
             return func(*args, **kwargs)
         except ValidationError as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.message,
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
         except ResourceNotFound as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.message,
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return _typed_envelope(e, status.HTTP_404_NOT_FOUND)
         except DuplicateResource as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.message,
-                    }
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
+            return _typed_envelope(e, status.HTTP_409_CONFLICT)
+        # P333 (Wave E1): the FILED/AMENDED recompute refusal is an
+        # EXPECTED typed refusal, not a server fault — answer it here.
+        # Without this branch it fell through to the generic handler
+        # below, which logs an ERROR with a traceback for every refused
+        # (and correctly refused) request. NOT redundant with the DRF
+        # exception handler: this short-circuits before that logging.
+        except ImmutabilityError as e:
+            return _typed_envelope(e, status.HTTP_409_CONFLICT)
         # Unexpected exceptions MUST propagate.
         #
         # Under ATOMIC_REQUESTS = True, Django wraps the view in a transaction.

@@ -27,6 +27,17 @@ parity on both databases), and only then are the live databases dropped and
 the restores renamed — a dump that passes the sniff but fails mid-replay
 leaves the live databases untouched (the pre-P330 order dropped both live
 databases BEFORE the replay).
+
+P333 (the robustness wave): (a) the verification no longer depends on the
+LIVE dev database being readable — the state this tool exists to recover
+from. When the live organisation count cannot be read (the database is
+missing or unreadable), the parity read is SKIPPED with an explicit logged
+line and the census + policy checks carry the verification; the skip never
+applies to the restore side. (b) A runner timeout (``subprocess.
+TimeoutExpired``) or any other exception inside a step becomes that step's
+FAIL record and the phase aborts through its own path (api restart, the
+status report) — never a traceback with the api container left stopped.
+Every abort names the api remedy ``docker start z_sandbox_api``.
 """
 
 from __future__ import annotations
@@ -109,7 +120,14 @@ STEPS: list[Step] = []
 
 
 def run(cmd: list[str], timeout: int = 300) -> tuple[int, str]:
-    """Run a command; return (rc, combined stdout+stderr)."""
+    """Run a command; return (rc, combined stdout+stderr).
+
+    P333: this helper RAISES by design — ``subprocess.TimeoutExpired``
+    when ``timeout`` elapses, ``OSError`` when the binary is missing or
+    not executable. Every step body runs inside :func:`record`, which
+    turns such an exception into the step's FAIL record; the two call
+    sites outside a step (the abort paths' api restart and the phase-3
+    ``docker cp``) carry their own never-raise handling."""
     proc = subprocess.run(
         cmd, capture_output=True, text=True, timeout=timeout, errors="replace"
     )
@@ -143,7 +161,20 @@ def record(name: str, fn) -> Step:
     STEPS.append(step)
     print(f"  [{len(STEPS):>2}] {name} ...", flush=True)
     t0 = time.monotonic()
-    ok, detail = fn()
+    try:
+        ok, detail = fn()
+    except Abort:
+        raise
+    except Exception as exc:  # noqa: BLE001 — P333: a FAIL record, never a traceback
+        # P333: the runner raises TimeoutExpired when a `docker exec`
+        # overruns its timeout and OSError when the docker CLI is
+        # missing — either used to escape main() as a raw traceback with
+        # the api container left STOPPED (the restore phase stops it
+        # first). The exception becomes THIS step's FAIL record (the
+        # class and message are the detail); the caller's own status
+        # check then runs the phase's abort path — the api restart and
+        # the status report.
+        ok, detail = False, f"{type(exc).__name__}: {exc}"
     step.seconds = time.monotonic() - t0
     step.status = "PASS" if ok else "FAIL"
     step.detail = detail
@@ -154,6 +185,24 @@ def record(name: str, fn) -> Step:
 
 class Abort(Exception):
     pass
+
+
+def restart_api_after_abort() -> str:
+    """The abort paths' ONE api-restart line (P333): best-effort and
+    never-raising — the cleanup must reach the status report even when
+    the restart itself is the call that fails. Returns the note the
+    abort message prints: the confirmed restart, or the exact command
+    the operator must run."""
+    try:
+        rc, out = docker("start", API_CONTAINER, timeout=120)
+    except Exception as exc:  # noqa: BLE001 — the cleanup must never raise
+        rc, out = -1, f"{type(exc).__name__}: {exc}"
+    if rc == 0:
+        return f"api restart issued (docker start {API_CONTAINER} -> rc 0)"
+    return (
+        f"the api was NOT restarted (docker start {API_CONTAINER} -> rc {rc}: "
+        f"{out.strip()[-200:] or 'no output'}) — run: docker start {API_CONTAINER}"
+    )
 
 
 def http_request(
@@ -263,7 +312,13 @@ def restore_phase() -> None:
         docker("stop", API_CONTAINER, timeout=120)
         return True, f"{API_CONTAINER} stopped (DB connections released; R1 forwarder killed)"
 
-    record("restore.stop_api", _stop_api)
+    # P333: a stop that itself fails (a timeout) must not pass silently
+    # into the replay — nothing was touched, and the api comes back
+    if not record("restore.stop_api", _stop_api).status == "PASS":
+        raise Abort(
+            f"stopping {API_CONTAINER} failed — nothing was touched; "
+            f"{restart_api_after_abort()}"
+        )
 
     def _rewrite() -> tuple[bool, str]:
         # the single \b-anchored substitution INSIDE the container (GNU
@@ -292,8 +347,7 @@ def restore_phase() -> None:
         return True, f"names rewritten (2 databases, md5 {md5}) -> {RESTORE_DUMP_PATH}"
 
     if not record("restore.rewrite_dump_names", _rewrite).status == "PASS":
-        docker("start", API_CONTAINER, timeout=120)
-        raise Abort("dump rewrite failed — nothing was touched; api restarted")
+        raise Abort(f"dump rewrite failed — nothing was touched; {restart_api_after_abort()}")
 
     def _replay_fresh() -> tuple[bool, str]:
         # any stale *_restore pair from an earlier aborted run goes first
@@ -324,10 +378,10 @@ def restore_phase() -> None:
     s = record("restore.replay_fresh_names", _replay_fresh)
     if s.status != "PASS":
         # the LIVE databases were never touched — bring the api back and stop
-        docker("start", API_CONTAINER, timeout=120)
         raise Abort(
             "replay into the fresh names failed — the LIVE databases are untouched; "
-            f"api restarted, the *_restore pair left for inspection; inspect {RESTORE_LOG}"
+            f"{restart_api_after_abort()}, the *_restore pair left for inspection; "
+            f"inspect {RESTORE_LOG}"
         )
 
     def _verify_fresh() -> tuple[bool, str]:
@@ -341,19 +395,48 @@ def restore_phase() -> None:
             rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", db, "-tAc",
                              "SELECT count(*) FROM pg_policies", timeout=60)
             checks.append((f"{db} policies", out.strip(), str(EXPECTED_POLICIES)))
-        _, live_rows = psql(DEV_DB, "SELECT count(*) FROM core.organisation")
-        _, restore_rows = psql(f"{DEV_DB}{RESTORE_SUFFIX}", "SELECT count(*) FROM core.organisation")
-        checks.append(("dev organisation rows", restore_rows.strip(), live_rows.strip()))
+        # P333: the data-parity read. The RESTORE's own organisation
+        # count is always read and must be a clean integer (a replacement
+        # whose count cannot be read is a broken replacement — the skip
+        # never applies to this side). The LIVE side is compared only
+        # when it can be read: the disaster this tool exists for is a
+        # live database that is missing or unreadable, and psql then
+        # answers an error string — the pre-P333 comparison matched the
+        # restore's count against that text and aborted with "did not
+        # verify". The skip is logged explicitly; the census + policy
+        # checks above carry the verification.
+        rows_sql = "SELECT count(*) FROM core.organisation"
+        restore_rc, restore_out = psql(f"{DEV_DB}{RESTORE_SUFFIX}", rows_sql)
+        live_rc, live_out = psql(DEV_DB, rows_sql)
+        restore_count, live_count = restore_out.strip(), live_out.strip()
+        parity_note = ""
+        if restore_rc != 0 or not restore_count.isdigit():
+            checks.append((
+                "dev organisation rows on the restore",
+                f"rc {restore_rc}: {restore_count[:160] or '(no output)'}",
+                "a readable count",
+            ))
+        elif live_rc == 0 and live_count.isdigit():
+            checks.append(("dev organisation rows", restore_count, live_count))
+        else:
+            parity_note = (
+                f"parity SKIPPED — the live {DEV_DB} organisation count cannot be "
+                f"read (rc {live_rc}: {live_count[:160] or '(no output)'}); the "
+                "census + policy checks carry the verification"
+            )
+            print(f"       ! {parity_note}", flush=True)
         failed = [f"{name}: got {got}, expected {want}" for name, got, want in checks if got != want]
         if failed:
             return False, "; ".join(failed)
-        return True, f"census {EXPECTED_OBJECTS}/{EXPECTED_POLICIES} on both restores; dev rows {restore_rows.strip()} == live"
+        rows = (f"dev rows {restore_count}; {parity_note}" if parity_note
+                else f"dev rows {restore_count} == live")
+        return True, (f"census {EXPECTED_OBJECTS}/{EXPECTED_POLICIES} on both restores; "
+                      f"{rows}")
 
     if not record("restore.verify_fresh_names", _verify_fresh).status == "PASS":
-        docker("start", API_CONTAINER, timeout=120)
         raise Abort(
             "the fresh restores did not verify — the LIVE databases are untouched; "
-            "api restarted, the *_restore pair left for inspection"
+            f"{restart_api_after_abort()}, the *_restore pair left for inspection"
         )
 
     def _drop_both() -> tuple[bool, str]:
@@ -365,8 +448,20 @@ def restore_phase() -> None:
                          timeout=60)
         return rc == 0 and out.strip() == "0", f"both live databases dropped ({out.strip()} remain)"
 
+    # P333: from the cutover's drop onward the api container is still
+    # STOPPED (it restarts only in phase 4) — every abort past this
+    # point names the remedy rather than leaving it stopped unmentioned.
+    api_remedy = (
+        f"The api container {API_CONTAINER} is still STOPPED (it restarts only "
+        f"after the cutover): once the rename is done run "
+        f"docker start {API_CONTAINER}, then re-apply the R1 forwarder"
+    )
+
     if not record("restore.cutover_drop_live", _drop_both).status == "PASS":
-        raise Abort("live drop failed AFTER the replacements verified — the *_restore pair is intact; rename manually")
+        raise Abort(
+            "live drop failed AFTER the replacements verified — the *_restore pair "
+            f"is intact; rename manually. {api_remedy}"
+        )
 
     def _rename() -> tuple[bool, str]:
         for db in (DEV_DB, TEST_DB):
@@ -377,7 +472,10 @@ def restore_phase() -> None:
         return True, f"{DEV_DB}{RESTORE_SUFFIX} -> {DEV_DB}, {TEST_DB}{RESTORE_SUFFIX} -> {TEST_DB}"
 
     if not record("restore.cutover_rename_restores", _rename).status == "PASS":
-        raise Abort("rename failed after the live drop — the *_restore pair is intact; rename manually")
+        raise Abort(
+            "rename failed after the live drop — the *_restore pair is intact; "
+            f"rename manually. {api_remedy}"
+        )
 
 
 # ── phase 3 — the pytest-residue FK re-attach (NOT VALID) ─────────────
@@ -593,6 +691,34 @@ def report(dump_md5: str, t0: float) -> int:
     return rc
 
 
+_ABORTED = object()
+
+
+def run_phase(phase, label: str, *, api_stopped: bool = False):
+    """Run one phase and report its abort (P333). The script's own
+    ``Abort`` — and, as the last resort, ANY other exception escaping a
+    phase (a runner call outside a recorded step, a vanished file) —
+    prints ``ABORTED: …``, lands a FAIL row in the status report and
+    returns ``_ABORTED`` so ``main`` reaches the summary; a traceback is
+    never the tool's last word. ``api_stopped`` marks the phases between
+    the restore's api stop and phase 4's restart: there the api is
+    brought back best-effort and the remedy is named. Returns the
+    phase's own return value otherwise."""
+    try:
+        return phase()
+    except Abort as exc:
+        print(f"\nABORTED: {exc}")
+    except Exception as exc:  # noqa: BLE001 — the last resort, by design
+        detail = f"{type(exc).__name__}: {exc}"
+        step = Step(f"unexpected.{label}")
+        step.status, step.detail = "FAIL", detail
+        STEPS.append(step)
+        print(f"\nABORTED: unexpected {detail}")
+        if api_stopped:
+            print(f"         {restart_api_after_abort()}")
+    return _ABORTED
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="z_sandbox mirror one-command disaster recovery "
@@ -613,11 +739,10 @@ def main() -> int:
     dump_md5 = ""
     if not args.sanity_only:
         print("\n== Phase 1: preflight (non-destructive) ==")
-        try:
-            dump_md5 = preflight()
-        except Abort as exc:
-            print(f"\nABORTED: {exc}")
+        result = run_phase(preflight, "preflight")
+        if result is _ABORTED:
             return report(dump_md5, t0)
+        dump_md5 = result
 
         if not args.yes:
             print("\nWARNING: the next phase DROPS BOTH DATABASES "
@@ -628,23 +753,27 @@ def main() -> int:
                 return 1
 
         print("\n== Phase 2: restore (destructive) ==")
-        try:
-            restore_phase()
-        except Abort as exc:
-            print(f"\nABORTED: {exc}")
+        if run_phase(restore_phase, "restore", api_stopped=True) is _ABORTED:
             return report(dump_md5, t0)
 
         print("\n== Phase 3: FK re-attach (pytest-residue NOT VALID) ==")
         tmpdir = tempfile.mkdtemp(prefix="z_sandbox_recovery_")
         dump_host = os.path.join(tmpdir, os.path.basename(DUMP_PATH))
-        rc, _ = docker("cp", f"{DB_CONTAINER}:{DUMP_PATH}", dump_host, timeout=120)
-        if rc != 0:
-            print("\nABORTED: could not copy the dump out for FK parsing")
-            return report(dump_md5, t0)
+        # P333: a runner exception here (the copy's timeout) is a
+        # report, never a traceback — and the api, still stopped at
+        # this point, comes back
         try:
-            fk_reattach(tmpdir, dump_host)
-        except Abort as exc:
-            print(f"\nABORTED: {exc}")
+            rc, out = docker("cp", f"{DB_CONTAINER}:{DUMP_PATH}", dump_host, timeout=120)
+        except Exception as exc:  # noqa: BLE001 — report, then restart the api
+            rc, out = -1, f"{type(exc).__name__}: {exc}"
+        if rc != 0:
+            print(f"\nABORTED: could not copy the dump out for FK parsing "
+                  f"(rc {rc}: {out.strip()[-200:] or 'no output'}) — the restore "
+                  f"itself completed; {restart_api_after_abort()}; re-attach the "
+                  "pytest-residue FKs per the runbook's FK lesson")
+            return report(dump_md5, t0)
+        if run_phase(lambda: fk_reattach(tmpdir, dump_host), "fk_reattach",
+                     api_stopped=True) is _ABORTED:
             return report(dump_md5, t0)
 
     print("\n== Phase 4: process recovery (restarts) ==") \
@@ -663,30 +792,18 @@ def main() -> int:
 
         record("sanity.containers", _containers)
         print("\n== External-URL sanity ==")
-        try:
-            external_sanity()
-        except Abort as exc:
-            print(f"\nABORTED: {exc}")
+        run_phase(external_sanity, "external_sanity")
         return report(dump_md5, t0)
 
-    try:
-        process_recovery()
-    except Abort as exc:
-        print(f"\nABORTED: {exc}")
+    if run_phase(process_recovery, "process_recovery") is _ABORTED:
         return report(dump_md5, t0)
 
     print("\n== Phase 5: database verification ==")
-    try:
-        db_verify(dump_host)
-    except Abort as exc:
-        print(f"\nABORTED: {exc}")
+    if run_phase(lambda: db_verify(dump_host), "db_verify") is _ABORTED:
         return report(dump_md5, t0)
 
     print("\n== Phase 6: external-URL sanity ==")
-    try:
-        external_sanity()
-    except Abort as exc:
-        print(f"\nABORTED: {exc}")
+    if run_phase(external_sanity, "external_sanity") is _ABORTED:
         return report(dump_md5, t0)
 
     return report(dump_md5, t0)

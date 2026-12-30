@@ -35,7 +35,12 @@ from apps.core.models import (
     RetainedAsset,
 )
 from apps.gst.services.calculation_service import GSTCalculationService
-from common.exceptions import DuplicateResource, ResourceNotFound, ValidationError
+from common.exceptions import (
+    DuplicateResource,
+    ImmutabilityError,
+    ResourceNotFound,
+    ValidationError,
+)
 
 # Box fields on GSTReturn that a filer may override (H-12 allow-list).
 # Derived boxes (4, 8, 18, 20) are recomputed server-side and never accepted.
@@ -233,6 +238,37 @@ def _refuse_overlapping_filed_p193(org_id: UUID, gst_return: GSTReturn) -> None:
                 "filed_status": overlapping.status,
             },
         )
+
+
+def _f7_request_date_expired(gst_return: GSTReturn) -> bool:
+    """P333 (Wave E2): the ONE F7 request-expiry predicate, shared by the
+    file, compute and review seams (the pre-P333 shape carried the date
+    logic inline at two file_seam sites only — an F7 past its
+    ``filing_due_date`` could still be computed and reviewed, and the
+    operator met the refusal only at the file seam). IRAS deletes an F7
+    request not submitted within 14 days: filing ON the due date is
+    inside the window, the day after is not. F5/F8 statutory due dates
+    are NOT request expiries (a late F5 files with its late evidence)."""
+    return gst_return.return_type == "F7" and timezone.localdate() > gst_return.filing_due_date
+
+
+def _refuse_expired_f7_request(gst_return: GSTReturn) -> None:
+    """The typed refusal riding ``_f7_request_date_expired`` — the same
+    code (``f7_request_expired``) and remedy copy at every seam."""
+    if not _f7_request_date_expired(gst_return):
+        return
+    raise ValidationError(
+        f"The F7 request expired on {gst_return.filing_due_date} — "
+        "IRAS deletes an F7 request not submitted within 14 days "
+        "of the request. Request a fresh F7 for the period (the "
+        "expired request is retired and a successor with a new "
+        "window mints — the P232 retirement), or record the "
+        "IRAS officer's extended deadline first "
+        "(POST /api/v1/{org_id}/gst/returns/{id}/"
+        "extend-f7-deadline/ — the extension seam's own "
+        "evidence trail).",
+        code="f7_request_expired",
+    )
 
 
 def _filed_at_iso(source_row: GSTReturn) -> str | None:
@@ -1045,243 +1081,258 @@ class GSTReturnService:
                 },
             )
 
-        created = []
-        current_date = start_date
+        # P333 (Wave A1): the WHOLE slot walk is ONE atomic unit. The
+        # pre-P333 loop created each period straight into the request
+        # transaction with no enclosing block, so a typed refusal at
+        # slot N (the overlap → DuplicateResource → 409 below) left
+        # slots 1..N-1 written — and because wrap_response turns the
+        # refusal into a normal 409 Response, ATOMIC_REQUESTS COMMITTED
+        # the partial calendar (the live shape: a 3-slot create whose
+        # third slot overlapped a FILED window answered 409 with two
+        # DRAFT periods persisted). The block is a savepoint under the
+        # request transaction: every exception leaving it rolls back
+        # every period the walk created; the per-create savepoint below
+        # (P19/BE-M4) stays the IntegrityError race lane's own boundary.
+        with transaction.atomic():
+            created = []
+            current_date = start_date
 
-        for _ in range(periods):
-            if filing_frequency == "MONTHLY":
-                # P201 (audit _7 R5-L2): the monthly branch joins the
-                # P158 FORWARD-anchor contract — the pre-fix
-                # ``replace(day=1)`` anchored BACKWARD (a 15 March
-                # start generated a period beginning 1 March, BEFORE
-                # the request) while the quarterly branch anchored
-                # forward. Two branches, now one answer: the first
-                # anchor at-or-after the start (a day-1 start is the
-                # identity; a mid-month start anchors to the NEXT
-                # month's day 1).
-                if current_date.day != 1:
+            for _ in range(periods):
+                if filing_frequency == "MONTHLY":
+                    # P201 (audit _7 R5-L2): the monthly branch joins the
+                    # P158 FORWARD-anchor contract — the pre-fix
+                    # ``replace(day=1)`` anchored BACKWARD (a 15 March
+                    # start generated a period beginning 1 March, BEFORE
+                    # the request) while the quarterly branch anchored
+                    # forward. Two branches, now one answer: the first
+                    # anchor at-or-after the start (a day-1 start is the
+                    # identity; a mid-month start anchors to the NEXT
+                    # month's day 1).
+                    if current_date.day != 1:
+                        if current_date.month == 12:
+                            current_date = date(current_date.year + 1, 1, 1)
+                        else:
+                            current_date = date(current_date.year, current_date.month + 1, 1)
+                    # Monthly period
+                    period_start = current_date.replace(day=1)
+                    last_day = monthrange(current_date.year, current_date.month)[1]
+                    period_end = current_date.replace(day=last_day)
+
+                    # Due date is last day of following month
+                    if current_date.month == 12:
+                        due_date = date(current_date.year + 1, 1, 31)
+                    else:
+                        due_date = date(current_date.year, current_date.month + 1, 1)
+                        last_day_next = monthrange(due_date.year, due_date.month)[1]
+                        due_date = due_date.replace(day=last_day_next)
+
+                    # Move to next month
                     if current_date.month == 12:
                         current_date = date(current_date.year + 1, 1, 1)
                     else:
                         current_date = date(current_date.year, current_date.month + 1, 1)
-                # Monthly period
-                period_start = current_date.replace(day=1)
-                last_day = monthrange(current_date.year, current_date.month)[1]
-                period_end = current_date.replace(day=last_day)
 
-                # Due date is last day of following month
-                if current_date.month == 12:
-                    due_date = date(current_date.year + 1, 1, 31)
-                else:
-                    due_date = date(current_date.year, current_date.month + 1, 1)
-                    last_day_next = monthrange(due_date.year, due_date.month)[1]
-                    due_date = due_date.replace(day=last_day_next)
+                else:  # QUARTERLY
+                    # P111 (R1-M-08): the prescribed-period arithmetic. The
+                    # pre-P111 shape snapped every org to calendar quarters
+                    # (Jan–Mar/…) — a Dec–Feb registrant could not be
+                    # modelled. With the offset, a period STARTS on the
+                    # first month m (>= the start month) whose
+                    # (m - offset) mod 3 == 0, counted in absolute months
+                    # (year*12 + month-1); the period runs 3 calendar
+                    # months and the due date lands 1 month after its end
+                    # (IRAS: "your return is due 1 month after the end of
+                    # your accounting period").
+                    m = current_date.year * 12 + (current_date.month - 1)
+                    if offset is None:
+                        # P158 (audit 1's L-04): the calendar-aligned branch
+                        # joins the offset branch's FORWARD anchor — the
+                        # P111 contract ("the first anchor at-or-after the
+                        # start month") is THE contract for BOTH branches.
+                        # The pre-P158 floor `(m // 3) * 3` anchored
+                        # BACKWARD: a 10 Feb start generated a period
+                        # beginning 1 Jan — BEFORE the request — while the
+                        # same start with an offset anchored forward. Two
+                        # branches, two answers; now one (the at-anchor
+                        # start is identity under both shapes, so the
+                        # P111 pins hold byte-for-byte).
+                        steps = m % 3
+                        period_start_m = m if steps == 0 else m + (3 - steps)
+                    else:
+                        steps = (m - offset) % 3  # months until the next anchor
+                        period_start_m = m if steps == 0 else m + (3 - steps)
+                    period_start_year = period_start_m // 12
+                    period_start_month = (period_start_m % 12) + 1
+                    period_start = date(period_start_year, period_start_month, 1)
 
-                # Move to next month
-                if current_date.month == 12:
-                    current_date = date(current_date.year + 1, 1, 1)
-                else:
-                    current_date = date(current_date.year, current_date.month + 1, 1)
+                    period_end_m = period_start_m + 2
+                    period_end_year = period_end_m // 12
+                    period_end_month = (period_end_m % 12) + 1
+                    last_day = monthrange(period_end_year, period_end_month)[1]
+                    period_end = date(period_end_year, period_end_month, last_day)
 
-            else:  # QUARTERLY
-                # P111 (R1-M-08): the prescribed-period arithmetic. The
-                # pre-P111 shape snapped every org to calendar quarters
-                # (Jan–Mar/…) — a Dec–Feb registrant could not be
-                # modelled. With the offset, a period STARTS on the
-                # first month m (>= the start month) whose
-                # (m - offset) mod 3 == 0, counted in absolute months
-                # (year*12 + month-1); the period runs 3 calendar
-                # months and the due date lands 1 month after its end
-                # (IRAS: "your return is due 1 month after the end of
-                # your accounting period").
-                m = current_date.year * 12 + (current_date.month - 1)
-                if offset is None:
-                    # P158 (audit 1's L-04): the calendar-aligned branch
-                    # joins the offset branch's FORWARD anchor — the
-                    # P111 contract ("the first anchor at-or-after the
-                    # start month") is THE contract for BOTH branches.
-                    # The pre-P158 floor `(m // 3) * 3` anchored
-                    # BACKWARD: a 10 Feb start generated a period
-                    # beginning 1 Jan — BEFORE the request — while the
-                    # same start with an offset anchored forward. Two
-                    # branches, two answers; now one (the at-anchor
-                    # start is identity under both shapes, so the
-                    # P111 pins hold byte-for-byte).
-                    steps = m % 3
-                    period_start_m = m if steps == 0 else m + (3 - steps)
-                else:
-                    steps = (m - offset) % 3  # months until the next anchor
-                    period_start_m = m if steps == 0 else m + (3 - steps)
-                period_start_year = period_start_m // 12
-                period_start_month = (period_start_m % 12) + 1
-                period_start = date(period_start_year, period_start_month, 1)
+                    # Due date is last day of the month following period end
+                    due_m = period_end_m + 1
+                    due_year = due_m // 12
+                    due_month = (due_m % 12) + 1
+                    last_day_due = monthrange(due_year, due_month)[1]
+                    due_date = date(due_year, due_month, last_day_due)
 
-                period_end_m = period_start_m + 2
-                period_end_year = period_end_m // 12
-                period_end_month = (period_end_m % 12) + 1
-                last_day = monthrange(period_end_year, period_end_month)[1]
-                period_end = date(period_end_year, period_end_month, last_day)
+                    # Move to the next quarter's anchor month
+                    current_date = date(due_year, due_month, 1)
 
-                # Due date is last day of the month following period end
-                due_m = period_end_m + 1
-                due_year = due_m // 12
-                due_month = (due_m % 12) + 1
-                last_day_due = monthrange(due_year, due_month)[1]
-                due_date = date(due_year, due_month, last_day_due)
-
-                # Move to the next quarter's anchor month
-                current_date = date(due_year, due_month, 1)
-
-            # Check if period already exists
-            # P201 (audits 2026-12-12_4 N-3 / _5 R5-L4): the pre-check
-            # is SAME-TYPE only — an F8/F7 holding the identical
-            # window used to silently ``continue`` the requested F5
-            # slot away (no refusal, no row; the audits' silent-skip
-            # shape). Only an existing F5 is the idempotent skip's
-            # jurisdiction; an F8's window never suppresses an F5.
-            if GSTReturn.objects.filter(
-                org_id=org_id,
-                return_type="F5",
-                period_start=period_start,
-                period_end=period_end,
-            ).exists():
-                continue
-
-            # P193 (report 1's H-1 / report 2's H-02): THE OVERLAP
-            # REFUSAL — one accounting-period pattern per registrant
-            # means an F5 window can never overlap another F5 window
-            # of the same org (the pre-fix exact-tuple guard let a
-            # monthly October live INSIDE a quarterly Q4: the same
-            # supplies computed into two returns — report 2 reproduced
-            # the double-declaration live). The closed-interval
-            # predicate: start <= other.end AND end >= other.start
-            # (adjacency — 30 Sep end + 1 Oct start — is NOT overlap).
-            # F5-vs-F5 plus the P201 cross-type arm: a FILED/AMENDED
-            # **F8** covers its segment too, so a new F5 window inside
-            # it double-declares (F7s share the amended return's
-            # window BY DESIGN; a LIVE F8 re-derives instead — the
-            # P196 doctrine). The org-row FOR UPDATE above serialises
-            # racing creates; the v1.2.58 trigger is the direct-SQL
-            # backstop.
-            from django.db.models import Q
-
-            overlapping = (
-                GSTReturn.objects.filter(
-                    (
-                        Q(return_type="F5")
-                        | (Q(return_type="F8") & Q(status__in=("FILED", "AMENDED")))
-                    ),
+                # Check if period already exists
+                # P201 (audits 2026-12-12_4 N-3 / _5 R5-L4): the pre-check
+                # is SAME-TYPE only — an F8/F7 holding the identical
+                # window used to silently ``continue`` the requested F5
+                # slot away (no refusal, no row; the audits' silent-skip
+                # shape). Only an existing F5 is the idempotent skip's
+                # jurisdiction; an F8's window never suppresses an F5.
+                if GSTReturn.objects.filter(
                     org_id=org_id,
-                    period_start__lte=period_end,
-                    period_end__gte=period_start,
-                )
-                # the exact-duplicate window stays the idempotent
-                # skip's jurisdiction (the P179 window contract: the
-                # exists() pre-check above, the UNIQUE constraint, and
-                # the IntegrityError catch below own it) — the overlap
-                # predicate refuses PARTIAL overlaps only, so the race
-                # loser (exists pre-check misses a concurrent commit)
-                # still lands in the IntegrityError catch, never here.
-                # (The exact-window-over-FILED-F8 shape lands in the
-                # IntegrityError catch via the trigger — never created.)
-                .exclude(period_start=period_start, period_end=period_end)
-                .order_by("period_start")
-                .first()
-            )
-            if overlapping is not None:
-                raise DuplicateResource(
-                    f"A previously filed {overlapping.return_type} already covers "
-                    f"{overlapping.period_start} to "
-                    f"{overlapping.period_end} — the requested window "
-                    f"{period_start} to {period_end} overlaps it. One "
-                    "accounting-period pattern per registrant: the same "
-                    "supplies can never be declared in two filed returns.",
-                    code="overlapping_period",
-                    details={
-                        "conflicting_return_id": str(overlapping.id),
-                        "conflicting_period_start": overlapping.period_start.isoformat(),
-                        "conflicting_period_end": overlapping.period_end.isoformat(),
-                        "requested_period_start": period_start.isoformat(),
-                        "requested_period_end": period_end.isoformat(),
-                    },
-                )
-
-            try:
-                # P19/BE-M4: the create runs in its own savepoint — the
-                # P18 catch without one poisoned the surrounding
-                # ATOMIC_REQUESTS transaction (an aborted transaction
-                # makes the NEXT loop query raise
-                # TransactionManagementError → the untyped 500 the fix
-                # claimed to prevent).
-                with transaction.atomic():
-                    gst_return = GSTReturn.objects.create(
-                        org_id=org_id,
-                        period_start=period_start,
-                        period_end=period_end,
-                        filing_due_date=due_date,
-                        status="DRAFT",
-                    )
-            except IntegrityError as exc:
-                # P18/BE-L4: a concurrent create won the UNIQUE(org, type,
-                # period_start, period_end) race between our .exists()
-                # pre-check and this insert — the period exists; treat it
-                # as created-by-the-other-worker and skip cleanly.
-                #
-                # P206 (audit 2026-12-13 report 4's R8-M3): the swallow
-                # NARROWS to that exact race alone — the pre-P206 shape
-                # caught EVERY IntegrityError, so the P201 overlap
-                # trigger's ``check_violation`` (the exact-window-over-
-                # FILED-F8 shape the pre-check deliberately routes here)
-                # died in the same silent ``continue`` and the API
-                # answered ``201 Created 0 return periods`` — the
-                # statutory refusal encoded in the trigger never
-                # surfaced (one error byte, zero). Every NON-unique
-                # violation now re-raises through the typed mapping:
-                # the trigger's own message (the GST-P201 signature)
-                # rides ``overlapping_period``; anything else is the
-                # honest ``period_create_refused`` with the constraint's
-                # text in details.
-                cause = exc.__cause__ or exc
-                sqlstate = getattr(cause, "sqlstate", None) or getattr(exc, "pgcode", None) or ""
-                message = str(cause) or str(exc)
-                if sqlstate == "23505":
+                    return_type="F5",
+                    period_start=period_start,
+                    period_end=period_end,
+                ).exists():
                     continue
-                if "GST-P201" in message:
-                    # the trigger's refusal — two shapes. The EXACT-window
-                    # F5 sibling (an any-status duplicate of the window
-                    # being inserted) is the idempotent skip's own
-                    # jurisdiction: the trigger raises BEFORE the INSERT,
-                    # so the UNIQUE(org, type, window) race the P18/BE-L4
-                    # catch exists for actually surfaces HERE (the
-                    # 23514 trigger path, never a 23505 — the constraint
-                    # never evaluates). Every OTHER trigger refusal (a
-                    # partial overlap, an F8 segment) is the typed
-                    # ``overlapping_period`` the audits' R8-M3 demands —
-                    # never the silent 201/0-periods skip.
-                    exact_sibling = GSTReturn.objects.filter(
+
+                # P193 (report 1's H-1 / report 2's H-02): THE OVERLAP
+                # REFUSAL — one accounting-period pattern per registrant
+                # means an F5 window can never overlap another F5 window
+                # of the same org (the pre-fix exact-tuple guard let a
+                # monthly October live INSIDE a quarterly Q4: the same
+                # supplies computed into two returns — report 2 reproduced
+                # the double-declaration live). The closed-interval
+                # predicate: start <= other.end AND end >= other.start
+                # (adjacency — 30 Sep end + 1 Oct start — is NOT overlap).
+                # F5-vs-F5 plus the P201 cross-type arm: a FILED/AMENDED
+                # **F8** covers its segment too, so a new F5 window inside
+                # it double-declares (F7s share the amended return's
+                # window BY DESIGN; a LIVE F8 re-derives instead — the
+                # P196 doctrine). The org-row FOR UPDATE above serialises
+                # racing creates; the v1.2.58 trigger is the direct-SQL
+                # backstop.
+                from django.db.models import Q
+
+                overlapping = (
+                    GSTReturn.objects.filter(
+                        (
+                            Q(return_type="F5")
+                            | (Q(return_type="F8") & Q(status__in=("FILED", "AMENDED")))
+                        ),
                         org_id=org_id,
-                        return_type="F5",
-                        period_start=period_start,
-                        period_end=period_end,
-                    ).first()
-                    if exact_sibling is not None:
-                        continue
-                    raise ValidationError(
-                        "The requested period overlaps an existing "
-                        "return window of this organisation — one "
-                        "accounting-period pattern per registrant: "
-                        "the same supplies can never be declared in two "
-                        "returns. " + message[:400],
+                        period_start__lte=period_end,
+                        period_end__gte=period_start,
+                    )
+                    # the exact-duplicate window stays the idempotent
+                    # skip's jurisdiction (the P179 window contract: the
+                    # exists() pre-check above, the UNIQUE constraint, and
+                    # the IntegrityError catch below own it) — the overlap
+                    # predicate refuses PARTIAL overlaps only, so the race
+                    # loser (exists pre-check misses a concurrent commit)
+                    # still lands in the IntegrityError catch, never here.
+                    # (The exact-window-over-FILED-F8 shape lands in the
+                    # IntegrityError catch via the trigger — never created.)
+                    .exclude(period_start=period_start, period_end=period_end)
+                    .order_by("period_start")
+                    .first()
+                )
+                if overlapping is not None:
+                    raise DuplicateResource(
+                        f"A previously filed {overlapping.return_type} already covers "
+                        f"{overlapping.period_start} to "
+                        f"{overlapping.period_end} — the requested window "
+                        f"{period_start} to {period_end} overlaps it. One "
+                        "accounting-period pattern per registrant: the same "
+                        "supplies can never be declared in two filed returns.",
                         code="overlapping_period",
+                        details={
+                            "conflicting_return_id": str(overlapping.id),
+                            "conflicting_period_start": overlapping.period_start.isoformat(),
+                            "conflicting_period_end": overlapping.period_end.isoformat(),
+                            "requested_period_start": period_start.isoformat(),
+                            "requested_period_end": period_end.isoformat(),
+                        },
+                    )
+
+                try:
+                    # P19/BE-M4: the create runs in its own savepoint — the
+                    # P18 catch without one poisoned the surrounding
+                    # ATOMIC_REQUESTS transaction (an aborted transaction
+                    # makes the NEXT loop query raise
+                    # TransactionManagementError → the untyped 500 the fix
+                    # claimed to prevent).
+                    with transaction.atomic():
+                        gst_return = GSTReturn.objects.create(
+                            org_id=org_id,
+                            period_start=period_start,
+                            period_end=period_end,
+                            filing_due_date=due_date,
+                            status="DRAFT",
+                        )
+                except IntegrityError as exc:
+                    # P18/BE-L4: a concurrent create won the UNIQUE(org, type,
+                    # period_start, period_end) race between our .exists()
+                    # pre-check and this insert — the period exists; treat it
+                    # as created-by-the-other-worker and skip cleanly.
+                    #
+                    # P206 (audit 2026-12-13 report 4's R8-M3): the swallow
+                    # NARROWS to that exact race alone — the pre-P206 shape
+                    # caught EVERY IntegrityError, so the P201 overlap
+                    # trigger's ``check_violation`` (the exact-window-over-
+                    # FILED-F8 shape the pre-check deliberately routes here)
+                    # died in the same silent ``continue`` and the API
+                    # answered ``201 Created 0 return periods`` — the
+                    # statutory refusal encoded in the trigger never
+                    # surfaced (one error byte, zero). Every NON-unique
+                    # violation now re-raises through the typed mapping:
+                    # the trigger's own message (the GST-P201 signature)
+                    # rides ``overlapping_period``; anything else is the
+                    # honest ``period_create_refused`` with the constraint's
+                    # text in details.
+                    cause = exc.__cause__ or exc
+                    sqlstate = (
+                        getattr(cause, "sqlstate", None) or getattr(exc, "pgcode", None) or ""
+                    )
+                    message = str(cause) or str(exc)
+                    if sqlstate == "23505":
+                        continue
+                    if "GST-P201" in message:
+                        # the trigger's refusal — two shapes. The EXACT-window
+                        # F5 sibling (an any-status duplicate of the window
+                        # being inserted) is the idempotent skip's own
+                        # jurisdiction: the trigger raises BEFORE the INSERT,
+                        # so the UNIQUE(org, type, window) race the P18/BE-L4
+                        # catch exists for actually surfaces HERE (the
+                        # 23514 trigger path, never a 23505 — the constraint
+                        # never evaluates). Every OTHER trigger refusal (a
+                        # partial overlap, an F8 segment) is the typed
+                        # ``overlapping_period`` the audits' R8-M3 demands —
+                        # never the silent 201/0-periods skip.
+                        exact_sibling = GSTReturn.objects.filter(
+                            org_id=org_id,
+                            return_type="F5",
+                            period_start=period_start,
+                            period_end=period_end,
+                        ).first()
+                        if exact_sibling is not None:
+                            continue
+                        raise ValidationError(
+                            "The requested period overlaps an existing "
+                            "return window of this organisation — one "
+                            "accounting-period pattern per registrant: "
+                            "the same supplies can never be declared in two "
+                            "returns. " + message[:400],
+                            code="overlapping_period",
+                        ) from exc
+                    raise ValidationError(
+                        "The period-create failed a database integrity "
+                        "constraint and was refused (never silently "
+                        "skipped): " + message[:400],
+                        code="period_create_refused",
+                        details={"sqlstate": sqlstate},
                     ) from exc
-                raise ValidationError(
-                    "The period-create failed a database integrity "
-                    "constraint and was refused (never silently "
-                    "skipped): " + message[:400],
-                    code="period_create_refused",
-                    details={"sqlstate": sqlstate},
-                ) from exc
-            created.append(gst_return)
+                created.append(gst_return)
 
         return created
 
@@ -1356,11 +1407,21 @@ class GSTReturnService:
                     code="return_expired_immutable",
                 )
             if gst_return.status in ("FILED", "AMENDED"):
-                raise ValidationError(
+                # P333 (Wave E1): the typed 409 the API guide documents
+                # for this route — the untyped ValidationError answered
+                # 400 ``validation_error`` while ImmutabilityError (409)
+                # sat unused. The message keeps its honest remedy copy.
+                raise ImmutabilityError(
                     f"Cannot recalculate F5 for status '{gst_return.status}': the "
                     "filed return is the statutory record and is immutable. "
-                    "Use the amendment flow to correct it."
+                    "Use the amendment flow to correct it.",
+                    code="return_filed_immutable",
                 )
+
+            # P333 (Wave E2): the expiry truth precedes the compute remedy
+            # for every unfiled status (the file seam's P237/W11 order) —
+            # an F7 past its request window never recomputes.
+            _refuse_expired_f7_request(gst_return)
 
             # Only recalculate if in DRAFT status or forced
             if gst_return.status not in ("DRAFT", "COMPUTED") and not force_recalculate:
@@ -1866,6 +1927,11 @@ class GSTReturnService:
                     "Only COMPUTED returns can be reviewed."
                 )
 
+            # P333 (Wave E2): a COMPUTED F7 past its request window never
+            # reviews — the same typed refusal the file seam carries (the
+            # pre-P333 shape certified figures IRAS would refuse to receive).
+            _refuse_expired_f7_request(gst_return)
+
             if boxes:
                 # snapshot the computed values BEFORE the reviewer's
                 # figures apply — the delta trail needs what the
@@ -2365,22 +2431,7 @@ class GSTReturnService:
                 # (a late F5 files with its late evidence — the
                 # filed_late disclosure family) — the gate is F7-only
                 # by construction.
-                if (
-                    gst_return.return_type == "F7"
-                    and timezone.localdate() > gst_return.filing_due_date
-                ):
-                    raise ValidationError(
-                        f"The F7 request expired on {gst_return.filing_due_date} — "
-                        "IRAS deletes an F7 request not submitted within 14 days "
-                        "of the request. Request a fresh F7 for the period (the "
-                        "expired request is retired and a successor with a new "
-                        "window mints — the P232 retirement), or record the "
-                        "IRAS officer's extended deadline first "
-                        "(POST /api/v1/{org_id}/gst/returns/{id}/"
-                        "extend-f7-deadline/ — the extension seam's own "
-                        "evidence trail).",
-                        code="f7_request_expired",
-                    )
+                _refuse_expired_f7_request(gst_return)
                 raise ValidationError(
                     f"Cannot file return with status '{gst_return.status}' — "
                     "compute the return first (POST /api/v1/{org_id}/gst/"
@@ -2395,19 +2446,9 @@ class GSTReturnService:
             # rides inside the status block above, before the generic
             # compute-first raise, so the expiry truth precedes the
             # compute remedy on every unfiled status).
-            if gst_return.return_type == "F7" and timezone.localdate() > gst_return.filing_due_date:
-                raise ValidationError(
-                    f"The F7 request expired on {gst_return.filing_due_date} — "
-                    "IRAS deletes an F7 request not submitted within 14 days "
-                    "of the request. Request a fresh F7 for the period (the "
-                    "expired request is retired and a successor with a new "
-                    "window mints — the P232 retirement), or record the "
-                    "IRAS officer's extended deadline first "
-                    "(POST /api/v1/{org_id}/gst/returns/{id}/"
-                    "extend-f7-deadline/ — the extension seam's own "
-                    "evidence trail).",
-                    code="f7_request_expired",
-                )
+            # P333 (Wave E2): the shared predicate/refusal (the one date
+            # logic for the file, compute and review seams).
+            _refuse_expired_f7_request(gst_return)
 
             # P267 (the audits' GST-04, report 11 — "check both limits
             # at submission"): the five-year correction window gates

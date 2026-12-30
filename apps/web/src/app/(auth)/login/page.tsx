@@ -136,6 +136,18 @@ export default function LoginPage() {
           );
           return;
         }
+        // P333/C1: the mid-login MFA change — the backend's typed 401
+        // from verify_login_code when the confirmed device vanished
+        // between the password verdict and the code submit (the
+        // fail-CLOSED gate: "start the sign-in again"). Its message
+        // does not match the 401 arm's /account locked/ passthrough, so
+        // it fell through to the generic wrong-password copy — the
+        // same masking class. The mfa_locked branch's own shape: the
+        // backend's actionable message renders verbatim.
+        if (err.code === "mfa_state_changed") {
+          setError(err.message);
+          return;
+        }
         // P236/V6 (LSG15-M01, verified live + source): mfa_locked is
         // handled REGARDLESS of mfaStep — the backend's cold-login
         // path gates a locked device BEFORE minting the challenge

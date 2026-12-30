@@ -1798,9 +1798,15 @@ def coverage_position(
     # P279: only the EFFECTIVE rows — the superseded chain never
     # counts toward the position (the report's "position reads must
     # use only the effective successor")
+    # P333 (Wave F1): the order is TOTAL — (deadline, document_ref) alone
+    # is not unique across directions/types, so the LIMIT/OFFSET window
+    # held an arbitrary order among tied rows (a row could answer on two
+    # pages, or on none). direction + document_type complete the
+    # ACTIVE-row identity (uq_invoicenow_coverage_document); id is the
+    # belt-and-braces final key.
     effective_rows = InvoiceNowCoverageDocument.objects.filter(
         org=org, gst_return=gst_return, declaration_status="ACTIVE"
-    ).order_by("deadline", "document_ref")
+    ).order_by("deadline", "document_ref", "direction", "document_type", "id")
     row_count = effective_rows.count()
     windowed = limit is not None or row_count > DEFAULT_ROW_LIMIT
     window = limit if limit is not None else DEFAULT_ROW_LIMIT

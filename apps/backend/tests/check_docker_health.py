@@ -74,9 +74,22 @@ BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 # the container cluster's stale pair (the two-clusters drift the
 # coherence gate now closes: a schema rung that moves the census
 # fails test_docker_backend_stack_p141 unless this pair moves in step).
+# 2026-12-30 (the Docker refresh): the census is the FRAMEWORK-EXCLUDING
+# form — the z-sandbox mirror's own query (docker/README.md pitfall #9,
+# docker/z-sandbox-initdb/04-demo-substrate.sh). The pre-refresh
+# information_schema.tables form reads 48 on a fresh volume but
+# INFLATES the moment pytest runs against test_ledgersg_dev
+# (--reuse-db --no-migrations lands auth_group* in core: 50 observed
+# on the live scratch cluster) — a false UNHEALTHY after
+# `backend_api_service_docker.sh test`. A fresh load answers 48 under
+# BOTH forms (the P110 live fresh-boot gate pins the information_schema
+# form on the empty database; this runtime probe must survive use).
 DOMAIN_OBJECTS_SQL = (
-    "SELECT count(*) FROM information_schema.tables "
-    "WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')"
+    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+    "WHERE c.relkind IN ('r','v') "
+    "AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') "
+    "AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' "
+    "AND c.relname NOT LIKE 'token_blacklist_%'"
 )
 # P141 in-step: 37 -> 39 (the P139 webauthn rung's two tables, v1.2.33 —
 # the P141 repair moves the container cluster to the live census)
@@ -421,7 +434,7 @@ P331_AUDIT_WORD_SQL = (
     "SELECT count(*) FROM pg_proc p JOIN pg_namespace n "
     "ON n.oid = p.pronamespace "
     "WHERE n.nspname = 'audit' AND p.proname = 'append_event' "
-    "AND p.prosrc LIKE '%''RECOVERY_CODE_USED'')%'"
+    "AND p.prosrc LIKE '%''RECOVERY_CODE_USED''%'"
 )
 # P332 (the posture rung v1.2.108 — r4's S-1 + S-5): chk_igds_evidence
 # VALIDATED and NO table-level INSERT grant of ledgersg_app on
@@ -594,12 +607,25 @@ def _container_state(client: Any, name: str) -> CheckResult:
     try:
         container = client.containers.get(name)
     except Exception as exc:
-        return CheckResult(name, False, f"not found ({exc.__class__.__name__})")
+        return CheckResult(
+            name,
+            False,
+            f"not found ({exc.__class__.__name__}) — start the stack: "
+            f"./backend_api_service_docker.sh up",
+        )
     attrs = container.attrs.get("State", {})
     health = attrs.get("Health", {}).get("Status", "no healthcheck")
     status = getattr(container, "status", attrs.get("Status", "unknown"))
     ok = status == "running" and health in ("healthy", "no healthcheck")
-    return CheckResult(name, ok, f"status={status} health={health}")
+    detail = f"status={status} health={health}"
+    if not ok:
+        # 2026-12-30: the actionable tail — the two commands that answer
+        # every container-state failure (a dead/exited or unhealthy service).
+        detail += (
+            " — inspect: ./backend_api_service_docker.sh logs "
+            f"{name} 200  (restart: ./backend_api_service_docker.sh up)"
+        )
+    return CheckResult(name, ok, detail)
 
 
 def _provenance_suffix(body_text: str) -> str:
@@ -695,7 +721,13 @@ def _both_databases(client: Any) -> CheckResult:
             return CheckResult(name, False, f"{db_name}: psql exit {code} ({text.strip()[:60]!r})")
         if count != str(EXPECTED_DOMAIN_OBJECTS):
             detail = f"{db_name}: {count!r} domain objects "
-            detail += f"(expected {EXPECTED_DOMAIN_OBJECTS})"
+            detail += f"(expected {EXPECTED_DOMAIN_OBJECTS}; framework tables excluded)"
+            detail += (
+                " — a stale or partially-provisioned volume: re-provision with "
+                "./backend_api_service_docker.sh reinit (DESTROYS the volumes), or "
+                "apply the schema rung host-side (scripts/apply_p332_rung.py is the "
+                "current v1.2.108 rung) to keep the data"
+            )
             return CheckResult(name, False, detail)
         # P106: the policy count rides the same probe
         try:
@@ -1244,7 +1276,14 @@ def _p243_rung_probes(client: Any) -> CheckResult:
                         "probe targeted 'unknown' and no such rung row "
                         "exists; fix the schema file, not the volume"
                         if unparseable_banner
-                        else "a stale volume — reinit or re-run the schema"
+                        else (
+                        "a stale volume — the volume predates the rung this row "
+                        "names; apply that rung host-side (the current head is "
+                        "python3 scripts/apply_p332_rung.py, the v1.2.108 posture "
+                        "rung, on BOTH databases) or re-provision with "
+                        "./backend_api_service_docker.sh reinit (DESTROYS the "
+                        "volumes)"
+                    )
                     )
                 return CheckResult(
                     name,
@@ -1980,6 +2019,16 @@ def main(argv: list[str] | None = None) -> int:
         EXIT_SKIPPED: "SKIPPED",
     }.get(code, "UNKNOWN")
     print(f"stack {verdict} — exit {code}")
+    if code == EXIT_UNHEALTHY and not args.json:
+        # 2026-12-30: the remedy footer — the FAIL rows above name the
+        # probe; these two lines name the command.
+        print(
+            "remedy — a stale-volume row: python3 scripts/apply_p332_rung.py "
+            "(host-side, both databases — the current v1.2.108 rung) or "
+            "./backend_api_service_docker.sh reinit (DESTROYS the volumes); a "
+            "not-found/unhealthy container: ./backend_api_service_docker.sh up, "
+            "then: ./backend_api_service_docker.sh logs <service> 200"
+        )
     return code
 
 

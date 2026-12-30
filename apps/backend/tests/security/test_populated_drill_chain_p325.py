@@ -146,3 +146,53 @@ class TestTheDrillChainP325:
             "drill compares against a shape the chain cannot reach "
             "(the M-7 class; re-run the drill after every rung)"
         )
+
+    def test_a6_a_tail_applier_without_rung_version_is_exit_2(
+        self, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """P333 / G3: the never-trail check fired only when BOTH regexes
+        matched (``if header_version and tail_version:``) — a tail
+        applier carrying no ``RUNG_VERSION = "x.y.z"`` passed silently
+        and the drill answered PARITY over a chain nobody had stamped.
+        Either miss must be exit 2 with the cause named."""
+        import sys
+
+        sys.path.insert(0, str(SCRIPTS))
+        import populated_upgrade_parity as drill
+
+        fake_repo = tmp_path / "repo"
+        (fake_repo / "scripts").mkdir(parents=True)
+        (fake_repo / "apps" / "backend").mkdir(parents=True)
+        for name in drill.THE_CHAIN:
+            body = 'RUNG_VERSION = "1.2.1"\n' if name != drill.THE_CHAIN[-1] else "# no stamp\n"
+            (fake_repo / "scripts" / name).write_text(body)
+        header = (SCHEMA_FILE.read_text(encoding="utf-8"))[:4000]
+        (fake_repo / "apps" / "backend" / "database_schema.sql").write_text(header)
+        with pytest.raises(SystemExit) as exc:
+            drill.resolve_chain(fake_repo)
+        assert exc.value.code == 2
+        out = capsys.readouterr().out
+        assert drill.THE_CHAIN[-1] in out and "RUNG_VERSION" in out, out
+
+    def test_a6b_a_malformed_schema_header_is_exit_2(
+        self, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The sibling miss: a schema header without a readable
+        ``Version: x.y.z`` must be exit 2 naming the header — never a
+        silent pass."""
+        import sys
+
+        sys.path.insert(0, str(SCRIPTS))
+        import populated_upgrade_parity as drill
+
+        fake_repo = tmp_path / "repo"
+        (fake_repo / "scripts").mkdir(parents=True)
+        (fake_repo / "apps" / "backend").mkdir(parents=True)
+        for name in drill.THE_CHAIN:
+            (fake_repo / "scripts" / name).write_text('RUNG_VERSION = "1.2.1"\n')
+        (fake_repo / "apps" / "backend" / "database_schema.sql").write_text("-- no header\n")
+        with pytest.raises(SystemExit) as exc:
+            drill.resolve_chain(fake_repo)
+        assert exc.value.code == 2
+        out = capsys.readouterr().out
+        assert "database_schema.sql" in out and "Version" in out, out

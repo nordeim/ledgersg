@@ -9,6 +9,34 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.52.0 (2026-12-30 — the contained-stack Docker refresh, a
+#            NO-RUNG wave [v1.2.108 holds; the census HOLDS 48/158]: the
+#            owner's two-part request — the contained stack as a ONE-
+#            COMMAND backend environment for agents and humans, driven
+#            over HTTP with or without apps/web. (1) `seed` streams the
+#            api container's log into E2E_BACKEND_LOG for the substrate
+#            bootstrap (the P197 verification-token channel: the token
+#            rides api stdout — `docker logs`, never the host's
+#            /tmp/backend.log — so the pre-refresh `seed`/`onboard` died
+#            with "no verification token" on every fresh host). (2) `test`
+#            mounts the repo root READ-ONLY at /repo and runs the suite
+#            from /repo/apps/backend (92 test files resolve the repo root
+#            as Path(__file__).parents[4] — from /app alone they died at
+#            collection; the z-sandbox mirror's live-proven shape) with
+#            git + ripgrep in the throw-away layer and RUFF_CACHE_DIR off
+#            the read-only mount. (3) `up`/`reinit` print the next useful
+#            commands (health URL, seed, smoke, test, db/query, logs) and
+#            run the health sweep once, so a STALE volume is flagged at
+#            boot with the exact remedy (python3 scripts/apply_p332_rung.py
+#            host-side, or reinit). (4) `health` prints the remedy footer
+#            on an UNHEALTHY verdict; the health check's census moves to
+#            the framework-excluding pg_class form (the pre-refresh
+#            information_schema count inflated to 50 after `test` ran
+#            against test_ledgersg_dev — a false UNHEALTHY). The compose
+#            contract, every env knob name and every default are
+#            UNCHANGED; the P332 populated-database guard is untouched —
+#            initdb loads FRESH databases only and a populated database
+#            still refuses a bare reload.)
 # Version : 2.51.0 (P332 — the posture rung, a RUNG wave [v1.2.107 ->
 #            v1.2.108; the census HOLDS 48/158 — a constraint-validation
 #            move and an ACL move are census-blind]: the 2026-12-29 audit
@@ -443,7 +471,7 @@
 #           pair [seed + manage]; P104 reinit + the verification pair
 #           [test + shell]. The non-Docker serving path remains
 #           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-16
+# Last Updated: 2026-12-30
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -565,6 +593,24 @@ compose_cmd() {
     docker compose -f "$COMPOSE_FILE" --env-file "$DOCKER_ENV_FILE" "$@"
 }
 
+# 2.52.0: the next useful commands, printed after every boot — the
+# health URL, the substrate bootstrap, the contained pytest lane, the
+# database seams and the log tail. Pure echo; no state.
+print_next_steps() {
+    log_info "Next:"
+    log_info "  health:    curl -s $API_URL   (or: $SCRIPT_NAME health --json)"
+    log_info "  substrate: $SCRIPT_NAME seed   (the repo's own"
+    log_info "             scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000,"
+    log_info "             with the api container's log streamed as E2E_BACKEND_LOG — the"
+    log_info "             verification token rides docker logs, never a host file)"
+    log_info "  prove it:  $SCRIPT_NAME smoke  (health 200 + a demo login roundtrip)"
+    log_info "  pytest:    $SCRIPT_NAME test   (the whole backend gate in a throw-away api"
+    log_info "             container: the repo root read-only at /repo, the suite from"
+    log_info "             /repo/apps/backend against ${POSTGRES_TEST_DB:-test_ledgersg_dev})"
+    log_info "  database:  $SCRIPT_NAME db [${POSTGRES_TEST_DB:-test_ledgersg_dev}]  ·  $SCRIPT_NAME query 'SELECT count(*) FROM core.app_user'"
+    log_info "  logs:      $SCRIPT_NAME logs api 200"
+}
+
 # ============================================================================
 # SERVICE COMMANDS
 # ============================================================================
@@ -584,7 +630,12 @@ stack_up() {
     log_info "             (the published bind: ${LEDGERSG_DOCKER_DB_BIND:-127.0.0.1} — set LEDGERSG_DOCKER_DB_BIND=0.0.0.0 for a cloud host)"
     log_info "Redis:      localhost:6379 (authenticated — the password is in .docker.env)"
     log_info "             (the published bind: ${LEDGERSG_DOCKER_REDIS_BIND:-127.0.0.1})"
-    log_info "Verify with: $SCRIPT_NAME health ; $SCRIPT_NAME smoke"
+    # 2.52.0: the health sweep runs ONCE at boot — a STALE volume (a
+    # volume first booted on an older schema rung) is flagged here with
+    # its remedy instead of at the first failing pytest run. Non-fatal:
+    # `up --wait` above already gated the container healthchecks.
+    run_health || log_warning "the stack is up but the health sweep FAILED — read the FAIL rows above before using it"
+    print_next_steps
 }
 
 stack_down() {
@@ -604,8 +655,9 @@ stack_reinit() {
     log_warning "this DESTROYS the postgres_data/redis_data volumes — the initdb hook re-lands the schema on boot"
     compose_cmd down -v
     compose_cmd up -d --wait
-    log_success "the stack is re-provisioned from database_schema.sql (both dev databases)"
-    log_info "Verify with: $SCRIPT_NAME health ; $SCRIPT_NAME smoke"
+    log_success "the stack is re-provisioned from database_schema.sql (both dev databases — fresh, so the P332 populated-database guard passes)"
+    run_health || log_warning "the health sweep FAILED on the fresh volume — read the FAIL rows above"
+    print_next_steps
 }
 
 # P94: the database interaction path the docs teach, as a command.
@@ -659,7 +711,14 @@ run_health() {
     fi
     # P106: the probe target rides the env-driven API base (the --api-url
     # flag the health check itself supports)
-    "$python_bin" "$HEALTH_CHECK" --api-url "$API_URL" "${extra_args[@]}"
+    local health_rc=0
+    "$python_bin" "$HEALTH_CHECK" --api-url "$API_URL" "${extra_args[@]}" || health_rc=$?
+    if [[ "$health_rc" -eq 1 ]]; then
+        log_error "UNHEALTHY (exit 1) — act on the FAIL rows above:"
+        log_error "  a stale-volume row: python3 scripts/apply_p332_rung.py (host-side, BOTH databases — the current v1.2.108 rung) or $SCRIPT_NAME reinit (DESTROYS the volumes)"
+        log_error "  a not-found/unhealthy container: $SCRIPT_NAME up ; then $SCRIPT_NAME logs <service> 200"
+    fi
+    return "$health_rc"
 }
 
 run_smoke() {
@@ -708,7 +767,37 @@ stack_seed() {
     # and honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD for non-default credentials.
     # P106: the target is the env-driven API base (a cloud host's published
     # endpoint, or an off-host operator driving this stack's port).
-    bash "$bootstrap" "$API_BASE"
+    # 2.52.0: the verification-token channel. The bootstrap (P197) greps the
+    # email-verify token out of ${E2E_BACKEND_LOG:-/tmp/backend.log}; in this
+    # stack the token is printed by the api CONTAINER (the console email
+    # backend), so the host file never carries it — the pre-refresh `seed`
+    # died with "no verification token" on every fresh host. Stream the api
+    # container's log into a private temp file for the bootstrap's lifetime
+    # (the z-sandbox runner's own shape), then stop the streamer and remove
+    # the file on BOTH outcomes. The operator's own E2E_BACKEND_LOG wins.
+    local api_log=""
+    api_log="$(mktemp "${TMPDIR:-/tmp}/ledgersg-api-log.XXXXXX")"
+    local streamer_pid=""
+    if [[ -z "${E2E_BACKEND_LOG:-}" ]]; then
+        docker logs -f "$API_CONTAINER" > "$api_log" 2>&1 &
+        streamer_pid=$!
+        log_info "streaming docker logs $API_CONTAINER -> $api_log (the verification-token channel)"
+    fi
+    local seed_rc=0
+    if [[ -n "${E2E_BACKEND_LOG:-}" ]]; then
+        bash "$bootstrap" "$API_BASE" || seed_rc=$?
+    else
+        E2E_BACKEND_LOG="$api_log" bash "$bootstrap" "$API_BASE" || seed_rc=$?
+    fi
+    if [[ -n "$streamer_pid" ]]; then
+        kill "$streamer_pid" 2>/dev/null || true
+        wait "$streamer_pid" 2>/dev/null || true
+    fi
+    rm -f "$api_log"
+    if [[ "$seed_rc" -ne 0 ]]; then
+        log_error "the substrate bootstrap exited $seed_rc — read the lines above; the api log: $SCRIPT_NAME logs api 200"
+        exit "$seed_rc"
+    fi
     log_success "the demo substrate is seeded — a login roundtrip now works:"
     log_info "verify with: $SCRIPT_NAME smoke"
 }
@@ -907,14 +996,28 @@ stack_test() {
         log_error "could not read LEDGERSG_DOCKER_DB_PASSWORD from $DOCKER_ENV_FILE"
         exit 1
     fi
-    log_info "the dev group + postgresql-client install inside the throw-away layer (the image stays lean)"
+    log_info "the dev group + postgresql-client + git + ripgrep install inside the throw-away layer (the image stays lean)"
+    # 2.52.0: the repo root, READ-ONLY at /repo — 92 test files resolve the
+    # repo root as Path(__file__).parents[4] and walk docs/, scripts/ and
+    # .github/; from /app (the backend-only mount) they died at collection
+    # (IndexError) — the z-sandbox mirror's live-proven shape (its README,
+    # "Running the suites inside the mirror"). The suite runs from
+    # /repo/apps/backend; the dev extra installs from /app (the writable
+    # bind mount — pip's egg-info cannot land on the read-only tree);
+    # RUFF_CACHE_DIR keeps ruff's cache off it too (pytest's own cache
+    # provider is disabled by pytest.ini's addopts).
+    local host_repo_root=""
+    host_repo_root="$(cd "${SCRIPT_DIR}/../.." && pwd)"
     compose_cmd run --rm \
+        -v "${host_repo_root}:/repo:ro" \
+        -w /repo/apps/backend \
         -e DB_NAME="${POSTGRES_TEST_DB:-test_ledgersg_dev}" \
         -e DB_USER=ledgersg \
         -e DB_PASSWORD="$db_password" \
         -e TEST_PG_HOST=db \
         -e PGHOST=db \
-        api sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1; pip install -q -e '.[dev]' && pytest --reuse-db --no-migrations -q"
+        -e RUFF_CACHE_DIR=/tmp/ruff-cache \
+        api sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client git ripgrep >/dev/null 2>&1; cd /app && pip install -q -e '.[dev]' && cd /repo/apps/backend && python -m pytest --reuse-db --no-migrations -q"
     log_success "the contained suite passed — the 02-test-db.sh database served its purpose"
 }
 
@@ -1029,9 +1132,19 @@ THE AI-AGENT TURNKEY PATH (P98 + P104 + P110):
     $SCRIPT_NAME up && $SCRIPT_NAME seed && $SCRIPT_NAME smoke
     → a fully-working, data-carrying API that an agent (or the
       web frontend) can drive — no host-side venv, no node_modules.
+      `seed` streams the api container's log for the bootstrap's
+      verification token (E2E_BACKEND_LOG) — nothing to prepare.
+      The manual equivalent, against the published port:
+        docker logs -f ledgersg_api > /tmp/backend.log 2>&1 &
+        E2E_BACKEND_LOG=/tmp/backend.log \
+          bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
     $SCRIPT_NAME test
     → the whole backend gate, contained — the stack SERVES the
-      suite (02-test-db.sh's database), not just the API.
+      suite (02-test-db.sh's database), not just the API. The repo
+      root is mounted read-only at /repo and the suite runs from
+      /repo/apps/backend (the repo-relative tests need the monorepo
+      layout); a STALE volume is named by `health` first — apply
+      python3 scripts/apply_p332_rung.py host-side or reinit.
       P230: POSTGRES_TEST_DB=<name> retargets BOTH the provisioned
       database and the suite's DB_NAME (one source of truth).
     $SCRIPT_NAME query 'SELECT count(*) FROM core.app_user'

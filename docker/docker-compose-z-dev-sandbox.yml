@@ -6,15 +6,25 @@
 #
 # Differences from apps/backend/docker-compose.yml (the P110 production
 # stack — backend-only, code bind-mounted, schema via initdb):
-#   - FOUR services: db (PG 17 — the sandbox's own version; the P110
-#     stack pins PG 16 for its production contract) + redis + api (the
-#     venv image, code COPIED at build) + web (Next dev server, code
-#     COPIED at build). Nothing is bind-mounted: the image IS the repo
-#     at build time — `up --build` on a fresh clone deploys the current
-#     code automatically.
+#   - FOUR services: db (PG 17 — postgres:17-trixie, the same digest as the
+#     P110 stack since its P179 alignment; the "P110 pins PG 16" note is
+#     retired) + redis + api (the venv image, code COPIED at build) + web
+#     (Next dev server, code COPIED at build). The image IS the repo at
+#     build time — `up --build` on a fresh clone deploys the current code
+#     automatically. The repo root is ADDITIONALLY mounted read-only at
+#     /repo (api+web) and /repo-scripts (api) since P170 — the suites'
+#     repo-relative tests need the monorepo layout (see the service notes).
 #   - The dev + test databases BOTH load the full schema through the
-#     initdb chain (the P62 both-databases doctrine) and the app role
-#     + demo substrate land the same way the sandbox's setup scripts do.
+#     initdb chain (the P62 both-databases doctrine; the chain's
+#     02-test-db.sh verifies BOTH databases fail-closed at the current
+#     census) and the app role lands the same way the sandbox's setup
+#     scripts do. P332: the schema file carries a populated-database
+#     GUARD — a load over a populated database refuses unless
+#     `-v ledgersg_force_reload=1`; initdb loads FRESH databases only and
+#     is unaffected. A STALE volume (an older schema rung) is flagged by
+#     the health probes / the runner's census gate: apply the current
+#     rung host-side (python3 scripts/apply_p332_rung.py, both databases)
+#     or wipe the volumes (down -v) and let initdb reload the file.
 #   - The dev-sandbox settings (config.settings.development) — DEBUG on,
 #     the dev secrets from .env, the same as the sandbox's own .env.
 #   - Purpose: TEST MIRRORING, not serving. The ports bind loopback by
@@ -96,10 +106,9 @@ x-dev-env: &dev-env
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation
-  # (P167: the cycle prompt's explicit ask — postgres:17-trixie, mirroring
-  # this Debian 13 (trixie) sandbox, live-verified: /etc/os-release says
-  # PRETTY_NAME="Debian GNU/Linux 13 (trixie)". The P110 stack pins 16
-  # for production; the mirror follows the dev environment it reproduces).
+  # (P167: postgres:17-trixie, mirroring this Debian 13 (trixie) sandbox;
+  # the lead's sandbox runs Debian PostgreSQL 17.12. The P110 stack
+  # carries the SAME digest since P179).
   # Digest live-verified against Docker Hub: the MULTI-PLATFORM manifest
   # digest (what compose must pin — the owner-specified layer sha256:
   # 0fcd36932bfbfeb1bbb52633179f12086f9f2a2bd8dca2ef39e60929b642c121 is

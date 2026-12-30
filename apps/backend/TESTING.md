@@ -47,9 +47,15 @@ container Python works identically. What the suite needs:
      in CI): `docs/setup_pg_z.sh` creates PG 17 + both databases
      (`ledgersg_dev`, `test_ledgersg_dev`) with the `ledgersg`
      owner and the `ledgersg_app` RLS role;
-   - or docker-compose: `docker-compose up -d db`.
-   The test database is (re)created by the e2e globalSetup or
-   `manage.py migrate` — never needed by hand.
+   - or the contained stack: `./backend_api_service_docker.sh up` (Docker;
+     both databases load from `database_schema.sql` at first boot).
+   The test database is provisioned by the SQL-First schema load, never by
+   `manage.py migrate` (migrations are permanently disabled).
+
+   The contained test lane needs no host venv at all:
+   `./backend_api_service_docker.sh test` runs the whole backend gate in a
+   throw-away api container (the repo root mounted read-only at `/repo`, the
+   suite from `/repo/apps/backend`, `DB_NAME=test_ledgersg_dev`).
 
 2. **Redis** — REQUIRED for the 11 rate-limit tests to RUN
    (`tests/security/test_rate_limiting.py`); without a reachable
@@ -426,5 +432,5 @@ Tests use factories and fixtures to create test data:
 ---
 
 **Last Updated**: 2026-12-28  
-**Test Count**: 5457 (moves to P332, +12 — the populated-database guard + the v1.2.108 posture rung + the container-lane posture mirror + the P331 review follow-through; manifest-pinned — `scripts/status_manifest.json`)  
+**Test Count**: 5627 (moves to P333, +170 — the atomic GST period-create + the zero-cent apportionment leg + the typed 409 return_filed_immutable + the F7 date-expired refusals + the same-site auth guard + the decoded-bytes key denylists + the ops robustness family; the P332 rows, +12 — the populated-database guard + the v1.2.108 posture rung + the container-lane posture mirror + the P331 review follow-through; manifest-pinned — `scripts/status_manifest.json`)  
 **Status**: The standing suite — the manifest is the live truth (the P84 corpus-truth doctrine)

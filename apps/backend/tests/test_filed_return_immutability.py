@@ -17,6 +17,7 @@ import pytest
 
 from apps.core.models import GSTReturn
 from apps.gst.services import GSTReturnService
+from common.exceptions import ImmutabilityError
 from common.exceptions import ValidationError as LedgerSGValidationError
 
 
@@ -50,7 +51,7 @@ def filed_return(test_organisation, test_user):
 @pytest.mark.django_db
 def test_filed_return_recompute_forced_is_refused(test_organisation, filed_return):
     """RED for C-2: `?force=true` must NOT regress a FILED return."""
-    with pytest.raises(LedgerSGValidationError) as excinfo:
+    with pytest.raises(ImmutabilityError) as excinfo:
         GSTReturnService.generate_f5(
             org_id=test_organisation.id,
             return_id=filed_return.id,
@@ -72,7 +73,7 @@ def test_filed_return_recompute_forced_is_refused(test_organisation, filed_retur
 def test_filed_return_recompute_plain_is_refused(test_organisation, filed_return):
     """C-2: the non-forced path is refused too (already true for non-DRAFT
     statuses — locked in as a regression gate)."""
-    with pytest.raises(LedgerSGValidationError):
+    with pytest.raises(ImmutabilityError):
         GSTReturnService.generate_f5(
             org_id=test_organisation.id,
             return_id=filed_return.id,
@@ -86,7 +87,7 @@ def test_amended_return_recompute_forced_is_refused(test_organisation, filed_ret
     filed_return.status = "AMENDED"
     filed_return.save()
 
-    with pytest.raises(LedgerSGValidationError):
+    with pytest.raises(ImmutabilityError):
         GSTReturnService.generate_f5(
             org_id=test_organisation.id,
             return_id=filed_return.id,

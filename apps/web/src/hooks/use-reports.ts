@@ -679,7 +679,18 @@ export function useAmendGSTReturn(orgId: string) {
       // P330/D2: the typed step-up + enrolment codes render at the
       // CALLSITE (the gst_amend prompt / the enrolment panel) — a
       // toast here would duplicate the surface (the P175/P177 doctrine)
-      if (error instanceof ApiError && error.code) {
+      // P333/B: ONLY those two codes are the callsite's. The pre-P333
+      // skip took ANY coded ApiError, but the amend callsite renders
+      // nothing but the two MFA codes — so every other typed backend
+      // refusal (the envelope always carries a non-empty code) rendered
+      // NO feedback at all. The usePayGSTReturn pattern: each remaining
+      // error toasts exactly once HERE, on both the first submit and the
+      // step-up retry (the retry handler owns nothing but the two codes).
+      if (
+        error instanceof ApiError &&
+        (error.code === "mfa_step_up_required" ||
+          error.code === "mfa_enrolment_required")
+      ) {
         return;
       }
       toast({

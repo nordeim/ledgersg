@@ -38,6 +38,7 @@ from apps.core.views._refresh_cookie import (
     get_refresh_cookie,
     set_session_cookies,
 )
+from apps.core.views._same_site import refuse_cross_site
 from apps.core.views._token_envelope import (
     body_refresh_channel,
     response_with_tokens,
@@ -144,7 +145,16 @@ def login_view(request: Request) -> Response:
     per IP; 60/min in the development settings for the e2e budget) and
     LOGIN_RATELIMIT_USER (default 30/min per user_or_ip). Resolved lazily
     per request by django-ratelimit's dotted-path loader.
+
+    P333/C2: a browser-reported ``Sec-Fetch-Site: cross-site`` request
+    (a cross-site form POST planting the attacker's session cookie —
+    login CSRF) is refused with the typed 403 before anything is
+    minted; ``_same_site`` carries the doctrine.
     """
+    refusal = refuse_cross_site(request)
+    if refusal is not None:
+        return refusal
+
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
@@ -199,7 +209,15 @@ def refresh_view(request: Request) -> Response:
     browser must stop carrying dead session evidence (the JS-side hint
     gate would otherwise keep attempting refreshes against a dead token).
     A failed BODY-path refresh (API clients) sends no Set-Cookie headers.
+
+    P333/C2: a ``Sec-Fetch-Site: cross-site`` request is refused with the
+    typed 403 before the cookie is read — the live token is neither
+    rotated nor expired (``_same_site`` carries the doctrine).
     """
+    refusal = refuse_cross_site(request)
+    if refusal is not None:
+        return refusal
+
     # P194 (audit 2's H-05): the body ``refresh`` field is a channel
     # ONLY for the explicit API client — a browser-shaped caller falls
     # to the cookie (the body was never its credential store).
@@ -242,7 +260,15 @@ def logout_view(request: Request) -> Response:
 
     Token sources (P4/E-1): body `refresh` field or the HttpOnly refresh
     cookie — whichever is present is blacklisted, and the cookie is expired.
+
+    P333/C2: a ``Sec-Fetch-Site: cross-site`` request is refused with the
+    typed 403 before anything is blacklisted or expired (``_same_site``
+    carries the doctrine).
     """
+    refusal = refuse_cross_site(request)
+    if refusal is not None:
+        return refusal
+
     # P194 (audit 2's H-05): the body ``refresh`` field is a channel
     # ONLY for the explicit API client (the logout input split — the
     # refresh view's own doctrine).

@@ -216,14 +216,15 @@ describe("P330 D2 — the gst_amend step-up on the reports page", () => {
     expect(panel).toBeInTheDocument();
   });
 
-  it("the retry's other typed refusal toasts its own message at the callsite", async () => {
+  it("the retry's other typed refusal is left to the hook — the callsite toasts nothing", async () => {
     const retry = await driveAmendStepUp();
     const { toast } = await import("@/hooks/use-toast");
     act(() => {
       retry.onError(new ApiError(400, "The return is not in a fileable state.", undefined, "invalid_state"));
     });
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Amendment failed", description: "The return is not in a fileable state." })
-    );
+    // P333/B: with the hook stubbed out, the page must NOT echo a typed
+    // refusal at the callsite — the real hook owns that toast (pinned,
+    // as exactly one toast, by amend-refusal-feedback-p333.test.tsx).
+    expect(toast).not.toHaveBeenCalled();
   });
 });

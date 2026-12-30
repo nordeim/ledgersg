@@ -133,34 +133,39 @@ does) when running under `sudo`. Plain `sudo docker exec|ps|logs`
 against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
-Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.89 schema — the file the
-compose mounts LIVE from `apps/backend/database_schema.sql`, so the
-banner moves with the repo) into `ledgersg_dev` →
-`02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
-both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
-password) → `04-demo-substrate.sh` (the both-DBs object-count
-verification + the completion marker the healthcheck gates on).
-**A schema-file change requires removing the volume**
-(`docker compose down -v`) — initdb runs only on an empty volume.
-(A volume built at v1.2.48 can instead apply the P183 rung's
-idempotent `ADD COLUMN IF NOT EXISTS` pair — `ALTER TABLE
-gst."return" ADD COLUMN IF NOT EXISTS box13_document_basis
-NUMERIC(19,4) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS
-box13_gl_variance NUMERIC(19,4` — on both databases; a volume more
-than one rung behind must be wiped — the P185–P189 rungs add an
-index and two tables (`gst.reminder_delivery`,
-`gst.retained_asset`), and the P193–P198 rungs add a trigger,
-ladder columns and the email-outbox table, so the 2026-12-12
-refreshes wiped the v1.2.47 and then the v1.2.52 volumes outright;
-fresh volumes simply boot at the file's CURRENT banner (v1.2.89 at
-P265), census **48 objects / 157 policies** on both databases.) An
-existing v1.2.88 volume needs
-NO wipe for P265: the v1.2.89 rung is TRIGGER-BODY-ONLY (`CREATE OR
-REPLACE FUNCTION gst.enforce_allocation_append_only` — the census
-HOLDS at 48/157), so `scripts/apply_p265_rung.py` applies on both
-databases in place; a volume more
-than one rung behind must still be wiped.
+Debian 13 sandbox runs, and the same digest as the P110 stack since
+P179) loads the initdb chain on its **empty-volume first boot**:
+`01-schema.sql` (the schema file, mounted LIVE from
+`apps/backend/database_schema.sql` so a fresh volume always boots the
+file's CURRENT banner and the census moves with the repo) into
+`ledgersg_dev` → `02-test-db.sh` (the same schema into
+`test_ledgersg_dev` — the both-databases doctrine; it then verifies
+BOTH databases fail-closed against the current census pair and the
+rung probes) → `03-app-role.sh` (the `ledgersg_app` role's password +
+the completion marker the healthcheck gates on) → `04-demo-substrate.sh`
+(the dev/test object-count parity assertion — the demo substrate itself
+is seeded through the API after `up`, see the next section).
+**A schema-rung change on an existing volume** never re-runs initdb
+(initdb runs only on an empty volume). Two remedies: apply the current
+rung host-side on both databases (`python3 scripts/apply_p332_rung.py`
+for the v1.2.108 posture rung — the latest of the `apply_p*_rung.py`
+chain), or wipe (`docker compose down -v`) and let the fresh initdb
+reload the file. **The populated-database guard (P332):** the schema
+file opens with `DROP SCHEMA … CASCADE` and now REFUSES a load over a
+database that already carries the LedgerSG schemas (ON_ERROR_STOP
+aborts, nothing is touched) unless `psql -v ledgersg_force_reload=1` is
+passed deliberately — so a bare reload can never wipe a populated
+volume, and the initdb chain (which only ever loads fresh databases)
+is unaffected. A stale volume surfaces as a failed rung probe in the
+census gate or the health probes, never as silently wrong behaviour.
+(The historical volume notes for the pre-P285 rungs — v1.2.47 to
+v1.2.89 — are retained in the addenda below as the dated record.)
+
+**Stale-volume symptoms and the exact remedy.** A volume first booted
+on an older rung answers the census pair or a rung probe wrong: rerun
+the runner after applying the current rung (`python3
+scripts/apply_p332_rung.py`, both databases) or wipe the volumes. The
+runner's census gate names the remedy on a mismatch.
 
 **Build time expectation:** the web build context is large (host
 `node_modules` rides along unless dockerignored — ~790 MB observed)
@@ -211,7 +216,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 > tail-3 truncation" can never recur (report 1's LSG9-L02). The manual
 > per-suite sections below keep their short console tails.
 
-### Backend (expect 4117 passed — the manifest's own count, see below)
+### Backend (expect the manifest's `backend` count — see "Expected suite totals" below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -272,7 +277,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1314 passed, 160 files)
+### Web unit (expect the manifest's `web_unit` count — see "Expected suite totals" below)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -287,7 +292,7 @@ The `/docs` symlink exists solely so the GST-parity fixture test —
 which reads `docs/parity_fixtures/gst_parity_p152.json` five levels
 above its source file — resolves into the mounted repo.
 
-### E2E (expect 86 passed)
+### E2E (expect the manifest's `e2e` count — see "Expected suite totals" below)
 
 Never run bare `npx playwright test` for the live suite: the specs
 expect the **runner's** per-run credentials (`E2E_DEMO_EMAIL/
@@ -390,7 +395,7 @@ stays in `/app`.
 | 6 | scripts-lint gate: ruff `Read-only file system … /repo/.ruff_cache` | ro mount | `RUFF_CACHE_DIR=/tmp/ruff-cache`; `-p no:cacheprovider` |
 | 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
 | 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
-| 9 | census reads **above 48** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 48/157 |
+| 9 | census reads **above 48** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → the current pair, 48/158 at v1.2.108 |
 | 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
 | 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
 | 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
@@ -489,7 +494,7 @@ grep the fix sites for the pattern.
 ## Verification checklist
 
 ```bash
-# census (framework-excluding form — see pitfall #9), both DBs -> 42 / 141:
+# census (framework-excluding form — see pitfall #9), both DBs -> 48 / 158 at v1.2.108 (the pair 02-test-db.sh and the runner's gate pin):
 docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%'"
 curl -s http://127.0.0.1:8000/api/v1/health/     # 200, database connected
@@ -497,7 +502,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **5457 passed** · web **1475 passed (181 files)** · e2e **86 passed** — the counts track
+Expected suite totals: backend **5627 passed** · web **1485 passed (183 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the

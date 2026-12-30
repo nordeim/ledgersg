@@ -54,7 +54,7 @@ import pytest
 
 from apps.core.models import AppUser, GSTReturn, InvoiceLine, Organisation
 from apps.gst.services import GSTReturnService
-from common.exceptions import ValidationError
+from common.exceptions import ImmutabilityError
 
 pytestmark = pytest.mark.django_db
 
@@ -375,7 +375,7 @@ class TestTheAutoIncludeCompute:
             override_reason=None,
         )
         assert filed.status == "FILED"
-        with pytest.raises(ValidationError) as raised:
+        with pytest.raises(ImmutabilityError) as raised:
             _compute(filed, force=True)
         assert "immutable" in str(raised.value).lower()
 

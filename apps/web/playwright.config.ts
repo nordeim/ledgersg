@@ -107,11 +107,22 @@ export default defineConfig({
      is tight for dev-mode on-demand route compilation). */
   expect: { timeout: 10_000 },
 
-  /* Configure projects — chromium by default, full matrix via PLAYWRIGHT_PROJECTS=all */
+  /* Configure projects — chromium by default, full matrix via PLAYWRIGHT_PROJECTS=all.
+   * P333: the mobile-navigation contract runs in its own default project at a
+   * real phone viewport (Pixel 5). The specs set their own viewports for the
+   * 375/800/1280 sweep, so the desktop project no longer duplicates them — the
+   * default run keeps the same test count while the drawer is exercised from
+   * a mobile device context on every run (the Tailwind v4 trap sweep). */
   projects: [
     {
       name: "chromium",
+      testIgnore: /mobile-nav.*\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "mobile-nav",
+      testMatch: /mobile-nav.*\.spec\.ts/,
+      use: { ...devices["Pixel 5"] },
     },
 
     ...(fullMatrix

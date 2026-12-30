@@ -322,15 +322,13 @@ export function ReportsClient() {
             // persistent panel is the feedback, the captured reason clears
             setEnrolmentRequired(true);
             setAmendStepUpPending(null);
-          } else if (error instanceof ApiError) {
-            toast({ title: "Amendment failed", description: error.message, variant: "error" });
-            setAmendStepUpPending(null);
           } else {
-            toast({
-              title: "Amendment failed",
-              description: "The amendment could not be recorded — retry.",
-              variant: "error",
-            });
+            // P333/B: every OTHER refusal — typed or not, a transport
+            // fault included — toasts exactly once in the HOOK (the
+            // usePayGSTReturn pattern). The pre-P333 catch-alls here
+            // toasted the same faults a second time. The callsite keeps
+            // only what the hook does not cover: clearing the captured
+            // reason, so a later verify never re-fires a stale payload.
             setAmendStepUpPending(null);
           }
         },
