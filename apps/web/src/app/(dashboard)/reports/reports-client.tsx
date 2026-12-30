@@ -266,14 +266,26 @@ export function ReportsClient() {
     new_deadline: string;
     reason: string;
   } | null>(null);
+  // P335/L4: the backend's own refusal copy rides the prompt — a second
+  // 403 after a successful verify (sid-lineage change: "re-login is the
+  // remedy") used to re-render a bare prompt and the remedy never showed.
+  const [extendStepUpNote, setExtendStepUpNote] = React.useState<string | null>(null);
   const handleExtendStepUpVerified = () => {
     const pending = extendStepUpPending;
     setExtendStepUp(false);
+    setExtendStepUpNote(null);
     if (pending) {
       extendF7Deadline.mutate(pending, {
+        // P335/L3: close only THIS extension's dialog — one opened since
+        // the retry began (another row) must survive the success toast.
+        // P335/L5: the same for the captured payload — a LATER arm's
+        // prompt (armed while this retry was in flight) must keep its own
+        // payload, or its Verify is a silent no-op. The note needs no
+        // clear here: it was cleared at verify, so a non-null note can
+        // only belong to a later arm.
         onSuccess: () => {
-          setExtendingF7(null);
-          setExtendStepUpPending(null);
+          setExtendingF7((cur) => (cur?.id === pending.returnId ? null : cur));
+          setExtendStepUpPending((cur) => (cur === pending ? null : cur));
         },
         onError: (error: Error) => {
           if (error instanceof ApiError && error.code === "mfa_step_up_required") {
@@ -281,6 +293,7 @@ export function ReportsClient() {
             setExtendStepUpFactor(
               error.details?.factor === "webauthn" ? "webauthn" : "totp"
             );
+            setExtendStepUpNote(error.message);
             setExtendStepUp(true);
           } else if (
             error instanceof ApiError &&
@@ -288,8 +301,10 @@ export function ReportsClient() {
           ) {
             setEnrolmentRequired(true);
             setExtendStepUpPending(null);
+            setExtendStepUpNote(null);
           } else {
             setExtendStepUpPending(null);
+            setExtendStepUpNote(null);
           }
         },
       });
@@ -343,16 +358,20 @@ export function ReportsClient() {
     returnId: string;
     reason: string;
   } | null>(null);
+  const [amendStepUpNote, setAmendStepUpNote] = React.useState<string | null>(null);
   const handleAmendStepUpVerified = () => {
     const pending = amendStepUpPending;
     setAmendStepUp(false);
+    setAmendStepUpNote(null);
     if (pending) {
       amendReturn.mutate(pending, {
         // P334/E3: clear the captured payload on success too — the filing
-        // twin's symmetry; a stale reason never survives a completed amend
+        // twin's symmetry; a stale reason never survives a completed amend.
+        // P335/L5: only THIS retry's payload — a later arm's prompt keeps
+        // its own (the note: cleared at verify, never here).
         onSuccess: () => {
           setAmending(null);
-          setAmendStepUpPending(null);
+          setAmendStepUpPending((cur) => (cur === pending ? null : cur));
         },
         onError: (error: Error) => {
           if (error instanceof ApiError && error.code === "mfa_step_up_required") {
@@ -360,6 +379,7 @@ export function ReportsClient() {
             setAmendStepUpFactor(
               error.details?.factor === "webauthn" ? "webauthn" : "totp"
             );
+            setAmendStepUpNote(error.message);
             setAmendStepUp(true);
           } else if (
             error instanceof ApiError &&
@@ -369,6 +389,7 @@ export function ReportsClient() {
             // persistent panel is the feedback, the captured reason clears
             setEnrolmentRequired(true);
             setAmendStepUpPending(null);
+            setAmendStepUpNote(null);
           } else {
             // P333/B: every OTHER refusal — typed or not, a transport
             // fault included — toasts exactly once in the HOOK (the
@@ -377,6 +398,7 @@ export function ReportsClient() {
             // only what the hook does not cover: clearing the captured
             // reason, so a later verify never re-fires a stale payload.
             setAmendStepUpPending(null);
+            setAmendStepUpNote(null);
           }
         },
       });
@@ -486,6 +508,29 @@ export function ReportsClient() {
     // not silently drop on the MFA path).
     residual_acknowledged?: boolean;
   } | null>(null);
+
+  // P335/L2: the step-up lanes are ORG-SCOPED. A prompt armed for org A
+  // used to survive a switch to org B (the render-time reset above clears
+  // only the pagination offset): Verify then re-fired A's payload against
+  // B — a confusing 400 after a successful verification. Same convention
+  // as that reset (render-time, never an effect).
+  const [lastLanesOrgId, setLastLanesOrgId] = React.useState(orgId);
+  if (orgId !== lastLanesOrgId) {
+    setLastLanesOrgId(orgId);
+    setExtendStepUp(false);
+    setExtendStepUpPending(null);
+    setExtendStepUpNote(null);
+    setAmendStepUp(false);
+    setAmendStepUpPending(null);
+    setAmendStepUpNote(null);
+    setPayStepUp(false);
+    setPayStepUpPending(null);
+    setFilingStepUp(false);
+    setFilingStepUpPending(null);
+    setExtendingF7(null);
+    setAmending(null);
+    setPaying(null);
+  }
   // P154 (audit 1's M-07): the segregation refusal's in-dialog
   // disclosure — the typed reviewer_filer_same refusal renders the
   // actionable copy (the step-up branch's own pattern) instead of the
@@ -1116,10 +1161,12 @@ export function ReportsClient() {
                 <StepUpPrompt
                   factor={amendStepUpFactor}
                   scope="gst_amend"
+                  note={amendStepUpNote ?? undefined}
                   onVerified={handleAmendStepUpVerified}
                   onCancel={() => {
                     setAmendStepUp(false);
                     setAmendStepUpPending(null);
+                    setAmendStepUpNote(null);
                   }}
                 />
               )}
@@ -1959,6 +2006,7 @@ export function ReportsClient() {
                           setExtendStepUpFactor(
                             error.details?.factor === "webauthn" ? "webauthn" : "totp"
                           );
+                          setExtendStepUpNote(error.message);
                           setExtendStepUp(true);
                           setExtendingF7(null);
                         } else if (
@@ -1977,10 +2025,12 @@ export function ReportsClient() {
                 <StepUpPrompt
                   factor={extendStepUpFactor}
                   scope="filing"
+                  note={extendStepUpNote ?? undefined}
                   onVerified={handleExtendStepUpVerified}
                   onCancel={() => {
                     setExtendStepUp(false);
                     setExtendStepUpPending(null);
+                    setExtendStepUpNote(null);
                   }}
                 />
               )}
@@ -2045,6 +2095,7 @@ export function ReportsClient() {
                           setAmendStepUpFactor(
                             error.details?.factor === "webauthn" ? "webauthn" : "totp"
                           );
+                          setAmendStepUpNote(error.message);
                           setAmendStepUp(true);
                           // the reason dialog yields to the prompt (the
                           // filing dialog's own shape — the payload is

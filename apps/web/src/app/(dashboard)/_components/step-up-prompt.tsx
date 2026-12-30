@@ -28,6 +28,13 @@ interface StepUpPromptProps {
    * original mutation unchanged (the window is open). */
   onVerified: () => void;
   onCancel: () => void;
+  /**
+   * P335/L4: the backend's own refusal copy (the typed 403's message).
+   * On a repeat refusal after a successful verify it is the only place
+   * the remedy ("re-login is the remedy") reaches the operator — the
+   * hook skips the toast for every MFA-flavoured code.
+   */
+  note?: string;
 }
 
 /** The backend-authored refusal message (ApiError, or the same
@@ -53,6 +60,7 @@ function refusalMessage(err: unknown, fallback: string): string {
 export function StepUpPrompt({
   scope,
   factor = "totp",
+  note,
   onVerified,
   onCancel,
 }: StepUpPromptProps) {
@@ -125,6 +133,11 @@ export function StepUpPrompt({
         <p className="font-medium">
           This {scopeLabel} action needs a fresh two-factor code.
         </p>
+        {note && (
+          <p data-testid="step-up-note" className="mt-1 text-sm font-medium">
+            {note}
+          </p>
+        )}
         {factor === "webauthn" ? (
           <p className="mt-1 text-sm">
             Use your passkey — verification opens a 5-minute window for this

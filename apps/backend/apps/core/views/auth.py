@@ -44,6 +44,7 @@ from apps.core.views._token_envelope import (
     response_with_tokens,
 )
 from common.exceptions import ValidationError
+from common.views import _typed_envelope
 
 
 @api_view(["POST"])
@@ -179,9 +180,7 @@ def login_view(request: Request) -> Response:
         return response
 
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}}, status=status.HTTP_401_UNAUTHORIZED
-        )
+        return _typed_envelope(e, status.HTTP_401_UNAUTHORIZED)
 
 
 @api_view(["POST"])
@@ -240,9 +239,7 @@ def refresh_view(request: Request) -> Response:
         return response
 
     except ValidationError as e:
-        response = Response(
-            {"error": {"code": e.code, "message": e.message}}, status=status.HTTP_401_UNAUTHORIZED
-        )
+        response = _typed_envelope(e, status.HTTP_401_UNAUTHORIZED)
         if not body_token:
             # The cookie was the credential that just failed — expire the
             # dead evidence so the browser drops it (P4/E-1 refinement).
@@ -286,10 +283,7 @@ def logout_view(request: Request) -> Response:
         try:
             auth_service.logout_user(refresh_token, caller_id=request.user.pk)
         except ValidationError as e:
-            return Response(
-                {"error": {"code": e.code, "message": e.message}},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
+            return _typed_envelope(e, status.HTTP_401_UNAUTHORIZED)
 
     # P11/M-8: the logout event lands in the immutable audit trail.
     # (P165: the DRF user union narrowed per the _mfa_caller doctrine —
@@ -378,9 +372,7 @@ def change_password_view(request: Request) -> Response:
         return response
 
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}}, status=status.HTTP_400_BAD_REQUEST
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["GET"])
@@ -689,10 +681,7 @@ def password_reset_confirm_view(request: Request) -> Response:
             new_password=serializer.validated_data["new_password"],
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
 
     return Response(
         {
@@ -756,10 +745,7 @@ def verify_email_confirm_view(request: Request) -> Response:
             token=serializer.validated_data["token"],
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
 
     return Response(
         {
@@ -861,7 +847,8 @@ def _mfa_caller(request: Request) -> AppUser:
 def mfa_view(request: Request) -> Response:
     """The caller's MFA status (GET) or a fresh enrollment (POST).
 
-    GET /api/v1/auth/mfa/  → {"enabled": bool, "pending": bool}
+    GET /api/v1/auth/mfa/  → {"enabled": bool, "pending": bool,
+                              "recovery_codes_remaining": int} (P334/D3)
     POST /api/v1/auth/mfa/ → {"secret": "<base32>", "provisioning_uri": "otpauth://..."}
 
     The POST starts a PENDING device row (any pending predecessor is
@@ -884,10 +871,7 @@ def mfa_view(request: Request) -> Response:
             _mfa_caller(request), serializer.validated_data["password"]
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(payload)
 
 
@@ -916,10 +900,7 @@ def mfa_confirm_view(request: Request) -> Response:
             serializer.validated_data["password"],
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(payload)
 
 
@@ -957,10 +938,7 @@ def mfa_deactivate_view(request: Request) -> Response:
             sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(
         {"message": "Multi-factor authentication disabled"}
     )
@@ -1005,10 +983,7 @@ def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's 
             scope=serializer.validated_data.get("scope"),
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(payload)
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1031,10 +1006,7 @@ def webauthn_list_view(request: Request) -> Response:
             {"credentials": webauthn_service.list_credentials(_mfa_caller(request))}
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["POST"])
@@ -1059,10 +1031,7 @@ def webauthn_register_begin_view(request: Request) -> Response:
             _mfa_caller(request), str(request.data.get("password") or "")
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(payload)
 
 
@@ -1093,10 +1062,7 @@ def webauthn_register_finish_view(request: Request) -> Response:
             _mfa_caller(request), serializer.validated_data, password
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(payload)
 
 
@@ -1135,10 +1101,7 @@ def webauthn_login_begin_view(request: Request) -> Response:
             in ("invalid_credentials", "account_locked", "password_reset_required")
             else status.HTTP_400_BAD_REQUEST
         )
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=code_status,
-        )
+        return _typed_envelope(e, code_status)
     return Response(payload)
 
 
@@ -1175,10 +1138,7 @@ def webauthn_passwordless_begin_view(request: Request) -> Response:
             email=serializer.validated_data["email"],
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_401_UNAUTHORIZED,
-        )
+        return _typed_envelope(e, status.HTTP_401_UNAUTHORIZED)
     return Response(payload)
 
 
@@ -1198,10 +1158,7 @@ def webauthn_assertion_begin_view(request: Request) -> Response:
     try:
         payload = webauthn_service.begin_step_up(_mfa_caller(request))
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response(payload)
 
 
@@ -1263,10 +1220,7 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
             payload, sid=mfa_service.actor_sid(request), scope=scope
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
 
     if "tokens" in payload:
         # the login branch — the login_view's own response + cookies.
@@ -1319,8 +1273,5 @@ def webauthn_remove_view(request: Request, credential_id: str) -> Response:
             sid=_mfa_sid.actor_sid(request),
         )
     except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response({"message": "Passkey removed"})

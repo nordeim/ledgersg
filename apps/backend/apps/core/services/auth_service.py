@@ -906,8 +906,14 @@ def _count_reauth_failure(user: AppUser) -> None:
     try:
         count = cache.incr(failures_key)
     except ValueError:
-        cache.add(failures_key, 1, timeout=LOCKOUT_MINUTES * 60)
-        count = 1
+        # P335/A4: cache.add answers False when a racer created the key
+        # between the failed incr and the add — the tally is then the
+        # racer's (+ this failure), never a fresh 1 (the pre-P335 shape
+        # under-counted N concurrent cold-lane failures to one)
+        if cache.add(failures_key, 1, timeout=LOCKOUT_MINUTES * 60):
+            count = 1
+        else:
+            count = cache.incr(failures_key)
     if count >= LOCKOUT_THRESHOLD:
         expires_at = timezone.now() + timedelta(minutes=LOCKOUT_MINUTES)
         cache.set(
@@ -973,7 +979,10 @@ def verify_password_with_lockout(
         AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
         user.refresh_from_db()
 
-    if reauth and cache.get(_REAUTH_LOCKED.format(pk=user.pk)):
+    # P335/A5: the lock's VALUE is its own expiry — a key that outlives
+    # it (the TTL lands a few ms later; app-host clock skew) is an
+    # EXPIRED lock, never "Try again in 0 minutes" for a correct password
+    if reauth and _reauth_lock_minutes(user) > 0:
         raise ValidationError(
             f"Too many incorrect password attempts. Try again in "
             f"{_reauth_lock_minutes(user)} minutes.",
@@ -983,7 +992,7 @@ def verify_password_with_lockout(
     if not user.check_password(password):
         if reauth:
             _count_reauth_failure(user)
-            if cache.get(_REAUTH_LOCKED.format(pk=user.pk)):
+            if _reauth_lock_minutes(user) > 0:
                 raise ValidationError(
                     f"Too many incorrect password attempts. Try again in "
                     f"{LOCKOUT_MINUTES} minutes.",

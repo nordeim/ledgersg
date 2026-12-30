@@ -61,9 +61,10 @@ def _call(exc: Exception) -> tuple[Any, dict[str, Any]]:
 def views_log() -> Iterator[list[logging.LogRecord]]:
     """Order-proof capture — the P161 idiom (its "full-run root cause").
 
-    The TESTING profile's LOGGING carries ``disable_existing_loggers:
-    True`` and a mid-session ``dictConfig`` re-run (an in-process
-    ``django.setup()``) marks every pre-existing logger ``disabled`` — a
+    Until P334/F9 the TESTING profile's LOGGING carried
+    ``disable_existing_loggers: True`` (now ``False``) and a mid-session
+    ``dictConfig`` re-run (an in-process ``django.setup()``) marked every
+    pre-existing logger ``disabled`` — a
     disabled logger emits NOTHING regardless of handlers or levels, and
     ``caplog`` (a ROOT handler) then sees nothing either way. Measured in
     the first P334 full run: f2b failed after the suite and passed alone,

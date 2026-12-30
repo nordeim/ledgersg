@@ -134,3 +134,75 @@ class TestTheViewThreadsTheActor:
         # silent and the extension lands through the HTTP seam
         assert response.status_code == 200, getattr(response, "data", None)
         assert GSTReturn.objects.get(id=f7.id).filing_due_date == _deadline()
+
+
+class TestTheHttpSeamAndTheStrictGate:
+    """P335/A2 + A3 — the fresh-eyes follow-through on this very seam:
+    g1d was vacuous (the fixture user carries no MFA device, so the gate
+    is silent whether or not the view threads the actor), and the seam
+    claimed parity with filing while carrying only the step-up half of
+    the filing gate."""
+
+    def test_g1e_an_mfa_actor_through_the_http_seam_is_refused(
+        self, test_organisation: Organisation
+    ) -> None:
+        """The HTTP wiring pinned for real: an MFA-enabled actor with no
+        step-up window POSTs through the view and meets the gate."""
+        from apps.core.models import Role, UserOrganisation
+        from tests.security.test_mfa_step_up_p137 import _sid_client
+
+        source = _filed_f5(test_organisation, date(2026, 1, 31))
+        f7 = _f7(
+            test_organisation, source, due=timezone.localdate() + timedelta(days=5), status="DRAFT"
+        )
+        actor = _user("p334-f7-http@ledgersg.example.sg")
+        _enabled_device(actor)
+        UserOrganisation.objects.create(
+            user=actor,
+            org=test_organisation,
+            role=Role.objects.get(org=test_organisation, name="Owner"),
+            is_default=True,
+            invited_at=timezone.now(),
+            accepted_at=timezone.now(),
+        )
+        client = _sid_client(actor)
+        response = client.post(
+            f"/api/v1/{test_organisation.id}/gst/returns/{f7.id}/extend-f7-deadline/",
+            {"new_deadline": _deadline().isoformat(), "reason": REASON},
+            format="json",
+        )
+        assert response.status_code == 403, getattr(response, "data", None)
+        body = response.json()["error"]
+        assert body["code"] == "mfa_step_up_required"
+        assert body["details"]["scope"] == "filing"
+        assert GSTReturn.objects.get(id=f7.id).filing_due_date != _deadline()
+
+    def test_g1f_a_factorless_privileged_actor_is_refused_under_the_strict_profile(
+        self, test_organisation: Organisation, test_user: Any
+    ) -> None:
+        """The strict half of the filing gate (P237/M07): under
+        ``REQUIRE_FILING_MFA`` a factor-less PRIVILEGED actor cannot move
+        a statutory due date — the seam's own comment claims the parity."""
+        from django.test import override_settings
+
+        from apps.gst.services import GSTReturnService
+        from common.exceptions import ValidationError
+
+        source = _filed_f5(test_organisation, date(2026, 1, 31))
+        f7 = _f7(
+            test_organisation, source, due=timezone.localdate() + timedelta(days=5), status="DRAFT"
+        )
+        with (
+            override_settings(REQUIRE_FILING_MFA=True),
+            pytest.raises(ValidationError) as excinfo,
+        ):
+                GSTReturnService.extend_f7_deadline(
+                    org_id=test_organisation.id,
+                    f7_return_id=f7.id,
+                    new_deadline=_deadline(),
+                    reason=REASON,
+                    actor_id=test_user.id,
+                    actor_sid="p334-strict-lineage",
+                )
+        assert getattr(excinfo.value, "code", None) == "filing_mfa_required"
+        assert GSTReturn.objects.get(id=f7.id).filing_due_date != _deadline()

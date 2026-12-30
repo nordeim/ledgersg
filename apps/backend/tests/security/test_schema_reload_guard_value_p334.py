@@ -62,12 +62,20 @@ class TestTheGuardNeststheValue:
     reason="needs PGPASSWORD (the drill gate's own knob) and the psql seam",
 )
 class TestTheGuardValueLive:
-    def _psql(self, db: str, *args: str) -> subprocess.CompletedProcess[str]:
+    def _psql(
+        self, db: str, *args: str, stop: bool = True
+    ) -> subprocess.CompletedProcess[str]:
         env = dict(os.environ, PGPASSWORD=os.environ["PGPASSWORD"])
+        # P335/A1: ``stop=False`` is the README load shape — NO
+        # ON_ERROR_STOP on the command line. The P334 helper hard-coded
+        # the flag and so never exercised the schema file's own
+        # ``\\set ON_ERROR_STOP on`` header (line 69), the thing that
+        # actually makes the refusal self-enforcing.
+        stop_args = ("-v", "ON_ERROR_STOP=1") if stop else ()
         return subprocess.run(
             [
                 require_psql("psql"),
-                "-v", "ON_ERROR_STOP=1",
+                *stop_args,
                 "-h", pg_test_host(),
                 "-p", pg_test_port(),
                 "-U", "ledgersg",
@@ -80,14 +88,18 @@ class TestTheGuardValueLive:
             timeout=600,
         )
 
+    @pytest.mark.parametrize("caller_stop", [True, False])
     @pytest.mark.parametrize("falsy", ["0", "false"])
     def test_a2_a_falsy_flag_is_refused_like_a_bare_load(
-        self, falsy: str
+        self, falsy: str, caller_stop: bool
     ) -> None:
         """A real PostgreSQL rehearsal on a scratch database (never the
         live pair): a fresh load lands, a sentinel is planted, and a
         reload flagged ``=0`` / ``=false`` must ABORT before the DROP
-        block — the sentinel and the schemas survive."""
+        block — the sentinel and the schemas survive — whether or not
+        the caller passes ON_ERROR_STOP (the file's own header carries
+        it; the README's documented load command does not).
+        """
         admin = self._psql(
             "postgres", "-c", f"DROP DATABASE IF EXISTS {SCRATCH}"
         )
@@ -111,6 +123,7 @@ class TestTheGuardValueLive:
                 SCRATCH,
                 "-v", f"ledgersg_force_reload={falsy}",
                 "-f", str(SCHEMA),
+                stop=caller_stop,
             )
             assert flagged.returncode != 0, (
                 f"ledgersg_force_reload={falsy} must ABORT — it is not "

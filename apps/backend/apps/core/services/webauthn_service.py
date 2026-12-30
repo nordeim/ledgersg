@@ -1106,7 +1106,9 @@ def remove_credential(
     revoke: a stale window strips nothing.
 
     P145 (audit 1's M-03): the re-auth rides the shared
-    lockout-aware verifier (a wrong password trips the P101 lockout)."""
+    lockout-aware verifier; P334/D1 moved its accounting onto the
+    re-auth lane (a wrong password counts there — five answer the typed
+    ``reauth_locked``; the account's login counter is never touched)."""
     from apps.core.services import mfa_service
     from apps.core.services.auth_service import verify_password_with_lockout
 

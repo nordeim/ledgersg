@@ -826,9 +826,11 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
     recovery set dies with it, the MFA_DISABLED audit row lands.
 
     P145 (audit 1's M-03): the re-auth rides the shared
-    lockout-aware verifier — a wrong password here increments the
-    P101 counter (the P140 knob stays as the view-level flood
-    guard).
+    lockout-aware verifier; P334/D1 moved its accounting onto the
+    re-auth lane — a wrong password here counts in the cache (five
+    answer the typed ``reauth_locked`` for 15 minutes) and never
+    touches the account's login counter (the P140 knob stays as the
+    view-level flood guard).
 
     P190 (audit 1's AUD-08): the disarm joins the step-up-gated seam
     family — a factor-holding caller must ALSO show a fresh

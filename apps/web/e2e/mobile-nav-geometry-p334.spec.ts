@@ -72,6 +72,10 @@ async function drawerGeometry(page: Page) {
 for (const vp of [
   { width: 667, height: 375, label: "667×375" },
   { width: 740, height: 360, label: "740×360" },
+  // P335/C9: the iPhone-SE landscape — the shortest real phone height
+  // (320px): the drawer leaves 256px and every destination must still
+  // be reachable (measured by the P335 13-viewport probe; pinned here)
+  { width: 568, height: 320, label: "568×320" },
 ]) {
   test(`phone landscape ${vp.label}: every navigation destination is reachable (P334/E1)`, async ({
     page,
@@ -139,4 +143,57 @@ test("phone portrait: the header never obscures the drawer's first focusable (P3
   await expect(
     page.getByRole("button", { name: /close navigation/i }),
   ).toBeVisible();
+});
+
+test("the focus trap's reverse wrap reaches the visible Log out control (P335)", async ({
+  page,
+}) => {
+  // A fresh-eyes review claimed this wrap was a dead key whenever the org
+  // menu was closed. REFUTED: the org menu precedes the Log out button in
+  // DOM order, so the trap's `last` is the visible button — pinned so
+  // the order (or the trap) cannot regress silently.
+  await page.setViewportSize({ width: 393, height: 851 });
+  await loginViaMockedUi(page);
+  await openDrawer(page);
+
+  const dialog = page.getByRole("dialog", { name: "Navigation" });
+  const logo = dialog.locator('a[href^="/dashboard"]').first();
+  await logo.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Log out" })).toBeFocused();
+
+  // …and the forward wrap from the last control returns to the logo
+  await page.keyboard.press("Tab");
+  await expect(logo).toBeFocused();
+});
+
+test("the page behind the open drawer is inert; the close toggle stays live (P335/C3b)", async ({
+  page,
+}) => {
+  // 700px wide: the drawer is modal (below md) while the header's
+  // "New Invoice" link is visible (sm up) and painted ABOVE the overlay —
+  // it used to navigate without closing the drawer.
+  await page.setViewportSize({ width: 700, height: 400 });
+  await loginViaMockedUi(page);
+  const main = page.locator("main");
+  const newInvoice = page.locator('header a[href^="/invoices/new"]');
+  await expect(main).not.toHaveAttribute("inert", "");
+  await expect(newInvoice).toBeVisible();
+
+  await openDrawer(page);
+  await expect(main).toHaveAttribute("inert", "");
+  await expect(newInvoice).toBeAttached(); // still rendered — just inert
+  const covered = await newInvoice.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return !!top && !(el === top || el.contains(top));
+  });
+  expect(covered, "an inert link is not the hit target").toBe(true);
+  const closeToggle = page.getByRole("button", { name: /close navigation/i });
+  await expect(closeToggle).not.toHaveAttribute("inert", "");
+
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await expect(main).not.toHaveAttribute("inert", "");
+  await expect(page.getByRole("button", { name: /open navigation/i })).toBeVisible();
 });

@@ -78,6 +78,45 @@ describe("FilingDeclarationCard — the GL lanes (P334/E5)", () => {
     expect(lane).toHaveTextContent(/reversal_error/);
   });
 
+  // P335/C7: the P334 rows above asserted the lane text and the
+  // data-posted flag only — never the list's content model nor the
+  // warning that is the card's whole point.
+  it("the lanes sit inside their own <dl> — a valid term/definition content model (P335/C7)", () => {
+    render(
+      <FilingDeclarationCard
+        declaration={{
+          ...base,
+          apportionment_gl: { posted: false, skip_reason: "degenerate_direct_pool" },
+        }}
+      />,
+    );
+    const lane = screen.getByTestId("filing-lane-apportionment_gl");
+    const list = lane.closest("dl");
+    expect(list, "a <dt>/<dd> pair is only valid inside a <dl>").not.toBeNull();
+    expect(list).toContainElement(lane.querySelector("dt"));
+    expect(list).toContainElement(lane.querySelector("dd"));
+  });
+
+  it("the reconcile warning rides a skipped lane and is absent when every lane posted (P335/C7)", () => {
+    const skipped = render(
+      <FilingDeclarationCard
+        declaration={{
+          ...base,
+          apportionment_gl: { posted: false, skip_reason: "degenerate_direct_pool" },
+        }}
+      />,
+    );
+    expect(skipped.getByTestId("filing-lane-warning")).toHaveTextContent(/1600/);
+    skipped.unmount();
+
+    render(
+      <FilingDeclarationCard
+        declaration={{ ...base, apportionment_gl: { posted: true, direction: "reduction" } }}
+      />,
+    );
+    expect(screen.queryByTestId("filing-lane-warning")).not.toBeInTheDocument();
+  });
+
   it("a declaration without the lanes stays byte-identical to the pre-rung receipt", () => {
     render(<FilingDeclarationCard declaration={base} />);
     expect(screen.queryByTestId("filing-lane-apportionment_gl")).not.toBeInTheDocument();

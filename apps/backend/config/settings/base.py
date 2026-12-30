@@ -11,7 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from datetime import timedelta
 from pathlib import Path
 
-from decouple import Csv, config
+from decouple import Csv, config, strtobool
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -69,11 +69,19 @@ MFA_RECOVERY_PEPPER = config("MFA_RECOVERY_PEPPER", default="")
 # disabled the production default, and a stray space killed the boot.
 # Only the blank normalizes; an explicit false/0/no/off is the
 # operator's choice and still casts.
+# P335/A6: the PADDING normalizes too. decouple strips `.env` file values
+# but never `os.environ` — a compose `environment:` block or a k8s secret
+# carries `" true"` / `"true\n"`, which reached `cast=bool` and crashed
+# the boot at import ("Invalid truth value"). The stripped token goes
+# through decouple's own parser, so the accepted token set and its error
+# on genuine garbage ("maybe") are unchanged.
 def _config_bool(key: str, *, default: bool) -> bool:
     raw = config(key, default=None)
     if raw is None or (isinstance(raw, str) and not raw.strip()):
         return default
-    return bool(config(key, cast=bool))
+    if isinstance(raw, str):
+        return bool(strtobool(raw.strip()))
+    return bool(raw)
 
 
 # dev/testing default is False — the P150 grandfather doctrine the

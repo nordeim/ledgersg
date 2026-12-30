@@ -130,16 +130,24 @@ export default defineConfig({
     },
 
     // P334/E4: the mobile-nav specs belong to the `mobile-nav` project
-    // alone — the full matrix used to run them again in every browser
-    // (four duplicate passes). The shared ignore keeps each spec in
-    // exactly one project.
+    // (Chromium at Pixel 5) — the full matrix's "Mobile Chrome" is the
+    // SAME engine at the SAME device, a true duplicate, and ignores them.
+    // P335/C5: the P334 ignore covered EVERY matrix project, silently
+    // dropping WebKit / Firefox drawer coverage — and the drawer leans
+    // on engine-sensitive behaviour (`translate` transitions, `dvh`,
+    // discrete `visibility`). The specs are backend-free (always-green)
+    // and stay in the other three projects.
     ...(fullMatrix
       ? [
           { name: "firefox", use: { ...devices["Desktop Firefox"] } },
           { name: "webkit", use: { ...devices["Desktop Safari"] } },
           { name: "Mobile Chrome", use: { ...devices["Pixel 5"] } },
           { name: "Mobile Safari", use: { ...devices["iPhone 12"] } },
-        ].map((project) => ({ ...project, testIgnore: MOBILE_NAV_SPECS }))
+        ].map((project) =>
+          project.name === "Mobile Chrome"
+            ? { ...project, testIgnore: MOBILE_NAV_SPECS }
+            : project,
+        )
       : []),
   ],
 

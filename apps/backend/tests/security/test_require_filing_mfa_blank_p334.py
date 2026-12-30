@@ -25,6 +25,7 @@ import sys
 from typing import Any
 
 import pytest
+from decouple import strtobool
 
 STRONG_KEY = "a" * 64
 
@@ -101,3 +102,39 @@ class TestRequireFilingMfaBlankIsTheDefault:
         import config.settings.base as base  # noqa: PLC0415
 
         assert base.REQUIRE_FILING_MFA is False
+
+
+class TestAPaddedValueIsThePaddedExplicitChoice:
+    """P335/A6 — the P334 normalizer forgave the BLANK only. A padded
+    non-blank value (`" true"`, `"true\n"` — the shape ``os.environ``
+    carries from a compose ``environment:`` block or a k8s secret;
+    decouple strips ``.env`` files but never the process environment)
+    reached ``cast=bool`` and CRASHED THE BOOT at ``base.py`` import
+    (measured: ``ValueError: Invalid truth value:  true``)."""
+
+    @pytest.mark.parametrize("padded", [" true", "true\n", "1 ", "\tyes", "TRUE "])
+    def test_a6_a_padded_truthy_value_is_the_explicit_opt_in(
+        self, monkeypatch: pytest.MonkeyPatch, padded: str
+    ) -> None:
+        production = _import_base_then_production(
+            monkeypatch, REQUIRE_FILING_MFA=padded
+        )
+        assert production.REQUIRE_FILING_MFA is True
+
+    @pytest.mark.parametrize("padded", [" false", "0\n", " off"])
+    def test_a6_b_a_padded_falsy_value_is_the_explicit_opt_out(
+        self, monkeypatch: pytest.MonkeyPatch, padded: str
+    ) -> None:
+        production = _import_base_then_production(
+            monkeypatch, REQUIRE_FILING_MFA=padded
+        )
+        assert production.REQUIRE_FILING_MFA is False
+
+    @pytest.mark.parametrize("padded", [" true", " false "])
+    def test_a6_c_the_base_profile_boots_on_a_padded_value(
+        self, monkeypatch: pytest.MonkeyPatch, padded: str
+    ) -> None:
+        _import_base_then_production(monkeypatch, REQUIRE_FILING_MFA=padded)
+        import config.settings.base as base  # noqa: PLC0415
+
+        assert base.REQUIRE_FILING_MFA is strtobool(padded.strip())

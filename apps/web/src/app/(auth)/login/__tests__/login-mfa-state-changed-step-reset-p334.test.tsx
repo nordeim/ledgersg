@@ -14,7 +14,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import LoginPage from "../page";
 import { ApiError } from "@/lib/api-client";
@@ -80,4 +80,46 @@ describe("login mfa_state_changed returns to the password step (P334/E2)", () =>
     expect(lastCall?.[0]).toBe("demo@ledgersg.sg");
     expect(lastCall?.[2]).toBeUndefined();
   });
+
+  // P335/L6: the code input unmounting dropped focus to <body> — the
+  // alert announced the remedy but the next Tab started at Email; the
+  // restart is a password resubmit, so focus belongs on the password.
+  it("focus lands on the password field when the code step unmounts (P335/L6)", async () => {
+    render(<LoginPage />);
+    await userEvent.type(screen.getByLabelText(/email/i), "demo@ledgersg.sg");
+    await userEvent.type(screen.getByLabelText(/password/i), "demo1234pass");
+    await submit();
+    expect(await screen.findByLabelText(/two-factor code/i)).toBeInTheDocument();
+
+    behaviour = () => {
+      throw new ApiError(401, MFA_STATE_CHANGED_MESSAGE, undefined, "mfa_state_changed");
+    };
+    await userEvent.type(screen.getByLabelText(/two-factor code/i), "123456");
+    await submit();
+
+    await waitFor(() => expect(screen.getByLabelText(/password/i)).toHaveFocus());
+  });
+
+  // P335 (r4 M-02 follow-through): the P330 D1 branch that handles the
+  // typed webauthn_locked on the cold password submit had no dedicated row.
+  it("the typed webauthn_locked refusal renders the backend's lockout copy (P335)", async () => {
+    render(<LoginPage />);
+    behaviour = () => {
+      throw new ApiError(
+        401,
+        "All passkeys are temporarily locked. Try again in 15 minutes.",
+        undefined,
+        "webauthn_locked",
+      );
+    };
+    await userEvent.type(screen.getByLabelText(/email/i), "demo@ledgersg.sg");
+    await userEvent.type(screen.getByLabelText(/password/i), "demo1234pass");
+    await submit();
+
+    expect(
+      await screen.findByText(/All passkeys are temporarily locked/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/two-factor code/i)).not.toBeInTheDocument();
+  });
 });
+

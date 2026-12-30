@@ -15,7 +15,7 @@
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
 #      append_event bogus-organisation refusal) — the LSG8-M09 class.
-#   3. Runs the backend suite (5700, moves to P334) from the MOUNTED tree
+#   3. Runs the backend suite (5750, moves to P335) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
 #      testing settings — plus a loopback forwarder inside the api
@@ -26,11 +26,11 @@
 #      RAISE as root — class M of the 2026-12-25 mirror-rebuild round,
 #      docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md
 #      §13; root reads through mode-000 files).
-#   4. Runs the web suite (1493) from the image tree (/app — its
+#   4. Runs the web suite (1506) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
-#   5. Runs e2e:full (89) via the repo's own runner inside the web
+#   5. Runs e2e:full (92) via the repo's own runner inside the web
 #      container: the browser leg is pinned to http://localhost:8000
 #      (forwarder + NEXT_PUBLIC_API_URL) so cookies, Django
 #      ALLOWED_HOSTS and the WebAuthn RP id (localhost) all align the
@@ -48,7 +48,7 @@
 #   P299-tree count, its commit reverted the lines off the HEAD
 #   manifest; the round's invocation repairs (the unprivileged
 #   pytest leg, the image-side bakes) stay untouched):
-#   backend pytest 5700 passed · vitest 1493 passed · e2e 89 passed
+#   backend pytest 5750 passed · vitest 1506 passed · e2e 92 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -352,7 +352,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql && echo "  p244 psql shim ready ($(psql --version | head -1))"'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 5700 passed — moves to P334)"
+  log "backend suite — pytest from /repo/apps/backend (expect 5750 passed — moves to P335)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -393,7 +393,7 @@ if [ "$RUN_WEB" = 1 ]; then
   log "web suite — /docs symlink into the mounted repo"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1493 passed)"
+  log "web suite — vitest from /app (expect 1506 passed)"
   set +e
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
   pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
@@ -511,7 +511,7 @@ print(tokens[-1] if tokens else "None")
   fi
   sudo docker exec z_sandbox_web sh -c 'test -s /tmp/backend.log && echo "  backend.log streaming ($(stat -c%s /tmp/backend.log) bytes)"'
 
-  log "e2e — runner from /app (expect 89 passed)"
+  log "e2e — runner from /app (expect 92 passed)"
   set +e
   sudo docker exec -w /app \
     -e E2E_API_URL=http://localhost:8000 \

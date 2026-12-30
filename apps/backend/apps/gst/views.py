@@ -45,7 +45,7 @@ from apps.gst.services import (
 )
 from common.decimal_utils import money
 from common.exceptions import PermissionDenied, ResourceNotFound, ValidationError
-from common.views import wrap_response
+from common.views import _typed_envelope, wrap_response
 
 
 def _authenticated_user_id(request: Request) -> UUID:
@@ -615,15 +615,7 @@ class GSTAllocationLinkCashView(APIView):
                 if exc.code == "cash_evidence_already_linked"
                 else status.HTTP_400_BAD_REQUEST
             )
-            return Response(
-                {
-                    "error": {
-                        "code": exc.code,
-                        "message": exc.message,
-                    }
-                },
-                status=status_code,
-            )
+            return _typed_envelope(exc, status_code)
         return Response(
             {
                 "id": str(allocation.id),

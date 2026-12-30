@@ -5,6 +5,16 @@
 # P95: the anchor is credential-free — every secret is environment-
 # sourced (A05: the P94 anchor carried DEBUG="true" + an insecure
 # SECRET_KEY literal; the least-privilege stack carries none).
+# P335 (the cross-site guard's Origin arm): the four cookie-bearing
+# auth sites (login / refresh / logout / the WebAuthn assertion
+# finish) refuse a browser request whose Origin is neither the
+# API's own host nor CORS-allowed. This stack runs the DEVELOPMENT
+# profile with no CORS_ALLOWED_ORIGINS knob here, so CORS is
+# allow-all and the arm never refuses — and the contained API has
+# no browser caller by design (apps/web is excluded). An operator
+# who pins the list through the environment (the P200 knob) binds
+# the arm too: a browser caller must then be in that list.
+# Header-less API clients are untouched either way.
 x-backend-env: &backend-env
   # P95/A05: DEBUG defaults OFF; override with LEDGERSG_DOCKER_DEBUG=true
   # for a development container.

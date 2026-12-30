@@ -283,7 +283,10 @@ export function Shell({ children }: ShellProps) {
           // h-dvh (not h-screen) keeps the bottom clear of mobile
           // browser chrome. md+ keeps the persistent full-height sidebar,
           // now scrollable on short windows too.
-          "fixed md:sticky top-16 md:top-0 h-[calc(100dvh-4rem)] md:h-screen w-64 bg-carbon border-r border-border z-50 flex flex-col overflow-y-auto",
+          // P335/C8: the `vh` rule first, the `dvh` rule behind @supports — an
+          // engine without dvh (pre-2022) otherwise dropped the height
+          // and got a content-sized fixed box (the pre-P334 shape).
+          "fixed md:sticky top-16 md:top-0 h-[calc(100vh-4rem)] supports-[height:100dvh]:h-[calc(100dvh-4rem)] md:h-screen w-64 bg-carbon border-r border-border z-50 flex flex-col overflow-y-auto",
           // P13/H-2: the closed drawer is visibility-hidden below md — a
           // transform alone leaves the off-screen focusables in the tab
           // order (WCAG 2.4.3/2.4.7). visibility is discretely-animatable:
@@ -506,8 +509,9 @@ export function Shell({ children }: ShellProps) {
             </div>
           </div>
 
-          {/* Right Actions */}
-          <div className="flex items-center gap-2">
+          {/* Right Actions — inert while the mobile drawer is open (the
+              close toggle above stays interactive) */}
+          <div className="flex items-center gap-2" inert={sidebarOpen ? true : undefined}>
             {/* P7/F-17: was a dead button with no handler — now a real
                 link to the new-invoice form. */}
             <Link
@@ -521,7 +525,16 @@ export function Shell({ children }: ShellProps) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+        {/* P335/C3b: the open mobile drawer is aria-modal — the page
+            behind it is inert (assistive tech skips it; the 640–767px
+            "New Invoice" link above the overlay can no longer navigate
+            without closing the drawer). md+ closes the drawer at the
+            breakpoint crossing, so the persistent sidebar never inerts
+            the page. */}
+        <main
+          inert={sidebarOpen ? true : undefined}
+          className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8"
+        >
           <div className="mx-auto max-w-7xl space-y-6">
             {/* P135 (audit 2's M-05): the origin-mismatch warning —
                 the dev host-split cookie quirk's UI guard (renders

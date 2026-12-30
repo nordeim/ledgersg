@@ -67,9 +67,14 @@ export function F7DeadlineDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* P335/C1: a phone-landscape viewport is 320–390px tall and this
+          dialog is ~408px — centred by translate it clipped both ends
+          (at 568×320 the whole title bar sat above the screen) while
+          Radix's scroll lock kept the clipped content unreachable. The
+          sibling dialogs' own bound, in dvh for the mobile viewport. */}
       <DialogContent
         data-testid="f7-deadline-dialog"
-        className="max-w-md rounded-sm border-border bg-carbon"
+        className="max-w-md max-h-[85dvh] overflow-y-auto rounded-sm border-border bg-carbon"
       >
         <DialogHeader>
           <DialogTitle>Extend the F7 deadline</DialogTitle>

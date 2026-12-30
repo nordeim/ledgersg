@@ -62,9 +62,18 @@ def typed_raise_names() -> set[str]:
     if _TYPED_NAMES is not None:
         return _TYPED_NAMES
     names: set[str] = {"LedgerSGException"}
-    for ledger in _EXCEPTION_LEDGERS:
-        if not ledger.is_file():
-            continue
+    # P335/A8a: a missing ledger used to degrade SILENTLY to the bare
+    # base name — every typed raise in the tree invisible, the gate
+    # printing OK. Refuse to run instead.
+    present = [ledger for ledger in _EXCEPTION_LEDGERS if ledger.is_file()]
+    if not present:
+        raise SystemExit(
+            "atomic_error_lint_p159: the exception ledger "
+            "(apps/backend/common/exceptions.py) was not found at "
+            + ", ".join(str(ledger) for ledger in _EXCEPTION_LEDGERS)
+            + " — refusing to run with a vacuous name set"
+        )
+    for ledger in present:
         tree = ast.parse(ledger.read_text(encoding="utf-8"))
         classes = {
             node.name: [ast.unparse(base) for base in node.bases]
@@ -105,15 +114,33 @@ WRITE_METHODS = {
 INTENT_MARKER = "atomic-commit-intent:"
 
 
-def _is_typed_raise(node: ast.Raise) -> bool:
-    """The raise names a typed LedgerSG exception class (directly or via
-    exc= Name/Call)."""
+def _import_aliases(tree: ast.AST) -> dict[str, str]:
+    """P335/A8b: the module's ``from common.exceptions import X as Y``
+    bindings, local name -> ledger name. The pre-P335 matcher read raise
+    NAMES, so ``raise _Ve(...)`` after a write slipped past the gate."""
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or not node.module:
+            continue
+        if node.module.split(".")[-1] != "exceptions":
+            continue
+        for alias in node.names:
+            local = alias.asname or alias.name
+            if alias.name != local:
+                aliases[local] = alias.name
+    return aliases
+
+
+def _is_typed_raise(node: ast.Raise, aliases: dict[str, str] | None = None) -> bool:
+    """The raise names a typed LedgerSG exception class — directly, via
+    an import alias, or via exc= Name/Call."""
+    aliases = aliases or {}
     target = node.exc
     # `raise ValidationError(...)` — the Call's func
     if isinstance(target, ast.Call):
         target = target.func
     if isinstance(target, ast.Name):
-        return target.id in typed_raise_names()
+        return target.id in typed_raise_names() or aliases.get(target.id) in typed_raise_names()
     if isinstance(target, ast.Attribute):
         return target.attr in typed_raise_names()
     return False
@@ -227,6 +254,7 @@ def check_file(path: Path) -> list[str]:
         return [f"{path}: UNPARSEABLE ({exc})"]
 
     findings: list[str] = []
+    aliases = _import_aliases(tree)
     for func in ast.walk(tree):
         if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -243,7 +271,7 @@ def check_file(path: Path) -> list[str]:
                 body_stmts.append(node)
         ordered = sorted(body_stmts, key=lambda s: (s.lineno, s.col_offset))
         for stmt in ordered:
-            if not isinstance(stmt, ast.Raise) or not _is_typed_raise(stmt):
+            if not isinstance(stmt, ast.Raise) or not _is_typed_raise(stmt, aliases):
                 continue
             if _atomic_depth(stmt, depths) >= 1:
                 continue  # the raise sits inside its own atomic() — safe

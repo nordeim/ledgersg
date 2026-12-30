@@ -31,6 +31,20 @@ export default function LoginPage() {
   // second-factor step (the email + password stay — the resubmit rides
   // the same credentials plus the code)
   const [mfaStep, setMfaStep] = React.useState(false);
+  // P335/L6: when the code step unmounts (mfa_state_changed) focus used
+  // to drop to <body> — the next Tab started at Email. The restart is a
+  // password resubmit, so focus belongs on the password field, and it
+  // can only land once the submit has released the disabled state: the
+  // error arm raises a one-shot ref and the isSubmitting effect spends
+  // it (a ref, not state — the effect only touches the DOM).
+  const passwordRef = React.useRef<HTMLInputElement | null>(null);
+  const returnFocusToPassword = React.useRef(false);
+  React.useEffect(() => {
+    if (!isSubmitting && returnFocusToPassword.current) {
+      returnFocusToPassword.current = false;
+      passwordRef.current?.focus();
+    }
+  }, [isSubmitting]);
   // P139/H-02: the typed webauthn_required 401 branches the form into
   // the passkey step (the same credentials stay — the ceremony runs
   // through the browser's Web Authentication API, the finish mints the
@@ -153,6 +167,7 @@ export default function LoginPage() {
           // on the next submit and the step reappears.
           setMfaStep(false);
           setError(err.message);
+          returnFocusToPassword.current = true;
           return;
         }
         // P236/V6 (LSG15-M01, verified live + source): mfa_locked is
@@ -377,6 +392,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
                 <Input
+                  ref={passwordRef}
                   id="password"
                   type="password"
                   name="password"

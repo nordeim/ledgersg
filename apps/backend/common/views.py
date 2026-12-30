@@ -15,20 +15,8 @@ from common.exceptions import LedgerSGException
 
 
 def _typed_envelope(exc: LedgerSGException, status_code: int) -> Response:
-    """P333 (Wave A1): the ONE typed-envelope builder for the wrapper's
-    refusal branches — ``code`` + ``message`` always; ``details`` ONLY
-    when the exception carries a non-empty mapping.
-
-    The pre-P333 branches rendered the two-key body and dropped
-    ``exc.details`` for every typed refusal: the API guide documents the
-    409 ``overlapping_period`` with ``details`` naming the conflicting
-    window (``conflicting_return_id`` + the four period members) and the
-    400 ``filing_frequency_conflict`` with the org's own value — a client
-    rendering the conflict dialog from the body never saw them. A
-    filing_frequency_conflict with the org's own value — a client
-    rendering the conflict dialog from the body never saw them.
-
-    P334/F2: ``details`` is ALWAYS present — the one shape the DRF
+    """P333 (Wave A1): the ONE typed-envelope builder — ``code`` +
+    ``message`` always; P334/F2: ``details`` is ALWAYS present — the one shape the DRF
     exception handler already emits (an empty refusal carries ``{}``; the
     base class normalises ``None`` to ``{}``). The pre-P334 wrapper
     omitted the key when empty, so one exception had two envelopes

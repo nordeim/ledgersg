@@ -9,6 +9,18 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.53.0 (2026-12-30 — P335, the P334 follow-through, a
+#            NO-RUNG wave [v1.2.108 holds; the census HOLDS 48/158]):
+#            `seed` STOPS ON SIGTERM. The temp-log trap was
+#            `EXIT INT TERM` — bash runs an EXIT trap on a fatal
+#            signal too, and listing INT/TERM WITHOUT an `exit`
+#            replaces the default terminate action, so a SIGTERM
+#            addressed to a running seed (a CI timeout, `kill`) was
+#            swallowed and the bootstrap ran on (measured: exit 0
+#            after the child finished). The trap is now `EXIT`
+#            alone: the log is still removed on both outcomes and a
+#            Ctrl-C still stops the seed. No command, knob, compose
+#            contract or default changes.)
 # Version : 2.52.0 (2026-12-30 — the contained-stack Docker refresh, a
 #            NO-RUNG wave [v1.2.108 holds; the census HOLDS 48/158]: the
 #            owner's two-part request — the contained stack as a ONE-
@@ -778,8 +790,12 @@ stack_seed() {
     local api_log=""
     api_log="$(mktemp "${TMPDIR:-/tmp}/ledgersg-api-log.XXXXXX")"
     # P334/F4: a Ctrl-C during the bootstrap must not leak the temp log —
-    # the EXIT trap covers the seed window only (cleared on the normal path)
-    trap 'rm -f "$api_log"' EXIT INT TERM
+    # the EXIT trap covers the seed window only (cleared on the normal path).
+    # P335/A9: EXIT alone — bash runs the EXIT trap on a fatal signal too;
+    # listing INT/TERM without an `exit` REPLACES the default terminate
+    # action, so a SIGTERM addressed to this script was swallowed and the
+    # seeding ran on (measured: exit 0 after the child finished).
+    trap 'rm -f "$api_log"' EXIT
     local streamer_pid=""
     if [[ -z "${E2E_BACKEND_LOG:-}" ]]; then
         docker logs -f "$API_CONTAINER" > "$api_log" 2>&1 &

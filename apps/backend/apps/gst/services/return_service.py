@@ -3953,6 +3953,30 @@ class GSTReturnService:
                 from apps.core.services import mfa_service
 
                 mfa_service.require_step_up(actor_id, scope="filing", sid=actor_sid)
+
+                # P335/A3: the STRICT half of the filing gate (P237/M07) —
+                # the comment above claims the parity; the pre-P335 seam
+                # carried the step-up half only. Under
+                # ``REQUIRE_FILING_MFA`` a factor-less PRIVILEGED actor is
+                # refused even inside the enrolment grace: a statutory due
+                # date moves only for a factor-holding actor. The
+                # unprivileged tier and the non-strict profiles are
+                # untouched (the opt-in contract).
+                from django.conf import settings as dj_settings
+
+                if dj_settings.REQUIRE_FILING_MFA and (
+                    mfa_service.filing_actor_is_factorless_privileged(actor_id)
+                ):
+                    raise ValidationError(
+                        "Multi-factor authentication is required before "
+                        "moving a statutory F7 deadline — this deployment "
+                        "refuses a factor-less privileged actor (the enrolment "
+                        "grace does not carry a statutory deadline change). "
+                        "Enrol a second factor first (POST /api/v1/auth/mfa/ "
+                        "— TOTP or a passkey), verify it, and re-submit with "
+                        "the fresh step-up window.",
+                        code="filing_mfa_required",
+                    )
             previous_deadline = f7.filing_due_date
             f7.filing_due_date = new_deadline
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")

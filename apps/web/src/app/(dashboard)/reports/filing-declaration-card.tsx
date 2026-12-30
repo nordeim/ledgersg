@@ -134,29 +134,34 @@ export function FilingDeclarationCard({
         the record against your myTax receipt.
       </p>
       {lanes.length > 0 ? (
-        <div className="mt-1.5 space-y-1 border-t border-border pt-1.5">
+        <div className="mt-1.5 border-t border-border pt-1.5">
           <p className="font-medium text-text-primary">GST ledger lanes</p>
-          {lanes.map(({ key, label, lane }) => (
-            <div
-              key={key}
-              data-testid={`filing-lane-${key}`}
-              data-posted={lane.posted ? "true" : "false"}
-              className="flex flex-wrap items-center justify-between gap-2"
-            >
-              <dt className="text-text-secondary">{label}</dt>
-              <dd
-                className={
-                  lane.posted
-                    ? "font-mono text-text-primary"
-                    : "rounded-sm border border-warning bg-warning/10 px-1.5 py-0.5 font-mono text-warning"
-                }
+          {/* P335/C7: term/definition pairs are valid only inside a <dl>
+              (or its div children) — the P334 card emitted bare <dt>/<dd>
+              in a sibling div. */}
+          <dl className="mt-1 space-y-1">
+            {lanes.map(({ key, label, lane }) => (
+              <div
+                key={key}
+                data-testid={`filing-lane-${key}`}
+                data-posted={lane.posted ? "true" : "false"}
+                className="flex flex-wrap items-center justify-between gap-2"
               >
-                {lane.posted
-                  ? `posted${lane.direction ? ` — ${lane.direction}` : ""}`
-                  : `not posted — ${lane.skip_reason ?? "unknown reason"}`}
-              </dd>
-            </div>
-          ))}
+                <dt className="text-text-secondary">{label}</dt>
+                <dd
+                  className={
+                    lane.posted
+                      ? "font-mono text-text-primary"
+                      : "rounded-sm border border-warning bg-warning/10 px-1.5 py-0.5 font-mono text-warning"
+                  }
+                >
+                  {lane.posted
+                    ? `posted${lane.direction ? ` — ${lane.direction}` : ""}`
+                    : `not posted — ${lane.skip_reason ?? "unknown reason"}`}
+                </dd>
+              </div>
+            ))}
+          </dl>
           {lanes.some(({ lane }) => !lane.posted) ? (
             <p className="text-text-secondary" data-testid="filing-lane-warning">
               A lane that did not post leaves the GST ledger out of step

@@ -169,6 +169,10 @@ describe("P334 G1 — the F7 deadline extension's step-up lane", () => {
       retry.onError(new ApiError(403, "Enrol first.", undefined, "mfa_enrolment_required"));
     });
     expect(screen.queryByTestId("step-up-verify-mock")).not.toBeInTheDocument();
+    // P335/C2: the P334 row stopped here — true before the fix too (the
+    // prompt was already gone and the hooks module is mocked, so no
+    // toast could ever fire). The behaviour IS the persistent panel.
+    expect(await screen.findByTestId("mfa-enrolment-required")).toBeInTheDocument();
     expect(toast).not.toHaveBeenCalledWith(
       expect.objectContaining({ variant: "error", title: "Extending the deadline failed" })
     );

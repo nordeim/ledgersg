@@ -18,9 +18,10 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5700/0F/0S — the P333 count; the corpus re-aims with
-every wave), web vitest (1493/1493), the Playwright e2e
-(86 specs), the probes, and the screenshot captures. Every step below was
+backend pytest (5750/0F/0S — the P335 count; the corpus re-aims with
+every wave), web vitest (1506/1506), the Playwright e2e
+(92 specs: 21 always + 71 backend-gated), the probes, and the screenshot
+captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
 first — they are the mistakes that repeat.
@@ -881,6 +882,86 @@ readiness numbers for the P333 tree. Nine lessons worth keeping:
    traceback line before recording it, and re-measure RED by reverting the
    fix; a row that stays red after a correct fix means the RED was never
    the defect.
+
+### 3c. The P335 / session-675 notes (a persisted environment — the lessons of a review wave)
+
+The environment survived from session 673 (PG 17.12, Redis, the venv,
+both daemons): nothing was rebuilt, and the first act was to confirm
+that — `ss -ltnp` for :5432/:6379/:8000/:3000, `curl /api/v1/health/`,
+then RESTART the backend daemon (`--noreload` means a running daemon
+serves the pre-wave code; the Next dev server recompiles on request and
+needs nothing). The baseline on the pulled tree measured **pytest
+5700/0/0** and the mobile-nav live audit **17/17**. Nine lessons worth
+keeping:
+
+1. **A reviewer's claim is a hypothesis — confirm or refute it by
+   execution, then pin the verdict.** Two headline claims did not
+   survive: "the schema file's populated-database guard is not
+   self-enforcing" (refuted — `\set ON_ERROR_STOP on` sits in the
+   file's own header at line 69; a scratch-database rehearsal with NO
+   command-line flag exited 3 and the sentinel survived) and "the
+   drawer's reverse focus wrap is a dead key" (refuted — the org menu
+   precedes Log out in DOM order; Chromium Shift+Tab landed on Log out).
+   Both verdicts are pinned (the rehearsal re-aimed at the README load
+   shape; the e2e reverse-wrap row), so a later change that WOULD
+   create the defect fails the suite instead of a reader's memory.
+2. **jsdom is a poor oracle for focus movement.** user-event runs its
+   own Tab navigation over the accessibility tree and does not model a
+   trap's `preventDefault()` + `.focus()` the way a browser does — the
+   first trap row "passed" before any fix existed. Pin the DOM facts in
+   vitest (the `inert` attribute, the class contract) and put the
+   behavioural proof in Playwright
+   (`e2e/mobile-nav-geometry-p334.spec.ts`).
+3. **Mutation-check every new pin — and run the pass as a SCRIPT with
+   an atomic apply + a `finally` restore.** Drop the fix line, expect
+   RED, restore. Run as a per-mutation script over every row (11 backend
+   + 11 web killed; one expected-green, below). The pass paid for
+   itself twice: (a) the P334 `g1d` vacuity (green with the view hunk
+   reverted); (b) a REAL defect the review had missed — a retry's
+   success cleared a LATER arm's captured payload (its Verify became a
+   silent no-op; both lanes). A mutation that stays GREEN is either a
+   vacuous pin or an unobservable claim: write down which. (The P334
+   "clear on success" is unobservable by construction.) My first script
+   asserted the SECOND anchor's count after applying the FIRST
+   replacement and died before its `try/finally` — leaving a half-
+   mutated JSX file in the tree; count every anchor before writing
+   anything, and restore in `finally`.
+4. **A route-mocked backend cannot drive the reports page** — the
+   client crashes on `outstanding_total` before any dialog renders.
+   Measuring the F7 dialog's REAL geometry needed the real stack plus
+   a temporarily seeded draft F7 row (`psql` insert; the id saved to a
+   scratch file and the row deleted after the measurement).
+5. **The cross-site guard's CORS verdict must be the library's own.**
+   `from corsheaders.conf import conf` is the accessor in
+   django-cors-headers 4.9.0 (there is no `get_settings()`); the
+   middleware reads that singleton, so the guard and the middleware
+   cannot disagree. The library compares scheme + netloc EXACTLY — an
+   uppercase `Origin` is refused (parity over leniency; browsers send
+   lowercase). Under the development profile the explicit
+   `CORS_ALLOWED_ORIGINS` knob BINDS (unset = allow-all), so the dev
+   `.env`'s `http://localhost:3000,http://127.0.0.1:3000` list is what
+   lets the dev pair through the arm — not the allow-all posture.
+6. **A `trap '…' EXIT INT TERM` without `exit` swallows the signal.**
+   bash runs the EXIT trap on fatal signals anyway; listing INT/TERM
+   REPLACES the default terminate action, so a SIGTERM to a running
+   seed ran on (measured: exit 0 after the child finished). `trap '…'
+   EXIT` alone terminates (143). Prove a trap by extracting the
+   script's OWN line into a three-line harness and sending SIGTERM.
+7. **`react-hooks/set-state-in-effect` is a gate, not advice.** A
+   one-shot focus return wants a REF raised in the event handler and
+   spent by an effect keyed on the state that gates the DOM
+   (`isSubmitting`) — no `setState` inside the effect body.
+8. **Re-run the static gates after the LAST edit.** The SIM117
+   merged-`with` and the effect rule above both surfaced only in the
+   final pass, after every feature row was already green.
+9. **Measure the counts before re-pinning anything** —
+   `pytest --collect-only -q`, `npx vitest run`, `npx playwright test
+   --list` (5750 / 1506 in 189 files / 92 = 75 chromium + 17
+   mobile-nav). The matrix change is proven the same cheap way:
+   `PLAYWRIGHT_PROJECTS=all npx playwright test --list
+   e2e/mobile-nav-ci.spec.ts e2e/mobile-nav-geometry-p334.spec.ts`
+   must print the rows under firefox, webkit, Mobile Safari AND
+   mobile-nav, and NOT under Mobile Chrome.
 
 ## 4. Redis (rootless, built from source — required)
 
