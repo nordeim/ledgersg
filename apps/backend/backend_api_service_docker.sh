@@ -9,6 +9,27 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.51.0 (P332 — the posture rung, a RUNG wave [v1.2.107 ->
+#            v1.2.108; the census HOLDS 48/158 — a constraint-validation
+#            move and an ACL move are census-blind]: the 2026-12-29 audit
+#            report 4's S-1 + S-5 — core.organisation.chk_igds_evidence
+#            (shipped NOT VALID by the P221 grandfathering) is VALIDATED
+#            and the dead table-level INSERT grant of ledgersg_app on
+#            audit.event_log is REVOKED (both writers are SECURITY
+#            DEFINER; the append-only guarantee no longer leans on RLS
+#            policy state). The same revision lands the P332 populated-
+#            database GUARD at the schema file's head (r4's S-4): a load
+#            over a database that already carries the LedgerSG schemas
+#            REFUSES unless -v ledgersg_force_reload=1 — the initdb chain
+#            loads FRESH databases and is unaffected. A STALE pre-v1.2.108
+#            volume keeps the NOT VALID constraint + the dead grant, so
+#            tests/check_docker_health.py gains the P332_IGDS_VALIDATED +
+#            P332_AUDIT_INSERT_REVOKED probes and docker-initdb/02-test-db.sh
+#            carries the same verify_p332_rung_or_die first-boot mirror +
+#            refusal posture [remedy: reinit or re-run
+#            scripts/apply_p332_rung.py host-side]). The orchestrator's own
+#            contract otherwise UNCHANGED — no new env knob, no port
+#            change; the health sweep picks up the new probes automatically).
 # Version : 2.50.0 (P331 — the audit auth-shape vocabulary rung, a
 #            RUNG wave [v1.2.106 -> v1.2.107; the census HOLDS 48/158 —
 #            a function-body move is census-blind, the p274 precedent]:

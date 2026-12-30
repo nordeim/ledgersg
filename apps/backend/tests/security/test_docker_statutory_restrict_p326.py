@@ -188,17 +188,17 @@ class TestReadmeContainerNoteP326:
     def test_the_container_alternative_note_pins_the_new_orchestrator(self) -> None:
         """The README's container-alternative note: the orchestrator at
         the current version — the P325 RESTRICT probe + mirror still
-        named (the note every rung wave re-pins for its own row; P331
-        re-pinned it to v2.50.0)."""
+        named (the note every rung wave re-pins for its own row; P332
+        re-pinned it to v2.51.0)."""
         text = README.read_text(encoding="utf-8")
-        note = re.search(r"\*\*The container alternative \(P104\)\:\*\*[\s\S]{0,1400}",
+        note = re.search(r"\*\*The container alternative \(P104\)\:\*\*[\s\S]{0,2200}",
                          text)
         assert note, "the container-alternative note was not found in README.md"
-        # P331 in-step: the note re-pinned for its own row (the P331
-        # refresh — v2.50.0; the P325 probes still named beside it).
-        assert "v2.50.0" in note.group(0), (
+        # P332 in-step: the note re-pinned for its own row (the P332
+        # refresh — v2.51.0; the P325 probes still named beside it).
+        assert "v2.51.0" in note.group(0), (
             "the container-alternative note must pin the orchestrator at "
-            "v2.50.0 (the P331 refresh — the P325 statutory-retention "
+            "v2.51.0 (the P332 refresh — the P325 statutory-retention "
             "probes named on the container lane beside the P331 ones)"
         )
         assert "verify_p325_rung_or_die" in note.group(0)

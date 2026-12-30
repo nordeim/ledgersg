@@ -45,8 +45,8 @@ class TestTheDrillChainP325:
     def test_a1_the_chain_names_the_complete_applier_family(self) -> None:
         """A1: THE_CHAIN must carry every rung applier since the
         v1.2.102 baseline — p311 (v1.2.103), p318 (v1.2.104), p324
-        (v1.2.105), p325 (v1.2.106), p331 (v1.2.107 — the P331 in-step
-        re-pin) — in the rung order a live volume
+        (v1.2.105), p325 (v1.2.106), p331 (v1.2.107), p332 (v1.2.108 — the
+        P332 in-step re-pin) — in the rung order a live volume
         meets them. The current tree's chain ends at p311 (the live
         DRIFT this session exhibited)."""
         import sys
@@ -60,6 +60,7 @@ class TestTheDrillChainP325:
             "apply_p324_rung.py",
             "apply_p325_rung.py",
             "apply_p331_rung.py",
+            "apply_p332_rung.py",
         ], (
             f"THE_CHAIN = {drill.THE_CHAIN} — the populated-upgrade "
             "chain trails the schema's rung family (the M-7 class; the "

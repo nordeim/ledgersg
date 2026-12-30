@@ -426,5 +426,5 @@ Tests use factories and fixtures to create test data:
 ---
 
 **Last Updated**: 2026-12-28  
-**Test Count**: 5445 (moves to P331, +22 — the v1.2.107 audit auth-shape vocabulary rung + the WebAuthn/MFA hygiene family + the P330 follow-through + the container-lane audit-word mirror; manifest-pinned — `scripts/status_manifest.json`)  
+**Test Count**: 5457 (moves to P332, +12 — the populated-database guard + the v1.2.108 posture rung + the container-lane posture mirror + the P331 review follow-through; manifest-pinned — `scripts/status_manifest.json`)  
 **Status**: The standing suite — the manifest is the live truth (the P84 corpus-truth doctrine)

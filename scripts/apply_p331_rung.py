@@ -47,12 +47,15 @@ RUNG_VERSION = "1.2.107"  # the one source of truth (the stamp and the gate read
 
 _MARKER = "CREATE OR REPLACE FUNCTION audit.append_event("
 
-# the postcondition: the LIVE function body carries the word
+# the postcondition: the LIVE function body carries the word AS A
+# WHITELIST MEMBER — the needle includes the closing quote + paren of the
+# list tail, so the P331 explanatory comment inside the body (which also
+# names the word) can never satisfy it (the P332 review note).
 _VERIFY_WORD = (
     "SELECT count(*) FROM pg_proc p JOIN pg_namespace n "
     "ON n.oid = p.pronamespace "
     "WHERE n.nspname = 'audit' AND p.proname = 'append_event' "
-    "AND p.prosrc LIKE '%RECOVERY_CODE_USED%'"
+    "AND p.prosrc LIKE '%''RECOVERY_CODE_USED'')%'"
 )
 
 

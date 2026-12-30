@@ -75,7 +75,7 @@ class TestTheE111ParseGuardDoctrineP301:
             cursor = mock_conn.cursor.return_value.__enter__.return_value
             cursor.fetchall.return_value = [
                 ("1.2.²",), ("1.2.98",), ("1.2.101",), ("1.2.102",),
-                ("1.2.104",), ("1.2.105",), ("1.2.106",), ("1.2.107",),
+                ("1.2.104",), ("1.2.105",), ("1.2.106",), ("1.2.108",),
             ]
             verdict = check_schema_rung_ledger()  # must not raise
         assert verdict == [], (

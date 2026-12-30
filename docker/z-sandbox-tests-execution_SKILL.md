@@ -39,7 +39,16 @@ legs manually, triage failures, and never re-derive the workarounds.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P331** upstream brief (see the refresh summary) — the wave moves the target to **5445 / 1475 / 86** at **v1.2.107** (the audit auth-shape
+   the **P332** upstream brief (see the refresh summary) — the wave moves the target to **5457 / 1475 / 86** at **v1.2.108** (the posture rung:
+   chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
+   census-blind, 48/158; the schema file's populated-database guard: a
+   bare reload over a populated database REFUSES unless
+   `-v ledgersg_force_reload=1` — the initdb chain loads FRESH databases
+   and is unaffected; the container-lane posture mirror —
+   check_docker_health.py's P332_IGDS_VALIDATED + P332_AUDIT_INSERT_REVOKED
+   probes + 02-test-db.sh's verify_p332_rung_or_die first-boot mirror +
+   the orchestrator's 2.51.0 entry [+12 backend rows, vitest holds]; the
+   drill chain ends at apply_p332_rung.py); the P331 brief (the audit auth-shape
    vocabulary rung: RECOVERY_CODE_USED joins audit.append_event's own
    core.app_user whitelist — a FUNCTION-BODY rung, the census HOLDS 48/158;
    the container-lane audit-word mirror — check_docker_health.py's

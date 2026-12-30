@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5445/0F/0S — the P331 count; the corpus re-aims with
+backend pytest (5457/0F/0S — the P332 count; the corpus re-aims with
 every wave), web vitest (1475/1475), the Playwright e2e
 (86 specs), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
@@ -335,6 +335,18 @@ first — they are the mistakes that repeat.
    records the module logger's `error` call through `monkeypatch` (the
    assertion is about OUR call, never about the suite's logging
    config).
+   **P332 in-step (the rung-block placement lesson)**: the §13 rung
+   blocks are found by POSITION — the p325 applier's twin-source guard
+   reads "the first `DO $$` after the `RUNG v1.2.106` banner", so a NEW
+   rung's `DO` block must sit BELOW the P325 block (its arm COMMENT may
+   sit at the top of the arm list). A new applier's own guard must then
+   anchor on something unique INSIDE its block (the P332 one anchors on
+   its `RAISE NOTICE` line and walks back to `DO $$`), never on "the
+   first DO after my arm comment". Symptom of getting it wrong:
+   `apply_p325_rung.py` exits "the rung DDL drifted" and the drill
+   fails before PARITY. Also: a postcondition that matches a bare word
+   can be satisfied by a COMMENT — match the structural shape (the
+   P331 needle is now the quoted whitelist member).
 3. **Leave `LOG_DIR=/var/log/ledgersg` in `.env` alone** — copy
    `.env.example` verbatim (only `DB_HOST` needs `127.0.0.1`). Overriding
    it to a writable path breaks `test_production_boot_p11`, which
@@ -346,6 +358,10 @@ first — they are the mistakes that repeat.
    `null value in column "name"`. If that ever happens, DROP the stray
    table and reload the schema (§4 below).
 5. **`psql -f database_schema.sql` on the DEV DB wipes ALL data** —
+   since the P332 guard (v1.2.108) the file REFUSES a populated database
+   (`LEDGERSG: REFUSED`, exit 3, nothing touched) unless you pass
+   `-v ledgersg_force_reload=1`; a deliberate reload of the test DB (the
+   §4 procedure below) needs that flag —
    the schema opens with `DROP SCHEMA IF EXISTS … CASCADE` ×7: every
    re-run is a full reset (the §14e catalogue re-seeds itself, but the
    demo user/org/documents are GONE — the P123 session's mobile-nav
@@ -909,7 +925,9 @@ Three observations worth keeping beyond §1-§8:
    test_ledgersg_dev it overrides the schema's deliberate §15 REVOKE
    pair (the statutory tables' DELETE refusal) and
    `test_app_role_cannot_delete_statutory_rows` fails. If it happens:
-   reload the schema into the test DB (the fresh load restores the
+   reload the schema into the test DB (P332: pass
+   `-v ledgersg_force_reload=1` — the file refuses a populated database
+   otherwise; the fresh load restores the
    exact privilege set).
 3. **The live-DB census counts must exclude the migrate-created
    framework tables** — the connection's search_path is

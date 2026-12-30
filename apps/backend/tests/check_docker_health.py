@@ -421,7 +421,21 @@ P331_AUDIT_WORD_SQL = (
     "SELECT count(*) FROM pg_proc p JOIN pg_namespace n "
     "ON n.oid = p.pronamespace "
     "WHERE n.nspname = 'audit' AND p.proname = 'append_event' "
-    "AND p.prosrc LIKE '%RECOVERY_CODE_USED%'"
+    "AND p.prosrc LIKE '%''RECOVERY_CODE_USED'')%'"
+)
+# P332 (the posture rung v1.2.108 — r4's S-1 + S-5): chk_igds_evidence
+# VALIDATED and NO table-level INSERT grant of ledgersg_app on
+# audit.event_log in both databases (census-blind; the steady-state twin
+# of 02-test-db.sh's verify_p332_rung_or_die first-boot mirror — a stale
+# pre-v1.2.108 volume keeps the NOT VALID constraint and the dead grant;
+# the remedy: reinit or re-run scripts/apply_p332_rung.py host-side)
+P332_IGDS_VALIDATED_SQL = (
+    "SELECT convalidated FROM pg_constraint WHERE conname = "
+    "'chk_igds_evidence' AND conrelid = 'core.organisation'::regclass"
+)
+P332_AUDIT_INSERT_REVOKED_SQL = (
+    "SELECT NOT has_table_privilege('ledgersg_app', 'audit.event_log', "
+    "'INSERT')"
 )
 P310_SOURCE_TYPE_SQL = (
     "SELECT count(*) FROM pg_constraint "
@@ -1173,6 +1187,10 @@ def _p243_rung_probes(client: Any) -> CheckResult:
         ("the audit auth-shape vocabulary word (v1.2.107 — "
          "RECOVERY_CODE_USED in audit.append_event)",
          P331_AUDIT_WORD_SQL, "1"),
+        ("the IGDS evidence constraint VALIDATED (v1.2.108)",
+         P332_IGDS_VALIDATED_SQL, "t"),
+        ("the audit.event_log INSERT grant revoked (v1.2.108)",
+         P332_AUDIT_INSERT_REVOKED_SQL, "t"),
     )
     for db_name in BOTH_DATABASES:
         for label, sql, expected in probes:

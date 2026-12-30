@@ -137,7 +137,12 @@ class TestAuditInsertPolicyBehavior:
                     "VALUES (%s, 'CREATE', 'core', 'app_user', %s)",
                     (forged, forged),
                 )
-            assert "row-level security" in str(excinfo.value).lower(), (
+            # P332 (r4's S-5): the table-level INSERT grant is revoked — the
+            # direct insert now dies at the ACL ("permission denied") BEFORE the
+            # RLS policy; the row's intent (a forged direct insert is refused)
+            # holds, stronger. Either mechanism is the honest refusal.
+            msg = str(excinfo.value).lower()
+            assert ("row-level security" in msg or "permission denied" in msg), (
                 f"expected the RLS rejection, got: {excinfo.value}"
             )
         finally:
@@ -163,7 +168,12 @@ class TestAuditInsertPolicyBehavior:
                     "VALUES (NULL, 'LOGIN', 'core', 'app_user', %s) RETURNING id",
                     (entity,),
                 )
-            assert "row-level security" in str(excinfo.value).lower(), (
+            # P332 (r4's S-5): the table-level INSERT grant is revoked — the
+            # direct insert now dies at the ACL ("permission denied") BEFORE the
+            # RLS policy; the row's intent (a forged direct insert is refused)
+            # holds, stronger. Either mechanism is the honest refusal.
+            msg = str(excinfo.value).lower()
+            assert ("row-level security" in msg or "permission denied" in msg), (
                 f"expected the RLS rejection, got: {excinfo.value}"
             )
         finally:
@@ -191,7 +201,12 @@ class TestAuditInsertPolicyBehavior:
                     "VALUES (%s, 'LOGIN', 'core', 'app_user', %s) RETURNING id",
                     (org, str(uuid.uuid4())),
                 )
-            assert "row-level security" in str(excinfo.value).lower(), (
+            # P332 (r4's S-5): the table-level INSERT grant is revoked — the
+            # direct insert now dies at the ACL ("permission denied") BEFORE the
+            # RLS policy; the row's intent (a forged direct insert is refused)
+            # holds, stronger. Either mechanism is the honest refusal.
+            msg = str(excinfo.value).lower()
+            assert ("row-level security" in msg or "permission denied" in msg), (
                 f"expected the RLS rejection, got: {excinfo.value}"
             )
         finally:
@@ -212,7 +227,12 @@ class TestAuditInsertPolicyBehavior:
                     "VALUES (%s, 'CREATE', 'core', 'app_user', %s)",
                     (str(uuid.uuid4()), str(uuid.uuid4())),
                 )
-            assert "row-level security" in str(excinfo.value).lower(), (
+            # P332 (r4's S-5): the table-level INSERT grant is revoked — the
+            # direct insert now dies at the ACL ("permission denied") BEFORE the
+            # RLS policy; the row's intent (a forged direct insert is refused)
+            # holds, stronger. Either mechanism is the honest refusal.
+            msg = str(excinfo.value).lower()
+            assert ("row-level security" in msg or "permission denied" in msg), (
                 f"expected the RLS rejection, got: {excinfo.value}"
             )
         finally:

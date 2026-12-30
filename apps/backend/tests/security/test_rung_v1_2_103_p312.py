@@ -103,7 +103,7 @@ class TestTheFreshBootLedgerSeedChainP318:
         sql = (
             Path(__file__).resolve().parents[2] / "database_schema.sql"
         ).read_text(encoding="utf-8")
-        assert "Version:    1.2.107" in sql, "the header bump"
+        assert "Version:    1.2.108" in sql, "the header bump"
         assert "RUNG v1.2.104" in sql, "the §13 ladder block"
         assert "VALUES ('1.2.102', 'FRESH-BOOT', 'fresh-boot')" in sql, (
             "the 1.2.102 seed row's own convention block"

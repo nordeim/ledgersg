@@ -243,7 +243,7 @@ class TestTheRungSourceGatesP152:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.107" in sql, "the header bump (P285 in-step)"
+        assert "Version:    1.2.108" in sql, "the header bump (P285 in-step)"
 
     def test_the_model_carries_the_field(self) -> None:
         model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")

@@ -438,7 +438,7 @@ verify_p325_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 verify_p331_rung_or_die() {
     local db="$1" label="$2"
     local word_value
-    word_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace         WHERE n.nspname = 'audit' AND p.proname = 'append_event'         AND p.prosrc LIKE '%RECOVERY_CODE_USED%'" | tr -d '[:space:]')
+    word_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace         WHERE n.nspname = 'audit' AND p.proname = 'append_event'         AND p.prosrc LIKE '%''RECOVERY_CODE_USED'')%'" | tr -d '[:space:]')
     if [ "$word_value" != "1" ]; then
         echo "[02-test-db] ERROR: ${label}'s audit.append_event does not" >&2
         echo "[02-test-db] carry RECOVERY_CODE_USED in its core.app_user" >&2
@@ -454,4 +454,27 @@ verify_p331_rung_or_die() {
 verify_p331_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_p331_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the v1.2.105 filing-evidence columns / the v1.2.106 statutory-retention RESTRICT five / the v1.2.107 audit auth-shape vocabulary word / the P263-armed rung-history stamp (the initdb-apply provenance)"
+# P332 (the posture rung v1.2.108, initdb-time — r4's S-1 + S-5): the
+# FIRST boot must carry chk_igds_evidence VALIDATED and NO table-level
+# INSERT grant of ledgersg_app on audit.event_log (a stale pre-v1.2.108
+# volume keeps the grandfathered NOT VALID constraint and the dead
+# INSERT grant — the append-only guarantee then leans on RLS policy
+# state alone).
+verify_p332_rung_or_die() {
+    local db="$1" label="$2"
+    local posture_value
+    posture_value=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c         "SELECT (SELECT convalidated FROM pg_constraint WHERE conname = 'chk_igds_evidence' AND conrelid = 'core.organisation'::regclass) AND NOT has_table_privilege('ledgersg_app', 'audit.event_log', 'INSERT')" | tr -d '[:space:]')
+    if [ "$posture_value" != "t" ]; then
+        echo "[02-test-db] ERROR: ${label} does not carry the P332 posture" >&2
+        echo "[02-test-db] (chk_igds_evidence VALIDATED + the audit.event_log" >&2
+        echo "[02-test-db] INSERT grant revoked from ledgersg_app) — the schema" >&2
+        echo "[02-test-db] file predates the posture rung v1.2.108. Aborting" >&2
+        echo "[02-test-db] here." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: the P332 posture holds (the v1.2.108 rung)"
+}
+verify_p332_rung_or_die "$DEV_DB" "the dev database ${DEV_DB}"
+verify_p332_rung_or_die "$TEST_DB" "the test database ${TEST_DB}"
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers / the txid lineage seal / the v1.2.72 cutoff column + the read-only reference grants / the v1.2.77 journal-invariant backstops (the base-vs-transaction arm + the period-window trigger + the posting-txid force) / the v1.2.100 payment-retention RESTRICT posture / the v1.2.103 apportionment-provenance CHECK value / the v1.2.105 filing-evidence columns / the v1.2.106 statutory-retention RESTRICT five / the v1.2.107 audit auth-shape vocabulary word / the v1.2.108 posture (VALIDATE + REVOKE) / the P263-armed rung-history stamp (the initdb-apply provenance)"

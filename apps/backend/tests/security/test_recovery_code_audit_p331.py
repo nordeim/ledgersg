@@ -111,7 +111,9 @@ class TestTheRecoveryCodeUsedAuditP331:
         assert "/RECOVERY_CODE_USED)" in body, (
             "the refusal message must name the word too"
         )
-        assert drill.THE_CHAIN[-1] == "apply_p331_rung.py"
+        # P332 in-step: membership, not the tail — every later rung takes
+        # the tail (the never-trail invariant lives in the p325 A5 row).
+        assert "apply_p331_rung.py" in drill.THE_CHAIN
 
     def test_a5_the_live_whitelist_carries_every_emitted_auth_word(
         self,
@@ -156,8 +158,8 @@ class TestTheRecoveryCodeUsedAuditP331:
         schema = (
             pathlib.Path(__file__).resolve().parents[2] / "database_schema.sql"
         ).read_text(encoding="utf-8")
-        assert "Version:    1.2.107" in schema
-        assert "LedgerSG v1.2.107 — PostgreSQL 16+ Database Initialization" in schema
+        assert "Version:    1.2.108" in schema
+        assert "LedgerSG v1.2.108 — PostgreSQL 16+ Database Initialization" in schema
         assert "RUNG v1.2.107 (2026-12-30, P331" in schema
         head = schema[schema.index("-- v1.2.107 (2026-12-30)") :]
         assert head.startswith(

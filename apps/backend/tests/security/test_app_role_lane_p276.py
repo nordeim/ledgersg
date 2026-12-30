@@ -281,12 +281,17 @@ class TestTheGrantBoundaries:
     def test_c6_no_update_on_the_append_only_audit_trail(
         self, test_organisation: Any
     ) -> None:
-        """The §15 grant for audit.event_log is SELECT, INSERT — the
-        append-only trail (no UPDATE, no DELETE for the serving role).
+        """The §15 grant for audit.event_log is SELECT — the append-only
+        trail (no UPDATE, no DELETE for the serving role; and since the
+        P332 posture rung v1.2.108 [r4's S-5] no table-level INSERT either:
+        both writers are SECURITY DEFINER, so the append-only guarantee no
+        longer leans on RLS policy state).
         (The app_user INSERT itself is LEGAL — the registration flow
         needs it; the boundary the lane pins is the immutable trail.)"""
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             _app_query("UPDATE audit.event_log SET entity_table = 'x' WHERE true")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            _app_query("INSERT INTO audit.event_log (action) VALUES ('LOGIN')")
 
     def test_c7_no_delete_on_app_user(self, test_organisation: Any) -> None:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):

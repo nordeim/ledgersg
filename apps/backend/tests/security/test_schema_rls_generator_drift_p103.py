@@ -265,7 +265,7 @@ def test_the_version_header_is_v11213(schema_sql):
     # linkage re-pointing guard; the census HOLDS 48/157).
     # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
     # P312 in-step: the v1.2.103 statutory-evidence rung re-pin.
-    assert header and header.group(1) == "1.2.107", (
+    assert header and header.group(1) == "1.2.108", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -292,5 +292,5 @@ def test_the_version_header_is_v11213(schema_sql):
     # P251 in-step: the changelog's newest-row pin (the v1.2.86 row).
     # P285 in-step: the RLS purge rung's newest-row pin (the v1.2.97 row).
     # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-    assert "v1.2.107" in changelog_head, "newest row must be v1.2.107 (P325 in-step)"
+    assert "v1.2.108" in changelog_head, "newest row must be v1.2.108 (P325 in-step)"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

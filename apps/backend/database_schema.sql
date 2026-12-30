@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.107                                                     ║
+-- ║   Version:    1.2.108                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -67,6 +67,37 @@
 -- DEPLOYMENT guide — the psycopg paths read the file as TEXT, never
 -- executing it whole).
 \set ON_ERROR_STOP on
+
+-- P332 (the 2026-12-29 audit report 4's S-4 — the P330 incident's own
+-- class, closed mechanically): this file opens with DROP SCHEMA …
+-- CASCADE ×7 (§1). A load over a database that ALREADY carries the
+-- LedgerSG schemas destroys its data. The guard probes pg_tables BEFORE
+-- anything else and REFUSES a populated database — ON_ERROR_STOP aborts
+-- the load, nothing is touched — unless the operator passes
+--   psql -v ledgersg_force_reload=1 -f database_schema.sql
+-- (the deliberate reload). Every documented load path is a FRESH
+-- database (the setup script, the docker initdb chain, the drill's
+-- scratch volumes); the §16/§17/§15c section re-grants are sed-extracted
+-- and never execute this head. Gate: tests/security/
+-- test_schema_reload_guard_p332.py (a real-PG rehearsal on a scratch
+-- database — the sentinel survives the refused load).
+SELECT EXISTS (
+    SELECT 1 FROM pg_tables
+    WHERE schemaname IN ('core', 'coa', 'gst', 'journal', 'invoicing',
+                         'banking', 'audit')
+) AS ledger_schema_populated \gset
+\if :ledger_schema_populated
+    \if :{?ledgersg_force_reload}
+        \echo 'LEDGERSG: ledgersg_force_reload is set — reloading OVER a populated database (the DROP SCHEMA block below destroys its data).'
+    \else
+        \echo 'LEDGERSG: REFUSED — this database already carries the LedgerSG schemas and database_schema.sql opens with DROP SCHEMA ... CASCADE. Load it into a FRESH database, or re-run with -v ledgersg_force_reload=1 to reload deliberately. Nothing was touched.'
+        DO $$
+        BEGIN
+            RAISE EXCEPTION
+                'P332 populated-database guard: refusing to DROP a populated database (pass -v ledgersg_force_reload=1 to reload deliberately)';
+        END $$;
+    \endif
+\endif
 
 -- Extensions required
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";      -- Trigram search for contact/invoice lookups
@@ -5197,7 +5228,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA
     TO ledgersg_app;
 
 -- AUDIT: Append-only — NO UPDATE or DELETE
-GRANT SELECT, INSERT ON audit.event_log TO ledgersg_app;
+-- P332 (r4's S-5): the table-level INSERT grant is REVOKED — both writers
+-- (audit.append_event + the audit.log_change trigger) are SECURITY DEFINER;
+-- a direct insert was RLS-refused anyway. The append-only guarantee no
+-- longer depends on policy state. Held volumes: the §13 v1.2.108 rung.
+GRANT SELECT ON audit.event_log TO ledgersg_app;
 GRANT SELECT ON audit.org_event_log TO ledgersg_app;
 -- Explicitly revoke UPDATE/DELETE on audit log
 REVOKE UPDATE, DELETE ON audit.event_log FROM ledgersg_app;
@@ -10790,6 +10825,7 @@ END $$;
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.108 (2026-12-30) — the P332 posture rung (per docs/REMEDIATION_PLAN_2026-12-30_P332.md §1 B, the 2026-12-29 audit report 4's S-1 + S-5, both validated live: ZERO violating rows for chk_igds_evidence on either live database; both audit writers SECURITY DEFINER): core.organisation.chk_igds_evidence — shipped NOT VALID by the P221 grandfathering — is VALIDATED (the pre-existing rows are finally checked; a violating row refuses the rung loudly); the dead table-level INSERT grant of ledgersg_app on audit.event_log is REVOKED (the append-only guarantee no longer depends on RLS policy state). The same revision lands the P332 populated-database GUARD at the file head (r4's S-4 — the P330 incident's own class): a load over a database that already carries the LedgerSG schemas REFUSES unless -v ledgersg_force_reload=1 (a load-time psql guard, no database object). A constraint-validation move and an ACL move are census-blind — the census HOLDS 48/158.
 -- v1.2.107 (2026-12-30) — the P331 audit auth-shape vocabulary rung (per docs/REMEDIATION_PLAN_2026-12-30_P331.md §1 A, the 2026-12-29 audit report 4's L-06 lifecycle gap, validated live: the chk_event_log_action CHECK vocabulary has carried RECOVERY_CODE_USED since the MFA rungs while audit.append_event's OWN auth-shape whitelist — the SECURITY DEFINER writer's core.app_user branch — lagged it, so the service layer's emission was refused 42501 and dropped on the fail-open leg: a burned recovery code, the one MFA login lane that left no evidence, stayed unevidenced. The rung re-creates audit.append_event with the word joined to the auth-shape whitelist (the p240/p241/p249/p274 precedent: a vocabulary extension is a function-body rung); the MFA service's consume path emits the row on the default non-critical leg. A function-body move changes neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.106 (2026-12-29) — the P325 statutory-retention classification rung (per docs/REMEDIATION_PLAN_2026-12-29_P325.md §1 Wave C, the 2026-12-28 audit report 5's L-4 row, validated live: 18 org FKs still CASCADE — the five STATUTORY-EVIDENCE tables move to RESTRICT: core.consent_record [the PDPA consent evidence], core.pdpa_breach_log [the breach assessment records], core.filing_break_glass [the break-glass audit trail], core.uen_claim [the UEN identity-claim evidence], gst.reminder_delivery [the statutory reminder delivery log]; the thirteen cascade-intended config/workspace tables keep the cascade by the documented classification — banking.bank_account, coa.account, core.document_sequence, core.email_invitation, core.exchange_rate, core.fiscal_period, core.fiscal_year, core.organisation_setting, core.role, core.user_organisation, gst.organisation_peppol_settings, gst.tax_code, invoicing.contact — the intended org-teardown shape, and the downstream NO ACTION web [journal.line → coa.account, journal.entry → the fiscal pair] already refuses the deletion for any org with history, so the cascade lane is the EMPTY-org lane only; the ORM PROTECT mirrors land on the five models the same rung). Five FK-action moves change neither the object nor the policy count — the census HOLDS 48/158.
 -- v1.2.105 (2026-12-29) — the P324 filing-evidence integrity rung (per docs/REMEDIATION_PLAN_2026-12-29_P324.md §1 Wave A, the 2026-12-28 audit report 5's N-2: the filing declaration's computed_snapshot/overrides/snapshot_sha256 were built from the row the review already overwrote — the statutory evidence recorded REVIEWED figures as "computed" and hashed the wrong baseline). The rung adds the two nullable JSONB evidence columns the fix rides: gst."return".computed_boxes_snapshot (the immutable full-21-box snapshot persisted AT THE COMPUTE, before any review override writes the row) + gst."return".review_evidence (the per-box review-stage override records — box, computed, reviewed, reviewer, reason, at — the r5 audit's own demanded shape). NULL = a pre-rung row (honestly: no compute-time snapshot exists; the declaration falls back to the row-at-filing read with the snapshot_source disclosure — the P151 NULL-declaration tolerance doctrine). Two ADD COLUMNs move neither the object nor the policy count — the census HOLDS 48/158.
@@ -14044,12 +14080,24 @@ END $$;
 
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
+-- ║  RUNG v1.2.108 (2026-12-30, P332 — the posture rung: VALIDATE + REVOKE).    ║
 -- ║  RUNG v1.2.107 (2026-12-30, P331 — the audit auth-shape vocabulary word).   ║
 -- ║  RUNG v1.2.106 (2026-12-29, P325 — the statutory-retention RESTRICT five).  ║
 -- ║  RUNG v1.2.105 (2026-12-29, P324 — the filing-evidence integrity columns).  ║
 -- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row). ║
 -- ║  The census HOLDS 48 objects / 158 policies.                                ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- The P332 arm (docs/REMEDIATION_PLAN_2026-12-30_P332.md §1 B — r4's
+-- S-1 + S-5, validated live): the posture rung. chk_igds_evidence is
+-- VALIDATED (the P221 grandfathering is over — zero violating rows on
+-- every live volume at P332; a violating row refuses the rung loudly,
+-- never a silent skip); the dead table-level INSERT grant of
+-- ledgersg_app on audit.event_log is REVOKED (both writers are SECURITY
+-- DEFINER). Idempotent: a validated constraint and an absent grant
+-- answer the no-op NOTICE. The held-volume apply path is
+-- scripts/apply_p332_rung.py (the twin-source doctrine — the block
+-- below verbatim). Census-blind — the census HOLDS 48/158.
+
 -- The P331 arm (docs/REMEDIATION_PLAN_2026-12-30_P331.md §1 A, r4's
 -- L-06, validated live): a FUNCTION-BODY rung — the §9 audit.append_event
 -- definition above is re-created with RECOVERY_CODE_USED joined to the
@@ -14117,6 +14165,23 @@ BEGIN
     END LOOP;
 END $$;
 
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'chk_igds_evidence'
+          AND conrelid = 'core.organisation'::regclass
+          AND NOT convalidated
+    ) THEN
+        ALTER TABLE core.organisation VALIDATE CONSTRAINT chk_igds_evidence;
+        RAISE NOTICE 'P332: chk_igds_evidence VALIDATED';
+    ELSE
+        RAISE NOTICE 'P332: chk_igds_evidence already validated — the idempotent no-op';
+    END IF;
+    REVOKE INSERT ON audit.event_log FROM ledgersg_app;
+    RAISE NOTICE 'P332: audit.event_log INSERT revoked from ledgersg_app';
+END $$;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  RUNG v1.2.105 (2026-12-29, P324 — the filing-evidence integrity columns).  ║
 -- ║  RUNG v1.2.104 (2026-12-27, P318 — the fresh-boot 1.2.102 ledger-seed row). ║
@@ -14158,6 +14223,13 @@ ON CONFLICT (version) DO NOTHING;
 -- file's OWN header rung lands with the sentinel checksum).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.107', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
+-- the v1.2.108 fresh-boot seed (the P332 posture rung — the ledger
+-- family's convention: the file's OWN header rung lands with the sentinel
+-- checksum).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.108', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
 
 
@@ -14206,5 +14278,5 @@ END $$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.107 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.108 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝
