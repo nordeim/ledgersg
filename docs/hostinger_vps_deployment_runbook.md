@@ -5,14 +5,15 @@
 > canonical records — when a command or figure here disagrees with them, fix this
 > file from them, not the reverse.
 >
-> **State as of 2026-12-26:** VPS at `c479d69c` (P306 + session-log
-> commits; local HEAD `6e02a143` adds only a docs commit), deployed and
-> verified this wave (status Addendum 17). The delta from the P284
-> deployment was the full class: schema v1.2.96 → **v1.2.101**, web
-> `src/` changed (14 files — rebuild mandatory), `package-lock.json`
-> changed (npm reinstall; pyproject unchanged — venv reinstall
-> skippable, provable from the delta grep). Census moved to **48/158**.
-> See §11 for the walk's remaining doc-drift notes.
+> **State as of 2026-12-30:** VPS at `cda8ce52` (P335 + z-sandbox mirror
+> + session-log commits; local HEAD identical), deployed and verified
+> this wave (status Addendum 18). The delta from the P306-era deployment
+> was the full class: schema v1.2.101 → **v1.2.108**, web `src/` changed
+> (57 files — rebuild mandatory), **pyproject.toml changed** (venv
+> reinstall; package-lock unchanged — npm skippable). **PR-4 is merged
+> upstream — the §6 hand-patch ritual is RETIRED; this wave ran with
+> zero patches.** Census holds 48/158. See §11 for the walk's remaining
+> doc-drift notes.
 >
 > **Canonical sources**
 > - `docs/ledgersg-hostinger-vps-deployment_SKILL.md` — full install/operations
@@ -40,15 +41,15 @@ come from the schema header plus the load-time probes). Read it first on every r
 python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(d)"
 ```
 
-| Figure | P284 (prior deploy) | P310-era (current, upstream `main`) |
+| Figure | P306-era (prior deploy) | P335-era (current, `cda8ce52`) |
 |---|---|---|
-| Backend pytest | 4807 | **5293** |
-| Frontend vitest | 1381 (168 files) | **1395 (170 files)** |
-| e2e | 86 (15 always + 71 gated) | 86 |
-| Badge total | 6274 | **6746** |
-| Schema version | v1.2.96 | **v1.2.102** |
-| Census — dev | 48 objects / 157 policies | **48 / 158** |
-| Census — test | 50 / 157 (+2 framework) | **50 / 158** |
+| Backend pytest | 5184 | **5750** |
+| Frontend vitest | 1394 (169 files) | **1506 (189 files)** |
+| e2e | 86 (15 always + 71 gated) | **92 (21 always + 71 gated)** |
+| Badge total | 6664 | **7348** |
+| Schema version | v1.2.101 | **v1.2.108** |
+| Census — dev | 48 objects / 158 policies | 48 / 158 |
+| Census — test | 50 / 158 (+2 framework) | 50 / 158 |
 
 `rls_smoke` is always **17/17**. e2e is cage-blocked — see §11.4.
 
@@ -173,10 +174,10 @@ git diff --name-only HEAD..origin/main | sed -n '1,120p'
 | `database_schema.sql` changed | schema work mandatory — full wipe is the operator doctrine since P235 |
 | `pyproject.toml` / `package-lock.json` changed | reinstall venv/npm deps before restart |
 
-**Current P284→P306 delta (executed):** schema + web `src/` (14 files) +
-`package-lock.json` — full wipe with web rebuild + npm reinstall; pyproject
-unchanged so the venv reinstall was skipped (provable from the delta grep).
-The classification rule stands for the next wave: check those three answers
+**Current P306→P335 delta (executed):** schema + web `src/` (57 files) +
+`pyproject.toml` — full wipe with web rebuild + venv reinstall; package-lock
+unchanged so npm was skipped (provable from the delta grep). The
+classification rule stands for the next wave: check those three answers
 first.
 
 ---
@@ -462,18 +463,22 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
-Expected counts come from the manifest at the deployed commit (§0). P310-era
-targets: pytest **5304**, vitest **1395 (170 files)**, rls_smoke **17/17**.
+Expected counts come from the manifest at the deployed commit (§0). P335-era
+targets: pytest **5750**, vitest **1506 (189 files)**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin
+  # THE SHELL HEADER, VERBATIM — plain psql works without the libs, but psql's
+  # \connect code path (the p330 dumpall-replay rehearsal) DIES with
+  # "symbol lookup error: undefined symbol" (exit 127) unless these are set
+  export LD_LIBRARY_PATH="$HOME/pgsql/usr/lib/x86_64-linux-gnu:$HOME/pgsql/usr/lib:$HOME/pgsql/usr/pgsql-17/lib:${LD_LIBRARY_PATH:-}"
   export TEST_REDIS_URL="redis://:$(cat ~/.redis_pass)@194.164.64.163:16379/1"
   export TEST_PG_HOST="$HOME/pgrun"
   export PGBIN_PSQL="$HOME/pgsql/usr/pgsql-17/bin/psql"
   export DB_HOST="$HOME/pgrun" DB_USER=ledgersg
   export PGHOST="$HOME/pgrun"   # rung-apply scripts probe PGHOST (default 127.0.0.1 is dead here)
-  export PG_BIN="$HOME/pgsql/usr/pgsql-17/bin/psql"   # p294/p295/p306-t7 probe PG_BIN (skip-if-absent)
-  export PGPASSWORD=ledgersg_secret_to_change
+  export PG_BIN="$HOME/pgsql/usr/pgsql-17/bin/psql"   # the BINARY path — a DIRECTORY shape makes the live-psql families PermissionError (the zero-skip recipe)
+  export PGPASSWORD=ledgersg_secret_to_change   # without PG_BIN (binary) + PGPASSWORD: 7 rows self-skip (5743+7S)
 
   # 1) lint / type gates
   cd ~/ledgersg/apps/backend
@@ -511,14 +516,18 @@ equal the manifest (0 skipped).
 ### 5.1 e2e — the honest cage limitation
 
 Playwright Chromium cannot reliably launch/resize under the cage thread limit.
-Best-known config is stock config + `PLAYWRIGHT_BASE_URL` + headless shell. The
-expected split is `e2e/mobile-nav-ci.spec.ts` at **11 passed / 4 failed** — record
-as **environment-blocked, not app-red** (the same 86 specs pass 86/86 on the
-canonical sandbox). The error SURFACE DRIFTED at the P306-era wave: the historical
-`pthread_create: Resource temporarily unavailable (11)` is gone; Chromium now
-dies at launch (`browserType.launch: Target page, context or browser has been
-closed`) with zero pthread lines. Same verdict class (cage kills the browser
-pre-navigation) — accept EITHER signature. Do not dress this up as green:
+Best-known config is stock config + `PLAYWRIGHT_BASE_URL` + headless shell.
+**The probe's semantics changed upstream at P335:** `mobile-nav-ci.spec.ts`
+was refactored to carry ONLY the 4 interaction-heavy tests (the historical
+11-passing static rows moved into the broader always set) — the isolated-file
+probe now answers **0/4**, all four dying at Chromium launch, with BOTH
+signatures visible (`browserType.launch: … has been closed` + `pthread_create:
+Resource temporarily unavailable (11)` + `GPU process launch failed`). The
+**full 21-test always-set run (`npx playwright test` with no E2E_API_URL — the
+CI lane's exact shape) ABORTS the Node process itself in the cage** — do not
+attempt it. Record the isolated-file 0/4 as **environment-blocked, not
+app-red** (the canonical proof lives on the sandbox: 92/92 live, mobile-nav
+17/17 at 13 viewports per the P335 record). Do not dress this up as green:
 
 ```bash
 $SSH 'cd ~/ledgersg/apps/web && export PATH="$HOME/bin:$HOME/node24/bin:$PATH" \
@@ -528,7 +537,17 @@ $SSH 'cd ~/ledgersg/apps/web && export PATH="$HOME/bin:$HOME/node24/bin:$PATH" \
 
 ---
 
-## 6. Host-patch set (CR-5 family) — apply whole, once, then restore
+## 6. Host-patch set (CR-5 family) — **RETIRED at PR-4 (P307-era merge)**
+
+> **Status (2026-12-30, the P335 wave — verified live):** the PR-4 family is
+> merged upstream (`tests/_pg_seams.py` + the parity gate + the seam adoption
+> + the p295 fixture + the substrate-tool fixes). **This wave ran with ZERO
+> hand-patches and the tree stayed clean start to finish.** The section below
+> is kept as the historical record of the ritual (and its failure modes); a
+> future wave only needs the §5 env completion exports. If a battery failure
+ever points at a host path/DSN again, first check the §5 env exports
+> (especially `LD_LIBRARY_PATH`), then the tree's own gate:
+> `pytest tests/security/test_no_unseamed_host_literals_pr4.py`.
 
 Newer tests hard-code host-specific DSNs/paths. These are **VPS-local edits** to
 `apps/backend/tests/`, applied right before the battery and restored afterwards.

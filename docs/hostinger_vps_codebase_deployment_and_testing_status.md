@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-26 (P306-era wipe-and-redeploy, Addenda 9–17)
-- **Current status:** see the latest Addendum (Addendum 17 — the P306-era wipe-and-redeploy at `c479d69c`) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-30 (P335-era wipe-and-redeploy, Addenda 9–18)
+- **Current status:** see the latest Addendum (Addendum 18 — the P335-era wipe-and-redeploy at `cda8ce52`) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`) — **a P205-era header record**: the live commit at any moment is the Addendum chain's latest entry (Addendum 15 = the P255 wipe at `d7f7a25d`); read the addendum chain, never this header line, for the current deployed commit
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -1217,3 +1217,119 @@ acceptance). Open upstream items: CR-5 (the patch family,
 now 11 files); the p295 d1c/d1d org-fixture isolation
 defect (new); the p95/p298/p215 assertion-data exclusions
 stand.
+
+---
+
+## Addendum 18 (2026-12-30) — P335-era wipe-and-redeploy executed (fresh v1.2.108 load); PR-4 merged upstream — the hand-patch ritual RETIRED; battery 5750/5750 after one env completion (LD_LIBRARY_PATH)
+
+**Scope.** VPS pulled to `cda8ce52` (P335 + z-sandbox
+mirror + session-log commits; local HEAD identical).
+Delta from the P306-era `c479d69c` = the full class across
+29 upstream waves: schema v1.2.101 → **v1.2.108**, 57
+`apps/web/src` files, **pyproject.toml changed** (venv
+reinstall; package-lock unchanged — npm skippable).
+Manifest targets: pytest **5750**, vitest **1506 (189
+files)**, e2e 92, badge **7348**, census 48/158 (holds).
+
+**THE HEADLINE — PR-4 is merged upstream.** The tree now
+carries `tests/_pg_seams.py`, the parity gate
+(`test_no_unseamed_host_literals_pr4.py` +
+`test_pg_seam_parity_pr4.py`), the p295 org fixture
+(FIX-4), the substrate-tool `DB_*` setdefault removal
+(FIX-5), and the compactor's settings-resolved Redis
+sweep (FIX-6). **This wave ran with ZERO hand-patches**
+— no grep/classify/patch/restore ritual, the test tree
+stayed clean start to finish (a first since the ritual
+began at P235). Proven live: the substrate reset ran
+**bare** (no DB_* env exports) and connected through
+`apps/backend/.env` — the P284/P306 export workaround
+is retired. The CR-5 register row and the p295 defect
+row CLOSE.
+
+**Wipe + load.** Purged the accepted P306 rollback;
+fresh pair `~/backups/pre-wipe-20261230T131615/` (TOC
+1151/1151) — retained until acceptance. Anchored stop
+with **PG left up** (the P306 seam — no post-stop PG
+restart needed this time). Fresh v1.2.108 load rc=0,
+zero ERROR lines, census 48/158 both. Migrate both;
+placement fix ran as ONE IDEMPOTENT PASS (the P306
+drop-order lesson built into the script: `periodictask`
+first, `admin_log` before `content_type`) — dev 48/158,
+test 50/158, permission FK re-added on both, no
+mid-script death, no continuation pass. Ledger stamp
+v1.2.108 both. Venv reinstalled; web rebuilt (57 src
+files, standalone + static). Watchdog converged 7/7
+(distress-guard priority recovery as always), Redis
+flushed after convergence, guard up, pidfile == actual.
+Bootstrap minted org `681cc4ee-474a-49c0-a6c5-16e64942f770`;
+**RESET OK — canonical 12 · aged 1417.00 — run bare**.
+
+**Battery.** ruff ×3 clean, tsc 0, eslint 0. **pytest
+run 1: 5749/1** — the single failure was a NEW env
+completion, not code:
+`test_recovery_artefacts_p330.py` f3 (a REAL
+dumpall-replay rehearsal against `*_restore` names on
+the live cluster) drove psql through its `\connect` code
+path, and the VPS psql DIED mid-replay with `symbol
+lookup error: undefined symbol` (exit 127) after the
+role-creation statements — the battery env was missing
+`LD_LIBRARY_PATH` (the runbook §4 header documents it
+for every VPS shell, but no battery script ever carried
+it; plain psql works without it, only the `\connect`
+path needs the bundled libs). With the library path
+exported: subset **14/14**, full clean re-run
+**5750 passed / 0 failed / 0 skipped** (483s). The
+battery env also adopted the **zero-skip recipe** from
+the P335 container logs: `PG_BIN` must be the psql
+BINARY path (a directory shape makes the live-psql
+families `PermissionError`) and `PGPASSWORD` exported
+— without them 7 rows self-skip (5743+7S). rls_smoke
+**17/17**. vitest **1506/1506 (189 files)**.
+
+**e2e probe — the semantics changed upstream.**
+`mobile-nav-ci.spec.ts` was refactored to carry ONLY the
+4 interaction-heavy tests (the historical 11/4 file is
+gone; the static rows moved into the broader always
+set). In the cage the file answers **0/4** — all four
+die at Chromium launch, with BOTH historical signatures
+visible (`browserType.launch: … has been closed` +
+`pthread_create: Resource temporarily unavailable (11)`
++ `GPU process launch failed` + the dbus-socket notice).
+The FULL 21-test always-set run (`npx playwright test`,
+no E2E_API_URL — the CI lane's exact shape) **aborts
+the Node process itself** in the cage (a stack trace
+through `node::Start`). Verdict: permanently
+environment-blocked; the canonical proof lives on the
+sandbox (92/92 live, mobile-nav 17/17 at 13 viewports
+per the P335 record). Do NOT run the full always-set in
+the cage — probe the isolated file and report honestly.
+
+**FIX-6 residue found live (new, minor).** The
+compactor's configured-universe sweep now REACHES the
+right host (`194.164.64.163:16379` — the settings
+resolution works) but its raw redis client does not
+carry the URL's password → `Authentication required —
+skipped`. Cosmetic here (the deploy flushes both DBs
+first), but the sweep should pass credentials from the
+parsed URL — an upstream follow-up candidate.
+
+**External sweep (all green).** `/` → 307;
+`/login/?redirect=%2Fdashboard%2F` → **200** (the exact
+operator-supplied URL); health 200; unauth 401; demo
+login 200 (token acquired); org list = the one new org
+`681cc4ee…`; settings 200; filing-break-glass `NONE`;
+uen-claim `PENDING`; GST returns 200;
+`x-ledgerproxy: php-unix-socket`. Poller healthy on
+manual poll (heartbeat 1s, 1/1, domain 200); the
+workstation cron daemon remains absent (Addendum 17's
+layer-4 note stands).
+
+**Current state:** VPS at `cda8ce52` (P335-era), **7/7
+UP**, tree CLEAN with zero patches and zero VPS-local
+fixes. Retained rollback
+`~/backups/pre-wipe-20261230T131615/` (purgeable on
+acceptance). Open upstream items: the compactor sweep's
+credentials residue (new, minor); CR-5 and the p295
+isolation defect are CLOSED by the PR-4 merge; the
+census/policy counts hold 48/158.
+

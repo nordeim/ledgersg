@@ -1221,6 +1221,60 @@ symptom, skip straight to the fix.
     process) — the layer-4 poller then only runs when invoked
     manually; check `ps aux | grep cron`. Census this wave:
     48/158 dev, 50/158 test (one new policy since P284).
+38. **The P335 instance: PR-4 merged — the hand-patch ritual
+    retired; the one remaining failure was a missing
+    LD_LIBRARY_PATH.** (a) **The headline:** the eleven-file
+    hand-patch set, the CR-5 register, and the p295
+    fresh-test-DB isolation defect are all CLOSED upstream
+    (`tests/_pg_seams.py`, the parity gate, the org fixture,
+    the substrate-tool setdefault removal, the compactor's
+    settings-resolved sweep — the PR-4 wave). This wave ran
+    with ZERO patches and the tree stayed clean start to
+    finish — the grep/classify/patch/restore ritual that cost
+    every wave since P235 is gone; the battery env now
+    exports the seams (`TEST_PG_HOST`, `PGBIN_PSQL`, `PG_BIN`,
+    `PGHOST`, `PGPASSWORD`) and nothing else. The substrate
+    reset ran BARE and connected through `apps/backend/.env`
+    (FIX-5 proven live — the P284/P306 export workaround
+    retired). (b) **The new env completion:** the P330
+    recovery rehearsal (a REAL dumpall-replay against
+    `*_restore` names on the live cluster) drives psql through
+    its `\connect` code path, and the VPS psql DIES there
+    with `symbol lookup error: undefined symbol` (exit 127)
+    unless `LD_LIBRARY_PATH` carries the bundled lib dirs
+    (`~/pgsql/usr/lib/x86_64-linux-gnu:~/pgsql/usr/lib:
+    ~/pgsql/usr/pgsql-17/lib`) — plain psql works without
+    it, which is why three waves of battery runs never
+    noticed; the runbook's §4 header comment documents the
+    line but no battery script carried it. THE RULE: copy
+    the §4 shell header (PATH + LD_LIBRARY_PATH) VERBATIM
+    into every battery env. Signature of the miss: a
+    partial replay transcript (only the role-exists errors)
+    + exit 127 + a fresh-DB "does not exist" — looks like
+    a test bug, is a library path. (c) **The zero-skip
+    recipe** (from the P335 container logs):
+    `PG_BIN` must be the psql BINARY path (a directory
+    shape makes the live-psql families `PermissionError`:
+    executing a directory) and `PGPASSWORD` must be
+    exported — without them 7 rows self-skip (5743+7S) and
+    the count silently undershoots the manifest. (d)
+    **e2e probe semantics changed upstream:**
+    `mobile-nav-ci.spec.ts` now carries ONLY the 4
+    interaction tests — the cage probe answers 0/4 (all
+    launch-dead, BOTH signatures visible: pthread_create
+    (11) AND browserType.launch-closed AND GPU launch
+    failed); the FULL 21-test always-set run ABORTS the
+    Node process in the cage — do not attempt it; probe the
+    isolated file and report honestly, the canonical proof
+    lives on the sandbox. (e) **FIX-6 residue (minor, new):**
+    the compactor's configured-universe sweep now reaches
+    the right host but its raw client omits the URL's
+    password (`Authentication required — skipped`) — pass
+    credentials from the parsed URL upstream. (f) The
+    idempotent placement script (IF EXISTS everywhere, the
+    P306 drop order) ran as ONE pass — institutionalize
+    that script shape. Census holds: 48/158 dev, 50/158
+    test.
 
 ---
 
