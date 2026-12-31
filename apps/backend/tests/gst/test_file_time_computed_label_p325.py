@@ -177,7 +177,13 @@ class TestTheFileTimeComputedLabelP325:
             email_domain="p325d3.test"
         )
         gst_return.computed_boxes_snapshot = None  # the legacy lane
-        gst_return.save(update_fields=["computed_boxes_snapshot"])
+        # P336: the snapshot trigger admits a snapshot change only in the
+        # statement that re-stamps computed_at — the legacy lane is built
+        # through that same statement (the trigger is never bypassed).
+        from django.utils import timezone as dj_timezone
+
+        gst_return.computed_at = dj_timezone.now()
+        gst_return.save(update_fields=["computed_boxes_snapshot", "computed_at"])
         filed = GSTReturnService.file_return(
             org_id=org.id,
             return_id=gst_return.id,

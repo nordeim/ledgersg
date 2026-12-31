@@ -26,9 +26,11 @@ import importlib.util
 import logging
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import redis
 from django.test import override_settings
 
 if TYPE_CHECKING:
@@ -44,6 +46,55 @@ TOOLS = (
 )
 
 COMPACTOR = SCRIPTS_DIR / "compact_demo_substrate.py"
+
+ORG_ID = "11111111-1111-1111-1111-111111111111"
+
+
+class _RecordingRedis:
+    """A redis.Redis stand-in: every construction's kwargs are recorded
+    (the sweep's client construction is the unit under test); the
+    delete answers 0 and the close is a no-op."""
+
+    constructed: list[dict[str, Any]] = []
+
+    def __init__(self, **kwargs: Any) -> None:
+        type(self).constructed.append(kwargs)
+
+    def delete(self, *keys: str) -> int:
+        return 0
+
+    def close(self) -> None:
+        return None
+
+
+def _sweep(monkeypatch: MonkeyPatch, location: str) -> list[dict[str, Any]]:
+    """Run the compactor's raw sweep against ``location`` (the settings'
+    cache universe) with redis.Redis recorded and the account query
+    empty; return the client constructions in order."""
+    compactor = _load_compactor("p336d3")
+    _RecordingRedis.constructed = []
+    monkeypatch.setattr(redis, "Redis", _RecordingRedis)
+    # the sweep's own key list walks the org's accounts — empty here
+    monkeypatch.setattr(
+        "apps.core.models.Account",
+        SimpleNamespace(
+            objects=SimpleNamespace(
+                filter=lambda **_f: SimpleNamespace(
+                    values_list=lambda *_a, **_kw: []
+                )
+            )
+        ),
+    )
+    with override_settings(
+        CACHES={
+            "default": {
+                "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                "LOCATION": location,
+            }
+        }
+    ):
+        compactor.sweep_cache_keys(SimpleNamespace(id=ORG_ID))
+    return list(_RecordingRedis.constructed)
 
 
 def _load_compactor(tag: str) -> Any:
@@ -176,6 +227,85 @@ class TestTheConfiguredRedisUniversePr4:
             "the raw env read is gone from the sweep (the lane the app "
             "itself never uses)"
         )
+
+
+class TestTheSweepHonoursTheUrlPasswordP336:
+    """P336/D3 (the wave's OPS-01 row — the plan's OPS-02): the raw
+    cross-universe sweep opened every client with ``host=, port=, db=``
+    ONLY. A REDIS_URL of the ``redis://:secret@host:port/db`` shape (the
+    repo's own convention allows it) answered NOAUTH on every delete and
+    the sweep logged "unreachable — skipped" — the stale dashboard mirror
+    survived the compaction. The client now carries the URL's OWN
+    credentials, decoded the way redis-py's ``Redis.from_url`` decodes
+    them; the host/port sweep semantics (the configured universe + the
+    loopback companion, db 0 and db 1 each) are unchanged."""
+
+    def test_d3a_the_configured_universe_carries_the_password(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        constructed = _sweep(monkeypatch, "redis://:s3cret@10.11.12.13:6399/5")
+        configured = [kw for kw in constructed if kw["host"] == "10.11.12.13"]
+        assert {kw["db"] for kw in configured} == {0, 1}, constructed
+        assert all(kw["password"] == "s3cret" for kw in configured), constructed
+        assert all(kw["port"] == 6399 for kw in configured), constructed
+        # the loopback companion is the passwordless local-dev default — an
+        # AUTH against a passwordless Redis is itself refused
+        companion = [kw for kw in constructed if kw["host"] == "127.0.0.1"]
+        assert {kw["db"] for kw in companion} == {0, 1}, constructed
+        assert all(kw["password"] is None for kw in companion), constructed
+
+    def test_d3b_a_passwordless_url_constructs_passwordless_clients(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Nothing breaks when the URL carries no password: every client
+        is constructed exactly as before (the historical shape)."""
+        constructed = _sweep(monkeypatch, "redis://10.11.12.13:6399/5")
+        assert len(constructed) == 4, constructed
+        assert all(kw["password"] is None for kw in constructed), constructed
+        assert {(kw["host"], kw["db"]) for kw in constructed} == {
+            ("10.11.12.13", 0),
+            ("10.11.12.13", 1),
+            ("127.0.0.1", 0),
+            ("127.0.0.1", 1),
+        }, constructed
+
+    def test_d3c_a_password_on_the_loopback_universe_applies(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """The configured universe IS the loopback pair (deduplicated):
+        its password rides both db clients — never dropped by the
+        companion logic."""
+        constructed = _sweep(monkeypatch, "redis://:loopback-pw@127.0.0.1:6379/0")
+        assert len(constructed) == 2, constructed
+        assert all(kw["password"] == "loopback-pw" for kw in constructed), constructed
+        assert {kw["db"] for kw in constructed} == {0, 1}, constructed
+
+    def test_d3d_the_credentials_decode_like_redis_from_url(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """redis-py's own ``parse_url`` decoding: percent-unquoted, the
+        username alongside the password (ACL shape)."""
+        constructed = _sweep(monkeypatch, "redis://app:p%40ss@10.11.12.13:6399/5")
+        configured = [kw for kw in constructed if kw["host"] == "10.11.12.13"]
+        assert all(kw["password"] == "p@ss" for kw in configured), constructed
+        assert all(kw["username"] == "app" for kw in configured), constructed
+
+    def test_d3e_the_sweep_targets_api_is_unchanged(self) -> None:
+        """The PR-4-pinned ``(host, port)`` pairs stay 2-tuples — the
+        credentials ride a separate channel, never a widened tuple."""
+        compactor = _load_compactor("d3e")
+        with override_settings(
+            CACHES={
+                "default": {
+                    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                    "LOCATION": "redis://:s3cret@10.11.12.13:6399/5",
+                }
+            }
+        ):
+            pairs = compactor._redis_sweep_targets()
+        assert ("10.11.12.13", 6399) in pairs, pairs
+        assert ("127.0.0.1", 6379) in pairs, pairs
+        assert all(len(pair) == 2 for pair in pairs), pairs
 
 
 class TestTheSetupPgGuardRiderP307:

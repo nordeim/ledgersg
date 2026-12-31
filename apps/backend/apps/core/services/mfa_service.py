@@ -16,9 +16,10 @@ The opt-in TOTP lifecycle: the enrollment (a pending device row whose
 Fernet-sealed secret is shown ONCE with the provisioning URI), the
 activation (the confirm that marks the row confirmed + mints the 8
 single-use recovery codes — raw shown ONCE, sha256 stored), the login
-gate (the second factor after the password verdict), and the
-deactivation (the password re-auth — a stolen access token alone
-cannot strip the factor).
+gate (the second factor after the password verdict), the deactivation
+(the password re-auth — a stolen access token alone cannot strip the
+factor), and — P336/C6 — the recovery-set regeneration (the step-up-gated
+re-mint: the live codes revoked, eight fresh ones shown once).
 
 P194 (report 1's M-2 — the honest oracle posture): ``mfa_required``
 FOLLOWS a correct password — the two-request login is the universal
@@ -231,7 +232,13 @@ def _confirmed_device(user: AppUser) -> TotpDevice | None:
     )
 
 
-def _emit_mfa_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
+def _emit_mfa_audit(
+    user: AppUser,
+    action: str,
+    *,
+    critical: bool = False,
+    new_data_extra: dict[str, object] | None = None,
+) -> None:
     """The auth-shape row on core.app_user (the P101 precedent — the
     service-level emission without request context; the MFA lifecycle
     words are in the vocabulary since the v1.2.31 rung).
@@ -242,7 +249,16 @@ def _emit_mfa_audit(user: AppUser, action: str, *, critical: bool = False) -> No
     atomic block: the arming/disarm and its audit row commit together
     or not at all (the membership model). The DEFAULT leg keeps the
     loud-swallow contract — the residual-availability minute: a LOGIN
-    observability row must never break the operation it observes."""
+    observability row must never break the operation it observes.
+
+    P336/C6: ``new_data_extra`` — the optional fields a site adds beside
+    the standing ``email`` payload (the recovery-code regeneration marks
+    its row ``regenerated`` under the shared RECOVERY_CODE_USED word;
+    the row stays the one auth-shape emission, the caller's discriminator
+    rides the payload, never a new vocabulary word)."""
+    payload: dict[str, object] = {"email": user.email}
+    if new_data_extra:
+        payload.update(new_data_extra)
     if critical:
         AuditEventLog.emit(
             user_id=user.id,
@@ -250,7 +266,7 @@ def _emit_mfa_audit(user: AppUser, action: str, *, critical: bool = False) -> No
             entity_schema="core",
             entity_table="app_user",
             entity_id=user.id,
-            new_data={"email": user.email},
+            new_data=payload,
             critical=True,
         )
         return
@@ -261,7 +277,7 @@ def _emit_mfa_audit(user: AppUser, action: str, *, critical: bool = False) -> No
             entity_schema="core",
             entity_table="app_user",
             entity_id=user.id,
-            new_data={"email": user.email},
+            new_data=payload,
         )
     except Exception:  # noqa: BLE001 — audit emission must not break the MFA flow
         import logging
@@ -839,6 +855,14 @@ def confirm_enrollment(
         blacklist_all_user_tokens(user)
 
         _emit_mfa_audit(user, "MFA_ENABLED", critical=True)
+    # P336/A6 (the 2026-12-31_1 report's MFA-05): the out-of-band enable
+    # notice — AFTER the atomic tail (the disarm's own placement: the
+    # audit row is the fail-closed evidence inside the transaction; the
+    # e-mail is the courtesy that never rolls a completed arming back,
+    # and never rides the critical re-raise path — the calm doctrine).
+    from apps.core.services import security_notification_service
+
+    security_notification_service.notify_mfa_enabled(user)
     return {"recovery_codes": raw_codes}
 
 
@@ -914,6 +938,89 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
     from apps.core.services import security_notification_service
 
     security_notification_service.notify_mfa_disabled(user)
+
+
+def regenerate_recovery_codes(
+    user: AppUser, *, sid: str | None = None
+) -> dict[str, list[str] | int]:
+    """P336/C6 (the audit reports' L-02) — mint a fresh recovery set.
+
+    Recovery codes could only be minted at enrolment: a user who burned
+    most of the eight had no regeneration path short of disarming and
+    re-enrolling the whole factor. This seam revokes every LIVE code of
+    the user (unused AND unrevoked — a burned row is already dead and
+    keeps its history) and mints ``RECOVERY_CODE_COUNT`` fresh ones the
+    ``confirm_enrollment`` way (128-bit ``token_hex(16)``, digest-stored,
+    raw shown ONCE in the caller's response).
+
+    The gate (the disarm's own shape): the caller must hold a CONFIRMED
+    device (a TOTP-less caller keeps the ``mfa_not_enabled`` word — there
+    is no set to regenerate; the gate never runs for them) and a fresh
+    step-up window stamped for the ``recovery_codes`` scope on the
+    caller's OWN lineage (the P149/P202 rules — a stolen session cannot
+    burn the user's escape hatch without the factor).
+
+    P184 (the atomic doctrine): the revocation, the mint and the audit
+    row land inside ONE atomic block on the critical leg — a
+    regeneration that cannot be audited does not happen (the standing
+    set stays live).
+
+    The audit word: the live vocabulary (``audit.append_event``'s
+    auth-shape whitelist AND the event_log action CHECK) carries no
+    regeneration word — ``RECOVERY_CODES_REGENERATED`` would need a
+    schema rung (out of scope here). The row therefore rides the EXISTING
+    ``RECOVERY_CODE_USED`` word with ``regenerated: true`` + the counts in
+    ``new_data`` as the discriminator (never a CHECK-violating word).
+
+    No out-of-band notice: the consume notice's copy ("a recovery code
+    was used to sign in") would be false here, and an honest notice needs
+    an outbox kind the CHECK does not carry — the same rung class as the
+    audit word. Registered, not sent.
+
+    The factor itself is untouched: the device keeps its identity, its
+    lock ladder and its sessions (regeneration is not a re-enrolment —
+    the caller proved the factor a moment ago).
+    """
+    # P146 (F-01d): the device row FOR UPDATE — the regeneration's
+    # serialization point (two concurrent mints cannot interleave around
+    # the revoke/mint sequence); the caller's transaction holds the lock.
+    device = _confirmed_device(user)
+    if device is None:
+        raise ValidationError(
+            "Multi-factor authentication is not enabled on this account — "
+            "there is no recovery-code set to regenerate.",
+            code="mfa_not_enabled",
+        )
+    require_step_up(user.id, scope="recovery_codes", sid=sid)
+    now = timezone.now()
+    with transaction.atomic():
+        revoked = TotpRecoveryCode.objects.filter(
+            user=user, used_at=None, revoked_at=None
+        ).update(revoked_at=now, updated_at=now)
+        raw_codes = [secrets.token_hex(16) for _ in range(RECOVERY_CODE_COUNT)]
+        TotpRecoveryCode.objects.bulk_create(
+            TotpRecoveryCode(
+                device=device,
+                user=user,
+                code_hash=_recovery_digest(raw),
+            )
+            for raw in raw_codes
+        )
+        _emit_mfa_audit(
+            user,
+            "RECOVERY_CODE_USED",
+            critical=True,
+            new_data_extra={
+                "regenerated": True,
+                "count": RECOVERY_CODE_COUNT,
+                "revoked": revoked,
+            },
+        )
+    # the honest count, the status surface's own predicate
+    remaining = TotpRecoveryCode.objects.filter(
+        device=device, used_at=None, revoked_at=None
+    ).count()
+    return {"recovery_codes": raw_codes, "remaining": remaining}
 
 
 def status(user: AppUser) -> dict[str, bool | int]:
@@ -1279,6 +1386,11 @@ STEP_UP_SCOPES: frozenset[str] = frozenset(
         # without the fresh window.
         "factor_add",
         "org_policy",
+        # P336/C6 (the audit reports' L-02): regenerating the recovery
+        # set revokes every standing code and mints a fresh eight — a
+        # credential mutation of the disarm's weight, demanding a window
+        # stamped for ITSELF (the P202 rule; lineage-bound, the P149 rule).
+        "recovery_codes",
     }
 )
 
@@ -1307,6 +1419,7 @@ STEP_UP_STAMPED_SCOPES: frozenset[str] = frozenset(
         "bank_details",
         "factor_add",
         "org_policy",
+        "recovery_codes",
     }
 )
 

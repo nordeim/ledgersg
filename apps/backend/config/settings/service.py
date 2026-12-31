@@ -12,12 +12,28 @@ production (the Docker path previously generated a predictable
 django-secret-key-for-hf-space-$(date +%s) key — anyone who can estimate the
 container start time can forge HS256 JWTs). ALLOWED_HOSTS comes from env
 (the hardcoded wildcard is gone).
+
+P336/D4 (the audit reports' POSTURE-01 / 12-31_1 DEP-04 / 12-30_4 H-02):
+this is an HTTP-SERVING deployment profile, so it now registers the same
+eight boot gates production registers (config/settings/boot_gates.py — the
+runtime DB role, the known-password refusal, the breach-corpus knobs, the
+AP and MFA encryption keys, the WebAuthn RP pair, the MFA recovery pepper,
+the schema presence) and, like production, defaults REQUIRE_FILING_MFA ON.
+A non-strict deployment keeps the explicit opt-out (REQUIRE_FILING_MFA=false).
 """
 
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403 — the established settings pattern
-from .base import SECRET_KEY
+from .base import SECRET_KEY, _config_bool
+
+# P336/D4: the eight boot gates production registers, shared VERBATIM
+# (config/settings/boot_gates.py). The decorators run on import, so this
+# import IS the service profile's registration: ``manage.py check`` (the
+# compose container's own pre-runserver gate) and ``runserver`` now run the
+# runtime-role, known-password, breach-corpus, envelope-key, RP-pair,
+# recovery-pepper and schema-presence checks for this profile too.
+from .boot_gates import *  # noqa: F401,F403 — the shared boot gates (P336/D4)
 
 # =============================================================================
 # DEBUG SETTINGS
@@ -53,6 +69,44 @@ if len(SECRET_KEY) < 50 or SECRET_KEY.startswith(_WEAK_KEY_PREFIXES):
         'python -c "import secrets;print(secrets.token_urlsafe(64))" '
         "and pass it via the SECRET_KEY environment variable."
     )
+
+# =============================================================================
+# FILING MFA (P336/D4 — the production default, not the base default)
+# =============================================================================
+
+# P237/M07 (the filing-governance secure default, production.py's own
+# posture): with the flag on, the filing seam refuses a factor-less
+# PRIVILEGED filer even inside the 14-day enrolment grace — statutory
+# filing waits for the factor. base.py's default is False (the P150
+# grandfather doctrine the dev/testing profiles keep); this serving
+# profile overrides it to True, exactly as production does. Set
+# REQUIRE_FILING_MFA=false to restore the grace-window posture on a
+# deployment that accepts the documented risk (the sole-filer break-glass
+# record stays REGISTERED). P334/P335: the read rides base's
+# blank-tolerant _config_bool — a BLANK or padded value means unset (the
+# documented `.env.example` shape never silently turns filing MFA off).
+REQUIRE_FILING_MFA = _config_bool("REQUIRE_FILING_MFA", default=True)
+
+# =============================================================================
+# THE CONTAINED STACK'S PASSKEY POSTURE (P336/D4 — the explicit declaration)
+# =============================================================================
+
+# The eight boot gates above include E099 (the WebAuthn RP pair), which
+# refuses the dev/test localhost pair. The contained Docker stack
+# (apps/backend/docker-compose.yml) is loopback-bound with no browser
+# caller by design, so that pair IS its truthful posture — and the gate
+# would refuse its boot. The stack DECLARES the posture instead of
+# inheriting it silently: with this flag True (the compose anchor's
+# default-on ``LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK``), E099's two
+# dev-default refusals answer a VISIBLE warning (ledgersg.W099) on every
+# ``manage.py check`` — never silence; the split-brain pair stays the
+# Error. Unset or blank = the strict lane. This is the SERVICE profile's
+# knob alone: production.py never binds it, so the environment variable
+# is inert there. A deployment that serves a browser through this profile
+# clears the flag and sets the real pair (docs/DEPLOYMENT.md §12.11).
+WEBAUTHN_CONTAINED_LOOPBACK = _config_bool(
+    "WEBAUTHN_CONTAINED_LOOPBACK", default=False
+)
 
 # =============================================================================
 # LOGGING SETTINGS

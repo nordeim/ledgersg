@@ -1812,6 +1812,7 @@ class GSTReturnService:
                 actor_id=actor_id,
             )
 
+    @staticmethod
     def _declare_incidental_exempt_locked(
         *,
         org_id: UUID,

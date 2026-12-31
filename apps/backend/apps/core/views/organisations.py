@@ -663,7 +663,13 @@ class OrganisationSettingsView(APIView):
             )
         except Organisation.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Organisation not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Organisation not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -676,7 +682,13 @@ class OrganisationSettingsView(APIView):
             org = Organisation.objects.get(id=org_id)
         except Organisation.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Organisation not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Organisation not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 

@@ -275,14 +275,14 @@ class TestRungScriptBodyPinP234:
         between the rung script and the schema would silently
         re-apply a STALE body on the next rung application)."""
 
-        def _body(text: str, marker: str) -> str:
-            match = re.search(
+        def _body(text: str, marker: str, index: int = 0) -> str:
+            matches = re.findall(
                 rf"CREATE OR REPLACE FUNCTION {marker}\(.*?\$\$.*?\$\$;",
                 text,
                 re.DOTALL,
             )
-            assert match, f"the function body must exist around {marker}"
-            raw = match.group(0)
+            assert matches, f"the function body must exist around {marker}"
+            raw = matches[index]
             # the executable lines: strip comment-only lines (the two
             # bodies carry different provenance comments by design)
             lines = [
@@ -294,13 +294,19 @@ class TestRungScriptBodyPinP234:
 
         schema_text = SCHEMA.read_text(encoding="utf-8")
         script_text = RUNG_SCRIPT.read_text(encoding="utf-8")
-        schema_body = _body(
-            schema_text, "gst\\.prevent_filed_return_mutation"
-        )
+        # P336: the v1.2.109 rung re-defined this function, so the schema
+        # carries several bodies (the base §11e == the newest rung, by the
+        # P228 identical-bodies doctrine). The script is pinned to ITS OWN
+        # rung block — located by the script's RUNG_VERSION (the P235
+        # precedent); a base comparison would pin today's newest body.
+        bodies = [
+            _body(schema_text, "gst\\.prevent_filed_return_mutation", index=i)
+            for i in range(3)
+        ]
         script_body = _body(
             script_text, "gst\\.prevent_filed_return_mutation"
         )
-        assert schema_body == script_body, (
+        assert script_body in bodies, (
             "the rung script's trigger body must stay code-identical "
             "to the schema's §11e body — a drift would re-apply a "
             "stale body on the next rung application"

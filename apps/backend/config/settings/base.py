@@ -37,14 +37,16 @@ SECRET_KEY = config("SECRET_KEY")
 # window — tokens sealed under the OLD key keep transmitting while the
 # operator rotates (seal always uses the primary). Empty/unset = no
 # window (the single-key posture). The rotation runbook: DEPLOYMENT
-# §12.6; the boot gate: ledgersg.E097 (production.py).
+# §12.6; the boot gate: ledgersg.E097 (config/settings/boot_gates.py — the
+# production and service profiles).
 AP_ENCRYPTION_KEY = config("AP_ENCRYPTION_KEY", default="")
 AP_ENCRYPTION_KEY_PREVIOUS = config("AP_ENCRYPTION_KEY_PREVIOUS", default="")
 # P136/H-02: the MFA-secret envelope (the P97 doctrine applied to the
 # TOTP secret): MFA_ENCRYPTION_KEY seals core.totp_device.secret at
 # write; MFA_ENCRYPTION_KEY_PREVIOUS is the same decrypt-only rotation
 # window. The dev/testing profiles set labelled throwaways; the boot
-# gate is ledgersg.E098 (production.py) + the runbook DEPLOYMENT §12.9.
+# gate is ledgersg.E098 (config/settings/boot_gates.py — the production
+# and service profiles) + the runbook DEPLOYMENT §12.9.
 MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
 MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 # P254 (report _4's LSG18-L06b hardening half): the recovery-digest
@@ -54,8 +56,9 @@ MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 # database), and the consume probes BOTH forms (the dual-read
 # migration window — pre-pepper rows keep consuming; the E097/E098
 # rotation precedent). The production boot gate is ledgersg.E100
-# (production.py) + the runbook DEPLOYMENT §12.9c: recovery rows
-# with no pepper refuse the production boot.
+# (config/settings/boot_gates.py — the production and service profiles) +
+# the runbook DEPLOYMENT §12.9c: recovery rows with no pepper refuse the
+# production boot.
 MFA_RECOVERY_PEPPER = config("MFA_RECOVERY_PEPPER", default="")
 # P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09 — the
 # filing-governance secure default): when True, the filing seam
@@ -85,7 +88,8 @@ def _config_bool(key: str, *, default: bool) -> bool:
 
 
 # dev/testing default is False — the P150 grandfather doctrine the
-# e2e-pinned bootstrap journey rides; production.py overrides the
+# e2e-pinned bootstrap journey rides; the production AND service
+# profiles (the two HTTP-serving profiles — P336/D4) override the
 # default to True (the secure public-filing posture the reports
 # demanded). The sole-filer break-glass record stays REGISTERED.
 REQUIRE_FILING_MFA = _config_bool("REQUIRE_FILING_MFA", default=False)

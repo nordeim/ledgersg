@@ -193,6 +193,7 @@ class TenantContextMiddleware:
                             "error": {
                                 "code": "unauthorized_org_access",
                                 "message": ("You do not have access to this organization"),
+                                "details": {},
                             }
                         },
                         status=403,
@@ -227,6 +228,7 @@ class TenantContextMiddleware:
                                         "mutations are refused (reads stay "
                                         "reachable for the audit trail)"
                                     ),
+                                    "details": {},
                                 }
                             },
                             status=403,

@@ -459,6 +459,11 @@ def compact(org, dry_run: bool) -> int:
     # the coa service's account_balance:{account_id} keys (300s TTL,
     # apps/coa/services.py) are swept alongside the dashboard key — the
     # ORM deletes bypass those invalidations just the same.
+    #
+    # P336/D3 (OPS-01): the configured universe's client carries the
+    # REDIS_URL's OWN credentials (a `redis://:secret@host/db` URL was
+    # swept unauthenticated — NOAUTH on every delete, the stale mirror
+    # surviving); the loopback companion stays passwordless.
     sweep_cache_keys(org)
     # the after-state (the canonical contract)
     _final_report(
@@ -494,22 +499,46 @@ def _configured_redis_url() -> str:
     return os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 
-def _redis_sweep_targets():
-    """The (host, port) pairs to sweep: the configured REDIS_URL's host
-    plus the local-dev default (deduplicated)."""
-    from urllib.parse import urlparse
+def _redis_sweep_endpoints():
+    """The sweep's endpoints — one per (host, port) universe, each as
+    ``(host, port, username, password)``: the configured REDIS_URL's
+    host carrying the URL's OWN credentials, plus the local-dev default
+    (deduplicated) with NO credentials.
 
-    pairs = []
+    P336/D3 (the OPS-01 row): the sweep used to open every client with
+    ``host=, port=, db=`` ONLY — a REDIS_URL of the
+    ``redis://:secret@host:port/db`` shape (the repo's convention allows
+    it) answered NOAUTH on every delete and the sweep logged
+    "unreachable — skipped": the stale dashboard mirror survived the
+    compaction. The credentials are decoded the way redis-py's own
+    ``Redis.from_url`` decodes them (percent-unquoted; a username only
+    ever alongside a password). They belong to the CONFIGURED universe
+    alone — the loopback companion is the passwordless local-dev
+    convention, and an AUTH against a passwordless Redis is itself
+    refused ("ERR AUTH <password> called without any password
+    configured"), so spreading the password over both pairs would
+    silence the companion sweep instead."""
+    from urllib.parse import unquote, urlparse
+
+    endpoints = []
     url = _configured_redis_url()
     try:
         parsed = urlparse(url)
         if parsed.hostname:
-            pairs.append((parsed.hostname, parsed.port or 6379))
+            password = unquote(parsed.password) if parsed.password else None
+            username = unquote(parsed.username) if (parsed.username and password) else None
+            endpoints.append((parsed.hostname, parsed.port or 6379, username, password))
     except ValueError:
         pass
-    if ("127.0.0.1", 6379) not in pairs:
-        pairs.append(("127.0.0.1", 6379))
-    return pairs
+    if ("127.0.0.1", 6379) not in [(host, port) for host, port, _u, _p in endpoints]:
+        endpoints.append(("127.0.0.1", 6379, None, None))
+    return endpoints
+
+
+def _redis_sweep_targets():
+    """The (host, port) pairs to sweep: the configured REDIS_URL's host
+    plus the local-dev default (deduplicated)."""
+    return [(host, port) for host, port, _username, _password in _redis_sweep_endpoints()]
 
 
 def sweep_cache_keys(org) -> None:
@@ -529,12 +558,15 @@ def sweep_cache_keys(org) -> None:
     for account_id in Account.objects.filter(org=org).values_list("id", flat=True):
         keys.append(f":1:account_balance:{account_id}")
 
-    for host, port in _redis_sweep_targets():
+    for host, port, username, password in _redis_sweep_endpoints():
         for db_num in (0, 1):
             client = None
             try:
+                # P336/D3: the client carries the configured universe's own
+                # credentials (None for the passwordless loopback companion)
                 client = redis_lib.Redis(
                     host=host, port=port, db=db_num,
+                    username=username, password=password,
                     socket_connect_timeout=2, socket_timeout=2,
                 )
                 deleted = client.delete(*keys)

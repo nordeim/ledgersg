@@ -637,6 +637,15 @@ def finish_registration(
         from apps.core.services.auth_service import blacklist_all_user_tokens
 
         blacklist_all_user_tokens(user)
+    # P336/A6 (the 2026-12-31_1 report's MFA-05): the out-of-band
+    # passkey-added notice — AFTER the atomic block (the notify_mfa_
+    # disabled placement: the MFA_PASSKEY_ADDED row is the fail-closed
+    # evidence inside the transaction; the e-mail is the courtesy that
+    # never rolls a completed planting back and never rides the critical
+    # re-raise path — the calm doctrine).
+    from apps.core.services import security_notification_service
+
+    security_notification_service.notify_passkey_added(user)
     return {"credential": {"id": credential_id}}
 
 

@@ -18,13 +18,13 @@
   LedgerSG canonical promotional poster — single file, zero external requests.
   Figures: scripts/status_manifest.json (P336, generated 2026-12-31 —
   the exact counts live in the manifest; the poster carries generic phrases):
-  backend 5,700+ · web 1,500+ · e2e 90+.
+  backend 5,943 · web 1,518 · e2e 94 (22 always + 72 gated) · badge 7,555.
   P336 (the auth/MFA integrity wave): adding a factor to a factor-holding
   account needs a factor_add step-up window; a TOTP-enrolled user's passkey
   sign-in is refused (mfa_required); a credential-less logout revokes the
   caller's own lineage; the org policy PUT and the F7 request carry the
   filing-gate step-up scopes; the re-auth lockout is per session lineage.
-  Schema v1.2.108 · census 48 domain objects / 158 RLS policies / 41 audit-covered tables (v1.2.108 — the P332 posture rung: the IGDS evidence constraint validated + the dead audit-log INSERT grant revoked; the schema file refuses a populated database unless asked; the census HOLDS 48/158).
+  Schema v1.2.109 · census 48 domain objects / 158 RLS policies / 41 audit-covered tables (v1.2.109 — the P336 five-reports rung; the P332 posture rung: the IGDS evidence constraint validated + the dead audit-log INSERT grant revoked; the schema file refuses a populated database unless asked; the census HOLDS 48/158).
   P213 (the unpinned-surface truth wave): the stat tiles + the prov
   line + the sprint-era links are now PINNED to the live census /
   the manifest / the schema header / the plan register by the
@@ -348,7 +348,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P336 · schema v1.2.108 · manifest 2026-12-31</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P336 · schema v1.2.109 · manifest 2026-12-31</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -386,7 +386,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="5700" data-final="5,700+" aria-hidden="true">5,700+</b><span class="sr-only">5,700+</span>
+        <b class="num" data-n="7555" data-final="7,555" aria-hidden="true">7,555</b><span class="sr-only">7,555</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -402,7 +402,7 @@ footer{padding:18px 0}}
         <small>RED→GREEN sprints · latest P336</small>
       </a>
     </div>
-    <p class="stat-note">5,700+ backend (pytest) · 1,500+ web (Vitest) · 90+ end-to-end (Playwright) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">Figures as of P336 (2026-12-31): 5,943 backend (pytest) · 1,518 web (vitest, 191 files) · 94 e2e (22 always + 72 backend-gated) — the source is <a href="../scripts/status_manifest.json">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -652,7 +652,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P336 · generated 2026-12-31 · schema v1.2.108 · census 48 objects / 158 policies / 41 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P336 · generated 2026-12-31 · schema v1.2.109 · census 48 objects / 158 policies / 41 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

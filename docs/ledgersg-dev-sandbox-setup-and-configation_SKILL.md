@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5750/0F/0S — the P335 count; the corpus re-aims with
+backend pytest (5943/0F/0S — the P336 count; the corpus re-aims with
 every wave), web vitest (1506/1506), the Playwright e2e
 (92 specs: 21 always + 71 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -956,7 +956,7 @@ keeping:
    final pass, after every feature row was already green.
 9. **Measure the counts before re-pinning anything** —
    `pytest --collect-only -q`, `npx vitest run`, `npx playwright test
-   --list` (5750 / 1506 in 189 files / 92 = 75 chromium + 17
+   --list` (5943 / 1518 in 191 files / 94 = 75 chromium + 19
    mobile-nav). The matrix change is proven the same cheap way:
    `PLAYWRIGHT_PROJECTS=all npx playwright test --list
    e2e/mobile-nav-ci.spec.ts e2e/mobile-nav-geometry-p334.spec.ts`

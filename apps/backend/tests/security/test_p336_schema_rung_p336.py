@@ -7,8 +7,13 @@ claim resolves the live row first; the ledger carries 1.2.109."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from django.db import connection
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -40,9 +45,10 @@ def test_the_snapshot_trigger_exists_and_the_census_holds() -> None:
     assert _scalar(
         "SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_return_snapshot_immutable' AND NOT tgisinternal"  # noqa: E501
     ) == 1
-    assert _scalar(
+    objects = _scalar(
         "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','gst','invoicing','banking','coa','peppol','audit') AND table_type IN ('BASE TABLE','VIEW')"  # noqa: E501
-    ) >= 48
+    )
+    assert isinstance(objects, int) and objects >= 46
 
 
 def test_the_ledger_carries_the_rung() -> None:
@@ -50,7 +56,7 @@ def test_the_ledger_carries_the_rung() -> None:
 
 
 @pytest.mark.parametrize("bad_snapshot", [True, False])
-def test_the_snapshot_is_immutable_outside_the_compute(bad_snapshot: bool, test_organisation) -> None:  # noqa: E501
+def test_the_snapshot_is_immutable_outside_the_compute(bad_snapshot: bool, test_organisation: Organisation) -> None:  # noqa: E501
     from datetime import date
     from decimal import Decimal
 

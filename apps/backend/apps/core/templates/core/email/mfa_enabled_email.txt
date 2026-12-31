@@ -1,0 +1,32 @@
+Hello {{ user_name }},
+
+Multi-factor authentication was just ENABLED on your LedgerSG account
+({{ email }}) — an authenticator app now protects your sign-in.
+
+What this means: every sign-in now asks for a second code after your
+password, and a fresh set of single-use recovery codes was issued at the
+same moment. The enable itself required your password, so this message
+is the out-of-band confirmation — if you just did this, nothing further
+is needed.
+
+If this was NOT you: someone has your password. Change your password
+immediately, review your multi-factor settings (Settings -> Security),
+and disable the authenticator you do not recognise.
+
+What to do now:
+
+  1. Store the recovery codes somewhere safe (a password manager) — each
+     one works exactly once when your authenticator is unavailable. They
+     are shown only once, at the moment of enabling; they are never in
+     this email.
+  2. Every other session was revoked by the enable (the standing
+     doctrine) — you will sign in fresh everywhere.
+  3. Check the authenticator listed under Settings -> Security: a device
+     you did not enrol yourself means your password is compromised.
+
+We will never email you asking you to click a link to "unlock" or
+"verify" an account, and we never ask for your password or a one-time
+code by email. When in doubt, sign in by typing the site address
+yourself.
+
+— LedgerSG Security

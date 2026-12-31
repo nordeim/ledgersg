@@ -21,6 +21,12 @@ at the SAME ``atomic()`` depth as the raise — i.e. executed before it and
 NOT inside a deeper ``with transaction.atomic():`` block — is a finding,
 UNLESS the write line carries the ``# atomic-commit-intent:`` marker (the
 documented escape hatch for the intentional commits the rule exists FOR).
+P336/D2 (LINT-01): the write is recognised in EVERY shape — the bare
+statement (``row.save()``) and the assigned shapes alike (``row =
+Model.objects.create(...)``, ``obj, _ = Model.objects.get_or_create(...)``,
+``row: T = Model.objects.create(...)``, the walrus ``if (row := ...):``);
+the pre-P336 matcher saw the bare statement only, so an assigned write
+bypassed the rule.
 
 Exit codes: 0 = clean, 1 = violations (one line each, the file:line
 the function name, and the offending write).
@@ -34,6 +40,7 @@ from __future__ import annotations
 import argparse
 import ast
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -148,13 +155,68 @@ def _is_typed_raise(node: ast.Raise, aliases: dict[str, str] | None = None) -> b
 
 def _is_write_call(node: ast.AST) -> str | None:
     """A DB-write call site: ``something.save()`` / ``Model.objects.create()``/
-    ``.update(...)`` etc. Returns the method name, else None."""
-    if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
+    ``.update(...)`` etc. Returns the method name, else None.
+
+    P336/D2 (LINT-01): the matcher used to accept the bare expression
+    statement ONLY (``row.save()``), so a write BOUND TO A NAME bypassed
+    the rule — ``row = Model.objects.create(...)``, the tuple-target
+    ``obj, _ = Model.objects.get_or_create(...)``, the annotated
+    ``row: Invoice = Model.objects.create(...)`` and the walrus
+    ``if (row := Model.objects.create(...)):`` wrote, raised a typed
+    refusal and left the caller's partial state committed with the gate
+    silent. The same WRITE_METHODS set now governs every shape whose
+    VALUE is the write call: ``ast.Expr`` (the bare call), ``ast.Assign``,
+    ``ast.AnnAssign`` and ``ast.NamedExpr``."""
+    value: ast.AST | None
+    if isinstance(node, ast.Expr):
+        value = node.value
+    elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+        value = node.value
+    else:
         return None
-    func = node.value.func
-    if isinstance(func, ast.Attribute) and func.attr in WRITE_METHODS:
-        return func.attr
+    if (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Attribute)
+        and value.func.attr in WRITE_METHODS
+    ):
+        return value.func.attr
     return None
+
+
+def _iter_own_exprs(stmt: ast.stmt) -> Iterator[ast.AST]:
+    """Every node of ``stmt``'s OWN expressions — the statement's subtree
+    minus the subtrees of its nested statements. Each nested statement is
+    walked as its own predecessor by the caller (so its writes are
+    reported at ITS line, never twice), and a nested ``with
+    transaction.atomic():`` body is a deeper depth by construction — a
+    walrus write inside it must never be read as the outer statement's
+    depth-0 write."""
+    stack: list[ast.AST] = [stmt]
+    while stack:
+        node = stack.pop()
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.stmt):
+                continue
+            stack.append(child)
+            yield child
+
+
+def _write_sites(stmt: ast.stmt) -> list[tuple[int, str]]:
+    """Every DB-write site a depth-0 statement owns, as ``(lineno,
+    method)``: the statement's own write (the bare call, the assigned
+    call, the annotated assignment) plus each walrus write in the
+    statement's own expressions (an ``if``/``while`` test, a ``return``
+    value, an assignment's right-hand side)."""
+    sites: list[tuple[int, str]] = []
+    method = _is_write_call(stmt)
+    if method is not None:
+        sites.append((stmt.lineno, method))
+    for node in _iter_own_exprs(stmt):
+        if isinstance(node, ast.NamedExpr):
+            walrus = _is_write_call(node)
+            if walrus is not None:
+                sites.append((node.lineno, walrus))
+    return sites
 
 
 def _atomic_depth(stmt: ast.stmt, depths: dict[int, int]) -> int:
@@ -280,20 +342,18 @@ def check_file(path: Path) -> list[str]:
             for prev in reversed(ordered[:idx]):
                 if _atomic_depth(prev, depths) != 0:
                     continue
-                method = _is_write_call(prev)
-                if method is None:
-                    continue
-                if _line_has_marker(source_lines, prev.lineno):
-                    continue  # the documented escape hatch
-                findings.append(
-                    f"{path}:{prev.lineno}: `{func.name}` — a .{method}() "
-                    f"write precedes the typed raise at line {stmt.lineno} "
-                    "outside transaction.atomic() — ATOMIC_REQUESTS commits "
-                    "the partial state behind the refusal (audit 1's L-10); "
-                    "wrap the write+raise pair in its own "
-                    "transaction.atomic(), or mark the write line with "
-                    f"`# {INTENT_MARKER} <why>` if the commit is intentional"
-                )
+                for write_lineno, method in _write_sites(prev):
+                    if _line_has_marker(source_lines, write_lineno):
+                        continue  # the documented escape hatch
+                    findings.append(
+                        f"{path}:{write_lineno}: `{func.name}` — a .{method}() "
+                        f"write precedes the typed raise at line {stmt.lineno} "
+                        "outside transaction.atomic() — ATOMIC_REQUESTS commits "
+                        "the partial state behind the refusal (audit 1's L-10); "
+                        "wrap the write+raise pair in its own "
+                        "transaction.atomic(), or mark the write line with "
+                        f"`# {INTENT_MARKER} <why>` if the commit is intentional"
+                    )
     return findings
 
 

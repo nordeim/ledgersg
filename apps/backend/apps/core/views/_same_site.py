@@ -141,6 +141,12 @@ def refuse_cross_site(request: HttpRequest) -> Response | None:
     if not is_cross_site(request):
         return None
     return Response(
-        {"error": {"code": CROSS_SITE_REQUEST_REFUSED, "message": _REFUSAL_MESSAGE}},
+        {
+            "error": {
+                "code": CROSS_SITE_REQUEST_REFUSED,
+                "message": _REFUSAL_MESSAGE,
+                "details": {},
+            }
+        },
         status=status.HTTP_403_FORBIDDEN,
     )

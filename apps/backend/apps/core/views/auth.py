@@ -225,7 +225,13 @@ def refresh_view(request: Request) -> Response:
 
     if not refresh_token:
         return Response(
-            {"error": {"code": "missing_token", "message": "Refresh token is required"}},
+            {
+                "error": {
+                    "code": "missing_token",
+                    "message": "Refresh token is required",
+                    "details": {},
+                }
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -479,7 +485,13 @@ def set_default_org_view(request: Request) -> Response:
     org_id = request.data.get("org_id")
     if not org_id:
         return Response(
-            {"error": {"code": "missing_org_id", "message": "org_id is required"}},
+            {
+                "error": {
+                    "code": "missing_org_id",
+                    "message": "org_id is required",
+                    "details": {},
+                }
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -499,6 +511,7 @@ def set_default_org_view(request: Request) -> Response:
             {
                 "error": {
                     "code": "unauthorized",
+                    "details": {},
                     "message": "You do not have access to this organisation",
                 }
             },
@@ -523,6 +536,7 @@ def set_default_org_view(request: Request) -> Response:
             {
                 "error": {
                     "code": "organisation_inactive",
+                    "details": {},
                     "message": (
                         "This organisation is deactivated or not "
                         "visible to your account, and cannot be set "
@@ -605,6 +619,7 @@ def set_default_org_view(request: Request) -> Response:
             {
                 "error": {
                     "code": "membership_revoked_midrequest",
+                    "details": {},
                     "message": (
                         "This organisation membership was revoked "
                         "while the request was in flight — refresh "
@@ -619,6 +634,7 @@ def set_default_org_view(request: Request) -> Response:
             {
                 "error": {
                     "code": "default_org_flip_conflict",
+                    "details": {},
                     "message": (
                         "Another default-organisation change just "
                         "landed for this account — retry the request"
@@ -1242,6 +1258,7 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
             {
                 "error": {
                     "code": "invalid_step_up_scope",
+                    "details": {},
                     "message": (
                         "Unknown step-up scope — the ceremony can only be "
                         "opened for a scope the gate itself registered."
@@ -1318,3 +1335,48 @@ def webauthn_remove_view(request: Request, credential_id: str) -> Response:
     except ValidationError as e:
         return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
     return Response({"message": "Passkey removed"})
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P336/C6 — the recovery-code regeneration (the audit reports' L-02)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_deactivate_user", block=True)
+def mfa_regenerate_recovery_codes_view(request: Request) -> Response:
+    """Mint a fresh recovery-code set — the step-up-gated re-mint.
+
+    POST /api/v1/auth/mfa/regenerate-recovery-codes/  (no body)
+    → 200 {"recovery_codes": ["<32-hex>" × 8], "remaining": 8}
+
+    Recovery codes could only be minted at enrolment; this seam revokes
+    every live code of the caller and mints eight fresh ones — shown
+    ONCE in this response and never again (digests are what persist).
+    The caller must hold a confirmed authenticator (a TOTP-less caller
+    answers the typed 400 ``mfa_not_enabled`` — there is no set to
+    regenerate) and a fresh step-up window stamped for the
+    ``recovery_codes`` scope on the caller's OWN session lineage (the
+    view threads the verified token's sid — the P149 doctrine). A
+    window-less call answers the typed 403 ``mfa_step_up_required`` (the
+    envelope's details carry the scope + the TTL + the factor — the same
+    family the disarm answers); the client renders the step-up ceremony
+    on it and re-fires.
+
+    Rate limit: the credential-mutation sibling's budget
+    (MFA_DEACTIVATE_RATELIMIT_USER — the regeneration is the disarm's
+    weight: a destructive, step-up-gated, low-frequency act; the brute
+    force of the codes themselves is bounded by the 128-bit mint, never
+    by this budget).
+    """
+    from apps.core.services import mfa_service
+
+    try:
+        payload = mfa_service.regenerate_recovery_codes(
+            _mfa_caller(request),
+            sid=mfa_service.actor_sid(request),
+        )
+    except ValidationError as e:
+        return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
+    return Response(payload)

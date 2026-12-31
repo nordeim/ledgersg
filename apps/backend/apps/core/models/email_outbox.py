@@ -55,6 +55,12 @@ class EmailOutbox(models.Model):
     KIND_MFA_DEVICE_LOCKED = "MFA_DEVICE_LOCKED"
     KIND_MFA_DISABLED = "MFA_DISABLED"
     KIND_RECOVERY_CODE_USED = "RECOVERY_CODE_USED"
+    # P336/A6 (the 2026-12-31_1 report's MFA-05): the factor-ADDED notices
+    # — a confirmed authenticator and a planted passkey. The v1.2.109
+    # rung widened the kind CHECK with both words; this wave lands the
+    # Python half (the registry rows + the seam + the call sites).
+    KIND_MFA_ENABLED = "MFA_ENABLED"
+    KIND_MFA_PASSKEY_ADDED = "MFA_PASSKEY_ADDED"
 
     KINDS = [
         (KIND_VERIFICATION_EMAIL, "The email-verification link (P101)"),
@@ -66,6 +72,8 @@ class EmailOutbox(models.Model):
         (KIND_MFA_DEVICE_LOCKED, "The device-lock notice (P211/F-09)"),
         (KIND_MFA_DISABLED, "The MFA-disable notice (P211/F-09)"),
         (KIND_RECOVERY_CODE_USED, "The recovery-code-use notice (P211/F-09)"),
+        (KIND_MFA_ENABLED, "The MFA-enable notice (P336/MFA-05)"),
+        (KIND_MFA_PASSKEY_ADDED, "The passkey-added notice (P336/MFA-05)"),
     ]
 
     STATUS_PENDING = "PENDING"

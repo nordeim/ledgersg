@@ -193,6 +193,13 @@ class TestPaymentsHazard:
         assert body["payment_count"] == 1, body
         assert body["payment_dates"] == ["2018-06-10"], body
         assert body["retention_until"] == "2023-12-31", body
+        # P336/D1: the ONE typed envelope — the 409's error dict carries
+        # the contract's details key (the blocking facts stay top-level)
+        assert body["error"] == {
+            "code": "retention_floor_blocked",
+            "message": body["error"]["message"],
+            "details": {},
+        }, body
 
     def test_payment_on_contact_with_past_floor_documents_is_409_payments(self) -> None:
         """The mixed row: the docs floor passes (2018 < today-5y), the

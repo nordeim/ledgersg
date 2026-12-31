@@ -213,6 +213,21 @@ mutation-checked — the gate removed in turn must turn its own row RED)
   `tests`-scoped form misses the 418 per-app tests under
   `apps/*/tests/` + `common/tests/`.
 
+### Continuation dispositions (session 677, later the same day)
+
+| Item | Disposition | Evidence |
+|---|---|---|
+| D1 typed envelope everywhere | **DONE** — 24 sites + the 7 in `views/auth.py`; the AST pin widened (assigned shapes, `**payload`, `common/`/`config/`); exemption set empty | `test_p334_followthrough_p335.py`, `test_typed_envelope_details_p336.py` |
+| D2 atomic-error lint assigned writes | **DONE** — `Assign`/`AnnAssign`/`NamedExpr` write calls read inside the walk; 47 service modules clean | `test_atomic_request_typed_error_rule_p159.py` |
+| D3 compactor Redis credentials | **DONE** — sweep endpoints from `REDIS_URL`, credentials percent-decoded; `rediss://` still not handled (registered) | the compactor's test rows; a live `requirepass` Redis check |
+| D4 service-profile boot gates | **DONE** — eight gates shared through `config/settings/boot_gates.py`; `REQUIRE_FILING_MFA` default True under service; the contained stack declares `WEBAUTHN_CONTAINED_LOOPBACK` (E099 → visible `W099` for the loopback pair only) | `test_service_profile_boot_gates_p336.py` (22 rows), the compose truth gate |
+| D5 restore cutover quarantine | **DONE** — rename-not-drop, zero census, drop after the external health check | `test_restore_quarantine_cutover_p336.py`, the P330/P333 re-aims |
+| A6 factor-added notices | **DONE** — `mfa_enabled` + `passkey_added` notices | `test_factor_added_notifications_p336.py` |
+| C6 recovery-code regeneration | **DONE** — `POST /api/v1/auth/mfa/regenerate-recovery-codes/`, scope `recovery_codes`; the audit word reuses `RECOVERY_CODE_USED` with a `regenerated` marker (no schema word exists — registered) | `test_recovery_code_regeneration_p336.py` |
+| E1 web F7 request lane + drawer focus | **DONE** (commit `9eeae455`) | `f7-request-step-up-p336.test.tsx`, `shell-mobile-nav.test.tsx`, the two Playwright rows |
+| C3 `compute_f5_return` SQL twin | REGISTERED | — |
+| F7-owed indicator | REGISTERED (product) | — |
+
 ## §3 Standing rows (unchanged unless re-classified above)
 
 - **Tax-owner rulings:** the current IRAS F5/F7/F8 form layout + the 2027

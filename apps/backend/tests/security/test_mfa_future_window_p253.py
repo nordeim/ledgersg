@@ -231,7 +231,9 @@ class TestTheSweeperRuntimeGuard:
     def test_c1_a_non_uuid_org_id_refuses(self) -> None:
         from apps.core.services import filing_break_glass_service as fbs
 
-        with pytest.raises(AssertionError):
+        # P336/A8: the guard is an explicit raise (a bare `assert` is stripped
+        # under `python -O`); the typed boundary is the TypeError.
+        with pytest.raises(TypeError, match="server-side UUID"):
             fbs._expire_stale("not-a-uuid")  # type: ignore[arg-type]
 
     def test_c2_the_live_uuid_shape_still_sweeps(self) -> None:

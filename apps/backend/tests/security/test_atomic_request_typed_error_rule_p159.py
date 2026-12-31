@@ -28,10 +28,28 @@ This suite pins BOTH halves:
    intentional commits the rule exists FOR — the lockout counters).
    The gate proves itself: a synthetic violation FAILS the walk; the live
    tree passes.
+
+3. THE ASSIGNED WRITE SHAPES (P336/D2, LINT-01) — ``_is_write_call`` used
+   to accept a bare expression statement ONLY (``row.save()``), so a write
+   bound to a name — ``row = Model.objects.create(...)``, the tuple-target
+   ``obj, _ = Model.objects.get_or_create(...)``, the annotated
+   ``row: Invoice = Model.objects.create(...)`` and the walrus
+   ``if (row := Model.objects.create(...)):`` — bypassed the rule
+   completely: a service wrote, then raised a typed refusal, and the
+   caller's partial state committed behind the refusal with the gate
+   silent. The shape itself is now pinned (the three assigned shapes +
+   the walrus are findings at depth 0; never inside their own
+   ``transaction.atomic()``; the intent marker covers them like any
+   other write).
 """
 from __future__ import annotations
 
+import ast
+import importlib.util
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[4]
 AGENTS = REPO / "AGENTS.md"
@@ -125,7 +143,7 @@ class TestTheLintGateExists:
             f"{proc.stdout[-3000:]}"
         )
 
-    def test_a_synthetic_violation_fails_the_walk(self, tmp_path):
+    def test_a_synthetic_violation_fails_the_walk(self, tmp_path: Path) -> None:
         """The gate proves itself RED: a service function that writes then
         raises outside atomic() is flagged (the lint must be able to fail,
         or it gates nothing)."""
@@ -156,7 +174,7 @@ class TestTheLintGateExists:
             "the violation report must name the offending function"
         )
 
-    def test_the_marker_is_the_escape_hatch(self, tmp_path):
+    def test_the_marker_is_the_escape_hatch(self, tmp_path: Path) -> None:
         """The documented escape hatch: the inline ``# atomic-commit-intent:``
         marker marks the intentional commits (the lockout-counter class the
         audit names) and the walk passes them."""
@@ -184,7 +202,7 @@ class TestTheLintGateExists:
             f"{proc.stdout}"
         )
 
-    def test_the_wrapped_shape_never_trips(self, tmp_path):
+    def test_the_wrapped_shape_never_trips(self, tmp_path: Path) -> None:
         """The doctrine's own remedy: the write+raise pair inside its own
         transaction.atomic() is the CORRECT shape — never a finding."""
         import subprocess
@@ -227,3 +245,184 @@ class TestTheLockoutIntentIsMarked:
             "# atomic-commit-intent: marker — the documented exception class "
             "the audit itself names ('intentional for lockout counters')"
         )
+
+
+# ---------------------------------------------------------------------------
+# 3. the assigned write shapes (P336/D2, LINT-01)
+# ---------------------------------------------------------------------------
+
+
+def _load_lint() -> Any:
+    """The lint module loaded from its path (the P335 idiom — the script is
+    a repo-level tool, never an importable package)."""
+    spec = importlib.util.spec_from_file_location("atomic_lint_p159", LINT_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    mod: Any = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _lint_body(tmp_path: Path, body: str) -> list[str]:
+    """Lint a synthetic service module carrying ``body`` as its sole
+    function's statements (the typed raise + the Django transaction import
+    are in place)."""
+    module = tmp_path / "assigned_service.py"
+    module.write_text(
+        "from django.db import transaction\n"
+        "from common.exceptions import ValidationError\n"
+        "\n"
+        "\n"
+        "def service():\n" + body,
+        encoding="utf-8",
+    )
+    findings: list[str] = _load_lint().check_file(module)
+    return findings
+
+
+def _flagged(findings: list[str]) -> bool:
+    return any(
+        "`service`" in line and "write precedes the typed raise" in line for line in findings
+    )
+
+
+class TestTheAssignedWriteShapesAreWrites:
+    """P336/D2: a write bound to a name is a write — the three assigned
+    shapes and the walrus are flagged exactly like the bare ``row.save()``
+    statement always was."""
+
+    def test_d2a_an_assigned_create_preceding_a_typed_raise_is_a_finding(
+        self, tmp_path: Path
+    ) -> None:
+        """``row = Invoice.objects.create(...)`` then ``raise`` — the
+        pre-P336 matcher saw no ``ast.Expr`` and stayed silent."""
+        findings = _lint_body(
+            tmp_path,
+            "    row = Invoice.objects.create(org_id=1)\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_d2b_a_tuple_assigned_get_or_create_is_a_finding(self, tmp_path: Path) -> None:
+        """``obj, _ = Model.objects.get_or_create(...)`` — the tuple target
+        hides the write call one node deeper than the plain Assign."""
+        findings = _lint_body(
+            tmp_path,
+            "    obj, _ = Invoice.objects.get_or_create(org_id=1)\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".get_or_create()" in " ".join(findings), findings
+
+    def test_d2c_an_annotated_assignment_is_a_finding(self, tmp_path: Path) -> None:
+        """``row: Invoice = Invoice.objects.create(...)`` — the
+        ``ast.AnnAssign`` shape."""
+        findings = _lint_body(
+            tmp_path,
+            "    row: Invoice = Invoice.objects.create(org_id=1)\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_d2d_a_walrus_write_is_a_finding(self, tmp_path: Path) -> None:
+        """``if (row := Invoice.objects.create(...)):`` then a raise in the
+        arm — the ``ast.NamedExpr`` write lives in the ``if`` test, never
+        a statement of its own."""
+        findings = _lint_body(
+            tmp_path,
+            "    if (row := Invoice.objects.create(org_id=1)).pk:\n"
+            "        raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_d2e_an_assigned_update_and_delete_are_findings_too(self, tmp_path: Path) -> None:
+        """The same WRITE_METHODS set governs the assigned shapes — an
+        assigned ``.update()`` and an assigned ``.save()`` are writes."""
+        for call in (
+            "n = Invoice.objects.filter(pk=1).update(status='X')",
+            "saved = row.save()",
+        ):
+            findings = _lint_body(
+                tmp_path,
+                f"    {call}\n    raise ValidationError('dup', code='x')\n",
+            )
+            assert _flagged(findings), (call, findings)
+
+    def test_d2f_the_assigned_shapes_are_safe_inside_their_own_atomic(
+        self, tmp_path: Path
+    ) -> None:
+        """The doctrine's remedy covers the assigned shapes unchanged: the
+        write+raise pair inside its own ``transaction.atomic()`` is never
+        a finding."""
+        findings = _lint_body(
+            tmp_path,
+            "    with transaction.atomic():\n"
+            "        row = Invoice.objects.create(org_id=1)\n"
+            "        obj, _ = Invoice.objects.get_or_create(org_id=1)\n"
+            "        raise ValidationError('rolled back with the writes', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_d2g_a_walrus_write_inside_a_nested_atomic_is_not_the_outer_write(
+        self, tmp_path: Path
+    ) -> None:
+        """The depth walk still governs: a walrus write that sits INSIDE a
+        deeper ``with transaction.atomic():`` (the statement owning the
+        ``with`` is itself at depth 0) must never be read as a depth-0
+        write of the outer statement."""
+        findings = _lint_body(
+            tmp_path,
+            "    with transaction.atomic():\n"
+            "        if (row := Invoice.objects.create(org_id=1)).pk:\n"
+            "            raise ValidationError('inside', code='x')\n"
+            "    raise ValidationError('after the inner atomic', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_d2h_the_intent_marker_covers_the_assigned_shapes(self, tmp_path: Path) -> None:
+        """The documented escape hatch is shape-agnostic: the marked
+        assigned write passes."""
+        findings = _lint_body(
+            tmp_path,
+            "    row = Invoice.objects.create(org_id=1)  "
+            "# atomic-commit-intent: the attempt row survives the refusal\n"
+            "    raise ValidationError('refused', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_d2i_a_non_write_assignment_is_never_a_finding(self, tmp_path: Path) -> None:
+        """A read bound to a name (a queryset, a ``get``) is not a write —
+        the extension must not turn every assignment into a finding."""
+        findings = _lint_body(
+            tmp_path,
+            "    rows = Invoice.objects.filter(org_id=1)\n"
+            "    row: Invoice = Invoice.objects.get(pk=1)\n"
+            "    raise ValidationError('refused', code='x')\n",
+        )
+        assert findings == [], findings
+
+    @pytest.mark.parametrize(
+        ("snippet", "expected"),
+        [
+            ("row.save()", "save"),
+            ("Model.objects.create(org_id=1)", "create"),
+            ("row = Model.objects.create(org_id=1)", "create"),
+            ("obj, _ = Model.objects.get_or_create(org_id=1)", "get_or_create"),
+            ("row: Invoice = Model.objects.create(org_id=1)", "create"),
+            ("(row := Model.objects.update(id=1, a=2))", "update"),
+            ("row: Invoice", None),
+            ("rows = Model.objects.filter(org_id=1)", None),
+            ("row = Model(org_id=1)", None),
+            ("row.save_fields = 1", None),
+        ],
+    )
+    def test_d2j_is_write_call_recognises_each_shape(
+        self, snippet: str, expected: str | None
+    ) -> None:
+        """The unit: ``_is_write_call`` answers the method name for every
+        write shape and None for every non-write, whatever the node kind."""
+        lint = _load_lint()
+        parsed = ast.parse(snippet).body[0]
+        assert isinstance(parsed, ast.stmt)
+        node: ast.AST = parsed
+        if isinstance(parsed, ast.Expr) and isinstance(parsed.value, ast.NamedExpr):
+            node = parsed.value  # the walrus is never a statement of its own
+        assert lint._is_write_call(node) == expected, snippet

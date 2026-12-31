@@ -108,7 +108,7 @@ def main() -> None:
         # P327: the re-pin line carries the regenerating wave — the
         # index-truth gate (tests/security/test_audit_index_truth_p327.py)
         # pins both sides of the pair (the count and this line).
-        f"**{len(rows)} reports** · last re-pinned 2026-12-30 (P335).",
+        f"**{len(rows)} reports** · last re-pinned 2026-12-31 (P336).",
         "",
         "| Date | Seq | Focus (the report's own line) | Consumed by |",
         "|---|---|---|---|",

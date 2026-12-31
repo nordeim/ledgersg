@@ -101,6 +101,7 @@ class MemberListCreateView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -168,6 +169,7 @@ class MemberDetailView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -191,6 +193,7 @@ class MemberDetailView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -216,6 +219,7 @@ class MemberDetailView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -236,6 +240,7 @@ class MemberDetailView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -299,6 +304,7 @@ def accept_invitation_view(request: Request, membership_id: str) -> Response:
                 "error": {
                     "code": "not_found",
                     "message": "No such invitation for this user.",
+                    "details": {},
                 }
             },
             status=status.HTTP_404_NOT_FOUND,
@@ -372,6 +378,7 @@ class EmailInvitationWithdrawView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -451,6 +458,7 @@ class MemberUnlockView(APIView):
                     "error": {
                         "code": "permission_denied",
                         "message": "You do not have permission to manage members.",
+                        "details": {},
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,

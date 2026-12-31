@@ -228,7 +228,7 @@ class TestTheModelMap:
 
         assert EmailOutbox._meta.managed is False
         assert EmailOutbox._meta.db_table == 'core"."email_outbox'
-        kinds = {c[0] for c in EmailOutbox._meta.get_field("kind").choices}
+        kinds = {c[0] for c in EmailOutbox._meta.get_field("kind").choices or []}
         assert kinds == {
             "VERIFICATION_EMAIL",
             "PASSWORD_RESET",
@@ -241,8 +241,13 @@ class TestTheModelMap:
             "MFA_DEVICE_LOCKED",
             "MFA_DISABLED",
             "RECOVERY_CODE_USED",
+            # P336/A6 (MFA-05): the two factor-ADDED kinds the v1.2.109
+            # rung widened the CHECK with (the registry mirrors the live
+            # constraint — the exact-equality pin stays exact)
+            "MFA_ENABLED",
+            "MFA_PASSKEY_ADDED",
         }
-        statuses = {c[0] for c in EmailOutbox._meta.get_field("status").choices}
+        statuses = {c[0] for c in EmailOutbox._meta.get_field("status").choices or []}
         assert statuses == {"PENDING", "SENT", "FAILED"}
 
     def test_the_org_and_user_anchors_are_nullable(self) -> None:

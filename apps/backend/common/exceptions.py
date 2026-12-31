@@ -570,6 +570,7 @@ def custom_exception_handler(
             "error": {
                 "code": "internal_error",
                 "message": "An internal server error occurred",
+                "details": {},
             }
         },
         status=status.HTTP_500_INTERNAL_SERVER_ERROR,

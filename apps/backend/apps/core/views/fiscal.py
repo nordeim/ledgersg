@@ -106,7 +106,13 @@ class FiscalYearCloseView(APIView):
             )
         except FiscalYear.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Fiscal year not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Fiscal year not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -147,7 +153,13 @@ class FiscalPeriodCloseView(APIView):
             )
         except FiscalPeriod.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Fiscal period not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Fiscal period not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -197,6 +209,12 @@ class FiscalPeriodOpenView(APIView):
             )
         except FiscalPeriod.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Fiscal period not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Fiscal period not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )

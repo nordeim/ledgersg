@@ -71,6 +71,18 @@ x-backend-env: &backend-env
   # connectivity trio and the detail blocks render only for the matching
   # X-Health-Token (the in-network probes send it via this same value).
   HEALTH_DETAIL_TOKEN: "${LEDGERSG_DOCKER_HEALTH_DETAIL_TOKEN:-}"
+  # P336/D4: the service profile now registers the eight production boot
+  # gates (config/settings/boot_gates.py), E099 among them — the WebAuthn
+  # RP pair gate, which refuses the localhost dev default. THIS stack is
+  # loopback-bound with no browser caller by design, so the dev pair is
+  # its truthful posture; the stack DECLARES it instead of inheriting it
+  # silently: default-on (the DEBUG knob's shape), the flag turns E099's
+  # two dev-default refusals into a VISIBLE ledgersg.W099 warning on
+  # every `manage.py check` (the api command below). An operator who
+  # publishes the api to a browser sets LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0
+  # and the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair through a compose
+  # override file — the gate is then the full Error again.
+  WEBAUTHN_CONTAINED_LOOPBACK: "${LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK:-1}"
 
 # P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the shared BUILD config
 # (the P94 deduplication convention, extended to the build block —

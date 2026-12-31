@@ -92,7 +92,10 @@ class TestRemedyRouteTruthP193:
                     all_patterns.append(prefix + str(p.pattern))
         walk(resolver.url_patterns)
         joined = "\n".join(all_patterns)
-        assert "generate" not in joined, (
+        # P336/C6: the MFA route `mfa/regenerate-recovery-codes/` joined the
+        # urlconf — the pin is the GST return GENERATION route the remedy text
+        # must never name, so the shape is the path segment, not the substring.
+        assert "/generate/" not in joined, (
             "no /generate/ route exists — the remedy text must never "
             "name one"
         )

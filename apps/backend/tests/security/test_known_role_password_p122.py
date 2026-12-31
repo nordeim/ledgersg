@@ -274,9 +274,14 @@ class TestTheKnownPasswordBootGuardP122:
     ) -> None:
         assert hasattr(production, "check_runtime_db_known_password"), (
             "the E096 boot guard (check_runtime_db_known_password) must "
-            "live in config/settings/production.py beside E095"
+            "be reachable from config.settings.production beside E095 "
+            "(P336/D4: the gates live in config/settings/boot_gates.py; "
+            "production re-exports them — one definition, two profiles)"
         )
-        source = (BACKEND_ROOT / "config/settings/production.py").read_text(
+        # P336/D4: the guard's SOURCE moved VERBATIM to the shared boot-gates
+        # module (the registration decorators run on import); the channel
+        # and the check id are read where the source now lives.
+        source = (BACKEND_ROOT / "config/settings/boot_gates.py").read_text(
             encoding="utf-8"
         )
         assert '@checks.register("database")' in source, (

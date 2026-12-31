@@ -285,6 +285,10 @@ class ContactEraseView(APIView):
                         " transaction) still applies. Use mode=anonymise"
                         " now, or retry the hard delete after the"
                         " retention-until date.",
+                        # P336/D1: the ONE typed envelope — details always
+                        # present (the blocking facts stay top-level, the
+                        # audit's own 409 shape, unchanged)
+                        "details": {},
                     },
                     **payload,
                 },

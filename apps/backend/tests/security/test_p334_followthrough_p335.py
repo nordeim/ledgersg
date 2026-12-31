@@ -141,34 +141,138 @@ class TestTheReauthLaneEdges:
             _clear_lane(user)
 
 
+def _is_two_key_error_envelope(node: ast.Dict) -> bool:
+    """The pin's shape rule, per dict literal (P336/D1): a constant
+    ``"error"`` key — sibling keys allowed, the pdpa 409 carries
+    ``**payload`` beside it — whose value is a dict over exactly
+    ``{code, message}`` with NO ``details``. WHATEVER the value nodes
+    are (Name / Constant / Call / Attribute / a mix): the P335 filter
+    demanded ``ast.Attribute`` values inside a single-key outer dict,
+    so 24 Name/Constant/Call-valued literals slipped past it. An
+    unpacked inner dict is flagged unless it carries an explicit
+    ``details`` key — only the explicit key proves the contract."""
+    for key, value in zip(node.keys, node.values, strict=True):
+        if not (isinstance(key, ast.Constant) and key.value == "error"):
+            continue
+        if not isinstance(value, ast.Dict):
+            continue
+        inner_keys = [k.value for k in value.keys if isinstance(k, ast.Constant)]
+        unpacked = any(k is None for k in value.keys)
+        if unpacked:
+            return "details" not in inner_keys
+        return set(inner_keys) == {"code", "message"}
+    return False
+
+
 class TestTheTypedEnvelopeEverywhere:
-    def test_a7a_no_two_key_envelope_literal_remains_in_the_views(
-        self,
-    ) -> None:
-        """An AST pin over every view module: the hand-rolled
-        ``{"error": {"code": e.code, "message": e.message}}`` literal
-        (no ``details``) must be gone — every typed refusal routes
-        through ``_typed_envelope``."""
-        offenders: list[str] = []
-        for path in sorted((BACKEND / "apps").glob("*/views/**/*.py")) + sorted(
-            (BACKEND / "apps").glob("*/views.py")
-        ):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                if not isinstance(node, ast.Dict):
-                    continue
-                for key, value in zip(node.keys, node.values, strict=True):
-                    if not (isinstance(key, ast.Constant) and key.value == "error"):
-                        continue
-                    if isinstance(value, ast.Dict) and {
-                        k.value for k in value.keys if isinstance(k, ast.Constant)
-                    } == {"code", "message"} and all(
-                        isinstance(v, ast.Attribute) for v in value.values
-                    ):
-                        offenders.append(f"{path.relative_to(REPO)}:{node.lineno}")
+    # P336/D1 (PRI-01): the pin's ROOTS — every view module (the P335
+    # walk) plus the non-view seams that render the envelope with their
+    # own hands (the tenant middleware's 403s under common/middleware,
+    # the DRF handler's 500 in common/exceptions.py, the Django-level
+    # 500 net in config/urls.py).
+    _ENVELOPE_ROOTS = (
+        *sorted((BACKEND / "apps").glob("*/views")),
+        *sorted((BACKEND / "apps").glob("*/views.py")),
+        BACKEND / "common",
+        BACKEND / "config",
+    )
+    # P336/D1: the ONE module outside this wave's reach — another agent
+    # holds apps/core/views/auth.py (the authentication wave edits it
+    # concurrently). Its remaining hand-rolled literals are REPORTED by
+    # the wave, never fixed here; the exemption is self-expiring — the
+    # moment the module is clean the pin fails on the stale entry,
+    # forcing its removal (a forgotten exemption is itself a defect).
+    _PENDING_MODULES: set[str] = set()
+
+    @classmethod
+    def _offenders(cls) -> list[str]:
+        """Every ``relpath:lineno`` where a dict literal matches the
+        two-key envelope rule, across the roots above."""
+        found: list[str] = []
+        for root in cls._ENVELOPE_ROOTS:
+            paths = sorted(root.rglob("*.py")) if root.is_dir() else [root]
+            for path in paths:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Dict) and _is_two_key_error_envelope(node):
+                        found.append(str(path.relative_to(REPO)) + f":{node.lineno}")
+        return found
+
+    @pytest.mark.parametrize(
+        ("literal", "omits"),
+        [
+            # the one shape the P335 filter saw
+            ('{"error": {"code": e.code, "message": e.message}}', True),
+            # the shapes it let through (the P336 RED list, by value kind)
+            ('{"error": {"code": "not_found", "message": "x"}}', True),
+            ('{"error": {"code": CROSS_SITE, "message": _MSG}}', True),
+            ('{"error": {"code": exc.code, "message": str(exc)}}', True),
+            ('{"error": {"code": "x", "message": "y"}, **payload}', True),
+            ('{"error": {"code": "x", "message": "y", **rest}}', True),
+            # the contract's shapes — never findings
+            ('{"error": {"code": "x", "message": "y", "details": {}}}', False),
+            ('{"error": {"code": "x", "message": "y", "details": d, **rest}}', False),
+            ('{"error": "a plain string"}', False),
+            ('{"detail": "x", "code": "y"}', False),
+        ],
+    )
+    def test_a7d_the_pin_sees_every_value_kind(self, literal: str, omits: bool) -> None:
+        """The matcher's own mutation check: each value kind the P335
+        filter was blind to is a finding, and every shape that carries
+        ``details`` is not."""
+        assignment = ast.parse(f"x = {literal}").body[0]
+        assert isinstance(assignment, ast.Assign)
+        assert isinstance(assignment.value, ast.Dict)
+        assert _is_two_key_error_envelope(assignment.value) is omits, literal
+
+    def test_a7a_no_two_key_envelope_literal_remains_in_the_views(self) -> None:
+        """An AST pin over every view module (and the middleware/handler
+        seams): the hand-rolled ``{"error": {"code": ..., "message": ...}}``
+        literal (no ``details``) must be gone — every typed refusal routes
+        through ``_typed_envelope`` or carries ``"details": {}``. The
+        P335 filter matched ``ast.Attribute``-valued dicts only; the
+        Name/Constant/Call-valued literals (members ×8, fiscal ×3,
+        organisations ×2, peppol ×6, pdpa, _same_site, the middleware
+        ×2, the 500 handler) were invisible to it."""
+        pending = {f"{module}:" for module in self._PENDING_MODULES}
+        offenders = [
+            site
+            for site in self._offenders()
+            if not any(site.startswith(prefix) for prefix in pending)
+        ]
         assert offenders == [], (
             "a hand-rolled two-key envelope omits `details` — the API "
             "guide's ONE typed envelope: " + ", ".join(offenders)
+        )
+
+    def test_a7c_a_pending_module_exemption_is_never_stale(self) -> None:
+        """The ratchet on the exemption above: a pending module must
+        STILL carry an offender, or the entry is a stale allowance that
+        would silently hide the next hand-rolled literal in that module.
+        The moment auth.py is clean, this row turns RED and the entry
+        must be deleted from ``_PENDING_MODULES``."""
+        offenders = self._offenders()
+        stale = [
+            module
+            for module in sorted(self._PENDING_MODULES)
+            if not any(site.startswith(f"{module}:") for site in offenders)
+        ]
+        assert stale == [], (
+            "stale pending-module exemption — the module is clean, remove "
+            "it from _PENDING_MODULES: " + ", ".join(stale)
+        )
+        # and the report the wave owes: the exempted sites, by name
+        exempted = [
+            site
+            for site in offenders
+            if any(site.startswith(f"{module}:") for module in self._PENDING_MODULES)
+        ]
+        # P336 continuation: apps/core/views/auth.py is clean (its seven
+        # hand-rolled literals carry `details`), so the exemption set is
+        # EMPTY and must stay empty — a new two-key literal anywhere fails
+        # the row above. While an exemption exists it must name its sites.
+        assert exempted or not self._PENDING_MODULES, (
+            "each pending module must name its remaining sites"
         )
 
     @pytest.mark.django_db

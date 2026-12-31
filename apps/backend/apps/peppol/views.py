@@ -184,7 +184,13 @@ class PeppolSettingsView(APIView):
             )
         except Organisation.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Organisation not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Organisation not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -273,7 +279,13 @@ class PeppolSettingsView(APIView):
             )
         except Organisation.DoesNotExist:
             return Response(
-                {"error": {"code": "not_found", "message": "Organisation not found"}},
+                {
+                    "error": {
+                        "code": "not_found",
+                        "message": "Organisation not found",
+                        "details": {},
+                    }
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -499,6 +511,9 @@ class InvoiceNowCoverageView(APIView):
                     "error": {
                         "code": exc.code,
                         "message": str(exc),
+                        # P336/D1: CoverageError is not a LedgerSGException —
+                        # the literal stays, carrying the contract's details key
+                        "details": {},
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -631,6 +646,9 @@ class InvoiceNowCoverageSupersedeView(APIView):
                     "error": {
                         "code": exc.code,
                         "message": str(exc),
+                        # P336/D1: CoverageError is not a LedgerSGException —
+                        # the literal stays, carrying the contract's details key
+                        "details": {},
                     }
                 },
                 status=(
@@ -699,6 +717,7 @@ class InvoiceNowCoverageEvidenceView(APIView):
                         "error": {
                             "code": "coverage_invalid_submitted_at",
                             "message": "The submitted_at must be an ISO datetime.",
+                            "details": {},
                         }
                     },
                     status=status.HTTP_400_BAD_REQUEST,
@@ -721,6 +740,9 @@ class InvoiceNowCoverageEvidenceView(APIView):
                     "error": {
                         "code": exc.code,
                         "message": str(exc),
+                        # P336/D1: CoverageError is not a LedgerSGException —
+                        # the literal stays, carrying the contract's details key
+                        "details": {},
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,

@@ -18,7 +18,7 @@ calm doctrine — the audit row inside the business transaction is the
 fail-closed evidence; the email is the courtesy that must never break
 the operation it observes).
 
-The four notification sites (each measures its own context):
+The notification sites (each measures its own context):
 
 - ``notify_totp_device_locked(user, locked_until)`` — the TOTP arm's
   lock transition (``mfa_service._record_wrong_code``);
@@ -31,6 +31,19 @@ The four notification sites (each measures its own context):
   rolls a completed disarm back);
 - ``notify_recovery_code_used(user, remaining)`` — the single-use
   consume with the audit's own "N codes left" count.
+
+P336/A6 (the 2026-12-31_1 report's MFA-05) adds the two factor-ADDED
+sites — the disarm's mirror: a user whose stolen session enrolled a new
+authenticator or passkey (the P147 password re-auth seam) was never told
+a second factor now guards the account.
+
+- ``notify_mfa_enabled(user)`` — the TOTP arming (after
+  ``mfa_service.confirm_enrollment``'s atomic tail: the MFA_ENABLED row
+  is the fail-closed evidence inside the transaction; the notice is the
+  courtesy AFTER it — the ``notify_mfa_disabled`` placement);
+- ``notify_passkey_added(user)`` — the planting (after
+  ``webauthn_service.finish_registration``'s atomic block — never inside
+  the critical re-raise path).
 """
 
 from __future__ import annotations
@@ -156,5 +169,39 @@ def notify_recovery_code_used(user: Any, remaining: int) -> None:
             "user_name": user.full_name,
             "email": user.email,
             "remaining": remaining,
+        },
+    )
+
+
+def notify_mfa_enabled(user: Any) -> None:
+    """P336/A6 (MFA-05): the arming notice — the disarm's mirror. A
+    confirmed authenticator now guards the account; the body carries the
+    NOT-YOU remedy (a confirmed device the user never enrolled means the
+    password is compromised)."""
+    _notify(
+        user,
+        EmailOutbox.KIND_MFA_ENABLED,
+        "Security alert: multi-factor authentication was enabled",
+        "core/email/mfa_enabled_email.txt",
+        {
+            "user_name": user.full_name,
+            "email": user.email,
+        },
+    )
+
+
+def notify_passkey_added(user: Any) -> None:
+    """P336/A6 (MFA-05): the planting notice — the passkey's own arming
+    row. A new device can now sign in to the account; the body carries
+    the NOT-YOU remedy (remove the unrecognised passkey, change the
+    password)."""
+    _notify(
+        user,
+        EmailOutbox.KIND_MFA_PASSKEY_ADDED,
+        "Security alert: a new passkey was added",
+        "core/email/passkey_added_email.txt",
+        {
+            "user_name": user.full_name,
+            "email": user.email,
         },
     )

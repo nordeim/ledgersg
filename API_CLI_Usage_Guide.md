@@ -216,7 +216,7 @@ byte-identical (opt-in). (b) THREE new endpoints — `GET
 provisioning_uri}` — shown ONCE, the stored row is Fernet-sealed
 under `MFA_ENCRYPTION_KEY`), `POST /api/v1/auth/mfa/confirm/`
 (`{code}` → the 8 single-use `recovery_codes`, shown ONCE), and
-`POST /api/v1/auth/mfa/deactivate/` (`{password}` — the re-auth).
+`POST /api/v1/auth/mfa/deactivate/` (`{password}` — the re-auth). `POST /api/v1/auth/mfa/regenerate-recovery-codes/` (no body — the `recovery_codes` step-up window, 403 `step_up_required` without it; P336/C6: revokes every live recovery code, mints eight new ones and audits the regeneration; rate-limited 5/min per user).
 See the P136 Addendum for the curl journeys). Prior — the P135
 sprint is the warning-envelope
 propagation [audit 2's H-03's envelope legs + M-05's UI half + audit
