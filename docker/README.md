@@ -604,7 +604,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **5988 passed** · web **1554 passed (195 files)** · e2e **94 passed** — the counts track
+Expected suite totals: backend **6039 passed** · web **1554 passed (195 files)** · e2e **94 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
@@ -616,7 +616,7 @@ suite, vitest and e2e:full it now runs `tsc --noEmit`, `npm run lint`
 and the Playwright `mobile-nav` project live (17 rows, zero skips — the
 manifest's e2e note carries the 17). The manifest stayed at the P335
 wave through this refresh (the P336 re-pin is its own item): the three
-expect-lines and this row now read 5988 / 1554 / 94 (the P338 re-pin
+expect-lines and this row now read 6039 / 1554 / 94 (the P338 re-pin
 has since landed); the runner reports a
 count that differs from the manifest as a NOTE, never as a failure —
 the gate is the suite's exit code. Natively, on the reference sandbox

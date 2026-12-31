@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 import pytest
 import redis
@@ -53,12 +54,41 @@ ORG_ID = "11111111-1111-1111-1111-111111111111"
 class _RecordingRedis:
     """A redis.Redis stand-in: every construction's kwargs are recorded
     (the sweep's client construction is the unit under test); the
-    delete answers 0 and the close is a no-op."""
+    delete answers 0 and the close is a no-op.
+
+    ``from_url`` (the F5 construction path for the CONFIGURED universe)
+    resolves the URL exactly as redis-py does — ``ConnectionPool.from_url``
+    plus the pool's own connection class, constructed but never connected
+    — so the recorded entry carries the connection's EFFECTIVE kwargs:
+    the URL's credentials, db, TLS options and socket path, plus ``url``
+    itself. ``ssl`` is projected from the resolved connection class
+    (redis-py expresses ``rediss://`` as ``SSLConnection``, never as an
+    ``ssl`` kwarg)."""
 
     constructed: list[dict[str, Any]] = []
 
-    def __init__(self, **kwargs: Any) -> None:
-        type(self).constructed.append(kwargs)
+    def __init__(self, _record: bool = True, **kwargs: Any) -> None:
+        if _record:
+            type(self).constructed.append(kwargs)
+
+    @classmethod
+    def from_url(cls, url: str, **kwargs: Any) -> _RecordingRedis:
+        pool = redis.ConnectionPool.from_url(url, **kwargs)
+        conn = pool.connection_class(**pool.connection_kwargs)
+        cls.constructed.append(
+            {
+                "url": url,
+                **pool.connection_kwargs,
+                # a unix-socket connection carries a path, never host/port
+                "host": getattr(conn, "host", None),
+                "port": getattr(conn, "port", None),
+                "db": conn.db,
+                "password": conn.password,
+                "username": conn.username,
+                "ssl": isinstance(conn, redis.SSLConnection),
+            }
+        )
+        return cls(_record=False, connection_pool=pool)
 
     def delete(self, *keys: str) -> int:
         return 0
@@ -345,9 +375,12 @@ class TestTheSweepSpeaksTlsP338:
         assert all(kw["ssl"] is False for kw in constructed), constructed
 
     def test_c2c_the_endpoint_carries_the_scheme(self) -> None:
-        """The wiring pin: the endpoint tuple's fifth member is the
-        URL's own scheme (the ``ssl`` construction derives from it,
-        never a re-parse at the call site)."""
+        """The wiring pin: the CONFIGURED endpoint carries the URL — its
+        scheme rides the URL the client is built from (``from_url``, never
+        a re-parse at the call site) — and the loopback companion carries
+        no URL (the plaintext construction). Pinned by the named field:
+        the pre-F5 row read the private tuple POSITION ``ep[4]`` (the
+        auditor's over-pin), which the F5 tuple no longer has."""
         compactor = _load_compactor("c2c")
         with override_settings(
             CACHES={
@@ -358,10 +391,12 @@ class TestTheSweepSpeaksTlsP338:
             }
         ):
             endpoints = compactor._redis_sweep_endpoints()
-        configured = [ep for ep in endpoints if ep[0] == "10.11.12.13"]
-        assert configured and all(ep[4] == "rediss" for ep in configured), endpoints
-        companion = [ep for ep in endpoints if ep[0] == "127.0.0.1"]
-        assert companion and all(ep[4] == "redis" for ep in companion), endpoints
+        configured = [ep for ep in endpoints if ep.host == "10.11.12.13"]
+        assert configured and all(
+            urlparse(ep.url).scheme == "rediss" for ep in configured
+        ), endpoints
+        companion = [ep for ep in endpoints if ep.host == "127.0.0.1"]
+        assert companion and all(ep.url == "" for ep in companion), endpoints
 
 
 class TestTheSetupPgGuardRiderP307:
@@ -399,3 +434,102 @@ class TestTheSetupPgGuardRiderP307:
             "the Default file probe is a member of the guard's if-arm "
             "(the same re-extraction decision), not a stray check"
         )
+
+
+def _from_url_calls(constructed: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The recorded constructions that went through ``Redis.from_url``."""
+    return [kw for kw in constructed if "url" in kw]
+
+
+class TestTheConfiguredUniverseIsBuiltFromTheUrl:
+    """F5 (the follow-up audit of the P338/C2 rows): the CONFIGURED
+    universe's client was built from ``urlparse`` + kwargs — host, port,
+    username, password and an ``ssl`` boolean — so every OTHER option the
+    URL carried was dropped: the TLS family (``ssl_ca_certs``,
+    ``ssl_cert_reqs``, ``ssl_check_hostname`` — a private-CA ``rediss://``
+    URL failed verification against the default trust store) and the
+    whole ``unix://`` form (no hostname — the configured universe was not
+    swept at all). redis-py's own ``Redis.from_url`` decodes every URL
+    option; the configured universe's client is built with it now (the
+    loopback companion stays the plaintext, passwordless construction).
+
+    One redis-py fact shapes the call: ``from_url`` lets the URL's OWN db
+    (``?db=``, then the path) beat the ``db=`` keyword ("querystring
+    arguments always win"), so a URL carrying one would have pinned both
+    sweep clients to it — db 0 unswept, the URL's db swept twice. The
+    sweep hands ``from_url`` the URL with its db selectors removed and
+    selects the db itself, so BOTH dev universes are still swept."""
+
+    def test_f5a_a_tls_url_reaches_from_url_with_its_query_intact(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        constructed = _sweep(monkeypatch, "rediss://host:6379/1?ssl_ca_certs=/x/ca.pem")
+        calls = _from_url_calls(constructed)
+        assert calls, constructed
+        for kw in calls:
+            parsed = urlparse(kw["url"])
+            assert parsed.scheme == "rediss", kw
+            assert parsed.query == "ssl_ca_certs=/x/ca.pem", (
+                "the URL's query — the TLS options — must reach from_url intact",
+                kw,
+            )
+            assert kw["db"] in (0, 1), kw
+            assert kw["socket_connect_timeout"] == 2 and kw["socket_timeout"] == 2, kw
+
+    def test_f5b_the_url_s_tls_options_ride_the_client(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """The effective connection carries every TLS option the URL
+        named — the pre-F5 client kept ``ssl=True`` and nothing else."""
+        constructed = _sweep(
+            monkeypatch,
+            "rediss://host:6379/1?ssl_ca_certs=/x/ca.pem&ssl_cert_reqs=none"
+            "&ssl_check_hostname=false",
+        )
+        calls = _from_url_calls(constructed)
+        assert len(calls) == 2, constructed
+        for kw in calls:
+            assert kw["ssl"] is True, kw
+            assert kw["ssl_ca_certs"] == "/x/ca.pem", kw
+            assert kw["ssl_cert_reqs"] == "none", kw
+            assert kw["ssl_check_hostname"] is False, kw
+
+    def test_f5c_a_unix_socket_url_reaches_from_url(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """``unix://`` carries no hostname — the pre-F5 endpoint builder
+        dropped the configured universe entirely (``if parsed.hostname``);
+        the socket universe is swept now, the loopback companion still
+        plaintext TCP."""
+        constructed = _sweep(monkeypatch, "unix:///tmp/redis.sock?db=0")
+        calls = _from_url_calls(constructed)
+        assert len(calls) == 2, constructed
+        for kw in calls:
+            assert kw["url"].startswith("unix://"), kw
+            assert kw["path"] == "/tmp/redis.sock", kw
+            assert kw["db"] in (0, 1), kw
+        companion = [kw for kw in constructed if "url" not in kw]
+        assert {kw["host"] for kw in companion} == {"127.0.0.1"}, constructed
+        assert all(kw["ssl"] is False for kw in companion), constructed
+
+    @pytest.mark.parametrize(
+        "location",
+        [
+            "redis://:s3cret@10.11.12.13:6399/5",
+            "redis://:s3cret@10.11.12.13:6399?db=7",
+        ],
+    )
+    def test_f5d_a_url_db_never_pins_the_sweep(
+        self, monkeypatch: MonkeyPatch, location: str
+    ) -> None:
+        """The sweep still covers db 0 AND db 1 of the configured universe
+        when the URL carries its own db (the path form and the ``?db=``
+        form) — the URL's db never reaches ``from_url``."""
+        constructed = _sweep(monkeypatch, location)
+        calls = _from_url_calls(constructed)
+        assert {kw["db"] for kw in calls} == {0, 1}, constructed
+        for kw in calls:
+            parsed = urlparse(kw["url"])
+            assert parsed.path in ("", "/") and "db=" not in parsed.query, kw
+            assert kw["password"] == "s3cret", kw
+            assert kw["port"] == 6399, kw

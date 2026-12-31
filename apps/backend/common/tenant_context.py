@@ -62,6 +62,48 @@ def tenant_context(
         yield
 
 
+@contextmanager
+def user_context(user_id: UUID | str) -> Iterator[None]:
+    """Run a block under the USER-scoped RLS GUC only (P339/C2).
+
+    The MFA-family tables (``core.totp_device`` and its siblings) key
+    their policies on the USER, not the org: SELECT is
+    ``core.current_user_id() = user_id`` and UPDATE additionally demands
+    ``core.current_org_id() IS NULL`` — so the org-scoped
+    ``tenant_context`` cannot serve them (it always sets the org GUC).
+    This seam sets ``app.current_user_id`` alone, for the operator
+    paths that walk every user's rows with no request behind them
+    (``mfa_reseal_devices``, ``mfa_unlock_totp_device``): without it
+    the runtime role's RLS hides every row and the reseal reports
+    ``live devices: 0`` as a clean exit.
+
+    The prior value is restored on the NORMAL exit path: ``SET LOCAL``
+    survives a ``RELEASE SAVEPOINT`` (the P316/C1 lesson), so a nested
+    block must not leak its user into the enclosing transaction. On an
+    exception the atomic block's own rollback reverts the setting.
+    """
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT current_setting('app.current_user_id', true)"
+            )
+            previous = cursor.fetchone()[0] or ""
+            cursor.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                [str(user_id)],
+            )
+        try:
+            yield
+        except BaseException:
+            raise
+        else:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('app.current_user_id', %s, true)",
+                    [previous],
+                )
+
+
 def queue_task(task: Any, *args: object, **kwargs: object) -> Any:
     """Dispatch a Celery task without racing the caller's transaction.
 

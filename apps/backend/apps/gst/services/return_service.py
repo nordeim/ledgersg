@@ -5318,9 +5318,16 @@ class GSTReturnService:
                 refunds = total
         legacy: dict[str, object] | None = None
         if gst_return.paid_at is not None:
+            # F8: a POSTED seam row is the one that suppresses the bridge.
+            # The pre-F8 read asked only whether the key EXISTED — once the
+            # seam row was REVERSED (the controlled correction retired it)
+            # the ledger contributed zero while the bridge stayed silent:
+            # a paid return read as unpaid. A REVERSED row leaves the stamp
+            # to contribute, exactly as if no seam row existed.
             seam_exists = GSTSettlementAllocation.objects.filter(
                 gst_return_id=gst_return.id,
                 idempotency_key=f"pay-seam:{gst_return.id}",
+                status="POSTED",
             ).exists()
             if not seam_exists:
                 stamp_amount = gst_return.payment_amount or Decimal("0")

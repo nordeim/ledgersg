@@ -34,6 +34,25 @@ write call) and writes inside comprehensions
 comprehension node, not a Call). Both are findings at depth 0 under the
 same WRITE_METHODS set.
 
+The follow-up audit's F1: the shape enumeration itself was the blind
+spot — a write call riding any container the enumeration did not name
+(a list literal of creates, a call argument, an ``IfExp`` body) was
+invisible. Every write-method call among a statement's own expressions
+is a write now, whatever carries it. ``select_for_update`` left
+WRITE_METHODS (a locking read) and ``acreate``/``aupdate`` joined it.
+
+The follow-up audit's F2: the depth walk. An atomic ``with`` nested
+under an ``if`` (or a loop) was re-entered at the SAME depth — the
+doctrine's own remedy read as a depth-0 write-then-raise — and
+``Try.handlers`` was never entered, so an ``except`` body's raises and
+writes were never linted. One uniform walk enters every nested statement
+list at its parent's depth and raises the depth for an atomic ``with``
+wherever it sits. One narrow exclusion keeps that walk honest: a raise
+inside a handler that catches DATABASE errors alone is not preceded by
+the writes of its own ``try`` body — the handler runs because one of
+them failed, which dooms the request transaction (nothing commits behind
+the refusal; see :func:`_failed_try_body`).
+
 Exit codes: 0 = clean, 1 = violations (one line each, the file:line
 the function name, and the offending write).
 
@@ -121,7 +140,15 @@ WRITE_METHODS = {
     "bulk_update",
     "get_or_create",
     "update_or_create",
-    "select_for_update",
+    # the async pair (the follow-up audit's F1): an awaited ``acreate`` /
+    # ``aupdate`` commits exactly like its sync twin
+    "acreate",
+    "aupdate",
+    # NOT ``select_for_update``: a locking READ. It sat in this set from
+    # the start, but the container matcher only ever saw a write that WAS
+    # a statement's value — under the unified walk its 14 chained
+    # ``select_for_update().get()`` reads (mfa_service, return_service)
+    # would be reported as writes.
 }
 
 INTENT_MARKER = "atomic-commit-intent:"
@@ -160,8 +187,10 @@ def _is_typed_raise(node: ast.Raise, aliases: dict[str, str] | None = None) -> b
 
 
 def _is_write_call(node: ast.AST) -> str | None:
-    """A DB-write call site: ``something.save()`` / ``Model.objects.create()``/
-    ``.update(...)`` etc. Returns the method name, else None.
+    """The STATEMENT-VALUE shape matcher: the method name when ``node`` is
+    a statement (or a walrus) whose VALUE is a write call — ``row.save()``,
+    ``row = Model.objects.create(...)``, ``return Model.objects.create(...)``
+    — else None.
 
     P336/D2 (LINT-01): the matcher used to accept the bare expression
     statement ONLY (``row.save()``), so a write BOUND TO A NAME bypassed
@@ -170,12 +199,17 @@ def _is_write_call(node: ast.AST) -> str | None:
     ``row: Invoice = Model.objects.create(...)`` and the walrus
     ``if (row := Model.objects.create(...)):`` wrote, raised a typed
     refusal and left the caller's partial state committed with the gate
-    silent. The same WRITE_METHODS set now governs every shape whose
+    silent. The same WRITE_METHODS set came to govern every shape whose
     VALUE is the write call: ``ast.Expr`` (the bare call), ``ast.Assign``,
     ``ast.AnnAssign``, ``ast.NamedExpr`` — and, since P338/C3 (the P337
     audit's probe), ``ast.Return`` (``return Model.objects.create(...)``
-    — a returned write committed just the same, and the pre-P338 shapes
-    list had no node for it)."""
+    — a returned write committed just the same).
+
+    Since the follow-up audit's F1 this is no longer the gate's engine:
+    :func:`_write_sites` reports EVERY write-method call among the
+    statement's own expressions (the F1 rows of
+    tests/security/test_atomic_request_typed_error_rule_p159.py pin the
+    walk; its ``test_d2j`` rows pin this shape matcher)."""
     value: ast.AST | None
     if isinstance(node, (ast.Expr, ast.Return)):
         value = node.value
@@ -212,48 +246,30 @@ def _iter_own_exprs(stmt: ast.stmt) -> Iterator[ast.AST]:
 
 def _write_sites(stmt: ast.stmt) -> list[tuple[int, str]]:
     """Every DB-write site a depth-0 statement owns, as ``(lineno,
-    method)``: the statement's own write (the bare call, the assigned
-    call, the annotated assignment, the returned call), each walrus
-    write in the statement's own expressions (an ``if``/``while`` test,
-    a ``return`` value, an assignment's right-hand side), and — since
-    P338/C3 (the P337 audit's probe) — each write call inside a
-    comprehension the statement's own expressions carry
-    (``[X.objects.create(...) for _ in y]``: the statement's value is a
-    ListComp/SetComp/DictComp/GeneratorExp, never a Call, so the shape
-    matcher above could not see the writes its element expression
-    performs). A write node is reported once (the walrus rule and the
-    comprehension rule can both reach a walrus inside a comprehension)."""
+    method)``: ONE entry per write-method CALL among the statement's own
+    expressions, whatever carries it — the bare call (``row.save()``), the
+    assigned / annotated / returned call, a walrus write, a write inside a
+    comprehension, a list literal, an ``IfExp`` body, an argument of
+    another call. Each call node is yielded once by :func:`_iter_own_exprs`,
+    so each is reported once, at its OWN line (the intent marker is read
+    per write line).
+
+    History. P336/D2 bound the write to a name (the assigned shapes); the
+    P338/C3 rows added the returned and the comprehended shapes. Both
+    enumerated CONTAINERS — the statement's value, the walrus, the
+    comprehension — so a write riding any other container was invisible
+    to the gate (the follow-up audit's F1: a list literal of creates,
+    ``log.info("%s", X.objects.create(..))``, an ``IfExp`` create — each
+    committed behind a depth-0 typed refusal, unflagged). The walk itself
+    is the rule now."""
     sites: list[tuple[int, str]] = []
-    reported: set[int] = set()
-
-    def _add(lineno: int, method: str, call: ast.AST) -> None:
-        if id(call) in reported:
-            return
-        reported.add(id(call))
-        sites.append((lineno, method))
-
-    method = _is_write_call(stmt)
-    if method is not None:
-        value = getattr(stmt, "value", None)
-        _add(stmt.lineno, method, value if isinstance(value, ast.Call) else stmt)
     for node in _iter_own_exprs(stmt):
-        if isinstance(node, ast.NamedExpr):
-            walrus = _is_write_call(node)
-            if walrus is not None:
-                walrus_value = node.value
-                _add(
-                    node.lineno,
-                    walrus,
-                    walrus_value if isinstance(walrus_value, ast.Call) else node,
-                )
-        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-            for sub in ast.walk(node):
-                if (
-                    isinstance(sub, ast.Call)
-                    and isinstance(sub.func, ast.Attribute)
-                    and sub.func.attr in WRITE_METHODS
-                ):
-                    _add(sub.lineno, sub.func.attr, sub)
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in WRITE_METHODS
+        ):
+            sites.append((node.lineno, node.func.attr))
     return sites
 
 
@@ -279,57 +295,148 @@ def _has_atomic_decorator(func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return False
 
 
+def _is_atomic_with(stmt: ast.stmt) -> bool:
+    """``with transaction.atomic():`` — the called or the bare form, the
+    ``async with`` form included: an atomic block wherever it sits."""
+    if not isinstance(stmt, (ast.With, ast.AsyncWith)):
+        return False
+    return any(
+        (
+            isinstance(item.context_expr, ast.Call)
+            and isinstance(item.context_expr.func, ast.Attribute)
+            and item.context_expr.func.attr == "atomic"
+        )
+        or (
+            isinstance(item.context_expr, ast.Attribute)
+            and item.context_expr.attr == "atomic"
+        )
+        for item in stmt.items
+    )
+
+
+def _nested_statements(stmt: ast.stmt) -> Iterator[ast.stmt]:
+    """The statements nested inside ``stmt``'s own control flow — an
+    ``if``/``else`` arm, a loop body, a ``try`` body, EACH ``except``
+    body, the ``finally`` — at the depth of ``stmt`` itself. A nested
+    ``def``/``class`` is not entered: it is linted as its own unit by
+    :func:`check_file` (its raise is never read against the outer
+    function's writes)."""
+    if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return
+    for child in ast.iter_child_nodes(stmt):
+        if isinstance(child, ast.stmt):
+            yield child
+        elif isinstance(child, (ast.ExceptHandler, ast.match_case)):
+            yield from child.body
+
+
 def _build_depths(func: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[int, int]:
-    """Map statement-id -> atomic depth for the function's body."""
+    """Map statement-id -> atomic depth for the function's body (the
+    function body = 0; each ``with transaction.atomic():`` block adds
+    one).
+
+    F2 (the follow-up audit of the P338 rows): the pre-F2 walker handled
+    an atomic ``with`` only when it was the direct child of a walk it
+    re-entered with ``depth + 1`` — nested under an ``if`` (or a loop, or
+    another ``with``) the body came back at the SAME depth, so the
+    doctrine's own remedy was reported as a depth-0 write-then-raise. And
+    ``Try.handlers`` was never entered, so an ``except`` body's raises and
+    writes were never linted. One uniform walk now: every nested
+    statement list is entered at its parent's depth, and an atomic
+    ``with`` raises the depth for its body wherever it sits."""
     depths: dict[int, int] = {}
 
     def walk(body: list[ast.stmt], depth: int) -> None:
         for stmt in body:
             depths[id(stmt)] = depth
-            # a `with transaction.atomic():` block adds a level for its body
-            if (
-                isinstance(stmt, ast.With)
-                and any(
-                    (
-                        isinstance(item.context_expr, ast.Call)
-                        and isinstance(item.context_expr.func, ast.Attribute)
-                        and item.context_expr.func.attr == "atomic"
-                    )
-                    or (
-                        isinstance(item.context_expr, ast.Attribute)
-                        and item.context_expr.attr == "atomic"
-                    )
-                    for item in stmt.items
-                )
-            ):
-                walk(stmt.body, depth + 1)
-            elif isinstance(stmt, (ast.If, ast.Try, ast.While, ast.For)):
-                for branch in getattr(stmt, "body", []) + list(
-                    getattr(stmt, "orelse", [])
-                ) + list(getattr(stmt, "finalbody", [])):
-                    if isinstance(branch, ast.stmt):
-                        depths[id(branch)] = depth
-                for field in ("body", "orelse", "finalbody"):
-                    for branch in getattr(stmt, field, []):
-                        if isinstance(
-                            branch, (ast.If, ast.Try, ast.With, ast.While, ast.For)
-                        ):
-                            _walk_nested(branch, depth, depths)
-            elif isinstance(stmt, (ast.With, ast.AsyncWith)):
-                walk(stmt.body, depth)
-
-    def _walk_nested(
-        branch: ast.stmt, depth: int, depths: dict[int, int]
-    ) -> None:
-        for field in ("body", "orelse", "finalbody"):
-            for sub in getattr(branch, field, []):
-                depths[id(sub)] = depth if field == "body" else depth
-                if isinstance(sub, (ast.If, ast.Try, ast.With, ast.AsyncWith)):
-                    _walk_nested(sub, depth, depths)
+            inner = depth + 1 if _is_atomic_with(stmt) else depth
+            walk(list(_nested_statements(stmt)), inner)
 
     # P334/F1: a decorated method's whole body sits at depth 1
     walk(func.body, 1 if _has_atomic_decorator(func) else 0)
     return depths
+
+
+def _statement_tree(body: list[ast.stmt]) -> Iterator[ast.stmt]:
+    """Every statement under ``body`` — the list and, recursively, each
+    member's own nested statements (never a nested ``def``/``class``)."""
+    for stmt in body:
+        yield stmt
+        yield from _statement_tree(list(_nested_statements(stmt)))
+
+
+def _parent_map(func: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[int, ast.AST]:
+    """node-id -> parent node, over the whole function subtree."""
+    parents: dict[int, ast.AST] = {}
+    for node in ast.walk(func):
+        for child in ast.iter_child_nodes(node):
+            parents[id(child)] = node
+    return parents
+
+
+# the Django database-error classes (``django.db.errors``) a handler may
+# name — by class name, bare or attribute-qualified
+_DB_ERROR_HANDLERS = frozenset(
+    {
+        "DatabaseError",
+        "InterfaceError",
+        "DataError",
+        "OperationalError",
+        "IntegrityError",
+        "InternalError",
+        "ProgrammingError",
+        "NotSupportedError",
+    }
+)
+
+
+def _handler_catches_db_errors_only(handler: ast.ExceptHandler) -> bool:
+    """``except IntegrityError:`` — or a tuple of database-error classes
+    alone. Such a handler can run only after a statement FAILED at the
+    database, never with the request transaction intact. A bare
+    ``except``, a non-database class or a mixed tuple may run with the
+    transaction intact."""
+    caught = handler.type
+    if caught is None:
+        return False
+    for name in caught.elts if isinstance(caught, ast.Tuple) else [caught]:
+        if isinstance(name, ast.Name):
+            leaf = name.id
+        elif isinstance(name, ast.Attribute):
+            leaf = name.attr
+        else:
+            return False
+        if leaf not in _DB_ERROR_HANDLERS:
+            return False
+    return True
+
+
+def _failed_try_body(stmt: ast.Raise, parents: dict[int, ast.AST]) -> set[int]:
+    """The statement ids of the ``try`` body whose database-error handler
+    owns ``stmt`` — empty unless ``stmt`` sits in such a handler.
+
+    Why the body's writes are not predecessors of that raise: the handler
+    runs because one of them FAILED. ``Model.save_base`` wraps every save
+    in ``transaction.mark_for_rollback_on_error`` (any exception inside
+    an atomic block sets ``needs_rollback``) and the server has aborted
+    the transaction besides — the request-level ATOMIC_REQUESTS block
+    ROLLS BACK when the handled refusal becomes a normal response, so
+    nothing commits behind it. Reporting the pair (the live tree's
+    ``update_organisation``: ``org.save()`` then ``raise ValidationError``
+    in its own ``except IntegrityError``) is a false positive against the
+    rule's own premise. Writes BEFORE the ``try`` stay predecessors: the
+    savepoint-recovered shape (the try's write inside its own
+    ``transaction.atomic()``) leaves the transaction intact and commits
+    them behind the refusal."""
+    node: ast.AST | None = stmt
+    while node is not None and not isinstance(node, ast.ExceptHandler):
+        node = parents.get(id(node))
+    if node is None or not _handler_catches_db_errors_only(node):
+        return set()
+    try_node = parents.get(id(node))
+    if not isinstance(try_node, (ast.Try, ast.TryStar)):
+        return set()
+    return {id(inner) for inner in _statement_tree(try_node.body)}
 
 
 def _line_has_marker(source_lines: list[str], lineno: int) -> bool:
@@ -359,6 +466,7 @@ def check_file(path: Path) -> list[str]:
         if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         depths = _build_depths(func)
+        parents = _parent_map(func)
         # the flat statement order; a write "precedes" the raise when it
         # appears earlier in the walk. A raise at depth >= 1 sits INSIDE a
         # transaction.atomic() block — the pair is atomic by construction,
@@ -377,8 +485,9 @@ def check_file(path: Path) -> list[str]:
                 continue  # the raise sits inside its own atomic() — safe
             # walk backward over the depth-0 predecessors
             idx = ordered.index(stmt)
+            failed_body = _failed_try_body(stmt, parents)
             for prev in reversed(ordered[:idx]):
-                if _atomic_depth(prev, depths) != 0:
+                if _atomic_depth(prev, depths) != 0 or id(prev) in failed_body:
                     continue
                 for write_lineno, method in _write_sites(prev):
                     if _line_has_marker(source_lines, write_lineno):

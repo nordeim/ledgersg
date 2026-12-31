@@ -19,7 +19,6 @@ the fresh names; the live pair is never touched by the rehearsal).
 from __future__ import annotations
 
 import importlib.util
-import os
 import pathlib
 import re
 import subprocess
@@ -28,7 +27,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests._pg_seams import pg_test_host, pg_test_port, require_psql
+from tests._pg_seams import (
+    owner_env,
+    owner_user,
+    pg_test_host,
+    pg_test_port,
+    require_psql,
+)
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -125,9 +130,10 @@ class _FakeDocker:
             return self.live_rc, out + "\n"
         if "pg_database WHERE datname IN" in joined:
             return 0, self.pg_database_count
-        # P338/C4: the preflight's stale-quarantine discovery (the LIKE
-        # shape — no other query in the script reads pg_database by pattern)
-        if "pg_database WHERE datname LIKE" in joined:
+        # P338/C4: the preflight's stale-quarantine discovery — routed on
+        # the SELECT's shape, never on its predicate text (the predicate
+        # is what the F3 rows pin, against the real engine)
+        if "SELECT datname FROM pg_database" in joined:
             return self.quarantine_rc, self.pg_database_quarantine
         return 0, ""
 
@@ -452,10 +458,11 @@ class TestTheRobustnessWaveP333:
         assert not _live_drops(mod, fake)
 
 
-@pytest.mark.skipif(
-    not os.environ.get("PGPASSWORD"),
-    reason="needs PGPASSWORD (the drill gate's own knob) and the psql seam",
-)
+# P339/A1: the live rehearsal no longer keys on an exported PGPASSWORD —
+# the owner credential it hands pg_dumpall/psql is the SUITE's own (the
+# seam), and require_psql() skips loudly where no psql exists. (The
+# pre-P339 skipif read PGPASSWORD as the OWNER's password while the
+# documented recipe exports the APP role's — 1 of the 20 baseline rows.)
 class TestTheLocalFreshNameRehearsalP330:
     def test_f3_a_real_dumpall_replays_into_the_fresh_names(self) -> None:
         """The SQL flow rehearsed on the local PG 17: a real pg_dumpall of
@@ -464,14 +471,14 @@ class TestTheLocalFreshNameRehearsalP330:
         dropped again (the rehearsal never touches the live pair; the
         cutover's drop+rename is pinned by the fake-runner rows above)."""
         mod = _load()
-        env = dict(os.environ, PGPASSWORD=os.environ["PGPASSWORD"])
+        env = owner_env()
         # the PR-4/FIX-2 seams: the host and the binaries never hardcode
         host = pg_test_host()
         port = pg_test_port()
         psql_bin = require_psql("psql")
         dumpall_bin = str(pathlib.Path(psql_bin).with_name("pg_dumpall"))
         dump = subprocess.run(
-            [dumpall_bin, "-h", host, "-p", port, "-U", "ledgersg"],
+            [dumpall_bin, "-h", host, "-p", port, "-U", owner_user()],
             env=env, capture_output=True, text=True, check=True, timeout=300,
         ).stdout
         assert "CREATE DATABASE ledgersg_dev" in dump

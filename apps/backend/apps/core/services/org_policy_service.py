@@ -507,7 +507,8 @@ def _validate_four_eyes(org: Organisation, value: Any) -> dict[str, Any]:
 # amount + a REQUIRED evidence basis + an effective window. The
 # declaration is never invented by the platform (the refusal-to-invent
 # doctrine); the WARNING band's driver is this declared value only.
-FORECAST_KEY = "gst_registration_forecast"
+# (FORECAST_KEY itself is declared once, with the module's registry
+# constants above — P339/C3 removed a verbatim second definition here.)
 
 _BASIS_MIN_CHARS = 8
 _BASIS_MAX_CHARS = 200

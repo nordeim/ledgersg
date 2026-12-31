@@ -111,22 +111,33 @@ describe("Shell mobile navigation overlay (P12/A-1)", () => {
     let openFrame: number | null = null;
     let drawerAttempts = 0;
     // P338 (the web audit's flake diagnosis): the refusal is counted AT
-    // attempt time. The absolute count after the click ("exactly one
-    // attempt") was a wall-clock coin flip — user.click's await spans
-    // 2+ real jsdom frames under load, so the component's next re-request
-    // legally fires INSIDE it. The contract is that the CLICK-TIME request
-    // is made into the still-hidden drawer and refused (a hypothetical
-    // "wait until visible" implementation never produces a refused
-    // attempt — this count catches it); the landing and the stop-at-
-    // landing assertions below carry the rest.
+    // attempt time — the absolute count after the click was a wall-clock
+    // coin flip under load. P339 (the next audit): the count alone was
+    // VACUOUS for the regression it names — a "single request, no retry"
+    // shell also produces exactly one refused attempt (the row only went
+    // red through the landing wait below). The load-proof statement of
+    // the contract compares FRAMES: a capture-phase click listener
+    // records the click's own frame, and the FIRST drawer focus attempt
+    // must sit inside the refusal window that starts at that frame (a
+    // synchronous event dispatch cannot straddle a frame, so this is
+    // stable under CPU contention). A "wait until visible" shell defers
+    // its first attempt past the window and fails here.
     let refusedAttempts = 0;
+    let clickFrame: number | null = null;
+    getToggle().addEventListener(
+      "click",
+      () => {
+        clickFrame = frame;
+      },
+      { capture: true }
+    );
     const focusSpy = vi
       .spyOn(HTMLElement.prototype, "focus")
       .mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
         if (this.closest("aside")) {
           drawerAttempts += 1;
           openFrame ??= frame;
-          if (frame - openFrame < 2) {
+          if (frame - (clickFrame ?? frame) < 2) {
             refusedAttempts += 1; // visibility:hidden — refused
             return;
           }
@@ -134,29 +145,35 @@ describe("Shell mobile navigation overlay (P12/A-1)", () => {
         realFocus.call(this, options);
       });
 
-    await user.click(getToggle());
+    try {
+      await user.click(getToggle());
 
-    // the click-time request was made into the hidden drawer and refused
-    // — however many frames the click itself spanned under load
-    expect(refusedAttempts).toBeGreaterThanOrEqual(1);
+      // the FIRST request is the click-time one, made into the hidden
+      // drawer and refused (a deferred-only shell never produces this)
+      expect(clickFrame).not.toBeNull();
+      expect(openFrame).not.toBeNull();
+      expect(openFrame! - clickFrame!).toBeLessThan(2);
+      expect(refusedAttempts).toBeGreaterThanOrEqual(1);
 
-    // …and the deferred request lands once the drawer is visible
-    await waitFor(
-      () => expect(screen.getByRole("link", { name: "Dashboard" })).toHaveFocus(),
-      { timeout: 2000 }
-    );
-    const attemptsAtLanding = drawerAttempts;
+      // …and the deferred request lands once the drawer is visible
+      await waitFor(
+        () => expect(screen.getByRole("link", { name: "Dashboard" })).toHaveFocus(),
+        { timeout: 2000 }
+      );
+      const attemptsAtLanding = drawerAttempts;
 
-    // the request STOPS at the landing (no frame loop left running)
-    await new Promise<void>((resolve) => {
-      let left = 3;
-      const wait = () => (--left > 0 ? requestAnimationFrame(wait) : resolve());
-      requestAnimationFrame(wait);
-    });
-    expect(drawerAttempts).toBe(attemptsAtLanding);
-
-    clockRunning = false;
-    focusSpy.mockRestore();
+      // the request STOPS at the landing (no frame loop left running)
+      await new Promise<void>((resolve) => {
+        let left = 3;
+        const wait = () => (--left > 0 ? requestAnimationFrame(wait) : resolve());
+        requestAnimationFrame(wait);
+      });
+      expect(drawerAttempts).toBe(attemptsAtLanding);
+    } finally {
+      // a failure must not leak the focus spy into the file's later rows
+      clockRunning = false;
+      focusSpy.mockRestore();
+    }
   });
 
   it("Escape closes the open menu", async () => {

@@ -48,6 +48,7 @@ from django.db import transaction
 
 from apps.core.models import AppUser, AuditEventLog, TotpDevice
 from apps.core.models.totp_device import TotpDevice as TotpDeviceModel
+from common.tenant_context import user_context
 
 _ACTION = "MFA_DEVICE_OPERATOR_UNLOCK"
 
@@ -119,16 +120,23 @@ class Command(BaseCommand):
             _resolve_user(str(raw_operator)) if raw_operator else None
         )
 
-        device = (
-            TotpDevice.objects.filter(user=user, revoked_at=None)
-            .order_by("-confirmed_at")
-            .first()
-        )
+        # P339/C2 (the 2026-12-31_1 report's MFA-03): the device row is
+        # RLS-guarded on the USER — under the runtime role (ledgersg_app)
+        # an un-contexted read sees nothing and a cap-locked account
+        # reports "no live device". Every read AND the write below run
+        # under the user GUC alone (the UPDATE policy also demands the
+        # org GUC be NULL — tenant_context cannot serve).
+        with user_context(user.id):
+            device = (
+                TotpDevice.objects.filter(user=user, revoked_at=None)
+                .order_by("-confirmed_at")
+                .first()
+            )
+            revoked = TotpDeviceModel.objects.filter(user=user).exists()
         if device is None:
             # a user with no live device: the honest report (nothing to
             # unlock is a valid state — the recovery codes' absence is
             # moot without a device)
-            revoked = TotpDeviceModel.objects.filter(user=user).exists()
             self.stdout.write(
                 f"[mfa-unlock] {user.email}: no live device "
                 f"{'(a revoked row exists)' if revoked else '(no device row)'} "
@@ -161,7 +169,7 @@ class Command(BaseCommand):
         # transaction, and the emit rides the CRITICAL (fail-closed)
         # path: a real unlock that cannot be audited does not happen
         # (the P126 contract the membership mutations ride).
-        with transaction.atomic():
+        with user_context(user.id), transaction.atomic():
             # the commit: the full ladder reset (the P101/P194
             # vocabulary's own fields — the next wrong code starts at
             # rung #1)

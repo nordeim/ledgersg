@@ -36,14 +36,18 @@ The command (the §12.6 AP-key runbook's own shape):
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 
-from apps.core.models import TotpDevice
+from apps.core.models import AppUser, TotpDevice
 from common.exceptions import ValidationError
 from common.mfa_crypto import seal, unseal
+from common.tenant_context import user_context
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 
 class Command(BaseCommand):
@@ -92,8 +96,16 @@ class Command(BaseCommand):
                 "boot gate's own first clause)."
             )
 
-        qs = TotpDevice.objects.filter(revoked_at=None).order_by("pk")
-        total = qs.count()
+        # P339/C2 (the 2026-12-31_1 report's MFA-03): core.totp_device is
+        # RLS-guarded on the USER (SELECT: current_user_id() = user_id;
+        # UPDATE also demands current_org_id() IS NULL). A role that RLS
+        # applies to — ledgersg_app, the runtime posture — saw ZERO rows
+        # here and the command exited 0 on "live devices: 0". The
+        # discovery and every write now run under common.tenant_context
+        # .user_context (the user GUC alone); a role that bypasses RLS
+        # (the dev shell's owner role) keeps the one-query path.
+        live = self._discover_live()
+        total = len(live)
         resealed = 0
         already_primary = 0
         failed = 0
@@ -106,18 +118,20 @@ class Command(BaseCommand):
 
         offset = 0
         while True:
-            batch = list(qs[offset : offset + batch_size])  # noqa: E203
+            batch = live[offset : offset + batch_size]  # noqa: E203
             if not batch:
                 break
-            for device in batch:
-                outcome = self._reseal_one(device, primary, commit)
+            for owner_id, device_pk in batch:
+                with user_context(owner_id):
+                    device = TotpDevice.objects.get(pk=device_pk)
+                    outcome = self._reseal_one(device, primary, commit)
                 if outcome == "resealed":
                     resealed += 1
                 elif outcome == "already-primary":
                     already_primary += 1
                 else:  # failed — reported, never silently left
                     failed += 1
-                    failed_ids.append(str(device.pk))
+                    failed_ids.append(str(device_pk))
             offset += len(batch)
             if offset < total and sleep_s:
                 time.sleep(sleep_s)
@@ -145,6 +159,38 @@ class Command(BaseCommand):
                 "row ids above (the resumable shape: the healthy rows "
                 "have been re-sealed; fix the failed rows and re-run)."
             )
+
+    def _discover_live(self) -> list[tuple[UUID, UUID]]:
+        """``(owner_id, device_pk)`` for every live device THIS role can
+        see (P339/C2). A role RLS bypasses keeps the one-query path; the
+        runtime role walks the users (``core.app_user`` carries no RLS)
+        and reads each one's rows under ``user_context`` — the only
+        no-rung shape that reaches every device."""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT rolsuper OR rolbypassrls FROM pg_roles "
+                "WHERE rolname = current_user"
+            )
+            row = cursor.fetchone()
+        if row is not None and bool(row[0]):
+            return list(
+                TotpDevice.objects.filter(revoked_at=None)
+                .order_by("pk")
+                .values_list("user_id", "pk")
+            )
+        found: list[tuple[UUID, UUID]] = []
+        owner_ids = AppUser.objects.values_list("id", flat=True).iterator()
+        for owner_id in owner_ids:
+            with user_context(owner_id):
+                found.extend(
+                    (owner_id, device_pk)
+                    for device_pk in TotpDevice.objects.filter(
+                        user_id=owner_id, revoked_at=None
+                    )
+                    .order_by("pk")
+                    .values_list("pk", flat=True)
+                )
+        return found
 
     def _reseal_one(
         self, device: TotpDevice, primary_key: str, commit: bool

@@ -22,14 +22,22 @@ core.enforce_gst_period_lock() on journal.line (BEFORE INSERT OR
 UPDATE) and journal.entry (BEFORE UPDATE OF entry_date, org_id) — so
 a writer that skips this guard (a shell, a migration, a future
 service) is still refused at the DB level. The trigger's privileged
-override seam is the session GUC ledgersg.period_lock_override='on'
-(the §11e bypass pattern — the application layer NEVER sets it; it is
-the documented operator path for maintenance/voluntary-disclosure
-corrections).
+override seam is the session GUC PAIR ledgersg.period_lock_override='on'
++ ledgersg.period_lock_override_ticket='<ref>' (the §11e bypass
+pattern). Two legitimate setters exist: the operator's maintenance /
+voluntary-disclosure session (the documented path), and ONE application
+seam — the amend lane's statutory reversal (P314) arms the pair with an
+``amend:<return>:<reason>`` ticket inside its own block and DISARMS it
+at the block's end (P316/C1: SET LOCAL outlives a savepoint release, so
+an armed pair must never survive the seam). Every armed write lands a
+PERIOD_LOCK_OVERRIDE audit row (P131) — a correction and a misuse are
+distinguishable by record. (P339/C1: this docstring previously claimed
+the application layer NEVER set the GUC — untrue since P314.)
 
 P131 (v1.2.27, audit 2's M-03 — the override's alerting seam, LANDED):
 the override is now an ATTRIBUTED, EVIDENCED path — the operator
-contract is the GUC PAIR (both session-level, never app-set):
+contract is the GUC PAIR (both session-level; the one application
+setter is the P314 amend seam — see the P121 note above):
 
     SET ledgersg.period_lock_override = 'on';
     SET ledgersg.period_lock_override_ticket = '<ticket>';

@@ -702,6 +702,49 @@ class TestTheAllocationSeamP239:
         assert isinstance(legacy, dict)
         assert legacy["payment_reference"] == "GIRO-PRE-RUNG"
 
+    def test_c12_a_reversed_seam_row_leaves_the_stamp_to_the_bridge(
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
+        """F8 (the follow-up audit of the pay seam): the legacy bridge
+        asked only whether a ``pay-seam:{id}`` row EXISTS. Once that row
+        is REVERSED (the controlled correction retired it) the ledger
+        contributes zero POSTED — yet ``paid_at`` still says the return
+        was paid — and the position read the return as UNPAID: a stamp
+        the reports ignored. The bridge recognises a POSTED seam row
+        only; a REVERSED one leaves the stamp to contribute, exactly as
+        if no seam row existed."""
+        row = _filed_f5(test_organisation, "900.00")
+        GSTReturnService.pay_return(
+            org_id=row.org_id,
+            return_id=row.id,
+            actor_id=test_user.id,
+            payment_date=date(2026, 2, 15),
+            payment_amount=Decimal("900.00"),
+            payment_reference="GIRO-PAY-SEAM",
+        )
+        seam = GSTSettlementAllocation.objects.get(
+            gst_return=row, idempotency_key=f"pay-seam:{row.id}"
+        )
+        # the sole legal UPDATE (the a4 row): the correction flip
+        with transaction.atomic():
+            GSTSettlementAllocation.objects.filter(id=seam.id).update(status="REVERSED")
+        row.refresh_from_db()
+        assert row.paid_at is not None, "the stamp still says the return was paid"
+
+        payments, refunds, legacy = GSTReturnService._ledger_figures(row)
+        assert payments == Decimal("900.0000"), (
+            "a REVERSED seam row contributes nothing — the legacy stamp is the "
+            f"settlement evidence (payments={payments}, refunds={refunds})",
+        )
+        assert refunds == Decimal("0")
+        assert legacy is not None, "the bridge must disclose the legacy stamp"
+        assert legacy["payment_reference"] == "GIRO-PAY-SEAM"
+
+        pos = _position(row)
+        assert pos["state"] == "SETTLED", pos
+        assert pos["payments_total"] == Decimal("900.0000"), pos
+        assert isinstance(pos["legacy_payment_evidence"], dict), pos
+
 
 # ---------------------------------------------------------------------------
 # Leg D — the API surface (POST allocations / GET settlement)

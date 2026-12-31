@@ -59,6 +59,43 @@ def pg_test_host(fallback: str = "127.0.0.1") -> str:
     return value
 
 
+def owner_user() -> str:
+    """The database role the SUITE connects as (P339/A1).
+
+    The owner credential a test hands to a subprocess (psql, the rung
+    stamper, an applier) is whatever pytest-django itself connects
+    with — ``settings.DATABASES["default"]`` — never whatever the
+    shell exported under ``PGPASSWORD``. The documented recipe's
+    ``PGPASSWORD`` names the app role's password; nine drill families
+    read it as the OWNER's, and on a sandbox built per the skill's §3
+    that mismatch failed 20 rows of a complete run.
+    """
+    from django.conf import settings
+
+    return str(settings.DATABASES["default"]["USER"])
+
+
+def owner_password() -> str:
+    """The suite's own database password (see ``owner_user``).
+
+    Honours ``DB_PASSWORD`` in the environment — the CI contract — and
+    otherwise the ``.env`` / profile default, exactly like the suite's
+    connection.
+    """
+    from django.conf import settings
+
+    return str(settings.DATABASES["default"]["PASSWORD"])
+
+
+def owner_env() -> dict[str, str]:
+    """``os.environ`` with ``PGPASSWORD`` pinned to the suite's own
+    credential — the env to hand a subprocess that authenticates as
+    the owner role."""
+    env = dict(os.environ)
+    env["PGPASSWORD"] = owner_password()
+    return env
+
+
 def psql_binary(fallback: str | None = None) -> str | None:
     """Resolve the psql binary; None only when nothing is found.
 

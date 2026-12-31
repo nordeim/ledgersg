@@ -5,7 +5,9 @@ import type { InvoiceLineInput, TaxCode } from "@/shared/schemas/invoice";
  * LEDGERSG GST CALCULATION ENGINE
  *
  * CRITICAL: This is CLIENT-SIDE PREVIEW ONLY.
- * Authoritative calculation happens server-side in Django ComplianceEngine.
+ * Authoritative calculation happens server-side in the Django GST
+ * services (apps/gst/services — GSTCalculationService, with the
+ * gst.compute_f5_return SQL twin as the parity backstop).
  *
  * Precision Rules (IRAS F5 rounding basis):
  * - Internal: 4 decimal places (NUMERIC(10,4))

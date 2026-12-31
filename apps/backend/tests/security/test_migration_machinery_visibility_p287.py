@@ -52,10 +52,11 @@ def _psql() -> str:
 
 
 def _env() -> dict[str, str]:
+    # P339/A1: the owner credential is the SUITE's (the seam), never the
+    # shell's exported PGPASSWORD — the documented recipe exports the
+    # APP role's password there, which failed this family's live rows.
     env = dict(os.environ)
-    env["PGPASSWORD"] = os.environ.get(
-        "PGPASSWORD", "ledgersg_secret_to_change"
-    )
+    env["PGPASSWORD"] = _pg_seams.owner_password()
     env.setdefault("PGUSER", "ledgersg")
     # P308/Wave A (the fresh-eyes F-2): the spawned-script PGHOST lane
     # rides the seam — unset answers the historical loopback default

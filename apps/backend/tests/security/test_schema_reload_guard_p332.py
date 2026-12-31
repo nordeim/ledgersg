@@ -18,13 +18,16 @@ the file head.
 
 from __future__ import annotations
 
-import os
 import pathlib
 import subprocess
 
-import pytest
-
-from tests._pg_seams import pg_test_host, pg_test_port, require_psql
+from tests._pg_seams import (
+    owner_env,
+    owner_user,
+    pg_test_host,
+    pg_test_port,
+    require_psql,
+)
 
 REPO = pathlib.Path(__file__).resolve().parents[4]
 SCHEMA = REPO / "apps" / "backend" / "database_schema.sql"
@@ -63,15 +66,16 @@ class TestTheGuardText:
         )
 
 
-@pytest.mark.skipif(
-    not os.environ.get("PGPASSWORD"),
-    reason="needs PGPASSWORD (the drill gate's own knob) and the psql seam",
-)
+# P339/A1: the live drill no longer keys on an exported PGPASSWORD — the
+# owner credential it hands psql is the SUITE's own (the seam), and
+# require_psql() skips loudly where no psql exists. (The pre-P339 skipif
+# read PGPASSWORD as the OWNER's password while the documented recipe
+# exports the APP role's — 1 of the 20 baseline rows.)
 class TestTheGuardLive:
     def _psql(
         self, db: str, *args: str, extra_env: dict[str, str] | None = None
     ) -> subprocess.CompletedProcess[str]:
-        env = dict(os.environ, PGPASSWORD=os.environ["PGPASSWORD"])
+        env = owner_env()
         if extra_env:
             env.update(extra_env)
         return subprocess.run(
@@ -80,7 +84,7 @@ class TestTheGuardLive:
                 "-v", "ON_ERROR_STOP=1",
                 "-h", pg_test_host(),
                 "-p", pg_test_port(),
-                "-U", "ledgersg",
+                "-U", owner_user(),
                 "-d", db,
                 *args,
             ],

@@ -80,10 +80,10 @@ def _env() -> dict[str, str]:
 
 
 def _db_password() -> str:
-    """The sandbox dev password (the P122 bootstrap contract)."""
-    return os.environ.get(
-        "PGPASSWORD", "ledgersg_secret_to_change"
-    )
+    """The SUITE's own database password (P339/A1 — the owner-credential
+    seam; the pre-P339 shape read the shell's ``PGPASSWORD`` first,
+    which the documented recipe sets to the APP role's password)."""
+    return _pg_seams.owner_password()
 
 
 class TestTheMissingRungsP285:

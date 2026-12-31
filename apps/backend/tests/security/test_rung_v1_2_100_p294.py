@@ -293,7 +293,9 @@ class TestTheRungScriptP294:
         if not Path(psql_bin).exists():
             pytest.skip(f"the sandbox rootless psql is absent ({psql_bin})")
         env = dict(os.environ)
-        env["PGPASSWORD"] = env.get("PGPASSWORD", "ledgersg_secret_to_change")
+        # P339/A1: the owner credential is the SUITE's (the seam), never the
+        # shell's exported PGPASSWORD.
+        env["PGPASSWORD"] = _pg_seams.owner_password()
         # the BINARY-path convention (the p286/p288 runbook shape)
         env["PG_BIN"] = psql_bin
         proc = subprocess.run(

@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+import tests._pg_seams as _pg_seams  # P339/A1: the owner-credential seam
+
 REPO = Path(__file__).resolve().parents[4]
 SCRIPTS = REPO / "scripts"
 
@@ -93,16 +95,18 @@ class TestTheSharedGateModule:
         finally:
             sys.path.remove(str(SCRIPTS))
 
-        psql = os.environ.get(
-            "PG_BIN",
-            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql",
+        # P339/A1: ride the dual-tolerant seam — the documented recipe
+        # exports PG_BIN as the DIRECTORY, and a bare env read executed it.
+        psql = _pg_seams.psql_binary(
+            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
         )
-        if not Path(psql).exists():
+        if psql is None or not Path(psql).exists():
             pytest.skip(f"the sandbox rootless psql is absent ({psql})")
         env = dict(os.environ)
-        env["PGPASSWORD"] = env.get(
-            "PGPASSWORD", "ledgersg_secret_to_change"
-        )
+        # P339/A1: the owner credential is the SUITE's (the seam), never
+        # the shell's exported PGPASSWORD (the recipe exports the APP
+        # role's password there — the 20-row baseline class).
+        env["PGPASSWORD"] = _pg_seams.owner_password()
         with pytest.raises(SystemExit) as exc_info:
             gated_databases(
                 ["ledgersg_dev", "test_ledgersg_dev"],
@@ -126,16 +130,18 @@ class TestTheSharedGateModule:
         finally:
             sys.path.remove(str(SCRIPTS))
 
-        psql = os.environ.get(
-            "PG_BIN",
-            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql",
+        # P339/A1: ride the dual-tolerant seam — the documented recipe
+        # exports PG_BIN as the DIRECTORY, and a bare env read executed it.
+        psql = _pg_seams.psql_binary(
+            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
         )
-        if not Path(psql).exists():
+        if psql is None or not Path(psql).exists():
             pytest.skip(f"the sandbox rootless psql is absent ({psql})")
         env = dict(os.environ)
-        env["PGPASSWORD"] = env.get(
-            "PGPASSWORD", "ledgersg_secret_to_change"
-        )
+        # P339/A1: the owner credential is the SUITE's (the seam), never
+        # the shell's exported PGPASSWORD (the recipe exports the APP
+        # role's password there — the 20-row baseline class).
+        env["PGPASSWORD"] = _pg_seams.owner_password()
         dbs = gated_databases(
             ["ledgersg_dev"], psql, env, "1.2.200", "p295_f1c_probe"
         )

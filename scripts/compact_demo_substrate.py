@@ -55,7 +55,9 @@ import argparse
 import contextlib
 import logging
 import os
+import re
 import sys
+from typing import NamedTuple
 
 # ---- the Django bootstrap (the dev settings + the dev DB defaults) ----
 sys.path.insert(
@@ -499,57 +501,87 @@ def _configured_redis_url() -> str:
     return os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 
+class _SweepEndpoint(NamedTuple):
+    """One cache universe the sweep opens, as ``(host, port, url)``.
+    ``url`` is set for the CONFIGURED universe — its client is built by
+    ``Redis.from_url``, so every option the URL carries rides (the
+    credentials, the TLS family, a unix socket path). It is empty for
+    the passwordless loopback companion, built plaintext."""
+
+    host: str | None
+    port: int | None
+    url: str
+
+
+def _sweep_url(url: str) -> str:
+    """The configured URL with its own db selectors removed — the path db
+    of a ``redis://``/``rediss://`` URL and the ``?db=`` option. redis-py
+    lets the URL's db beat ``from_url``'s ``db=`` keyword ("querystring
+    arguments always win"; the path db next), so a URL carrying one would
+    pin BOTH sweep clients to it — db 0 unswept, the URL's db swept
+    twice. Everything else (the credentials, the TLS options, a unix
+    socket path) stays byte-identical."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    is_tcp_db = parsed.scheme != "unix" and re.fullmatch(r"/\d+", parsed.path)
+    path = "" if is_tcp_db else parsed.path
+    query = "&".join(
+        part for part in parsed.query.split("&") if part.partition("=")[0] != "db"
+    )
+    # reassembled by hand: ``urlunparse`` collapses an EMPTY netloc to a
+    # single slash (``unix:/path``), which redis-py refuses
+    suffix = ("?" + query if query else "") + ("#" + parsed.fragment if parsed.fragment else "")
+    return f"{parsed.scheme}://{parsed.netloc}{path}{suffix}"
+
+
 def _redis_sweep_endpoints():
-    """The sweep's endpoints — one per (host, port) universe, each as
-    ``(host, port, username, password, scheme)``: the configured
-    REDIS_URL's host carrying the URL's OWN credentials and scheme,
-    plus the local-dev default (deduplicated) with NO credentials and
-    the plaintext ``redis`` scheme.
+    """The sweep's endpoints — one per cache universe (see
+    ``_SweepEndpoint``): the configured REDIS_URL's universe (the URL
+    with its db selectors removed) plus the local-dev default
+    (deduplicated) with NO url — the passwordless plaintext companion.
 
     P336/D3 (the OPS-01 row): the sweep used to open every client with
     ``host=, port=, db=`` ONLY — a REDIS_URL of the
     ``redis://:secret@host:port/db`` shape (the repo's convention allows
     it) answered NOAUTH on every delete and the sweep logged
     "unreachable — skipped": the stale dashboard mirror survived the
-    compaction. The credentials are decoded the way redis-py's own
-    ``Redis.from_url`` decodes them (percent-unquoted; a username only
-    ever alongside a password). They belong to the CONFIGURED universe
-    alone — the loopback companion is the passwordless local-dev
-    convention, and an AUTH against a passwordless Redis is itself
-    refused ("ERR AUTH <password> called without any password
-    configured"), so spreading the password over both pairs would
-    silence the companion sweep instead.
+    compaction. The credentials belong to the CONFIGURED universe alone
+    — the loopback companion is the passwordless local-dev convention,
+    and an AUTH against a passwordless Redis is itself refused ("ERR AUTH
+    <password> called without any password configured").
 
-    P338 (the register's C2): the SCHEME rides the tuple too — a
-    ``rediss://`` (TLS) URL was swept with a plaintext client (the
-    handshake failed against the TLS port and the sweep logged
-    "unreachable — skipped" — the same stale-mirror no-op class D3
-    closed for credentials). The client construction derives
-    ``ssl=(scheme == "rediss")`` (redis-py's boolean, SSLConnection
-    underneath); the loopback companion stays plaintext."""
-    from urllib.parse import unquote, urlparse
+    P338 (the register's C2): the SCHEME rode the tuple — a ``rediss://``
+    (TLS) URL was swept with a plaintext client.
+
+    F5 (the follow-up audit): ``urlparse`` + kwargs carried host, port,
+    credentials and an ``ssl`` boolean — and DROPPED every other URL
+    option: the TLS family (``ssl_ca_certs``, ``ssl_cert_reqs``,
+    ``ssl_check_hostname`` — a private-CA ``rediss://`` URL failed
+    verification) and the whole ``unix://`` form (no hostname: the
+    configured universe was not swept at all). The configured client is
+    built by redis-py's own ``Redis.from_url`` now; the endpoint carries
+    the URL instead of a hand-decoded projection of it."""
+    from urllib.parse import urlparse
 
     endpoints = []
     url = _configured_redis_url()
     try:
         parsed = urlparse(url)
-        if parsed.hostname:
-            password = unquote(parsed.password) if parsed.password else None
-            username = unquote(parsed.username) if (parsed.username and password) else None
-            endpoints.append(
-                (parsed.hostname, parsed.port or 6379, username, password, parsed.scheme)
-            )
+        if parsed.scheme:
+            port = parsed.port or (None if parsed.scheme == "unix" else 6379)
+            endpoints.append(_SweepEndpoint(parsed.hostname, port, _sweep_url(url)))
     except ValueError:
         pass
-    if ("127.0.0.1", 6379) not in [(host, port) for host, port, _u, _p, _s in endpoints]:
-        endpoints.append(("127.0.0.1", 6379, None, None, "redis"))
+    if ("127.0.0.1", 6379) not in [(ep.host, ep.port) for ep in endpoints]:
+        endpoints.append(_SweepEndpoint("127.0.0.1", 6379, ""))
     return endpoints
 
 
 def _redis_sweep_targets():
     """The (host, port) pairs to sweep: the configured REDIS_URL's host
     plus the local-dev default (deduplicated)."""
-    return [(host, port) for host, port, _u, _p, _s in _redis_sweep_endpoints()]
+    return [(ep.host, ep.port) for ep in _redis_sweep_endpoints()]
 
 
 def sweep_cache_keys(org) -> None:
@@ -569,28 +601,44 @@ def sweep_cache_keys(org) -> None:
     for account_id in Account.objects.filter(org=org).values_list("id", flat=True):
         keys.append(f":1:account_balance:{account_id}")
 
-    for host, port, username, password, scheme in _redis_sweep_endpoints():
+    for endpoint in _redis_sweep_endpoints():
         for db_num in (0, 1):
             client = None
             try:
-                # P336/D3: the client carries the configured universe's own
-                # credentials (None for the passwordless loopback companion).
-                # P338 (the register's C2): and the URL's own scheme — a
-                # ``rediss://`` universe is constructed with TLS (redis-py's
-                # ``ssl`` boolean), never a plaintext handshake at a TLS port.
-                client = redis_lib.Redis(
-                    host=host, port=port, db=db_num,
-                    username=username, password=password,
-                    ssl=(scheme == "rediss"),
-                    socket_connect_timeout=2, socket_timeout=2,
-                )
+                if endpoint.url:
+                    # F5: redis-py's own URL decoding — the configured
+                    # universe's credentials, TLS options and socket
+                    # path all ride the URL (never a hand-decoded
+                    # projection that drops the TLS family)
+                    client = redis_lib.Redis.from_url(
+                        endpoint.url,
+                        db=db_num,
+                        socket_connect_timeout=2,
+                        socket_timeout=2,
+                    )
+                else:
+                    # the loopback companion: the passwordless local-dev
+                    # convention, plaintext (P336/D3 + P338/C2 unchanged)
+                    client = redis_lib.Redis(
+                        host=endpoint.host,
+                        port=endpoint.port,
+                        db=db_num,
+                        username=None,
+                        password=None,
+                        ssl=False,
+                        socket_connect_timeout=2,
+                        socket_timeout=2,
+                    )
                 deleted = client.delete(*keys)
                 print(
                     f"[compactor] raw cache keys ({len(keys)}) deleted at "
-                    f"{host}:{port} db {db_num}: {deleted}"
+                    f"{endpoint.host}:{endpoint.port} db {db_num}: {deleted}"
                 )
             except Exception as exc:  # per-universe, best-effort, logged
-                print(f"[compactor] redis {host}:{port} db {db_num} unreachable — skipped ({exc})")
+                print(
+                    f"[compactor] redis {endpoint.host}:{endpoint.port} db {db_num} "
+                    f"unreachable — skipped ({exc})"
+                )
             finally:
                 if client is not None:
                     # best-effort close: a redis client that was never

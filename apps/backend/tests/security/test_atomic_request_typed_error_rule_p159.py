@@ -270,17 +270,19 @@ def _load_lint() -> Any:
     return mod
 
 
-def _lint_body(tmp_path: Path, body: str) -> list[str]:
+def _lint_body(tmp_path: Path, body: str, *, async_fn: bool = False) -> list[str]:
     """Lint a synthetic service module carrying ``body`` as its sole
     function's statements (the typed raise + the Django transaction import
-    are in place)."""
+    are in place); ``async_fn`` makes the carrier an ``async def``."""
     module = tmp_path / "assigned_service.py"
     module.write_text(
         "from django.db import transaction\n"
         "from common.exceptions import ValidationError\n"
         "\n"
         "\n"
-        "def service():\n" + body,
+        + ("async " if async_fn else "")
+        + "def service():\n"
+        + body,
         encoding="utf-8",
     )
     findings: list[str] = _load_lint().check_file(module)
@@ -529,3 +531,308 @@ class TestTheReturnAndComprehensionWritesAreWrites:
             "    raise ValidationError('refused', code='x')\n",
         )
         assert findings == [], findings
+
+
+class TestEveryWriteCallInTheStatementIsAWrite:
+    """F1 (the follow-up audit of the P338 rows): ``_write_sites`` fired
+    for a comprehension's writes and a walrus's write ONLY — a write call
+    that was neither the statement's own VALUE nor inside those two
+    containers was invisible: a list literal of creates
+    (``[X.objects.create(..), X.objects.create(..)]`` — the value is a
+    ``List``), a create passed as a call argument (``log.info("%s",
+    X.objects.create(..))`` — the value is the ``info`` call), an
+    ``IfExp`` create. Each wrote at depth 0, the typed refusal committed
+    the partial state, and the gate stayed silent. Every write-method
+    call among the statement's own expressions is a write now, whatever
+    carries it — reported once, at the call's own line. Two members of
+    WRITE_METHODS change with it: ``select_for_update`` LEAVES (a locking
+    READ — under the unified walk its chained ``select_for_update().get()``
+    reads would be reported as writes), and the async ``acreate`` /
+    ``aupdate`` JOIN."""
+
+    def test_f1a_a_list_literal_of_creates_preceding_a_typed_raise_is_flagged(
+        self, tmp_path: Path
+    ) -> None:
+        """``[X.objects.create(..), X.objects.create(..)]`` then the typed
+        refusal at depth 0 — both creates are findings (each once)."""
+        findings = _lint_body(
+            tmp_path,
+            "    [Invoice.objects.create(org_id=1), Invoice.objects.create(org_id=2)]\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert len(findings) == 2 and _flagged(findings), findings
+        assert all(".create()" in line for line in findings), findings
+
+    def test_f1b_each_create_is_reported_at_its_own_line(
+        self, tmp_path: Path
+    ) -> None:
+        """A multi-line container: the report names each call's OWN line
+        (the intent marker is looked up per write line). The body starts
+        at module line 6, so the two creates sit on 7 and 8."""
+        findings = _lint_body(
+            tmp_path,
+            "    rows = [\n"
+            "        Invoice.objects.create(org_id=1),\n"
+            "        Invoice.objects.create(org_id=2),\n"
+            "    ]\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert len(findings) == 2, findings
+        assert {line.split("assigned_service.py:")[1].split(":")[0] for line in findings} == {
+            "7",
+            "8",
+        }, findings
+
+    def test_f1c_a_create_passed_as_a_call_argument_is_flagged(
+        self, tmp_path: Path
+    ) -> None:
+        """``log.info("%s", X.objects.create(..))`` — the write rides an
+        argument of a non-write call."""
+        findings = _lint_body(
+            tmp_path,
+            "    log.info(\"created %s\", Invoice.objects.create(org_id=1))\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_f1d_an_ifexp_create_is_flagged(self, tmp_path: Path) -> None:
+        """``row = X.objects.create(..) if fresh else None`` — the write
+        is the ``IfExp`` body, never the assignment's value."""
+        findings = _lint_body(
+            tmp_path,
+            "    row = Invoice.objects.create(org_id=1) if fresh else None\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_f1e_a_locking_read_is_never_a_write(self, tmp_path: Path) -> None:
+        """``select_for_update`` is a locking READ: neither the chained
+        ``select_for_update().get()`` nor the bare assigned form is a
+        write (the live tree carries 14 chained reads in mfa_service and
+        return_service — reporting them would be 14 false positives)."""
+        findings = _lint_body(
+            tmp_path,
+            "    row = Invoice.objects.select_for_update().get(pk=1)\n"
+            "    locked = Invoice.objects.select_for_update()\n"
+            "    raise ValidationError('refused', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_f1f_the_async_writes_are_writes(self, tmp_path: Path) -> None:
+        """``acreate`` / ``aupdate`` join WRITE_METHODS: an awaited async
+        write preceding a depth-0 typed raise is a finding."""
+        for call in (
+            "row = await Invoice.objects.acreate(org_id=1)",
+            "count = await Invoice.objects.filter(pk=1).aupdate(status='X')",
+        ):
+            findings = _lint_body(
+                tmp_path,
+                f"    {call}\n    raise ValidationError('dup', code='x')\n",
+                async_fn=True,
+            )
+            assert _flagged(findings), (call, findings)
+
+
+class TestTheDepthWalkReachesEveryStatement:
+    """F2 (the follow-up audit of the P338 rows): two depth-walk defects
+    in ``_build_depths``.
+
+    (a) An atomic ``with`` nested under an ``if`` (or any other
+    control-flow statement) never raised the depth — the nested-statement
+    walker re-entered the ``with`` body at the SAME depth — so its writes
+    and its raise read as depth 0: a false positive against the doctrine's
+    own remedy, and a write inside it a phantom depth-0 predecessor of a
+    later raise.
+
+    (b) ``Try.handlers`` was never entered: a typed raise inside an
+    ``except`` body after a depth-0 write (or a write inside an ``except``
+    body before a depth-0 raise) was never linted at all — a silent miss.
+
+    The depth now rises for an atomic ``with`` wherever it sits (the
+    ``async with`` form included), and an ``except`` body is walked at
+    the depth of its ``try``. A nested ``def`` stays its own lint unit."""
+
+    def test_f2a_an_atomic_with_nested_under_an_if_is_depth_one(
+        self, tmp_path: Path
+    ) -> None:
+        """The write+raise pair inside ``if: with transaction.atomic():``
+        is the doctrine's own remedy — never a finding."""
+        findings = _lint_body(
+            tmp_path,
+            "    if needed:\n"
+            "        with transaction.atomic():\n"
+            "            row.save()\n"
+            "            raise ValidationError('rolled back with the write', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_f2b_a_write_inside_a_nested_atomic_is_no_depth0_predecessor(
+        self, tmp_path: Path
+    ) -> None:
+        """The write inside the nested atomic is not a depth-0
+        predecessor of the raise after the ``if``."""
+        findings = _lint_body(
+            tmp_path,
+            "    if needed:\n"
+            "        with transaction.atomic():\n"
+            "            row.save()\n"
+            "    raise ValidationError('after the inner atomic', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_f2c_a_typed_raise_inside_an_except_body_is_linted(
+        self, tmp_path: Path
+    ) -> None:
+        """A depth-0 write, then the typed refusal raised from the
+        ``except`` body — a finding (the handler commits behind the
+        refusal exactly like a bare raise)."""
+        findings = _lint_body(
+            tmp_path,
+            "    row.save()\n"
+            "    try:\n"
+            "        risky()\n"
+            "    except ValueError:\n"
+            "        raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".save()" in " ".join(findings), findings
+
+    def test_f2d_a_write_inside_an_except_body_precedes_a_depth0_raise(
+        self, tmp_path: Path
+    ) -> None:
+        """The mirror: the write sits in the ``except`` body, the typed
+        refusal follows at depth 0 — a finding."""
+        findings = _lint_body(
+            tmp_path,
+            "    try:\n"
+            "        risky()\n"
+            "    except ValueError:\n"
+            "        row.save()\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".save()" in " ".join(findings), findings
+
+    def test_f2e_an_atomic_with_inside_an_except_body_is_depth_one(
+        self, tmp_path: Path
+    ) -> None:
+        """The two rules compose: the handler body IS walked, and an
+        atomic ``with`` inside it raises the depth — never a finding."""
+        findings = _lint_body(
+            tmp_path,
+            "    try:\n"
+            "        risky()\n"
+            "    except ValueError:\n"
+            "        with transaction.atomic():\n"
+            "            row.save()\n"
+            "            raise ValidationError('inside', code='x')\n"
+            "    raise ValidationError('after', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_f2f_an_async_atomic_with_is_depth_one(self, tmp_path: Path) -> None:
+        """``async with transaction.atomic():`` is an atomic block too —
+        the pre-F2 walk only ever recognised the sync ``With``."""
+        findings = _lint_body(
+            tmp_path,
+            "    async with transaction.atomic():\n"
+            "        row.save()\n"
+            "        raise ValidationError('inside', code='x')\n",
+            async_fn=True,
+        )
+        assert findings == [], findings
+
+    def test_f2g_a_nested_function_stays_its_own_lint_unit(self, tmp_path: Path) -> None:
+        """The guard on the rewrite: the outer function's depth-0 write
+        is NOT a predecessor of a raise inside a nested ``def`` (that
+        raise is linted against ITS own statements)."""
+        findings = _lint_body(
+            tmp_path,
+            "    row.save()\n"
+            "    \n"
+            "    def inner():\n"
+            "        raise ValidationError('own unit', code='x')\n"
+            "    \n"
+            "    return inner\n",
+        )
+        assert findings == [], findings
+
+
+class TestAFailedWriteIsNotAPredecessorOfItsOwnHandlerRaise:
+    """The F2 walk's own false-positive class, surfaced the moment
+    ``except`` bodies were entered (the live tree's ``update_organisation``
+    in apps/core/services/organisation_service.py):
+
+        try:
+            org.save()                      # the write that RAISES
+        except IntegrityError as exc:
+            raise ValidationError(...)       # the typed refusal
+
+    The handler runs BECAUSE the write failed: ``Model.save_base`` wraps
+    the save in ``transaction.mark_for_rollback_on_error`` (any exception
+    inside an atomic block sets ``needs_rollback``), and PostgreSQL has
+    aborted the transaction besides — the request-level ATOMIC_REQUESTS
+    block ROLLS BACK when the handled refusal turns into a normal
+    response. Nothing commits behind that refusal, so the failed write is
+    not a "write preceding a raise". The exclusion is narrow: it applies
+    to the writes of the handler's OWN ``try`` body, and only when that
+    handler catches database errors alone. A handler catching a
+    non-database exception (``except ValueError``) leaves the transaction
+    intact — the try body's writes DO commit behind its refusal — and a
+    write BEFORE the try stays a predecessor (the savepoint-recovered
+    shape: the try's write rolled back to its own atomic, the earlier
+    write commits)."""
+
+    def test_f2h_a_raise_in_the_failed_writes_own_db_error_handler_is_no_finding(
+        self, tmp_path: Path
+    ) -> None:
+        findings = _lint_body(
+            tmp_path,
+            "    try:\n"
+            "        row.save()\n"
+            "    except IntegrityError as exc:\n"
+            "        raise ValidationError('refused by the constraint', code='x') from exc\n",
+        )
+        assert findings == [], findings
+
+    def test_f2i_a_write_before_a_savepoint_recovered_try_still_precedes_the_raise(
+        self, tmp_path: Path
+    ) -> None:
+        """The true-positive twin: the try's write sat in its OWN atomic
+        (the savepoint rollback recovered the transaction), so the earlier
+        depth-0 write commits behind the handler's refusal. Only that
+        write (module line 6) is reported — never the savepointed one
+        (line 9)."""
+        findings = _lint_body(
+            tmp_path,
+            "    audit_row.save()\n"
+            "    try:\n"
+            "        with transaction.atomic():\n"
+            "            row.save()\n"
+            "    except IntegrityError as exc:\n"
+            "        raise ValidationError('refused', code='x') from exc\n",
+        )
+        assert len(findings) == 1 and _flagged(findings), findings
+        assert "assigned_service.py:6:" in findings[0], findings
+
+    @pytest.mark.parametrize(
+        "handler",
+        [
+            "except ValueError as exc:",
+            "except (IntegrityError, ValueError) as exc:",
+            "except Exception as exc:",
+            "except:",
+        ],
+    )
+    def test_f2j_a_handler_that_may_catch_a_non_db_error_keeps_the_try_body_writes(
+        self, tmp_path: Path, handler: str
+    ) -> None:
+        """Any handler that can be reached with the transaction INTACT
+        keeps the try body's writes as predecessors."""
+        findings = _lint_body(
+            tmp_path,
+            "    try:\n"
+            "        row.save()\n"
+            "        risky()\n"
+            f"    {handler}\n"
+            "        raise ValidationError('refused', code='x')\n",
+        )
+        assert _flagged(findings) and ".save()" in " ".join(findings), (handler, findings)

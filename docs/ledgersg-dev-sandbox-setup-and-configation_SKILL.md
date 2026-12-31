@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (5988/0F/0S — the P338 count; the corpus re-aims with
+backend pytest (6039/0F/0S — the P338 count; the corpus re-aims with
 every wave), web vitest (1554/1554), the Playwright e2e
 (94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -997,18 +997,73 @@ replace them only when the prefix differs.
   `NEXT_PUBLIC_API_URL=http://localhost:8001` in `apps/web/.env.local`
   (keep the same hostname form on both sides).
 - **The pytest recipe** (the canonical bare form — it collects `tests/`
-  AND `apps/*/tests/` + `common/tests/`; 5764+ tests at P336):
+  AND `apps/*/tests/` + `common/tests/`):
   ```bash
   cd apps/backend && PG_BIN=/home/z/my-project/pg/root/usr/lib/postgresql/17/bin \
-    PGPASSWORD=CHANGE_ME_IN_PRODUCTION .venv/bin/python -m pytest -p no:cacheprovider
+    .venv/bin/python -m pytest -p no:cacheprovider
   ```
-  (`make test` from `apps/backend` is the same invocation.)
+  (`make test` from `apps/backend` is the same invocation.) **P339/A1 —
+  the recipe no longer exports `PGPASSWORD`.** The P336–P338 form of
+  this line exported `PGPASSWORD=CHANGE_ME_IN_PRODUCTION` — the
+  `ledgersg_app` role's password — while nine drill families and the
+  rung stamper/applier scripts read that variable as the OWNER role's
+  password for `psql -U ledgersg`, and three more rows read a bare
+  `PG_BIN` assuming it named the psql BINARY. On a sandbox built
+  exactly per §3 (`ledgersg` / `ledgersg_secret_to_change`, `PG_BIN`
+  the directory) that recipe measured **20 failed, 5968 passed** on the
+  untouched P338 tree — the P336–P338 sandboxes' green runs mean their
+  `ledgersg` role carried the app-role password, a drift the suite
+  could not see. The tests now take the owner credential from the
+  suite's own `settings.DATABASES` (`tests/_pg_seams.owner_env()` /
+  `owner_password()` / `owner_user()`) and resolve psql through the
+  dual-tolerant `psql_binary()` / `require_psql()` seams; the standing
+  gate `tests/security/test_pg_credential_seam_p339.py` pins the class
+  (two AST walks + two live child-pytest proofs). Exporting either
+  variable is now harmless — the suite is green under every shape.
 - **The gates list** (all green on this sandbox): `ruff check .` from
   `apps/backend`; `ruff check --select E501,I001,W,N apps common config
   tests`; `make lint-mypy` + `make lint-mypy-tests` (the shrink-only
   ratchets); `npx vitest run`; `npx tsc --noEmit`; `npm run lint` with
   `NODE_OPTIONS=--max-old-space-size=1400` when the dev servers are
   resident; `npx playwright test`.
+
+### 3e. The P339 / session-683 rebuild notes (a bare z.ai draft-project sandbox — the layout finding + the ordering lesson)
+
+This session's host was a freshly recycled z.ai sandbox whose draft
+project directory is ALSO bind-mounted at `/home/z/my-project` — so
+the documented layout needs NO symlink: the clone at
+`/home/z/projects/<draft-id>/ledgersg` IS `/home/z/my-project/ledgersg`
+(`readlink -f /home/z/my-project` answers itself; the two paths share
+inodes). Three lessons that cost time this session:
+
+1. **Do not `ln -s` the documented path into place before checking.**
+   A `ln -sfn <repo> /home/z/my-project/ledgersg` on such a host lands
+   INSIDE the repo as a self-referencing `ledgersg/ledgersg` symlink —
+   `git status` shows an untracked `ledgersg` entry and a `git add -A`
+   would commit it. Check `ls -la /home/z/my-project/` first; if the
+   directory already holds the clone, nothing is needed.
+2. **Start the API daemon only after Redis answers `+PONG`.** The three
+   install legs run well in parallel (`docs/setup_leg_redis.sh`,
+   `setup_leg_venv.sh`, `setup_leg_web.sh` as three background jobs),
+   but the API's first requests 500 (`internal_error` on `/health/` and
+   login) in the window before Redis is up — the membership cache and
+   the health probe both need it. It self-heals without a restart; probe
+   with the socket PING (§4) before `daemonize.py backend`.
+3. **The schema load is clean as the superuser with
+   `-v ON_ERROR_STOP=1` on both databases** (48/158 each); the dev
+   server runs as `ledgersg` per `.env.example`, so the §3 blanket
+   grant is NOT needed on this layout — only the
+   `ALTER ROLE ledgersg_app WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION'`
+   step is mandatory (the RLS families). The framework migrate
+   (`manage.py migrate --noinput`) runs once against `ledgersg_dev`
+   only; `test_ledgersg_dev` is never migrated (the P62 doctrine).
+4. **`next dev` writes `apps/web/AGENTS.md`** ("This is NOT the
+   Next.js you know …") — it is gitignored by the repo and re-created
+   on every dev-server boot; leave it alone.
+5. **The recipe correction above (P339/A1)** is the one substantive
+   finding of this rebuild: the documented pytest line could not go
+   green on a correctly built sandbox. The suite now carries its own
+   credential seam.
 
 ## 4. Redis (rootless, built from source — required)
 

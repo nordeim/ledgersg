@@ -34,9 +34,11 @@ rollback copy with its remedy.
 
 from __future__ import annotations
 
+import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
+from django.db import connection
 
 from tests.security.test_recovery_artefacts_p330 import _FakeDocker, _load
 
@@ -236,7 +238,179 @@ class TestTheRerunAfterAnAbortP338:
         step = next(s for s in mod.STEPS if s.name == "preflight.stale_quarantine")
         assert step.status == "PASS", step.detail
         assert "clean slate" in step.detail, step.detail
-        # the discovery query rode the script's own docker/psql seam
+        # the discovery query rode the script's own docker/psql seam (the
+        # literal substring predicate — F3 retired the LIKE pattern)
         assert any(
-            "pg_database" in " ".join(c) and "LIKE" in " ".join(c) for c in fake.calls
+            "pg_database" in " ".join(c) and "strpos(datname, '_quarantine_') > 0" in " ".join(c)
+            for c in fake.calls
         ), fake.calls
+
+
+def _discovery_sql(mod: ModuleType, monkeypatch: pytest.MonkeyPatch) -> str:
+    """The stale-quarantine discovery query the script SENDS — captured
+    off the fake runner (its last argument is the SQL text)."""
+    fake = _FakeDocker(preflight=True)
+    TestTheRerunAfterAnAbortP338()._patched(mod, monkeypatch, fake)
+    mod.preflight()
+    sent = [" ".join(c) for c in fake.calls if "SELECT datname FROM pg_database" in " ".join(c)]
+    assert len(sent) == 1, fake.calls
+    return sent[0]
+
+
+def _engine_selects(sql: str, names: tuple[str, ...]) -> set[str]:
+    """Which of ``names`` the query's WHERE predicate selects — evaluated
+    by the real engine over a VALUES list (no database is read, created
+    or dropped). The predicate text is interpolated into the statement,
+    so a literal ``%`` in it is doubled for the driver's parameter
+    syntax (the LIKE pattern carries two)."""
+    predicate = sql.split("WHERE", 1)[1].split("ORDER BY", 1)[0].strip()
+    assert "datname" in predicate, predicate
+    predicate = predicate.replace("%", "%%")
+    placeholders = ", ".join(["(%s)"] * len(names))
+    with connection.cursor() as cursor:
+        # the predicate text is the recovery script's OWN query (never
+        # operator input) — evaluated exactly as sent
+        cursor.execute(
+            f"SELECT v FROM (VALUES {placeholders}) AS t(v) "  # noqa: S608 — the script's own predicate, never operator input
+            f"WHERE {predicate.replace('datname', 'v')}",
+            list(names),
+        )
+        return {row[0] for row in cursor.fetchall()}
+
+
+class TestTheOrphanDiscoveryIsExact:
+    """F3 + F4 (the follow-up audit of the P338/C4 rows) — the two
+    defects in the preflight's stale-quarantine discovery:
+
+    F3 — the pattern was ``datname LIKE '%_quarantine_%'`` and ``_`` is
+    LIKE's SINGLE-CHARACTER wildcard: ``xXquarantineXy`` matched (and a
+    name with any one character in place of either underscore), so an
+    unrelated database could abort the recovery as a phantom orphan. The
+    predicate is a literal substring test now (``strpos``).
+
+    F4 — ``run()`` concatenates stdout and stderr, and every non-empty
+    line of the discovery read became an "orphan": a psql warning on
+    stderr ("... each is a potential ROLLBACK COPY") aborted a clean-slate
+    recovery over a line that names no database. Only identifier-shaped
+    lines are orphans now. And the abort message claimed "each is a
+    potential ROLLBACK COPY" even when the READ ITSELF had failed (rc != 0
+    — nothing was found, the precondition is merely unreadable); the two
+    outcomes are distinct messages now."""
+
+    _ORPHAN = "x_quarantine_y"
+    _DECOY = "xXquarantineXy"
+
+    def test_f3a_a_quarantine_name_is_still_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The control: ``x_quarantine_y`` answers the discovery — the
+        preflight aborts and names it (exactly as before)."""
+        mod = _load()
+        fake = TestTheRerunAfterAnAbortP338()._patched(
+            mod, monkeypatch, _FakeDocker(preflight=True, pg_database_quarantine=self._ORPHAN)
+        )
+        with pytest.raises(mod.Abort) as exc:
+            mod.preflight()
+        assert self._ORPHAN in str(exc.value), str(exc.value)
+        assert "ROLLBACK COPY" in str(exc.value), str(exc.value)
+        assert not any("RENAME TO" in " ".join(c) for c in fake.calls), fake.calls
+
+    def test_f3b_the_discovery_predicate_is_a_literal_substring_test(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The query the script sends names no LIKE pattern: the
+        quarantine suffix is located literally (``strpos``)."""
+        sql = _discovery_sql(_load(), monkeypatch)
+        assert "LIKE" not in sql.upper(), sql
+        assert "strpos(datname, '_quarantine_') > 0" in sql, sql
+
+    def test_f3c_the_engine_matches_the_suffix_literally(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The predicate the script sends, run on the real engine: the
+        quarantine name matches, and a name differing by ONE character in
+        place of EACH underscore does not (the LIKE ``_`` wildcard did)."""
+        sql = _discovery_sql(_load(), monkeypatch)
+        selected = _engine_selects(sql, (self._ORPHAN, self._DECOY, "ledgersg_dev"))
+        assert self._ORPHAN in selected, (sql, selected)
+        assert self._DECOY not in selected, (
+            "the discovery predicate must not treat '_' as a single-character "
+            f"wildcard — {self._DECOY!r} is no orphan: {sql}"
+        )
+        assert "ledgersg_dev" not in selected, (sql, selected)
+
+    def test_f4a_a_stderr_warning_line_is_no_orphan(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A warning on stderr beside a REAL orphan: only the database
+        name is reported as the orphan (the warning line is not named as
+        a rollback copy)."""
+        mod = _load()
+        answer = "WARNING:  psql (17.x) ignores the -c option on a tty\n" + self._ORPHAN + "\n"
+        TestTheRerunAfterAnAbortP338()._patched(
+            mod, monkeypatch, _FakeDocker(preflight=True, pg_database_quarantine=answer)
+        )
+        with pytest.raises(mod.Abort) as exc:
+            mod.preflight()
+        message = str(exc.value)
+        assert self._ORPHAN in message, message
+        assert "WARNING" not in message and "psql (17.x)" not in message, message
+
+    def test_f4b_a_lone_stderr_warning_does_not_abort_a_clean_slate(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The clean slate with a warning on stderr: no database answered
+        the read — the preflight PROCEEDS (the step passes as a clean
+        slate), never a phantom-orphan abort."""
+        mod = _load()
+        TestTheRerunAfterAnAbortP338()._patched(
+            mod, monkeypatch,
+            _FakeDocker(
+                preflight=True,
+                pg_database_quarantine="WARNING:  connection to server on socket lost\n",
+            ),
+        )
+        md5 = mod.preflight()
+        step = next(s for s in mod.STEPS if s.name == "preflight.stale_quarantine")
+        assert step.status == "PASS", (step.status, step.detail)
+        assert "clean slate" in step.detail, step.detail
+        assert md5 == "<md5>", md5
+
+    def test_f4c_a_failed_read_never_claims_orphans_were_found(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """rc != 0: the abort says the READ failed and claims nothing
+        about orphan databases (the remedy is the operator's own re-read)."""
+        mod = _load()
+        TestTheRerunAfterAnAbortP338()._patched(
+            mod, monkeypatch,
+            _FakeDocker(preflight=True, pg_database_quarantine="", quarantine_rc=1),
+        )
+        with pytest.raises(mod.Abort) as exc:
+            mod.preflight()
+        message = str(exc.value)
+        assert "discovery read failed" in message, message
+        assert "ROLLBACK COPY" not in message, message
+        assert "pre-existing quarantine database" not in message, message
+        assert "Nothing was touched" in message, message
+
+    def test_f4d_a_read_that_raised_never_claims_orphans_were_found(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The runner itself raising inside the step (a timeout — the
+        P333 path) is a failed read too: no rc was ever recorded, nothing
+        was found, and the message says so."""
+        mod = _load()
+        fake = _FakeDocker(
+            preflight=True,
+            raise_on="SELECT datname FROM pg_database",
+            exc=subprocess.TimeoutExpired(["docker", "exec"], 300),
+        )
+        TestTheRerunAfterAnAbortP338()._patched(mod, monkeypatch, fake)
+        with pytest.raises(mod.Abort) as exc:
+            mod.preflight()
+        message = str(exc.value)
+        assert "TimeoutExpired" in message, message
+        assert "ROLLBACK COPY" not in message, message
+        assert "pre-existing quarantine database" not in message, message
+        assert not any("RENAME TO" in " ".join(c) for c in fake.calls), fake.calls

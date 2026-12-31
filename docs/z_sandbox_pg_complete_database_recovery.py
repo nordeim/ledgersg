@@ -48,6 +48,13 @@ when the earlier abort fell between the quarantine and the rename (the
 live names no longer exist). Each orphan is named as a potential
 rollback copy with its remedy (drop deliberately, or rename back); the
 tool never adopts or auto-drops an orphan.
+
+F3/F4 (the follow-up audit of that gate): the discovery predicate is a
+LITERAL substring test (``strpos``) — the LIKE pattern treated ``_`` as a
+single-character wildcard, so ``xXquarantineXy`` read as an orphan; only
+identifier-shaped lines of the discovery read are orphans (a warning on
+stderr never is); and a FAILED read has its own abort message — it never
+claims orphan databases were found.
 """
 
 from __future__ import annotations
@@ -99,6 +106,10 @@ RESTORE_DUMP_NAME = "dump_restore_names.sql"
 # leaves it in place for the rollback rename).
 QUARANTINE_SUFFIX = "_quarantine_"
 QUARANTINE_NAMES: list[str] = []
+# F4: an orphan is a DATABASE NAME, and a database name is
+# identifier-shaped — the discovery read's stderr (a psql warning, a
+# docker note) never is
+ORPHAN_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 RESTORE_DUMP_PATH = f"/tmp/{RESTORE_DUMP_NAME}"
 # the single \b-anchored substitution: `_` is a word character, so
 # `test_ledgersg_dev` has NO word boundary before `ledgersg` and maps to
@@ -297,24 +308,55 @@ def preflight() -> str:
     # name). Fail-closed: DISCOVER the orphans by pattern BEFORE any
     # rename or drop and make the operator's decision explicit — never
     # adopt them (an auto-drop would destroy a potential rollback copy).
+    #
+    # F4: (a) ``run()`` concatenates stdout and stderr, and every
+    # non-empty line of this read used to become an "orphan" — a psql
+    # warning on stderr ("... each is a potential ROLLBACK COPY") aborted
+    # a clean-slate recovery over a line naming no database. A database
+    # name is identifier-shaped; only identifier-shaped lines are
+    # orphans. (b) The abort message claimed orphans were FOUND even when
+    # the read itself had failed (rc != 0, or the runner raised inside
+    # ``record``): nothing was found then, the precondition is merely
+    # unreadable — its own message, never the rollback-copy remedy.
+    discovery_rc: int | None = None
+
     def _stale_quarantine() -> tuple[bool, str]:
+        nonlocal discovery_rc
+        # F3: a LITERAL substring test. The pre-F3 predicate was
+        # ``datname LIKE '%_quarantine_%'`` — and ``_`` is LIKE's
+        # single-character wildcard, so ``xXquarantineXy`` (any one
+        # character in place of either underscore) matched and an
+        # unrelated database aborted the recovery as a phantom orphan.
         rc, out = psql(
             "postgres",
             "SELECT datname FROM pg_database "
-            f"WHERE datname LIKE '%{QUARANTINE_SUFFIX}%' ORDER BY datname",
+            f"WHERE strpos(datname, '{QUARANTINE_SUFFIX}') > 0 ORDER BY datname",
         )
+        discovery_rc = rc
         if rc != 0:
             return False, (
                 "the stale-quarantine discovery read failed "
                 f"(rc {rc}: {out.strip()[-200:] or 'no output'})"
             )
-        stale = [line.strip() for line in out.splitlines() if line.strip()]
+        stale = [
+            line.strip()
+            for line in out.splitlines()
+            if ORPHAN_NAME_RE.fullmatch(line.strip())
+        ]
         if stale:
             return False, f"pre-existing quarantine database(s): {', '.join(stale)}"
         return True, "no pre-existing quarantine database — a clean slate"
 
     s = record("preflight.stale_quarantine", _stale_quarantine)
     if not s.status == "PASS":
+        if discovery_rc is None or discovery_rc != 0:
+            raise Abort(
+                f"{s.detail} — the stale-quarantine discovery could not be read, so "
+                "this run cannot know whether an earlier aborted run left a "
+                "quarantine pair behind, and it refuses to proceed on an unreadable "
+                f"precondition. Nothing was touched by this run — check the database "
+                f"container ({DB_CONTAINER}) and re-run."
+            )
         raise Abort(
             f"{s.detail} — each is a potential ROLLBACK COPY from an earlier "
             "aborted run, and this one refuses to orphan it further or to "

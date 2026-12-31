@@ -274,14 +274,15 @@ class TestTheEraGateVerdictsP306:
         on both (the era scripts' re-run posture against a current
         tree: the typed no-op, never the DDL)."""
         mod = _load_gate("t7")
-        psql = os.environ.get(
-            "PG_BIN",
-            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql",
+        # P339/A1: ride the dual-tolerant seam (the documented recipe
+        # exports PG_BIN as the DIRECTORY) and the owner-credential seam.
+        psql = _pg_seams.psql_binary(
+            "/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"
         )
-        if not Path(psql).exists():
+        if psql is None or not Path(psql).exists():
             pytest.skip(f"the sandbox rootless psql is absent ({psql})")
         env = dict(os.environ)
-        env["PGPASSWORD"] = env.get("PGPASSWORD", "ledgersg_secret_to_change")
+        env["PGPASSWORD"] = _pg_seams.owner_password()
         with pytest.raises(SystemExit) as excinfo:
             mod.era_gated_databases(
                 ["ledgersg_dev", "test_ledgersg_dev"],

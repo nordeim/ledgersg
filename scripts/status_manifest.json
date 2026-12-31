@@ -1,13 +1,13 @@
 {
-  "backend": 5988,
+  "backend": 6039,
   "web_unit": 1554,
   "e2e": 94,
   "e2e_always": 22,
   "e2e_gated": 72,
-  "badge_total": 7636,
+  "badge_total": 7687,
   "generated_at": "2026-12-31",
-  "note": "P338 (session 679 \u2014 the baseline-truth wave: the P338 residue closed, the P338 code audited fresh, the validated findings fixed): backend 5972 -> 5988 (+16), web_unit 1553 -> 1554 (+1; 195 files), e2e 94 -> 94 (+0, the mobile-nav project's two focus rows: 72 backend-gated + 22 always), e2e_always 22 -> 22, badge 7619 -> 7636; schema v1.2.109 holds; census 48/158.",
+  "note": "P339 (session 683 \u2014 the P338-code audit wave + the six reports' un-dispositioned rows + the baseline's own find): backend 5988 -> 6039 (+51), web_unit 1554 -> 1554 (+0; 195 files), e2e 94 -> 94 (+0, the mobile-nav project: 72 backend-gated + 22 always), e2e_always 22 -> 22, badge 7636 -> 7687; schema v1.2.109 holds; census 48/158. The backend figure is OBSERVED: one complete run on the exact final tree.",
   "mypy_tests": 3425,
-  "wave": "P338",
-  "session_log": "session_681"
+  "wave": "P339",
+  "session_log": "session_683"
 }

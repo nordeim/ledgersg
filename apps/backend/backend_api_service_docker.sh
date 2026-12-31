@@ -1122,6 +1122,15 @@ stack_version() {
 # sanctioned interface the contained stack rides now (the same exports
 # the z-sandbox mirror's runner carries, the p178 parity law's own
 # container form).
+# P339/A1 (the owner-credential seam): the suite's drill gates used to
+# read the OWNER role's password from an exported PGPASSWORD (and three
+# of them skipped without it) — this lane exports none, and its
+# DB_PASSWORD is a per-volume random secret, so the pre-P339 contained
+# run either skipped the p330/p332/p334 rehearsals or handed psql the
+# literal sandbox default. The suite now takes the credential from its
+# own settings.DATABASES (the DB_PASSWORD this lane exports) through
+# tests/_pg_seams.owner_env(); nothing changes here — the lane's
+# existing DB_USER/DB_PASSWORD pair is exactly what the seam reads.
 stack_test() {
     require_daemon
     log_header "CONTAINED TEST SUITE (pytest in a throw-away api container)"
