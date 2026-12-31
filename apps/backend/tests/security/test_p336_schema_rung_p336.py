@@ -38,10 +38,10 @@ def test_the_audit_default_privileges_grant_select_only() -> None:
 
 def test_the_snapshot_trigger_exists_and_the_census_holds() -> None:
     assert _scalar(
-        "SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_return_snapshot_immutable' AND NOT tgisinternal"
+        "SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_return_snapshot_immutable' AND NOT tgisinternal"  # noqa: E501
     ) == 1
     assert _scalar(
-        "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','gst','invoicing','banking','coa','peppol','audit') AND table_type IN ('BASE TABLE','VIEW')"
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','gst','invoicing','banking','coa','peppol','audit') AND table_type IN ('BASE TABLE','VIEW')"  # noqa: E501
     ) >= 48
 
 
@@ -50,7 +50,7 @@ def test_the_ledger_carries_the_rung() -> None:
 
 
 @pytest.mark.parametrize("bad_snapshot", [True, False])
-def test_the_snapshot_is_immutable_outside_the_compute(bad_snapshot: bool, test_organisation) -> None:
+def test_the_snapshot_is_immutable_outside_the_compute(bad_snapshot: bool, test_organisation) -> None:  # noqa: E501
     from datetime import date
     from decimal import Decimal
 
@@ -66,7 +66,7 @@ def test_the_snapshot_is_immutable_outside_the_compute(bad_snapshot: bool, test_
     )
     if bad_snapshot:
         with pytest.raises(Exception, match="compute-time evidence"):
-            GSTReturn.objects.filter(pk=row.pk).update(computed_boxes_snapshot={"boxes": {"box4": "9.0000"}})
+            GSTReturn.objects.filter(pk=row.pk).update(computed_boxes_snapshot={"boxes": {"box4": "9.0000"}})  # noqa: E501
     else:
         GSTReturn.objects.filter(pk=row.pk).update(
             computed_boxes_snapshot={"boxes": {"box4": "9.0000"}}, computed_at=dj_tz.now()
