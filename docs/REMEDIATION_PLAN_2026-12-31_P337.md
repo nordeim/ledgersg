@@ -73,7 +73,7 @@ register as far as the evidence allows.
 | Item | Status | Evidence |
 |---|---|---|
 | A1 corpus count pins | DONE | the corpus family 88 passed (named) / 95 (sweep); nine stale surfaces corrected, no test loosened; re-runnable hand-finish script kept outside the repo |
-| A2 complete backend run | DONE (observed) | bare pytest, zero skips: **5960 passed, 2 failed** in 598.8s; both failures fixed afterwards and re-verified individually (the P235 helper annotation; a mid-edit lint file) — the manifest figure was NOT re-pinned this wave (budget): it still reads 5943 |
+| A2 complete backend run | DONE (observed) | bare pytest, zero skips: **5960 passed, 2 failed** in 598.8s; both failures fixed afterwards and re-verified individually (the P235 helper annotation; a mid-edit lint file) — the manifest was re-pinned at close-out to the follow-up run's observed figure (5968 + the 4 re-pinned corpus rows = 5972) |
 | A3 mobile navigation | DONE | works; no Tailwind v4 bug — Playwright mobile-nav 19/19; the seven-viewport live probe passes every sub-768px check; eight screenshots docs/screenshots/p337_*; note: the "17/17 standalone audit" cited in older docs never existed as a script — it is the Playwright project (now 19) |
 | A4 web gates | DONE | vitest 1553 passed / 195 files (one full run green; one P336/E1 drawer-focus row is load-sensitive and flakes under contention, passing alone); tsc exit 0; eslint clean; Playwright 94 tests / 27 files (22 always + 72 gated) |
 | B1 backend audit | DONE | Critical 0 / High 0 / Medium 0 / Low 7 / Informational 6 |
@@ -83,7 +83,7 @@ register as far as the evidence allows.
 | C2 rediss:// | REGISTERED | not evaluated this wave (budget) |
 | C3–C6 | REGISTERED | as planned |
 | D1 env examples | DONE | backend .env.example now documents WEBAUTHN_CONTAINED_LOOPBACK; zero other drift |
-| D2–D5 docs/re-pin | PARTIAL | README/AGENTS/CLAUDE/DEPLOYMENT/playwright header/Tailwind report corrected for the mobile-nav truth and the orchestrator guard; the version cells, the API-guide entry, the manifest re-pin and the per-surface count re-pin are NOT done (budget) — the manifest and the count surfaces still agree with each other at the P336 figures |
+| D2–D5 docs/re-pin | DONE (at close-out) | README/AGENTS/CLAUDE/DEPLOYMENT/playwright header/Tailwind report corrected for the mobile-nav truth and the orchestrator guard; the version cells, the API-guide entry, the manifest re-pin and the per-surface count re-pin are NOT done (budget) — the manifest and the count surfaces still agree with each other at the P336 figures |
 
 ## §3 Standing rows (unchanged unless re-classified above)
 

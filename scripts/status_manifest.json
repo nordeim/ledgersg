@@ -1,13 +1,13 @@
 {
-  "backend": 5943,
-  "web_unit": 1518,
+  "backend": 5972,
+  "web_unit": 1553,
   "e2e": 94,
   "e2e_always": 22,
   "e2e_gated": 72,
-  "badge_total": 7555,
+  "badge_total": 7619,
   "generated_at": "2026-12-31",
-  "note": "P336 (session 677 \u2014 the five new independent reports validated + waves A\u2013D + schema rung v1.2.109): backend 5750 -> 5943 (+193), web_unit 1506 -> 1518 (+12; 191 files), e2e 92 -> 94 (+2, the mobile-nav project's two focus rows: 72 backend-gated + 22 always), e2e_always 21 -> 22, badge 7348 -> 7555; schema v1.2.108 -> v1.2.109; census 48/158.",
-  "mypy_tests": 3428,
-  "wave": "P336",
-  "session_log": "session_677"
+  "note": "P337 (session 679 \u2014 the baseline-truth wave: the P337 residue closed, the P337 code audited fresh, the validated findings fixed): backend 5943 -> 5972 (+29), web_unit 1518 -> 1553 (+35; 195 files), e2e 94 -> 94 (+0, the mobile-nav project's two focus rows: 72 backend-gated + 22 always), e2e_always 22 -> 22, badge 7555 -> 7619; schema v1.2.109 holds; census 48/158.",
+  "mypy_tests": 3425,
+  "wave": "P337",
+  "session_log": "session_679"
 }

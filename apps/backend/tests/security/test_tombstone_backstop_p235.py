@@ -171,7 +171,7 @@ class TestTheTombstoneBackstopP235:
             f"— got {len(starts)} definitions"
         )
 
-        def _block_body(start: int) -> str:  # P337: _code_lines joins — the annotation was the P336 slip
+        def _block_body(start: int) -> str:  # P337: _code_lines returns a str
             return self._code_lines(schema_text[start : schema_text.find("$$;", start)])
 
         # P336: §11e == the NEWEST body (the p228 invariant, also pinned in

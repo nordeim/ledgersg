@@ -56,7 +56,7 @@
 #   the three "expect N passed" lines below and the README's totals row
 #   to the manifest — move them together with a manifest re-pin):
 #   backend pytest 5943 passed · vitest 1518 passed · e2e 94 passed
-#   (manifest wave P336 at this revision; the P336 tree already collects
+#   (manifest wave P337 at this revision; the P336 tree already collects
 #   more backend rows — a count that differs from the manifest is
 #   reported as a NOTE, never as a failure: the gate is the suite's exit
 #   code.)
@@ -482,7 +482,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 5943 passed — manifest-pinned)"
+  log "backend suite — pytest from /repo/apps/backend (expect 5972 passed — manifest-pinned)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -524,7 +524,7 @@ if [ "$RUN_WEB" = 1 ]; then
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
 
-  log "web suite — vitest from /app (expect 1518 passed — manifest-pinned)"
+  log "web suite — vitest from /app (expect 1553 passed — manifest-pinned)"
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 \
     | tee "$LOG_DIR/web-vitest.log" | tail -8
   rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}

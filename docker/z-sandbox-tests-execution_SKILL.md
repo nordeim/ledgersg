@@ -60,7 +60,7 @@ was not executed.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P336** upstream brief (see the refresh summary) — the wave moves the target to **5943 / 1518 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
+   the **P337** upstream brief (see the refresh summary) — the wave moves the target to **5972 / 1553 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless
@@ -405,7 +405,7 @@ missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
 above its test file). Expected vitest shape: `Test Files 189 passed`,
-`Tests 1518 passed` (counts per manifest at run time).
+`Tests 1553 passed` (counts per manifest at run time).
 
 The **mobile-nav** gate is the fourth web gate and the one that needs
 the browser leg: arm it first (§7a/§7b steps 1–3 — web recreated with
@@ -1317,7 +1317,7 @@ Docker side (PyYAML parse of the compose, the 18/18 `${VAR}` cross-check
 against `env_settings_explained.md`, `bash -n` on the runner, and a
 stubbed-`docker` control-flow run of every gate/flag/failure path).
 The native reference sandbox answered the same gates green: vitest
-1518 passed (191 files), tsc 0 errors, eslint 0 problems, `mobile-nav`
+1553 passed (195 files), tsc 0 errors, eslint 0 problems, `mobile-nav`
 17 passed. A Docker host re-validates the in-container legs with one
 `bash docker/run_z_sandbox_tests.sh`. The manifest pins in §0.1 stay at
 the P336 wave (re-pinned).
