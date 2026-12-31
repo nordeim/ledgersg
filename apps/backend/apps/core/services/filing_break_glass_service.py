@@ -97,10 +97,14 @@ def _expire_stale(org_id: uuid.UUID) -> int:
         # f-string SQL's interpolation point (defense-in-depth: a
         # future caller that builds the org_id from text cannot reach
         # the SQL literal).
-        assert isinstance(org_id, uuid.UUID), (
-            "the sweeper's org_id must be a server-side UUID object "
-            "(the f-string SQL literal carries no caller text)"
-        )
+        # P336/A8: a bare ``assert`` is stripped under ``python -O`` — the
+        # runtime guard is an explicit raise (the typed boundary holds
+        # on every interpreter flag).
+        if not isinstance(org_id, uuid.UUID):
+            raise TypeError(
+                "the sweeper's org_id must be a server-side UUID object "
+                "(the f-string SQL literal carries no caller text)"
+            )
         # the P240 zero-params invocation shape (the simple-protocol
         # SELECT): the org_id is a server-side UUID object string —
         # never caller text — so the literal carries no injection

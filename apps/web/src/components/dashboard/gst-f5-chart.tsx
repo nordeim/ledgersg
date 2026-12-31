@@ -22,6 +22,12 @@ const CHART_COLORS = {
   muted: "#666666",
 };
 
+// P336/E4: the chart box's fixed height — mirrors the wrapper's `h-[200px]`
+// below (the class stays a literal; Tailwind's scanner cannot see a
+// template string). It seeds recharts' pre-measurement render.
+const CHART_BOX_HEIGHT = 200;
+const INITIAL_DIMENSION = { width: -1, height: CHART_BOX_HEIGHT };
+
 // GST F5 Box data structure
 interface F5BoxData {
   box: string;
@@ -132,7 +138,21 @@ export function GSTF5Chart({ gstPayable }: GSTF5ChartProps) {
       ) : (
         /* Visual Chart */
         <div className="h-[200px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            // P336/E4: recharts' ResponsiveContainer renders ONCE with its
+            // `initialDimension` sentinel ({ width: -1, height: -1 }) BEFORE
+            // its ResizeObserver measures the wrapper, and warns on any
+            // non-positive size — so every mount logged "The width(-1) and
+            // height(-1) of chart should be greater than 0" although the box
+            // was sized (422x200 at 1280x800, measured in Chromium). The box
+            // height is a known constant, so seeding it satisfies the check
+            // truthfully. The width stays the sentinel: the provider renders
+            // null until BOTH dimensions are positive, so nothing paints at
+            // a guessed size — the chart still waits for the real measure.
+            initialDimension={INITIAL_DIMENSION}
+          >
             <BarChart
               data={chartData}
               margin={{ top: 10, right: 10, left: 0, bottom: 0 }}

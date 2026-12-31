@@ -116,7 +116,13 @@ def _b64url_decode(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + padding)
 
 
-def _emit_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
+def _emit_audit(
+    user: AppUser,
+    action: str,
+    *,
+    critical: bool = False,
+    context: dict[str, str | None] | None = None,
+) -> None:
     """The auth-shape row on core.app_user (the P101 precedent — the
     service-level emission without request context).
 
@@ -137,6 +143,9 @@ def _emit_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
             entity_id=user.id,
             new_data={"email": user.email},
             critical=True,
+            ip_address=(context or {}).get("ip_address"),
+            user_agent=(context or {}).get("user_agent"),
+            request_path=(context or {}).get("request_path"),
         )
         return
     try:
@@ -147,6 +156,9 @@ def _emit_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
             entity_table="app_user",
             entity_id=user.id,
             new_data={"email": user.email},
+            ip_address=(context or {}).get("ip_address"),
+            user_agent=(context or {}).get("user_agent"),
+            request_path=(context or {}).get("request_path"),
         )
     except Exception:  # noqa: BLE001 — audit emission must not break the MFA flow
         import logging
@@ -410,7 +422,33 @@ def _options_json(
 # ---------------------------------------------------------------------------
 
 
-def begin_registration(user: AppUser, password: str) -> dict[str, object]:
+def _refuse_totp_precedence(user: AppUser) -> None:
+    """P336/A1 (the 2026-12-31_1 report's MFA-01): a CONFIRMED TOTP device
+    routes every sign-in through the password+TOTP lane — the passkey
+    login paths refuse with the typed ``mfa_required`` instead of minting
+    a session that skipped the enrolled factor. Mirrors ``login_user``'s
+    own precedence rule (``auth_service.login_user``)."""
+    from apps.core.services.mfa_service import MFA_REQUIRED_MESSAGE, _confirmed_device
+
+    if _confirmed_device(user) is not None:
+        raise ValidationError(MFA_REQUIRED_MESSAGE, code="mfa_required")
+
+
+def _require_factor_add_step_up(user: AppUser, sid: str | None) -> None:
+    """P336/A1: the ``factor_add`` window — a factor-holding actor adds a
+    passkey only inside a fresh step-up stamped for this scope (the
+    ``passkey_removal`` doctrine carried to the ADD side). The ONE gate
+    is ``mfa_service.require_factor_add_window``: the factor-less actor
+    passes there (the enrolment is the P150/P157 remedy itself — the
+    first GREEN run's deadlock, pinned by the p336 suite)."""
+    from apps.core.services.mfa_service import require_factor_add_window
+
+    require_factor_add_window(user, sid)
+
+
+def begin_registration(
+    user: AppUser, password: str, *, sid: str | None = None
+) -> dict[str, object]:
     """The authenticated enrollment front door: the options JSON for
     ``navigator.credentials.create`` — the RP id, the user's handle,
     the fresh sealed challenge, the excluded live credentials.
@@ -428,7 +466,9 @@ def begin_registration(user: AppUser, password: str) -> dict[str, object]:
         message="Invalid password — the re-auth is required to add a "
         "passkey.",
         reauth=True,
+        sid=sid,
     )
+    _require_factor_add_step_up(user, sid)
     from webauthn import generate_registration_options
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
 
@@ -461,7 +501,7 @@ def _string_transports(raw: object) -> list[str]:
 
 
 def finish_registration(
-    user: AppUser, payload: dict[str, object], password: str
+    user: AppUser, payload: dict[str, object], password: str, *, sid: str | None = None
 ) -> dict[str, object]:
     """Verify the attestation against the row's unsealed challenge and
     land the credential row + the MFA_PASSKEY_ADDED audit row.
@@ -478,7 +518,9 @@ def finish_registration(
         message="Invalid password — the re-auth is required to add a "
         "passkey.",
         reauth=True,
+        sid=sid,
     )
+    _require_factor_add_step_up(user, sid)
     from webauthn import verify_registration_response
 
     # P146 (F-08): the registration finish only ever consumes a
@@ -535,13 +577,42 @@ def finish_registration(
     # block, where a failed emission left the passkey planted
     # unaudited).
     with transaction.atomic():
-        WebauthnCredential.objects.create(
-            user=user,
-            credential_id=credential_id,
-            public_key=_b64url(verified.credential_public_key),
-            sign_count=verified.sign_count or 0,
-            transports=",".join(transports) or None,
+        # P336/A5 (the 2026-12-31_1 report's MFA-04): a REMOVED credential
+        # re-registered by the same user REVIVES its row (the fresh
+        # attestation replaces the stale one, the revoke clears) instead
+        # of planting a second row with the same credential_id — the
+        # pre-P336 shape left the assertion lookup reading two rows
+        # (MultipleObjectsReturned, an unhandled 500 at the next
+        # sign-in). One row per credential per user, ever.
+        revived = (
+            WebauthnCredential.objects.filter(
+                user=user, credential_id=credential_id, revoked_at__isnull=False
+            )
+            .order_by("-revoked_at")
+            .first()
         )
+        if revived is not None:
+            revived.public_key = _b64url(verified.credential_public_key)
+            revived.sign_count = verified.sign_count or 0
+            revived.transports = ",".join(transports) or None
+            revived.revoked_at = None
+            revived.save(
+                update_fields=[
+                    "public_key",
+                    "sign_count",
+                    "transports",
+                    "revoked_at",
+                    "updated_at",
+                ]
+            )
+        else:
+            WebauthnCredential.objects.create(
+                user=user,
+                credential_id=credential_id,
+                public_key=_b64url(verified.credential_public_key),
+                sign_count=verified.sign_count or 0,
+                transports=",".join(transports) or None,
+            )
         # P172 (audit 1's L-02 residual): the consumption is CONDITIONAL —
         # the rowcount is the race's honest witness (the assertion
         # finish's own shape).
@@ -648,6 +719,10 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     # the allow-list, the challenge mint) run under the user GUC — the
     # v1.2.51 owner-conjunct policies.
     set_login_user_context(user)
+    # P336/A1: the password is proven here — the TOTP-precedence refusal
+    # is no oracle on this path (the passwordless BEGIN stays state-blind;
+    # its refusal fires at the finish).
+    _refuse_totp_precedence(user)
     if not has_live_credential(user.id):
         raise ValidationError(
             "This account has no registered passkey — register one in the security settings first.",
@@ -772,7 +847,11 @@ def begin_step_up(user: AppUser) -> dict[str, object]:
 
 
 def finish_assertion(
-    payload: dict[str, object], sid: str | None = None, scope: str | None = None
+    payload: dict[str, object],
+    sid: str | None = None,
+    scope: str | None = None,
+    *,
+    request_context: dict[str, str | None] | None = None,
 ) -> dict[str, object]:
     """Verify the assertion against the row's challenge + the stored
     public key, then branch on the challenge's kind:
@@ -822,13 +901,17 @@ def finish_assertion(
             "The passkey is not registered on this server.",
             code="webauthn_credential_unknown",
         )
-    try:
-        row = WebauthnCredential.objects.get(credential_id=credential_id)
-    except WebauthnCredential.DoesNotExist:
+    # P336/A5: the LIVE row wins when a credential id ever names more
+    # than one row (the pre-P336 re-registration shape, or a credential
+    # moved between accounts after removal) — the removed rows answer
+    # the typed refusal below, never an unhandled MultipleObjectsReturned
+    rows = list(WebauthnCredential.objects.filter(credential_id=credential_id))
+    if not rows:
         raise ValidationError(
             "The passkey is not registered on this server.",
             code="webauthn_credential_unknown",
-        ) from None
+        )
+    row = next((r for r in rows if r.revoked_at is None), rows[0])
     if row.revoked_at is not None:
         raise ValidationError(
             "This passkey has been removed from the account.",
@@ -1008,6 +1091,10 @@ def finish_assertion(
             )
 
     if challenge_row.kind in ("login", "passwordless"):
+        # P336/A1: the assertion proved the passkey — the caller is
+        # identified, so the TOTP-precedence refusal is no enumeration
+        # oracle here; it fires BEFORE the breach rider and the mint.
+        _refuse_totp_precedence(user)
         # P198 (the M-2 twin): the session-mint success resets the
         # user's WHOLE live set's ladder (the possession proof is the
         # legitimate holder's; lock_count included — a success ends
@@ -1041,7 +1128,10 @@ def finish_assertion(
         if user.email_verified_at is None:
             _refuse_unverified_calmly(user)
         breach_screening_service.screen_login(user)
-        _emit_audit(user, "LOGIN")
+        # P336/A9 (the 2026-12-31_1 report's AUD-01): the passkey LOGIN
+        # row carries the request context the password lane's row
+        # always carried (ip / user-agent / path) — the view supplies it.
+        _emit_audit(user, "LOGIN", context=request_context)
         return {"user": user, "tokens": generate_tokens(user)}
 
     # the step-up window (the P137 TTL + the audit word)
@@ -1116,7 +1206,8 @@ def remove_credential(
         user,
         password,
         message="Invalid password — the password re-auth is required to remove a passkey.",
-    reauth=True,
+        reauth=True,
+        sid=sid,
     )
     # P194/M-08: the step-up gate — the disarm's own parity (the
     # passkey ceremony or a fresh TOTP window; the typed

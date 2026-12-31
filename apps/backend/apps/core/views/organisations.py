@@ -842,9 +842,20 @@ class OrganisationPolicyPutView(APIView):
 
     @wrap_response
     def put(self, request: Request, org_id: str, key: str) -> Response:
-        from apps.core.services import org_policy_service
+        from apps.core.services import mfa_service, org_policy_service
 
         org = Organisation.objects.get(id=org_id)
+        # P336/A2 (the 2026-12-31_1 report's MFA-02): the policy write
+        # joins the step-up-gated family — a factor-holding actor needs a
+        # window stamped for ``org_policy`` on the calling lineage (the
+        # P202 + P149 rules), a factor-less one rides the P150 countdown.
+        # Every key rides the gate (one view, one gate): the MFA policy,
+        # the GST classification and the four-eyes knob are all
+        # management writes of the same weight, and each was reachable
+        # with a stolen session alone.
+        mfa_service.require_step_up(
+            request.user.pk, scope="org_policy", sid=mfa_service.actor_sid(request)
+        )
         row, stamped = org_policy_service.set_policy(org, key, request.data)
         return Response(
             {

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.108                                                     ║
+-- ║   Version:    1.2.109                                                     ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -14293,7 +14293,232 @@ BEGIN
     END IF;
 END $$;
 
+
+-- v1.2.109 (2026-12-31) — the P336 rung (per docs/REMEDIATION_PLAN_2026-12-31_P336.md
+-- §1 Wave C; the five new independent reports' schema-side rows, each re-validated
+-- at source this wave):
+-- (a) the security notices' outbox kind CHECK widens by the two factor-ADDED words
+--     (MFA_ENABLED, MFA_PASSKEY_ADDED — the 2026-12-31_1 report's MFA-05);
+-- (b) the audit schema's DEFAULT privileges hand future audit tables SELECT only —
+--     the INSERT half (the P65 append-only doctrine's residual) is REVOKED;
+--     audit.append_event is SECURITY DEFINER and never needs the app role's INSERT;
+-- (c) gst.prevent_filed_return_mutation: the FILED→AMENDED transition carries the
+--     P232 append-only conditions (GST-02);
+-- (d) core.claim_webauthn_credential resolves the LIVE row first (MFA-04's SQL twin);
+-- (e) the pre-FILED compute snapshot is immutable (GST-08):
+--     gst."return".computed_boxes_snapshot may change only in the statement that
+--     re-stamps computed_at (the P324 evidence column gains its DB-level guard);
+-- (f) the 1.2.90 / 1.2.91 ledger rows are stamped fresh-boot (the
+--     STANDALONE-UPGRADE label was the standalone block's own, never a fresh boot's).
+-- CONSTRAINT-WIDENING, ACL, FUNCTION-BODY and TRIGGER moves — NO new object: the
+-- census HOLDS 48/158. The gates: tests/security/test_p336_schema_rung_p336.py.
+
+ALTER TABLE core.email_outbox DROP CONSTRAINT IF EXISTS email_outbox_kind_check;
+ALTER TABLE core.email_outbox
+    ADD CONSTRAINT email_outbox_kind_check CHECK (kind IN (
+        'VERIFICATION_EMAIL', 'PASSWORD_RESET',
+        'INVITATION', 'BREACH_ALERT',
+        'FILING_REMINDER', 'INVOICE',
+        'MFA_DEVICE_LOCKED', 'MFA_DISABLED',
+        'RECOVERY_CODE_USED',
+        'MFA_ENABLED', 'MFA_PASSKEY_ADDED'));
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA audit REVOKE INSERT ON TABLES FROM ledgersg_app;
+
+CREATE OR REPLACE FUNCTION gst.prevent_filed_return_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.status = 'EXPIRED' AND pg_trigger_depth() <= 1 THEN
+            RAISE EXCEPTION
+                'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it cannot be deleted — the tombstone preserves the revision history (the successor F7 is the live request for the period).';
+        END IF;
+        IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            -- P282 (v1.2.96): the AUTHORISED PURGE — the sole
+            -- deletion path past the statutory record's permanence
+            -- (past the five-year retention floor, not on legal
+            -- hold, the purge command's session setting; the audit
+            -- row rides the command).
+            -- P285/E3 (v1.2.97): the GUC's own gate — the carve-out
+            -- now requires the RETENTION ROLE alongside the setting
+            -- (the GUC is settable by any session; only the
+            -- provisioned operator role holds the grant), and the
+            -- floor comparison rides the Singapore civil date
+            -- ((now() AT TIME ZONE 'Asia/Singapore')::date — the
+            -- app.sgt_date() shape), never the DB timezone's
+            -- now()::date.
+            IF current_setting('app.retention_purge', true) = 'authorised'
+               AND pg_has_role(session_user, 'ledgersg_retention', 'member')
+               AND OLD.legal_hold = FALSE
+               AND OLD.retention_until IS NOT NULL
+               AND OLD.retention_until <= (now() AT TIME ZONE 'Asia/Singapore')::date
+            THEN
+                RETURN OLD;
+            END IF;
+            RAISE EXCEPTION
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow; the sole exception is the authorised post-floor purge — P282).', OLD.status;
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    IF OLD.status = 'EXPIRED' THEN
+        RAISE EXCEPTION
+            'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it is terminal and never mutates — the successor F7 is the live request for the period.';
+    END IF;
+
+    IF OLD.status IN ('FILED', 'AMENDED') THEN
+        -- P282 (v1.2.96): the retention METADATA arm — the derived
+        -- stamp + the legal hold are NEVER statutory evidence (the
+        -- stamp is computed; the hold is the owner's administrative
+        -- flag). An UPDATE that changes only these (+ updated_at)
+        -- passes before the evidence comparisons below: the hold's
+        -- own toggle path + the rung's own back-fill.
+        IF (to_jsonb(OLD) - 'retention_until' - 'legal_hold' - 'updated_at')
+            IS NOT DISTINCT FROM
+           (to_jsonb(NEW) - 'retention_until' - 'legal_hold' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        -- P336/C4 (v1.2.109, the 2026-12-31_1 report's GST-02): the
+        -- transition carries the SAME append-only conditions the
+        -- AMENDED-row arm below enforces — the notes may only GROW by
+        -- a literal prefix and the filing declaration may only GAIN
+        -- entries (JSONB containment). The pre-P336 arm excluded
+        -- filing_declaration from the comparison with no containment
+        -- test: the statutory declaration could be REWRITTEN across
+        -- the transition.
+        IF OLD.status = 'FILED'
+           AND NEW.status = 'AMENDED'
+           AND left(NEW.notes, length(COALESCE(OLD.notes, '')))
+               IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
+           AND (
+               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
+               OR (
+                   OLD.filing_declaration IS NOT NULL
+                   AND OLD.filing_declaration <@ NEW.filing_declaration
+               )
+           )
+           AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        IF OLD.paid_at IS NULL
+           AND (to_jsonb(OLD) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        -- P232 (v1.2.74): the AMENDED-row evidence append —
+        -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
+        -- a rewrite is refused): the notes string may only GROW (a
+        -- LITERAL prefix append — P233/v1.2.75: the prefix test is
+        -- left()/IS NOT DISTINCT FROM, never a LIKE pattern; a
+        -- wildcard character inside the historical notes must not
+        -- open a rewrite window, and the NULL→text introduction is
+        -- sanctioned by the explicit zero-length-prefix argument,
+        -- the zero-notes shape of the service stamp) and the
+        -- declaration may only GAIN entries (JSONB containment —
+        -- the old object must stay whole inside the new one); a
+        -- NULL pair stays NULL (an introduction is refused). The
+        -- service stamp (the supersession evidence) is the shape
+        -- this sanctions.
+        IF OLD.status = 'AMENDED'
+           AND NEW.status = 'AMENDED'
+           AND left(NEW.notes, length(COALESCE(OLD.notes, '')))
+               IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
+           AND (
+               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
+               OR (
+                   OLD.filing_declaration IS NOT NULL
+                   AND OLD.filing_declaration <@ NEW.filing_declaration
+               )
+           )
+           AND (to_jsonb(OLD) - 'notes' - 'filing_declaration' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'notes' - 'filing_declaration' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION
+            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.', OLD.status;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.claim_webauthn_credential(p_credential_id TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+    v_user_id UUID;
+BEGIN
+    -- P336 (v1.2.109): the LIVE row resolves first — a credential id
+    -- that ever names more than one row (the pre-P336 re-registration
+    -- shape, or a credential moved between accounts after removal)
+    -- must never resolve to a REMOVED row and fail its real owner's
+    -- sign-in; the removed rows still resolve (the caller refuses them
+    -- typed) when no live row exists.
+    SELECT user_id INTO v_user_id
+      FROM core.webauthn_credential
+     WHERE credential_id = p_credential_id AND revoked_at IS NULL;
+    IF v_user_id IS NULL THEN
+        SELECT user_id INTO v_user_id
+          FROM core.webauthn_credential
+         WHERE credential_id = p_credential_id;
+    END IF;
+    IF v_user_id IS NULL THEN
+        RETURN NULL;
+    END IF;
+    PERFORM set_config('app.current_user_id', v_user_id::TEXT, true);
+    RETURN v_user_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION gst.prevent_snapshot_rewrite()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = gst, pg_temp
+AS $$
+BEGIN
+    -- P336/C5 (v1.2.109, GST-08): the compute-time snapshot is evidence.
+    -- It may change ONLY in the statement that re-stamps computed_at
+    -- (the compute's own write); every other UPDATE leaves it byte-equal.
+    -- A NULL→value introduction is the compute's own shape (re-stamps too).
+    IF OLD.computed_boxes_snapshot IS DISTINCT FROM NEW.computed_boxes_snapshot
+       AND NEW.computed_at IS NOT DISTINCT FROM OLD.computed_at
+    THEN
+        RAISE EXCEPTION
+            'gst.return.computed_boxes_snapshot is the compute-time evidence (P324) and may change only in the statement that re-stamps computed_at (P336).';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_return_snapshot_immutable ON gst."return";
+CREATE TRIGGER trg_return_snapshot_immutable
+    BEFORE UPDATE ON gst."return"
+    FOR EACH ROW EXECUTE FUNCTION gst.prevent_snapshot_rewrite();
+
+UPDATE core.schema_rung_history
+   SET applied_by = 'fresh-boot'
+ WHERE version IN ('1.2.90', '1.2.91')
+   AND applied_by = 'STANDALONE-UPGRADE';
+
+-- the v1.2.109 fresh-boot seed (the P336 rung — the ledger family's
+-- convention: the file's OWN header rung lands with the sentinel checksum).
+INSERT INTO core.schema_rung_history (version, checksum, applied_by)
+VALUES ('1.2.109', 'FRESH-BOOT', 'fresh-boot')
+ON CONFLICT (version) DO NOTHING;
+
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.108 — PostgreSQL 16+ Database Initialization                ║
+-- ║  LedgerSG v1.2.109 — PostgreSQL 16+ Database Initialization                ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

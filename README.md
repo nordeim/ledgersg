@@ -1751,6 +1751,21 @@ drive the services directly exports `LEDGERSG_DOCKER_API_BIND=0.0.0.0`
 never a default. Full guide: `docs/DEPLOYMENT.md` §"Optional: the
 contained backend stack".
 
+**P336/F5 (2026-12-31) — the service profile + the compose truth gate:**
+the api/celery/beat trio runs **`config.settings.service`** (the
+Docker/script API entrypoint profile): DEBUG is off by the profile and
+the env-sourced `SECRET_KEY` is consumed and gated (a weak key stops
+the api at boot, and `up` prints the remedy). Before this the anchor
+named the development profile, which pinned DEBUG on and signed every
+JWT with a repo-public throwaway key regardless of the compose's
+`DEBUG`/`SECRET_KEY` knobs. Celery tasks are dispatched to the worker
+pair; `health` now runs its own authenticated Redis `PING` and probes
+the test database's existence by name; and
+`tests/security/test_backend_docker_compose_truth_p336.py` pins the
+compose structure (the service set, both databases, the healthchecks,
+the `depends_on` gates, the profile, the boot order). Verified
+statically only — no Docker daemon in the authoring sandbox.
+
 **Option B — the z-dev-sandbox mirror (all four services, frontend
 included).** A self-contained replica of the authoring sandbox — PG 17
 + Redis + the API + the Next.js dev server, with the complete

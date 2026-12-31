@@ -115,7 +115,11 @@ class TestThePasskeyLoginBypassP179:
         from tests.security.test_webauthn_p139 import _enroll_totp
 
         _enroll_totp(test_user)
-        _enroll_passkey(test_user)
+        # P336/A1: the passkey joins a factor-holding account inside a
+        # factor_add window (the password lane's precedence is the subject)
+        from tests.security.software_authenticator import arm_factor_add
+
+        _enroll_passkey(test_user, sid=arm_factor_add(test_user))
         response = api_client.post(
             LOGIN,
             {

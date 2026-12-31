@@ -1,7 +1,7 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.219.0
+> **Version**: 2.220.0
 > **Last Updated**: 2026-12-30
 > **Status**: P208 delivered 🟢 — CURRENT STATUS: see `CHANGELOG.md`'s top
 > entry + `scripts/status_manifest.json` (the N-3 head-drift doctrine:
@@ -837,6 +837,17 @@ M-02's real cut +
 > the canonical 12-document substrate without a host venv
 > an agent can drive with or without the frontend web app (frontend
 > apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
+> **P336/F5 (2026-12-31):** the api/celery/beat trio runs the
+> **`config.settings.service`** profile (the Docker/script API
+> entrypoint: DEBUG off by the profile, the env-sourced `SECRET_KEY`
+> consumed and gated — a weak key stops the api at boot and `up` prints
+> the remedy; the anchor named the development profile before, which
+> pinned DEBUG on and signed JWTs with a repo-public throwaway key
+> regardless of the compose's knobs). `health` runs its own
+> authenticated Redis `PING` and probes the test database's existence by
+> name, and `tests/security/test_backend_docker_compose_truth_p336.py`
+> pins the compose structure. Statically verified only (no Docker daemon
+> in the authoring sandbox).
 > **P166 + P167 — the z-dev-sandbox MIRROR (a SECOND Docker route)**:
 > **P193 (the 2026-12-12 audit pair's deployment rows):** the z-mirror
 > compose now plumbs the before-you-expose knobs (`TRUSTED_PROXIES`,

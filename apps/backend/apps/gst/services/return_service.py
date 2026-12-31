@@ -1799,6 +1799,27 @@ class GSTReturnService:
         reason: str,
         actor_id: UUID | None = None,
     ) -> GSTReturn:
+        """P336/B3 (the 2026-12-31_1 report's GST-06): the declaration is
+        a read-modify-write on the return row — the row is taken FOR
+        UPDATE inside ONE atomic block (two concurrent declarations can
+        no longer both read the pre-declaration pool and both land)."""
+        with transaction.atomic():
+            return GSTReturnService._declare_incidental_exempt_locked(
+                org_id=org_id,
+                return_id=return_id,
+                value=value,
+                reason=reason,
+                actor_id=actor_id,
+            )
+
+    def _declare_incidental_exempt_locked(
+        *,
+        org_id: UUID,
+        return_id: UUID,
+        value: Decimal,
+        reason: str,
+        actor_id: UUID | None = None,
+    ) -> GSTReturn:
         """P156/Leg A (audit 1's M-09 (c)) — the reg 29(3)
         incidental-exempt declaration (schema rung v1.2.42).
 
@@ -1825,7 +1846,9 @@ class GSTReturnService:
         (generate_f5's force path) to move the ratio — the response's
         own message says so.
         """
-        gst_return = GSTReturn.objects.filter(org_id=org_id, id=return_id).first()
+        gst_return = (
+            GSTReturn.objects.select_for_update().filter(org_id=org_id, id=return_id).first()
+        )
         if gst_return is None:
             raise ResourceNotFound(f"GST return {return_id} not found.")
         if gst_return.status == "EXPIRED":
@@ -3525,6 +3548,27 @@ class GSTReturnService:
             if filer_id is not None:
                 mfa_service.require_step_up(filer_id, scope="gst_amend", sid=actor_sid)
 
+                # P336/B1: the STRICT half of the filing gate (the P237/M07
+                # parity the request seam above now shares) — under
+                # ``REQUIRE_FILING_MFA`` a factor-less PRIVILEGED actor is
+                # refused even inside the enrolment grace: a filed return
+                # flips to AMENDED only for a factor-holding actor.
+                from django.conf import settings as dj_settings
+
+                if dj_settings.REQUIRE_FILING_MFA and (
+                    mfa_service.filing_actor_is_factorless_privileged(filer_id)
+                ):
+                    raise ValidationError(
+                        "Multi-factor authentication is required before "
+                        "amending a filed GST return — this deployment refuses "
+                        "a factor-less privileged actor (the enrolment grace "
+                        "does not carry a statutory amendment). Enrol a second "
+                        "factor first (POST /api/v1/auth/mfa/ — TOTP or a "
+                        "passkey), verify it, and re-submit with the fresh "
+                        "step-up window.",
+                        code="filing_mfa_required",
+                    )
+
             gst_return.status = "AMENDED"
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
             existing_notes = gst_return.notes or ""
@@ -3707,7 +3751,14 @@ class GSTReturnService:
             return gst_return
 
     @staticmethod
-    def request_f7(org_id: UUID, return_id: UUID, reason: str) -> GSTReturn:
+    def request_f7(
+        org_id: UUID,
+        return_id: UUID,
+        reason: str,
+        *,
+        actor_id: UUID | None = None,
+        actor_sid: str | None = None,
+    ) -> GSTReturn:
         """P111/B (R1-M-08): request an F7 for a filed period — the
         error-disclosure vehicle IRAS requires when the administrative
         concession does not apply.
@@ -3752,6 +3803,33 @@ class GSTReturnService:
                         "does not accept F7 requests beyond five "
                         "years from the period close.",
                         code="f7_correction_window_expired",
+                    )
+
+            # P336/B1 (the 2026-12-31_1 report's REG-01): the F7 request
+            # is a statutory submission with its own 14-day filing clock —
+            # it carries BOTH halves of the filing gate (the
+            # ``extend_f7_deadline`` shape verbatim): the ``filing``-scope
+            # step-up window for a factor-holding actor, and the strict
+            # ``REQUIRE_FILING_MFA`` refusal for a factor-less privileged
+            # actor. AFTER the row lock, BEFORE the request row lands.
+            if actor_id is not None:
+                from django.conf import settings as dj_settings
+
+                from apps.core.services import mfa_service
+
+                mfa_service.require_step_up(actor_id, scope="filing", sid=actor_sid)
+                if dj_settings.REQUIRE_FILING_MFA and (
+                    mfa_service.filing_actor_is_factorless_privileged(actor_id)
+                ):
+                    raise ValidationError(
+                        "Multi-factor authentication is required before "
+                        "request an F7 amendment — this deployment refuses a "
+                        "factor-less privileged actor (the enrolment grace does "
+                        "not carry a statutory submission). Enrol a second "
+                        "factor first (POST /api/v1/auth/mfa/ — TOTP or a "
+                        "passkey), verify it, and re-submit with the fresh "
+                        "step-up window.",
+                        code="filing_mfa_required",
                     )
 
             if not reason or not reason.strip():
@@ -5121,7 +5199,13 @@ class GSTReturnService:
             # allocation that used the seam key) is left standing —
             # the stamps stay the statutory evidence, the ledger row
             # the reconciliation contribution, never two of either.
-            with suppress(IntegrityError):  # the seam key already carries this
+            # P336/B3 (GST-07): the suppressed create rides its OWN
+            # savepoint — an IntegrityError aborts the surrounding
+            # PostgreSQL transaction, so without the atomic() every later
+            # statement of the request would fail after the "suppressed"
+            # error (the pre-P336 shape was never survivable).
+            # (the seam key already carries this)
+            with transaction.atomic(), suppress(IntegrityError):
                 GSTSettlementAllocation.objects.create(
                     org_id=org_id,
                     gst_return_id=return_id,

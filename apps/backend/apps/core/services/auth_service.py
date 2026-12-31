@@ -882,12 +882,34 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
 _REAUTH_FAILURES = "reauth:failures:{pk}"
 _REAUTH_LOCKED = "reauth:locked:{pk}"
 
+# P336/A4 (the 2026-12-30_4 report's M-12 et al.): the LINEAGE-keyed
+# lane — a caller that carries a session lineage (``sid``: the P149 id
+# every authenticated request carries and the refresh rotation
+# preserves) counts its wrong passwords on ITS OWN lane. The pre-P336
+# account-keyed lane above stays as the sid-LESS service-level caller's
+# fallback (its key format unchanged — the p334/p335/p147/p140 pins).
+_REAUTH_FAILURES_SID = "reauth:failures:sid:{sid}"
+_REAUTH_LOCKED_SID = "reauth:locked:sid:{sid}"
 
-def _reauth_lock_minutes(user: AppUser) -> int:
+
+def _reauth_lane_keys(user: AppUser, sid: str | None) -> tuple[str, str]:
+    """The lane's (failures, locked) cache keys for this caller: the
+    lineage's own when ``sid`` is a non-empty string, the account's
+    otherwise."""
+    if isinstance(sid, str) and sid:
+        return (
+            _REAUTH_FAILURES_SID.format(sid=sid),
+            _REAUTH_LOCKED_SID.format(sid=sid),
+        )
+    return _REAUTH_FAILURES.format(pk=user.pk), _REAUTH_LOCKED.format(pk=user.pk)
+
+
+def _reauth_lock_minutes(user: AppUser, sid: str | None = None) -> int:
     """Minutes left on a live re-auth lock (0 when none) — the typed
     refusal's copy mirrors the account lock's. The lock's VALUE is its
     own expiry (an ISO timestamp): no cache-backend TTL API is assumed."""
-    expires_at = cache.get(_REAUTH_LOCKED.format(pk=user.pk))
+    _failures_key, locked_key = _reauth_lane_keys(user, sid)
+    expires_at = cache.get(locked_key)
     if not isinstance(expires_at, str):
         return 0
     try:
@@ -899,10 +921,11 @@ def _reauth_lock_minutes(user: AppUser) -> int:
     return max(1, math.ceil(remaining / 60)) if remaining > 0 else 0
 
 
-def _count_reauth_failure(user: AppUser) -> None:
-    """One wrong re-auth password: +1 on the lane; the threshold plants
-    the lane lock for ``LOCKOUT_MINUTES``."""
-    failures_key = _REAUTH_FAILURES.format(pk=user.pk)
+def _count_reauth_failure(user: AppUser, sid: str | None = None) -> None:
+    """One wrong re-auth password: +1 on the caller's lane (the lineage's
+    own when ``sid`` is carried — P336/A4 — the account's otherwise);
+    the threshold plants the lane lock for ``LOCKOUT_MINUTES``."""
+    failures_key, locked_key = _reauth_lane_keys(user, sid)
     try:
         count = cache.incr(failures_key)
     except ValueError:
@@ -917,17 +940,20 @@ def _count_reauth_failure(user: AppUser) -> None:
     if count >= LOCKOUT_THRESHOLD:
         expires_at = timezone.now() + timedelta(minutes=LOCKOUT_MINUTES)
         cache.set(
-            _REAUTH_LOCKED.format(pk=user.pk),
+            locked_key,
             expires_at.isoformat(),
             timeout=LOCKOUT_MINUTES * 60,
         )
         cache.delete(failures_key)
 
 
-def clear_reauth_failures(user: AppUser) -> None:
-    """A correct re-auth proves the password: the lane's consecutive
-    window resets (the account counter is the login lane's alone)."""
-    cache.delete_many([_REAUTH_FAILURES.format(pk=user.pk)])
+def clear_reauth_failures(user: AppUser, sid: str | None = None) -> None:
+    """A correct re-auth proves the password: the CALLER's lane resets its
+    consecutive window (the lineage's own when ``sid`` is carried —
+    never another session's tally; the account counter is the login
+    lane's alone)."""
+    failures_key, _locked_key = _reauth_lane_keys(user, sid)
+    cache.delete_many([failures_key])
 
 
 def verify_password_with_lockout(
@@ -936,6 +962,7 @@ def verify_password_with_lockout(
     message: str | None = None,
     *,
     reauth: bool = False,
+    sid: str | None = None,
 ) -> None:
     """P145 (audit 1's M-03): the shared lockout-aware password
     verifier — the ``login_user`` accounting at every
@@ -963,6 +990,12 @@ def verify_password_with_lockout(
     row's counter and lock are never written, so a stolen session can
     no longer lock the user out. The login ceremony (``begin_login``,
     ``login_user``) keeps the default account lane.
+
+    P336/A4: ``sid`` names the caller's LINEAGE — its wrong passwords
+    count on its own lane (a stolen session's lock never reaches the
+    real user's other sessions; the change-password / factor-removal
+    seams that end an intrusion stay reachable for the victim). A
+    sid-less caller keeps the account-keyed lane.
     """
     now = timezone.now()
 
@@ -982,17 +1015,17 @@ def verify_password_with_lockout(
     # P335/A5: the lock's VALUE is its own expiry — a key that outlives
     # it (the TTL lands a few ms later; app-host clock skew) is an
     # EXPIRED lock, never "Try again in 0 minutes" for a correct password
-    if reauth and _reauth_lock_minutes(user) > 0:
+    if reauth and _reauth_lock_minutes(user, sid) > 0:
         raise ValidationError(
             f"Too many incorrect password attempts. Try again in "
-            f"{_reauth_lock_minutes(user)} minutes.",
+            f"{_reauth_lock_minutes(user, sid)} minutes.",
             code="reauth_locked",
         )
 
     if not user.check_password(password):
         if reauth:
-            _count_reauth_failure(user)
-            if _reauth_lock_minutes(user) > 0:
+            _count_reauth_failure(user, sid)
+            if _reauth_lock_minutes(user, sid) > 0:
                 raise ValidationError(
                     f"Too many incorrect password attempts. Try again in "
                     f"{LOCKOUT_MINUTES} minutes.",
@@ -1025,14 +1058,16 @@ def verify_password_with_lockout(
     if reauth:
         # the re-auth lane's consecutive window resets; the account
         # counter is the login lane's alone
-        clear_reauth_failures(user)
+        clear_reauth_failures(user, sid)
         return
 
     # a success resets the failure window
     AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(failed_login_attempts=0)
 
 
-def change_password(user: AppUser, old_password: str, new_password: str) -> None:
+def change_password(
+    user: AppUser, old_password: str, new_password: str, *, sid: str | None = None
+) -> None:
     """
     Change user password.
 
@@ -1058,11 +1093,13 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
     # P101 lockout (the audit: "an attacker with only a short-lived
     # access token can guess passwords without ever tripping the
     # P101 lock").
+    # P336/A4: the old-password verdict rides the CALLER's lineage lane
     verify_password_with_lockout(
         user,
         old_password,
         message="Current password is incorrect.",
-    reauth=True,
+        reauth=True,
+        sid=sid,
     )
 
     # P230: the write+stamp pair lands inside ONE atomic block (the
@@ -1290,6 +1327,34 @@ def _canonical_uuid(value: object) -> "UUID | None":
     except (ValueError, TypeError, AttributeError):
         return None
     return parsed if str(parsed) == key else None
+
+
+def revoke_lineage(
+    user: AppUser, *, sid: object, reason: str = "LOGOUT"
+) -> bool:
+    """P336/A3 (the 2026-12-30_4 report's M-02 — verified live by that
+    auditor): the credential-less logout's own act. The caller presents
+    NO refresh token (no body field on the API-client channel, no
+    cookie); its access token's ``sid`` still names the lineage to kill,
+    and the P251 fence row written here is the SAME write the credential
+    path lands — the resource layer refuses the lineage's access tokens
+    and the rotation refuses its refresh token. The caller's own row
+    only: the ``user`` IS the authenticated caller (the P295 identity
+    gate's own law — no possessor can revoke a foreign lineage through
+    this seam). A sid that cannot form a lawful fence row
+    (``_fence_sid_is_rowable``) writes nothing and answers False — the
+    view's branch is total regardless (the authentication class refuses
+    a sid-less access token before any view runs)."""
+    from apps.core.models import SessionRevoke
+
+    if not _fence_sid_is_rowable(sid):
+        return False
+    SessionRevoke.objects.get_or_create(
+        user=user,
+        sid=str(sid),
+        defaults={"reason": reason, "revoked_at": timezone.now()},
+    )
+    return True
 
 
 def _fence_sid_is_rowable(sid: object) -> bool:

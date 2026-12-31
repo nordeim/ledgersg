@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# run_z_sandbox_tests.sh — the P170 z-dev-sandbox mirror procedure,
-# captured end-to-end so it can be repeated with one command.
+# run_z_sandbox_tests.sh — the z-dev-sandbox mirror's gate runner
+# (P170 procedure, refreshed at P336 — 2026-12-31 — so the mirror runs the
+# same gate set the native development sandbox runs).
 #
 # WHAT IT DOES
 #   1. Builds + starts the four mirror services (db PG17-trixie, redis,
@@ -15,48 +16,66 @@
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
 #      append_event bogus-organisation refusal) — the LSG8-M09 class.
-#   3. Runs the backend suite (5750, moves to P335) from the MOUNTED tree
-#      (/repo/apps/backend) with the orchestrator's env overrides —
-#      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
-#      testing settings — plus a loopback forwarder inside the api
-#      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
-#      AUTH injection) for the tests that hardcode the host topology.
-#      The pytest leg runs UNPRIVILEGED (-u 65534: the chmod-000
-#      unreadability rows p288-a2c/p289-a4a/p292-a4 answer DID NOT
-#      RAISE as root — class M of the 2026-12-25 mirror-rebuild round,
-#      docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md
-#      §13; root reads through mode-000 files).
-#   4. Runs the web suite (1506) from the image tree (/app — its
-#      node_modules are complete; a stale host node_modules lacks
-#      declared deps such as tw-animate-css) with /docs symlinked to
-#      the mounted repo so the parity fixture resolves.
-#   5. Runs e2e:full (92) via the repo's own runner inside the web
-#      container: the browser leg is pinned to http://localhost:8000
-#      (forwarder + NEXT_PUBLIC_API_URL) so cookies, Django
-#      ALLOWED_HOSTS and the WebAuthn RP id (localhost) all align the
-#      way they do on the native sandbox; the api backend log is
-#      streamed into the web container at /tmp/backend.log (the
-#      email-token channel); the forced-reset legs are armed with a
-#      freshly minted corpus pair (the api container is recreated
-#      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
-#      api/web containers are restored.
+#   3. GATES — every one echoes [PASS]/[FAIL] with its summary line and
+#      any failure makes the script exit non-zero:
+#        backend  pytest from the MOUNTED tree (/repo/apps/backend) with
+#                 the testing overrides — DB_NAME=test_ledgersg_dev (never
+#                 the dev DB), superuser DB_USER, testing settings — plus
+#                 a loopback forwarder inside the api container
+#                 (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with AUTH
+#                 injection) for the tests that hardcode the host
+#                 topology. The leg runs UNPRIVILEGED (-u 65534: the
+#                 chmod-000 unreadability rows p288-a2c/p289-a4a/p292-a4
+#                 answer DID NOT RAISE as root — class M of the
+#                 2026-12-25 mirror-rebuild round).
+#        web      vitest from the image tree (/app — its node_modules are
+#                 complete; a stale host node_modules lacks declared deps
+#                 such as tw-animate-css), /docs symlinked to the mounted
+#                 repo so the parity fixture resolves.
+#        web      tsc --noEmit (the `npm run typecheck` gate).
+#        web      eslint (`npm run lint`).
+#        web      playwright — the `mobile-nav` project, LIVE: the browser
+#                 leg is armed exactly as the e2e leg needs it (web
+#                 recreated with NEXT_PUBLIC_API_URL=http://localhost:8000,
+#                 the HTTP loopback relay, chromium) so the rows that
+#                 require E2E_API_URL run instead of skipping. The gate
+#                 demands zero skips and zero failures.
+#        e2e      e2e:full via the repo's own runner inside the web
+#                 container (the same browser leg, plus the forced-reset
+#                 arming: a freshly minted corpus pair, the api container
+#                 recreated BREACH_EMAIL_CORPUS_FILE-equipped, the api
+#                 log streamed into the web container at /tmp/backend.log
+#                 — the email-token channel). Skipped with --no-e2e.
+#      Afterwards the api + web containers are restored to plain
+#      configuration (web to the NEXT_PUBLIC_API_URL it carried BEFORE
+#      the run — on the tunnel host that is the public API origin).
 #
 # EXPECTED (the manifest-tracking doctrine — the p178 pin's own
-#   contract: the expect lines track scripts/status_manifest.json, the
-#   P301 re-aim closing the owner's 2026-12-25 mirror-rebuild round's
-#   repo-side residue — the round's own 5135 observation was the
-#   P299-tree count, its commit reverted the lines off the HEAD
-#   manifest; the round's invocation repairs (the unprivileged
-#   pytest leg, the image-side bakes) stay untouched):
+#   contract: the expect lines track scripts/status_manifest.json; the
+#   parity gate tests/security/test_z_sandbox_count_parity_p178.py pins
+#   the three "expect N passed" lines below and the README's totals row
+#   to the manifest — move them together with a manifest re-pin):
 #   backend pytest 5750 passed · vitest 1506 passed · e2e 92 passed
+#   (manifest wave P335 at this revision; the P336 tree already collects
+#   more backend rows — a count that differs from the manifest is
+#   reported as a NOTE, never as a failure: the gate is the suite's exit
+#   code.)
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
-#                                      [--no-e2e] [--backend-only]
-#                                      [--web-only]
-#   Flags can be combined; suites always all run (unless filtered) and
-#   the exit code is non-zero if any suite failed. The stack is left
-#   RUNNING (plain configuration) when the script ends.
+#                                      [--no-e2e] [--no-mobile-nav]
+#                                      [--backend-only] [--web-only]
+#                                      [--e2e-only]
+#   Flags can be combined; the selected gates always all run and the
+#   exit code is non-zero if any gate failed. The stack is left RUNNING
+#   (plain configuration) when the script ends.
+#     --backend-only    the backend gate only
+#     --web-only        vitest + tsc + lint + mobile-nav (no e2e:full)
+#     --e2e-only        the e2e:full leg only (stack already up)
+#     --no-e2e          everything except the e2e:full leg
+#     --no-mobile-nav   everything except the playwright mobile-nav gate
+#                       (with --no-e2e too: no container is recreated —
+#                       the cheap offline path)
 #
 # SECRETS: dev-only values below mirror the sandbox conventions
 # (compose :? vars). Override by exporting Z_SANDBOX_* before running.
@@ -68,6 +87,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 COMPOSE_FILE="$REPO_ROOT/docker/docker-compose-z-dev-sandbox.yml"
+MANIFEST="$REPO_ROOT/scripts/status_manifest.json"
 cd "$REPO_ROOT"
 
 export Z_SANDBOX_SECRET_KEY="${Z_SANDBOX_SECRET_KEY:-ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef}"
@@ -77,18 +97,31 @@ export Z_SANDBOX_REDIS_PASSWORD="${Z_SANDBOX_REDIS_PASSWORD:-ledgersg_redis_dev_
 # corpus env passthrough (empty = screening OFF — see the e2e section)
 export BREACH_EMAIL_CORPUS_FILE="${BREACH_EMAIL_CORPUS_FILE:-}"
 
-SKIP_BUILD=0; SKIP_UP=0; RUN_BACKEND=1; RUN_WEB=1; RUN_E2E=1
+# the demo substrate's standing pair (scripts/bootstrap_demo_substrate_
+# session40.sh's own defaults) — the mobile-nav live rows sign in with it
+DEMO_EMAIL="demo@ledgersg.sg"
+DEMO_PASSWORD="demo1234pass"
+# the mobile-nav project's row count (the P333/P334 mobile-navigation
+# contract — scripts/status_manifest.json's note: "e2e … all in the
+# mobile-nav project: 17"). Fewer passes, or ANY skip, fails the gate.
+MOBILE_NAV_MIN=17
+# the browser leg's API origin (the localhost rule — README "E2E")
+BROWSER_API_URL="http://localhost:8000"
+
+SKIP_BUILD=0; SKIP_UP=0; RUN_BACKEND=1; RUN_WEB=1; RUN_E2E=1; RUN_MOBILE_NAV=1
 for arg in "$@"; do
   case "$arg" in
     --skip-build) SKIP_BUILD=1 ;;
     --skip-up) SKIP_UP=1 ;;
     --no-e2e) RUN_E2E=0 ;;
+    --no-mobile-nav) RUN_MOBILE_NAV=0 ;;
     --backend-only) RUN_WEB=0; RUN_E2E=0 ;;
     --web-only) RUN_BACKEND=0; RUN_E2E=0 ;;
     --e2e-only) RUN_BACKEND=0; RUN_WEB=0 ;;
     *) echo "unknown flag: $arg" >&2; exit 2 ;;
   esac
 done
+[ "$RUN_WEB" = 1 ] || RUN_MOBILE_NAV=0
 
 compose() { sudo env \
   Z_SANDBOX_SECRET_KEY="$Z_SANDBOX_SECRET_KEY" \
@@ -106,15 +139,17 @@ compose() { sudo env \
   NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://api:8000}" \
   docker compose -f "$COMPOSE_FILE" "$@"; }
 
-log() { printf '\n=== %s ===\n' "$*"; }
-RESULTS=()
+# ── reporting ────────────────────────────────────────────────────────
+log()  { printf '\n=== %s ===\n' "$*"; }
+note() { printf '  %s\n' "$*"; }
+RESULTS=()          # "PASS|<gate>|<summary>" / "FAIL|<gate>|<summary>"
+pass() { RESULTS+=("PASS|$1|$2"); printf '  [PASS] %s — %s\n' "$1" "${2:-exit 0}"; }
+fail() { RESULTS+=("FAIL|$1|$2"); printf '  [FAIL] %s — %s\n' "$1" "$2" >&2; }
 
-# P226 (LSG9-L02, the 2026-12-16 report 1): the evidence-log family —
-# every suite's COMPLETE output tees to a timestamped artifact under
-# docker/logs/, the console keeps its short tail, and a failure prints
-# the failing-summary block + the artifact path (the P225 refresh's
-# own "one failing sibling was lost to the runner's tail-3 truncation"
-# — never again). The runner FAILS if the evidence log cannot be
+# P226 (LSG9-L02): the evidence-log family — every gate's COMPLETE output
+# tees to a timestamped artifact under docker/logs/, the console keeps a
+# short tail, and a failure prints the failing-identity block + the
+# artifact path. The runner FAILS a gate whose evidence log cannot be
 # written (an unverifiable run is a failed run).
 RUN_STAMP="$(date +%Y%m%d-%H%M%S)"
 LOG_DIR="$REPO_ROOT/docker/logs/$RUN_STAMP"
@@ -124,28 +159,78 @@ if ! mkdir -p "$LOG_DIR" 2>/dev/null; then
 fi
 log "evidence logs: $LOG_DIR"
 
-summarize_failures() {
-  # summarize_failures <suite-name> <exit-code>: on failure, print the
-  # failing-identity block from the evidence log + the artifact path.
-  local suite="$1" rc="$2" logfile="$LOG_DIR/$1.log"
-  if [ "$rc" != 0 ]; then
-    echo "--- $suite FAILED (exit $rc) — the failing rows (full log: $logfile):"
-    grep -E "^(FAILED|ERROR) " "$logfile" | head -30 || true
-    grep -E "=+ .*(failed|error).* =+" "$logfile" | tail -3 || true
+strip_ansi() { sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g'; }
+
+# Every gate pipeline is `docker exec … 2>&1 | tee <log> | tail -n N`
+# followed AT ONCE by `rcs=("${PIPESTATUS[@]}")` in the parent shell: a
+# pipeline's segments run in subshells, so a helper function could never
+# publish the exit codes back (the P235 PIPESTATUS lesson). RC = the
+# command's status, TEE_RC = tee's (an unwritable evidence log fails the
+# gate).
+
+# settle <gate> <logfile> <summary-regex>: turn RC/TEE_RC into a result
+# line; on failure the failing-identity block follows.
+settle() {
+  local gate="$1" logfile="$2" summary
+  summary=$(grep -E "$3" "$logfile" 2>/dev/null | tail -1 | strip_ansi | sed -E 's/^[[:space:]]+//')
+  if [ "$TEE_RC" != 0 ]; then
+    fail "$gate" "evidence log unwritable ($logfile)"; return 1
   fi
+  if [ "$RC" = 0 ]; then
+    pass "$gate" "${summary:-exit 0}"; return 0
+  fi
+  fail "$gate" "exit $RC${summary:+ — $summary}"
+  echo "--- $gate FAILED (exit $RC) — the failing rows (full log: $logfile):"
+  grep -E "^(FAILED|ERROR) |✘|error TS|^\s+[0-9]+:[0-9]+\s+error" "$logfile" | head -30 || true
+  grep -E "=+ .*(failed|error).* =+" "$logfile" | tail -3 || true
+  return 1
 }
 
-# ── cleanup trap: restore host prep + stop auxiliaries ───────────────
+# manifest_note <manifest-key> <logfile>: a NON-fatal drift note — the
+# gate is the exit code; the manifest pins are re-pinned deliberately.
+manifest_note() {
+  local want have
+  want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$MANIFEST" "$1" 2>/dev/null) || return 0
+  have=$(grep -E -o '[0-9]+ passed' "$2" 2>/dev/null | tail -1 | grep -oE '[0-9]+')
+  [ -n "$want" ] && [ -n "$have" ] || return 0
+  [ "$want" = "$have" ] && return 0
+  note "note: $1 passed $have vs scripts/status_manifest.json $want ($((have - want))) — the expect lines track the manifest; re-pin both together"
+}
+
+# ── cleanup trap: restore host prep + stop auxiliaries + plain containers
 MOVED_DIRS=()
 BACKUP_DIR=""
 VENV_LINK_CREATED=0
 STREAMER_PID=""
 CORPUS_FILE="$REPO_ROOT/docker/.e2e-breach-corpus.txt"
+BROWSER_LEG_ARMED=0     # web was recreated for the browser leg
+E2E_ARMED=0             # api was recreated corpus-equipped
+RESTORE_DONE=0
+WEB_API_URL_BEFORE=""   # captured after `up`; web is restored to it
+
+restore_plain() {
+  # best-effort: recreate api plain (corpus off) and web with the API URL
+  # it carried before the run. Compose calls are bounded so a broken
+  # daemon cannot hang the exit path.
+  RESTORE_DONE=1
+  [ "$E2E_ARMED" = 1 ] || [ "$BROWSER_LEG_ARMED" = 1 ] || return 0
+  log "restore — plain api + web (the pre-run configuration)"
+  if [ "$E2E_ARMED" = 1 ]; then
+    BREACH_EMAIL_CORPUS_FILE="" compose up -d --wait --wait-timeout 300 api >/dev/null 2>&1 \
+      || note "WARNING: api plain restore failed — recreate it: BREACH_EMAIL_CORPUS_FILE= compose … up -d api"
+    E2E_ARMED=0
+  fi
+  if [ "$BROWSER_LEG_ARMED" = 1 ]; then
+    NEXT_PUBLIC_API_URL="$WEB_API_URL_BEFORE" compose up -d --wait --wait-timeout 300 web >/dev/null 2>&1 \
+      || note "WARNING: web restore failed — recreate it with NEXT_PUBLIC_API_URL=$WEB_API_URL_BEFORE"
+    BROWSER_LEG_ARMED=0
+  fi
+}
 
 cleanup() {
   # restore root dirs moved aside for the census gate
   if [ -n "$BACKUP_DIR" ]; then
-    for d in "${MOVED_DIRS[@]}"; do
+    for d in ${MOVED_DIRS[@]+"${MOVED_DIRS[@]}"}; do
       # -e || -L: a moved-aside RELATIVE symlink is broken while in
       # the backup dir (its target resolves against the wrong root),
       # so a plain -e test would skip its restore forever (the two
@@ -164,12 +249,91 @@ cleanup() {
     kill "$STREAMER_PID" 2>/dev/null || true
   fi
   rm -f "$CORPUS_FILE"
+  # an interrupted run must not leave the public web pointing at the
+  # browser-leg origin (README pitfall #19's class) — best-effort restore
+  if [ "$RESTORE_DONE" = 0 ]; then
+    restore_plain 2>/dev/null || true
+  fi
 }
+# INT/TERM route through `exit` so the EXIT trap (cleanup + the plain
+# restore) runs on an interrupted run — a plain TERM would otherwise end
+# the shell without it.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 trap cleanup EXIT
+
+# ── helpers for the in-container legs ────────────────────────────────
+start_forwarder() {  # $1=container, $2=extra env ('' or LOOPBACK_HTTP=1)
+  if sudo docker exec "$1" python3 -c "
+import socket,sys
+probe = 8000 if '$2' else 6379
+try:
+    socket.create_connection(('127.0.0.1', probe), timeout=2).close()
+except OSError:
+    sys.exit(1)
+" 2>/dev/null; then
+    echo "forwarder already listening in $1"
+    return 0
+  fi
+  sudo docker exec -d ${2:+-e "$2"} -e Z_SANDBOX_REDIS_PASSWORD="$Z_SANDBOX_REDIS_PASSWORD" \
+    "$1" python3 /repo/docker/z-sandbox-loopback-forwarder.py
+  # Bounded listen-wait (P225 refresh): a flat sleep 2 races the
+  # relay's bind under load — loopback-hardcoded tests (the p224
+  # seal gate's raw psycopg connects) then read as connection-refused
+  # flakes. Poll the probe port until the relay answers (≤15s).
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if sudo docker exec "$1" python3 -c "
+import socket,sys
+probe = 8000 if '$2' else 6379
+try:
+    socket.create_connection(('127.0.0.1', probe), timeout=2).close()
+except OSError:
+    sys.exit(1)
+" 2>/dev/null; then
+      echo "forwarder listening in $1"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "WARNING: forwarder in $1 not answering after 15s — loopback-hardcoded tests may fail"
+}
+
+# The web image is node:24-slim: the loopback relay needs python3 and
+# Playwright needs chromium. Both are runtime installs (a web recreate
+# wipes them), idempotent — present tools are never reinstalled.
+ENSURE_WEB_TOOLS='
+set -e
+missing=""
+for t in bash curl python3; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done
+if [ -n "$missing" ]; then
+  apt-get update -qq && apt-get install -y -qq --no-install-recommends $missing >/dev/null
+  echo "  installed:$missing"
+fi
+bw="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+if ! ls -d "$bw"/chromium* >/dev/null 2>&1; then
+  npx playwright install --with-deps chromium >/dev/null 2>&1
+  echo "  chromium installed"
+fi
+echo "  web test tools ready: playwright $(npx playwright --version); $(ls -d "$bw"/chromium* 2>/dev/null | xargs -n1 basename | tr "\n" " ")"
+'
+
+arm_browser_leg() {  # idempotent: web pinned to the browser-leg origin + tools + HTTP relay
+  local cur
+  cur=$(sudo docker exec z_sandbox_web printenv NEXT_PUBLIC_API_URL 2>/dev/null || true)
+  if [ "$cur" != "$BROWSER_API_URL" ]; then
+    [ -n "$WEB_API_URL_BEFORE" ] || WEB_API_URL_BEFORE="${cur:-http://api:8000}"
+    log "browser leg — recreate web pinned to $BROWSER_API_URL (the localhost rule)"
+    NEXT_PUBLIC_API_URL="$BROWSER_API_URL" compose up -d --wait --wait-timeout 300 web || return 1
+  fi
+  BROWSER_LEG_ARMED=1
+  log "browser leg — web test tools (python3 for the relay, chromium for Playwright)"
+  sudo docker exec z_sandbox_web sh -c "$ENSURE_WEB_TOOLS" || return 1
+  start_forwarder z_sandbox_web "LOOPBACK_HTTP=1"
+}
 
 # ── 1. preflight + static validation ─────────────────────────────────
 log "preflight"
-sudo docker version --format 'docker server {{.Server.Version}}' >/dev/null
+sudo docker version --format 'docker server {{.Server.Version}}' >/dev/null || { echo "FATAL: docker daemon unreachable (the runner needs sudo docker)"; exit 2; }
 compose config -q && echo "compose config OK (services: $(compose config --services | tr '\n' ' '))"
 
 # ── 2. build + up --wait ─────────────────────────────────────────────
@@ -183,6 +347,9 @@ if [ "$SKIP_UP" = 0 ]; then
 fi
 sudo docker ps --filter name=z_sandbox \
   --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+# the web container's API origin BEFORE any browser-leg recreate (restored
+# at the end — on the tunnel host this is the public API origin)
+WEB_API_URL_BEFORE=$(sudo docker exec z_sandbox_web printenv NEXT_PUBLIC_API_URL 2>/dev/null || echo "http://api:8000")
 
 # ── 3. census verification (both databases, fail-closed pair) ───────
 # P285 in-step: 157 -> 158 (the RLS purge rung's DELETE policy);
@@ -232,7 +399,7 @@ sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
 # already run to completion on this volume — skip it.
 demo_body=$(curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/login/ \
   -H 'Content-Type: application/json' \
-  -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}')
+  -d "{\"email\":\"$DEMO_EMAIL\",\"password\":\"$DEMO_PASSWORD\"}")
 demo_token=$(printf '%s' "$demo_body" | python3 -c \
   'import json,sys; print(json.load(sys.stdin).get("tokens",{}).get("access",""))' 2>/dev/null || true)
 substrate_complete=0
@@ -268,48 +435,12 @@ else
 fi
 code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
   http://127.0.0.1:8000/api/v1/auth/login/ -H 'Content-Type: application/json' \
-  -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}')
+  -d "{\"email\":\"$DEMO_EMAIL\",\"password\":\"$DEMO_PASSWORD\"}")
 echo "demo login HTTP $code (expect 200)"; [ "$code" = 200 ] || exit 1
 
-# ── helpers for the in-container test legs ───────────────────────────
-start_forwarder() {  # $1=container, $2=extra env ('' or LOOPBACK_HTTP=1)
-  if sudo docker exec "$1" python3 -c "
-import socket,sys
-probe = 8000 if '$2' else 6379
-try:
-    socket.create_connection(('127.0.0.1', probe), timeout=2).close()
-except OSError:
-    sys.exit(1)
-" 2>/dev/null; then
-    echo "forwarder already listening in $1"
-    return 0
-  fi
-  sudo docker exec -d ${2:+-e "$2"} -e Z_SANDBOX_REDIS_PASSWORD="$Z_SANDBOX_REDIS_PASSWORD" \
-    "$1" python3 /repo/docker/z-sandbox-loopback-forwarder.py
-  # Bounded listen-wait (P225 refresh): a flat sleep 2 races the
-  # relay's bind under load — loopback-hardcoded tests (the p224
-  # seal gate's raw psycopg connects) then read as connection-refused
-  # flakes. Poll the probe port until the relay answers (≤15s).
-  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    if sudo docker exec "$1" python3 -c "
-import socket,sys
-probe = 8000 if '$2' else 6379
-try:
-    socket.create_connection(('127.0.0.1', probe), timeout=2).close()
-except OSError:
-    sys.exit(1)
-" 2>/dev/null; then
-      echo "forwarder listening in $1"
-      return 0
-    fi
-    sleep 1
-  done
-  echo "WARNING: forwarder in $1 not answering after 15s — loopback-hardcoded tests may fail"
-}
-
-# ── 5. backend suite (from the mounted tree) ─────────────────────────
+# ── 5. backend gate (pytest from the mounted tree) ───────────────────
 if [ "$RUN_BACKEND" = 1 ]; then
-  log "backend suite — host prep (census move-aside + .venv shim)"
+  log "backend gate — host prep (census move-aside + .venv shim)"
   # The root-census gate whitelists exactly these root dirs; move any
   # other top-level DIR aside for the run (restored by the trap).
   LIVE_DIRS=" apps docs scripts skills docker .git .github .ruff_cache "
@@ -317,6 +448,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
   # if the script is SIGKILLed the dirs remain here for manual restore
   BACKUP_DIR="$(mktemp -d "$(dirname "$REPO_ROOT")/.z-sandbox-root-backup.XXXXXX")"
   for entry in "$REPO_ROOT"/*/ "$REPO_ROOT"/.[!.]*/; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
     name="$(basename "$entry")"
     case "$LIVE_DIRS" in *" $name "*) continue ;; esac
     mv "$REPO_ROOT/$name" "$BACKUP_DIR/$name" && MOVED_DIRS+=("$name") \
@@ -340,19 +472,17 @@ if [ "$RUN_BACKEND" = 1 ]; then
     echo "  .venv shim -> /opt/venv created"
   fi
 
-  log "backend suite — container prep (git + psql shim + loopback forwarder)"
+  log "backend gate — container prep (loopback forwarder)"
+  # git, ripgrep and the psql path shim are BAKED into the current api
+  # image (docker/z-sandbox-backend.Dockerfile); these two lines are the
+  # idempotent belt-and-braces for an older image and no-op otherwise.
   sudo docker exec z_sandbox_api sh -c \
     'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
-  # P244 (P254 refresh): the rung-history gates shell out to a hardcoded
-  # author-sandbox psql path (/home/z/my-project/pg/root/.../psql) — shim
-  # the container's psql onto it (the .venv-shim precedent; dies on
-  # recreate, rebuilt here per run). The gates connect via 127.0.0.1, so
-  # they ride the loopback forwarder started below.
   sudo docker exec z_sandbox_api sh -c \
-    'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql && echo "  p244 psql shim ready ($(psql --version | head -1))"'
+    'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 5750 passed — moves to P335)"
+  log "backend suite — pytest from /repo/apps/backend (expect 5750 passed — manifest-pinned)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -371,7 +501,6 @@ if [ "$RUN_BACKEND" = 1 ]; then
   # /tmp/ruff-cache can never block the unprivileged run.
   sudo docker exec z_sandbox_api sh -c \
     'mkdir -p /tmp/ruff-cache-nobody && chown 65534:65534 /tmp/ruff-cache-nobody'
-  set +e
   sudo docker exec -u 65534:65534 \
     -w /repo/apps/backend \
     -e HOME=/tmp \
@@ -384,32 +513,80 @@ if [ "$RUN_BACKEND" = 1 ]; then
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
     -e PG_BIN=/usr/lib/postgresql/17/bin/psql -e PGPASSWORD="$Z_SANDBOX_DB_PASSWORD" \
     z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tee "$LOG_DIR/backend-pytest.log" | tail -3
-  pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
-  [ "$tee_rc" = 0 ] || { echo "FATAL: backend evidence log unwritable" >&2; RESULTS+=("backend: FAIL (evidence log)"); }
-  [ "$rc" = 0 ] && RESULTS+=("backend: PASS") || { RESULTS+=("backend: FAIL (exit $rc)"); summarize_failures backend-pytest "$rc"; }
+  rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
+  settle "backend pytest" "$LOG_DIR/backend-pytest.log" '[0-9]+ passed' || true
+  manifest_note backend "$LOG_DIR/backend-pytest.log"
 fi
 
-# ── 6. web unit suite (from the image tree + /docs symlink) ─────────
+# ── 6. web gates: vitest + tsc + lint (from the image tree /app) ─────
 if [ "$RUN_WEB" = 1 ]; then
-  log "web suite — /docs symlink into the mounted repo"
+  log "web gate 1/4 — /docs symlink into the mounted repo (the parity fixture)"
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
-  log "web suite — vitest from /app (expect 1506 passed)"
-  set +e
-  sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
-  pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
-  [ "$tee_rc" = 0 ] || { echo "FATAL: web evidence log unwritable" >&2; RESULTS+=("web: FAIL (evidence log)"); }
-  [ "$rc" = 0 ] && RESULTS+=("web: PASS") || { RESULTS+=("web: FAIL (exit $rc)"); summarize_failures web-vitest "$rc"; }
+
+  log "web suite — vitest from /app (expect 1506 passed — manifest-pinned)"
+  sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 \
+    | tee "$LOG_DIR/web-vitest.log" | tail -8
+  rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
+  settle "web vitest" "$LOG_DIR/web-vitest.log" 'Tests[[:space:]]+[0-9]+ passed' || true
+  manifest_note web_unit "$LOG_DIR/web-vitest.log"
+
+  log "web gate 2/4 — tsc --noEmit from /app (zero errors = green)"
+  sudo docker exec -w /app z_sandbox_web npx tsc --noEmit 2>&1 \
+    | tee "$LOG_DIR/web-tsc.log" | tail -5
+  rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
+  settle "web tsc" "$LOG_DIR/web-tsc.log" 'error TS[0-9]+' || true
+
+  log "web gate 3/4 — eslint from /app (npm run lint; zero errors = green)"
+  sudo docker exec -w /app z_sandbox_web npm run lint 2>&1 \
+    | tee "$LOG_DIR/web-lint.log" | tail -5
+  rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
+  settle "web lint" "$LOG_DIR/web-lint.log" '[0-9]+ problems? ' || true
 fi
 
-# ── 7. e2e:full (runner inside web, corpus-armed api) ───────────────
+# ── 7. playwright mobile-nav gate (live: 17 rows, zero skips) ────────
+if [ "$RUN_MOBILE_NAV" = 1 ]; then
+  log "web gate 4/4 — playwright mobile-nav project (live; $MOBILE_NAV_MIN rows, zero skips)"
+  if ! arm_browser_leg; then
+    fail "web playwright mobile-nav" "browser leg could not be armed (web recreate / tools / relay)"
+  else
+    # E2E_API_URL: the rows in mobile-nav.spec.ts skip without it (the
+    # documented green-by-default contract) — the live gate sets it so a
+    # skip would be a REAL regression. E2E_DEMO_*: the specs' creds seam
+    # (e2e/creds.ts) throws without a pair — the demo substrate's own.
+    # CI stays unset: Playwright then REUSES the compose web service's
+    # dev server on :3000 (its webServer contract) instead of racing a
+    # second `next dev` on the read-only mount.
+    sudo docker exec -w /app \
+      -e E2E_API_URL="$BROWSER_API_URL" \
+      -e E2E_DEMO_EMAIL="$DEMO_EMAIL" -e E2E_DEMO_PASSWORD="$DEMO_PASSWORD" \
+      z_sandbox_web npx playwright test --project=mobile-nav 2>&1 \
+      | tee "$LOG_DIR/web-playwright-mobile-nav.log" | tail -12
+    rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
+    logfile="$LOG_DIR/web-playwright-mobile-nav.log"
+    mn_summary=$(grep -E '^\s*([0-9]+ (passed|failed|skipped|flaky|did not run))' "$logfile" | tail -1 | strip_ansi | sed -E 's/^[[:space:]]+//')
+    mn_passed=$(printf '%s' "$mn_summary" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+')
+    if [ "$TEE_RC" != 0 ]; then
+      fail "web playwright mobile-nav" "evidence log unwritable ($logfile)"
+    elif [ "$RC" = 0 ] && [ -n "$mn_passed" ] && [ "$mn_passed" -ge "$MOBILE_NAV_MIN" ] \
+         && ! printf '%s' "$mn_summary" | grep -qE 'skipped|failed|flaky|did not run'; then
+      pass "web playwright mobile-nav" "$mn_summary"
+      [ "$mn_passed" -eq "$MOBILE_NAV_MIN" ] || note "note: the mobile-nav project grew to $mn_passed rows — move MOBILE_NAV_MIN with it"
+    else
+      fail "web playwright mobile-nav" "exit $RC${mn_summary:+ — $mn_summary}"
+      grep -E '^\s+(✘|×|-)\s|[0-9]+\) ' "$logfile" | head -20 || true
+    fi
+  fi
+fi
+
+# ── 8. e2e:full (runner inside web, corpus-armed api) ────────────────
 if [ "$RUN_E2E" = 1 ]; then
-  log "e2e prep — web pinned to http://localhost:8000 (browser leg)"
-  NEXT_PUBLIC_API_URL="http://localhost:8000" compose up -d --wait --wait-timeout 300 web >/dev/null 2>&1 \
-    || { echo "web recreate FAILED"; RESULTS+=("e2e: FAIL (web recreate)"); }
-  # NOTE: the recreate wipes in-container installs — reinstall tools.
-  sudo docker exec z_sandbox_web sh -c \
-    'apt-get update -qq && apt-get install -y -qq --no-install-recommends bash curl python3 >/dev/null 2>&1; npx playwright install --with-deps chromium >/dev/null 2>&1; ln -sfn /repo/scripts /scripts; ln -sfn /repo/docs /docs; echo "  web tools + chromium ready"'
+  if ! arm_browser_leg; then
+    fail "e2e full" "browser leg could not be armed (web recreate / tools / relay)"
+  else
+  # the runner derives repo-relative paths from its own location: from
+  # the image tree it needs /scripts (its substrate step)
+  sudo docker exec z_sandbox_web sh -c 'ln -sfn /repo/scripts /scripts; echo "  /scripts linked"'
 
   log "e2e prep — mint the forced-reset corpus pair (fresh per run)"
   FR_STAMP="$(date +%Y%m%d%H%M%S)"
@@ -418,6 +595,7 @@ if [ "$RUN_E2E" = 1 ]; then
   printf '%s' "$FR_EMAIL" | sha256sum | cut -d' ' -f1 > "$CORPUS_FILE"
   BREACH_EMAIL_CORPUS_FILE=/repo/docker/.e2e-breach-corpus.txt \
     compose up -d --wait --wait-timeout 300 api >/dev/null 2>&1 \
+    && E2E_ARMED=1 \
     || echo "  WARNING: corpus api recreate failed — forced-reset spec will skip/fail"
   # P215-refresh hardening: the corpus-armed register/confirm pair
   # intermittently 500s in the first window after the api recreate
@@ -470,8 +648,7 @@ print(tokens[-1] if tokens else "None")
   done
   echo "  dedicated pair verify confirm: $fr_confirm"
 
-  log "e2e prep — HTTP forwarder in web + backend-log streamer"
-  start_forwarder z_sandbox_web "LOOPBACK_HTTP=1"
+  log "e2e prep — backend-log streamer into the web container"
   sudo docker logs -f z_sandbox_api 2>&1 \
     | sudo docker exec -i z_sandbox_web sh -c 'cat > /tmp/backend.log' &
   STREAMER_PID=$!
@@ -512,31 +689,31 @@ print(tokens[-1] if tokens else "None")
   fi
   sudo docker exec z_sandbox_web sh -c 'test -s /tmp/backend.log && echo "  backend.log streaming ($(stat -c%s /tmp/backend.log) bytes)"'
 
-  log "e2e — runner from /app (expect 92 passed)"
-  set +e
+  log "e2e — runner from /app (expect 92 passed — manifest-pinned)"
   sudo docker exec -w /app \
-    -e E2E_API_URL=http://localhost:8000 \
+    -e E2E_API_URL="$BROWSER_API_URL" \
     -e E2E_BACKEND_LOG=/tmp/backend.log \
     -e E2E_FORCED_RESET_EMAIL="$FR_EMAIL" \
     -e E2E_FORCED_RESET_PASSWORD="$FR_PASS" \
     z_sandbox_web node scripts/e2e-full-runner.mjs 2>&1 \
-      | tee "${E2E_LOG:-$LOG_DIR/e2e-full.log}" | tail -6
-  pipe_rcs=("${PIPESTATUS[@]}"); rc=${pipe_rcs[0]}; tee_rc=${pipe_rcs[1]:-0}
-  [ "$tee_rc" = 0 ] || { echo "FATAL: e2e evidence log unwritable" >&2; RESULTS+=("e2e: FAIL (evidence log)"); }
-  [ "$rc" = 0 ] && RESULTS+=("e2e: PASS") || { RESULTS+=("e2e: FAIL (exit $rc)"); summarize_failures e2e-full "$rc"; }
-
-  log "e2e restore — plain api + web (corpus off, default API URL)"
+      | tee "${E2E_LOG:-$LOG_DIR/e2e-full.log}" | tail -8
+  rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
+  settle "e2e full" "${E2E_LOG:-$LOG_DIR/e2e-full.log}" '[0-9]+ passed' || true
+  manifest_note e2e "${E2E_LOG:-$LOG_DIR/e2e-full.log}"
+  # the streamer has done its job — stop it before the restore recreates
   kill "$STREAMER_PID" 2>/dev/null || true; STREAMER_PID=""
-  BREACH_EMAIL_CORPUS_FILE="" compose up -d --wait --wait-timeout 300 api >/dev/null 2>&1 || true
-  rm -f "$CORPUS_FILE"
-  NEXT_PUBLIC_API_URL="http://api:8000" compose up -d --wait --wait-timeout 300 web >/dev/null 2>&1 || true
+  fi
 fi
 
-# ── 8. summary ───────────────────────────────────────────────────────
-log "summary"
-printf '  %s\n' "${RESULTS[@]}"
+# ── 9. restore + summary ─────────────────────────────────────────────
+restore_plain
+log "summary — P336 z-dev-sandbox gate matrix (evidence: $LOG_DIR)"
+for row in ${RESULTS[@]+"${RESULTS[@]}"}; do
+  IFS='|' read -r status gate detail <<<"$row"
+  printf '  [%s] %s — %s\n' "$status" "$gate" "$detail"
+done
 sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Status}}'
-case " ${RESULTS[*]} " in
-  *FAIL*) exit 1 ;;
-  *) echo "ALL SELECTED SUITES GREEN"; exit 0 ;;
+case " ${RESULTS[*]+${RESULTS[*]}} " in
+  *FAIL*) echo "ONE OR MORE GATES FAILED"; exit 1 ;;
+  *) echo "ALL SELECTED GATES GREEN"; exit 0 ;;
 esac

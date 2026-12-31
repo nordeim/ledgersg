@@ -8,21 +8,40 @@
 # P335 (the cross-site guard's Origin arm): the four cookie-bearing
 # auth sites (login / refresh / logout / the WebAuthn assertion
 # finish) refuse a browser request whose Origin is neither the
-# API's own host nor CORS-allowed. This stack runs the DEVELOPMENT
-# profile with no CORS_ALLOWED_ORIGINS knob here, so CORS is
-# allow-all and the arm never refuses — and the contained API has
-# no browser caller by design (apps/web is excluded). An operator
-# who pins the list through the environment (the P200 knob) binds
-# the arm too: a browser caller must then be in that list.
-# Header-less API clients are untouched either way.
+# API's own host nor CORS-allowed.
+# P336/F5: the stack runs the SERVICE profile (config.settings.service
+# — the Docker/script API entrypoint profile; the anchor named
+# config.settings.development before this wave). CORS therefore follows
+# base — the explicit loopback pair, allow-all OFF — so the Origin arm
+# BINDS for browser callers (the development profile was allow-all and
+# the arm never refused): a browser caller must be in
+# CORS_ALLOWED_ORIGINS. The contained API has no browser caller by
+# design (apps/web is excluded); header-less API clients are untouched
+# either way.
+# P336/F5: the contained-services contract is PINNED by
+# tests/security/test_backend_docker_compose_truth_p336.py (the service
+# set, both databases, the healthchecks, the depends_on gates, the
+# settings profile) so this file cannot drift silently.
 x-backend-env: &backend-env
-  # P95/A05: DEBUG defaults OFF; override with LEDGERSG_DOCKER_DEBUG=true
-  # for a development container.
+  # P95/A05: DEBUG defaults OFF; the line stays env-driven (default
+  # false).
+  # P336/F5: under config.settings.service DEBUG is OFF by the PROFILE
+  # (the profile pins it) — the service profile does not read this
+  # knob. Before this wave the development profile pinned it TRUE, so
+  # the container served DEBUG pages whatever this line said. A DEBUG
+  # container is a deliberate DJANGO_SETTINGS_MODULE override through a
+  # compose override file, never this file's default.
   DEBUG: "${LEDGERSG_DOCKER_DEBUG:-false}"
   # P95/A05: SECRET_KEY is REQUIRED — `up` without it fails fast with
   # the message below (the orchestrator generates one into .docker.env;
   # never ship a compose literal that a copy-paste deployment would
   # inherit — it signs the platform's JWTs).
+  # P336/F5: the service profile CONSUMES this value and gates it (a
+  # >= 50-char value with no weak prefix — ImproperlyConfigured
+  # otherwise, so a weak key stops the api at boot). Before this wave
+  # the development profile ignored the env and signed every JWT with
+  # its own repo-public throwaway literal; the :? below only gated
+  # compose interpolation.
   SECRET_KEY: "${LEDGERSG_DOCKER_SECRET_KEY:?set LEDGERSG_DOCKER_SECRET_KEY (a random >= 50-char value; the orchestrator's `up` generates one into .docker.env)}"
   DB_NAME: ledgersg_dev
   # P95/A05: the serving role is the LEAST-PRIVILEGE application role
@@ -36,7 +55,15 @@ x-backend-env: &backend-env
   # P95/A05: Redis requires authentication (the P94 shape was an
   # unauthenticated port published on every interface).
   REDIS_URL: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD (the orchestrator's `up` generates one into .docker.env)}@redis:6379/0"
-  DJANGO_SETTINGS_MODULE: config.settings.development
+  # P336/F5: config.settings.service — the Docker/script API entrypoint
+  # profile: DEBUG off, the env SECRET_KEY consumed and gated, console
+  # log + email handlers (the verification token rides `docker logs`),
+  # /admin/ not mounted, the base (production-default) rate-limit
+  # budgets. Celery tasks are DISPATCHED to the redis broker (base never
+  # sets CELERY_TASK_ALWAYS_EAGER), so the worker pair below is the
+  # serving pair. The contained pytest lane is unaffected: pytest.ini
+  # pins config.settings.testing over this value.
+  DJANGO_SETTINGS_MODULE: config.settings.service
   # P193 (report 1's L-2): the health-detail gate's knob. UNSET (the
   # default) keeps the full detail body — the compose healthcheck and
   # the orchestration health sweep read it as-is. SET on a cloud-
@@ -231,6 +258,15 @@ services:
     # P11/H-7: check-then-runserver — the old command ran
     # `migrate --run-syncdb`, permanently disabled in this architecture
     # (the schema loads via the db service's initdb volume above).
+    # P336/F5 (the boot ORDER, pinned by the truth gate): on a fresh
+    # volume the db service's first boot runs the initdb chain on its
+    # socket-only temporary server (01-schema.sql → ledgersg_dev ·
+    # 02-test-db.sh → the pytest database · 03-app-role.sh → the serving
+    # password + the init-complete marker). The db healthcheck stays
+    # STARTING until the marker exists and depends_on above is
+    # service_healthy, so the command below (check → seed the beat rows
+    # → serve) only ever runs against BOTH provisioned databases. The
+    # api never loads the schema itself.
     # P176/NEW-7: the beat-row seeder runs BEFORE runserver — a fresh
     # volume's DatabaseScheduler otherwise schedules NOTHING (the
     # initdb chain provisions the tables, never the rows). Idempotent

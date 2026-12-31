@@ -216,8 +216,16 @@ class TestOverdueFilingAlertP274:
         test_organisation.save(
             update_fields=["gst_registered", "gst_filing_frequency"]
         )
-        period_end = _today().replace(day=1) - timedelta(days=1)
-        due = _today() + timedelta(days=10)  # inside the 14-day window
+        # P336/B4 (DASH-01): the row is re-anchored to a FROZEN clock —
+        # the alert reads the CALENDAR due date (a month end), so on a
+        # real month end this row met the due-day arm (HIGH) instead of
+        # the approaching arm it pins. 2027-01-21 → due 2027-01-31 (10
+        # days out): the MEDIUM arm is the subject on every real date.
+        from unittest.mock import patch
+
+        frozen = date(2027, 1, 21)
+        period_end = date(2026, 12, 31)
+        due = date(2027, 1, 31)  # inside the 14-day window
         GSTReturn.objects.create(
             org=test_organisation,
             return_type="F5",
@@ -226,9 +234,13 @@ class TestOverdueFilingAlertP274:
             filing_due_date=due,
             status="DRAFT",
         )
-        alerts = DashboardService().generate_compliance_alerts(
-            str(test_organisation.id)
-        )
+        with patch(
+            "apps.reporting.services.dashboard_service.timezone.localdate",
+            return_value=frozen,
+        ):
+            alerts = DashboardService().generate_compliance_alerts(
+                str(test_organisation.id)
+            )
         approaching = [
             a for a in alerts if a["id"].startswith("gst_filing")
         ]

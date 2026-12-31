@@ -963,6 +963,53 @@ keeping:
    must print the rows under firefox, webkit, Mobile Safari AND
    mobile-nav, and NOT under Mobile Chrome.
 
+## 3d. The P336 session's working sandbox configuration (session 677 — the exact layout this sandbox ran)
+
+The validated end-state of the 2026-12-31 P336 rebuild (the plan's own
+baseline was measured on it). Every path below is REAL for this host —
+replace them only when the prefix differs.
+
+- **PostgreSQL 17 rootless** under `/home/z/my-project/pg/root` (the
+  data dir `/home/z/my-project/pg/data`, port 5432, superuser
+  `postgres` / `postgres` over TCP scram). The binaries live at
+  `/home/z/my-project/pg/root/usr/lib/postgresql/17/bin` — this is the
+  `PG_BIN` the pytest recipe below exports. `bash docs/setup_pg_z.sh`
+  (with the default `PG_BASE`) reproduces it; it ends
+  `[pg] ready: …`.
+- **Databases**: `ledgersg_dev` + `test_ledgersg_dev`, both loaded from
+  `apps/backend/database_schema.sql` as the superuser
+  (`-v ON_ERROR_STOP=1`; the P332 guard refuses a populated database).
+  The census at v1.2.108 is **48 domain objects / 158 RLS policies** on
+  EACH database. The runtime role is `ledgersg_app` with the
+  `.env.example` password convention (`CHANGE_ME_IN_PRODUCTION` in dev;
+  the schema provisions the role NOLOGIN — the `ALTER ROLE … WITH LOGIN
+  PASSWORD` step is mandatory or the RLS families fail 28 rows).
+- **Redis 7.2.5** built from source (`docs/setup_leg_redis.sh`) under
+  `/home/z/redis/root/usr/bin/redis-server`, daemonized on **6379**,
+  data dir `/home/z/redis/data`; the socket probe answers `+PONG`.
+- **The Python venv** at `apps/backend/.venv` (Python 3.12, Django
+  6.0.11 per the pyproject pin; `pip install -e ".[dev]"`).
+- **node_modules + Playwright Chromium 1208** in `apps/web`
+  (`npm install && npx playwright install chromium`).
+- **The dev servers**: the API on **8001** via
+  `apps/backend/.venv/bin/python manage.py runserver 127.0.0.1:8001`
+  and the web dev server on **3000** (`npm run dev`), with
+  `NEXT_PUBLIC_API_URL=http://localhost:8001` in `apps/web/.env.local`
+  (keep the same hostname form on both sides).
+- **The pytest recipe** (the canonical bare form — it collects `tests/`
+  AND `apps/*/tests/` + `common/tests/`; 5764+ tests at P336):
+  ```bash
+  cd apps/backend && PG_BIN=/home/z/my-project/pg/root/usr/lib/postgresql/17/bin \
+    PGPASSWORD=CHANGE_ME_IN_PRODUCTION .venv/bin/python -m pytest -p no:cacheprovider
+  ```
+  (`make test` from `apps/backend` is the same invocation.)
+- **The gates list** (all green on this sandbox): `ruff check .` from
+  `apps/backend`; `ruff check --select E501,I001,W,N apps common config
+  tests`; `make lint-mypy` + `make lint-mypy-tests` (the shrink-only
+  ratchets); `npx vitest run`; `npx tsc --noEmit`; `npm run lint` with
+  `NODE_OPTIONS=--max-old-space-size=1400` when the dev servers are
+  resident; `npx playwright test`.
+
 ## 4. Redis (rootless, built from source — required)
 
 The backend 500s every org-scoped request with `tenant_context_error`

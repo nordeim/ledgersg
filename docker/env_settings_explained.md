@@ -1,3 +1,160 @@
+# P336 (2026-12-31) — the COMPLETE variable reference for the z-dev-sandbox family
+
+This section is the current, complete reference: every environment
+variable that `docker/docker-compose-z-dev-sandbox.yml`, the backend
+(`config/settings/base.py` + `development.py` + `testing.py`), the web
+app (`apps/web`) and the gate runner (`docker/run_z_sandbox_tests.sh`)
+read — **name · purpose · dev value · where it is consumed**. The
+transcript-style notes further down (the P192-era account/cookie walk,
+the P193 knob addendum, the per-refresh execution records) are the DATED
+HISTORICAL RECORD and are retained verbatim; where they disagree with
+this section, this section is the truth at the P336 tree.
+
+The z-dev-sandbox is INTENTIONALLY a testing/development/demo
+environment — DEBUG on, the Django dev server, the Next dev server, the
+demo credentials — and `https://ledgersg.jesspete.shop` /
+`https://ledgersg-api.jesspete.shop` are that same dev stack behind a
+Cloudflare Tunnel. The "dev value" column is therefore the value the
+mirror RUNS with; the "public tunnel" notes say only which variables a
+tunnel host sets so the browser leg reaches the services, nothing more.
+
+## A. Host-side interpolation variables (the `${VAR}` the compose file reads)
+
+Compose evaluates these from the HOST environment — or a `.env` file
+beside the compose file (`docker/.env`) — BEFORE any container exists.
+`:?` means compose refuses every subcommand (even `ps`/`down`) until the
+variable is set (README pitfall #1); `:-` carries a default.
+
+| Variable | Purpose | Dev value | Consumed by |
+|---|---|---|---|
+| `Z_SANDBOX_SECRET_KEY` **(:?)** | the JWT signing key of the dev API | any ≥50-char dev string; the runner's fallback is `ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef` | → api `SECRET_KEY`. `config/settings/base.py` (`SECRET_KEY = config("SECRET_KEY")`) captures it into `SIMPLE_JWT["SIGNING_KEY"]`, so it signs every access/refresh token. `development.py` then rebinds Django's own `SECRET_KEY` setting to its labelled dev literal — Django signing (CSRF, reset tokens) uses that literal, NOT this value. The production profile refuses this published literal (the P310 key-custody denylist). |
+| `Z_SANDBOX_DB_PASSWORD` **(:?)** | the PostgreSQL superuser bootstrap password | `ledgersg_secret_to_change` (DEPLOYMENT.md §3 parity) | → db `POSTGRES_PASSWORD` (the `ledgersg` superuser, set by the official image on its empty-volume first boot ONLY); the initdb chain's psql connections; the runner's pytest `-e DB_PASSWORD` (the suite connects as the `ledgersg` superuser). Changing it on an existing volume does nothing until `down -v`. |
+| `Z_SANDBOX_APP_PASSWORD` **(:?)** | the least-privilege serving role's password | `CHANGE_ME_IN_PRODUCTION` — **must stay exactly this** | → db `POSTGRES_APP_PASSWORD` (`docker-initdb/03-app-role.sh`: `ALTER ROLE ledgersg_app … PASSWORD`, first boot only) AND api `DB_PASSWORD` (the dev server connects as `ledgersg_app`, FORCE RLS applies). The app-role pytest lane (`tests/security/test_app_role_lane_p276.py`) and the RLS tests connect directly as `ledgersg_app` with this hardcoded password — any other value fails them with `password authentication failed` while the stack looks healthy. |
+| `Z_SANDBOX_REDIS_PASSWORD` **(:?)** | the Redis `requirepass` value | `ledgersg_redis_dev_password` (the runner's fallback) | → redis `Z_SANDBOX_REDIS_PASSWORD` (the server's `--requirepass`, read through the `$$`-escaped shell form; the healthcheck's `redis-cli -a`), api `REDIS_URL` (embedded as `redis://:<pw>@redis:6379/0`), and the loopback forwarder's one-shot AUTH injection (the runner passes it to `docker exec -e`). |
+| `BREACH_EMAIL_CORPUS_FILE` | HIBP-style breach-corpus passthrough for the e2e forced-reset legs | empty = screening OFF (the availability doctrine) | → api `BREACH_EMAIL_CORPUS_FILE` (`base.py`: `config("BREACH_EMAIL_CORPUS_FILE", default="")`). The runner mints a one-line sha256 corpus at `docker/.e2e-breach-corpus.txt` and recreates api with `/repo/docker/.e2e-breach-corpus.txt`; the health body reports `breach_corpus.email.loaded`. |
+| `Z_SANDBOX_TRUSTED_PROXIES` | proxy IPs whose forwarded chain the rate limiter trusts | empty — key on `REMOTE_ADDR` | → api `TRUSTED_PROXIES` (`base.py`, comma-separated). On the tunnel host the refresh runs set `127.0.0.1` (cloudflared's loopback peer). |
+| `Z_SANDBOX_CORS_ORIGINS` | the exact web origins allowed cross-origin with credentials | empty — the development profile then allows ANY origin (the loopback DX posture) | → api `CORS_ALLOWED_ORIGINS` (`base.py` Csv list; `development.py`: `CORS_ALLOW_ALL_ORIGINS = not config("CORS_ALLOWED_ORIGINS")` — the P200 fix, so SET means allow-all OFF and this list binds). On the tunnel host: `https://ledgersg.jesspete.shop`. |
+| `Z_SANDBOX_WEBAUTHN_RP_ID` | the passkey relying-party id | `localhost` | → api `WEBAUTHN_RP_ID` (`base.py`). Passkeys are DEAD on a public hostname with the default; the tunnel host sets `ledgersg.jesspete.shop`. |
+| `Z_SANDBOX_WEBAUTHN_ORIGIN` | the passkey ceremony's expected origin | `http://localhost:3000` | → api `WEBAUTHN_ORIGIN` (`base.py`). The tunnel host sets `https://ledgersg.jesspete.shop`. |
+| `Z_SANDBOX_HEALTH_DETAIL_TOKEN` | the health-detail gate | empty — `/api/v1/health/` returns the full body | → api `HEALTH_DETAIL_TOKEN` (`base.py`; the health view renders the `audit_emit`/`breach_corpus` blocks only to requests carrying `X-Health-Token`). The api healthcheck sends the token when set, so the in-network probe always sees the full body. |
+| `Z_SANDBOX_BUILD_SHA` | build provenance: the commit the images were built from | empty — the health body carries no `build_sha` key | → api `LEDGERSG_BUILD_SHA` (`base.py`); `/api/v1/health/` self-reports it as `build_sha`. The mirror COPIES code at build, so the runtime env is the honest provenance channel; the refresh runs export `$(git rev-parse HEAD)`. |
+| `Z_SANDBOX_SESSION_HINT_DOMAIN` | the `Domain` of the JS-readable `session_hint` cookie | empty — host-only on the API hostname | → api `SESSION_HINT_COOKIE_DOMAIN` (`base.py`; `apps/core/views/_refresh_cookie.py`). On the split-host tunnel a full reload bounces to `/login` while unset; the tunnel host sets `.jesspete.shop` (the P202 closure — only the hint moves, the HttpOnly refresh cookie stays host-only). |
+| `NEXT_PUBLIC_API_URL` | the browser-facing API origin the web app bundles | `http://api:8000` (service-to-service inside the compose network) | → web `NEXT_PUBLIC_API_URL`, read at dev-server start by `next.config.ts` (the development `/api/*` rewrite), `src/proxy.ts` + `src/lib/csp.ts` (the CSP `connect-src`) and `src/lib/api-client.ts` (`API_BASE_URL`). The runner pins `http://localhost:8000` for the browser leg; the tunnel host sets `https://ledgersg-api.jesspete.shop`. |
+| `Z_SANDBOX_DB_BIND` | the host interface the PostgreSQL port binds | `127.0.0.1` | compose `ports:` of `db` (`<bind>:5432:5432`). A CI host sets `0.0.0.0` deliberately. |
+| `Z_SANDBOX_REDIS_BIND` | the host interface the Redis port binds | `127.0.0.1` | compose `ports:` of `redis` (`<bind>:6379:6379`). |
+| `Z_SANDBOX_API_BIND` | the host interface the API port binds | `127.0.0.1` | compose `ports:` of `api` (`<bind>:8000:8000`). |
+| `Z_SANDBOX_WEB_BIND` | the host interface the web port binds | `127.0.0.1` | compose `ports:` of `web` (`<bind>:3000:3000`). |
+| `PGDATA` | the data directory the db healthcheck probes for the init-completion marker | `/var/lib/postgresql/data` (the image's own; compose's `:-` default) | compose `healthcheck` of `db` (`test -f ${PGDATA:-…}/.ledgersg-init-complete`). Do NOT export `PGDATA` on the host — compose would substitute it into the probe. |
+
+The compose file's `$$Z_SANDBOX_REDIS_PASSWORD` spellings (redis
+`command:` and healthcheck) are the CONTAINER-side form: `$$` escapes
+interpolation, so the container's shell expands the variable the redis
+service's `environment:` block sets.
+
+## B. Container environment the compose sets (the api `x-dev-env` anchor, db, redis, web)
+
+The api image carries NO `apps/backend/.env` (`.dockerignore` excludes
+it), so this block is the ONLY env layer the development settings read;
+every variable in section C takes its code default inside the mirror.
+
+| Container variable | Value in the mirror | Consumed by |
+|---|---|---|
+| `DJANGO_SETTINGS_MODULE` | `config.settings.development` | `manage.py` (runserver, check) — selects the dev profile: DEBUG on, console email, the raised e2e rate budgets, the 1h/30d JWT lifetimes. |
+| `DEBUG` | `"true"` | `base.py` reads it (`cast=bool`), then `development.py` pins `DEBUG = True` — the env value is inert under the dev profile; the line states the dev posture explicitly. |
+| `SECRET_KEY` | from `Z_SANDBOX_SECRET_KEY` | `base.py` → `SIMPLE_JWT["SIGNING_KEY"]` (JWT signing). Django's `SECRET_KEY` setting is `development.py`'s labelled dev literal. |
+| `DB_NAME` | `ledgersg_dev` | `development.py` (`config("DB_NAME")`) — the database the dev server serves. The runner's pytest leg overrides it to `test_ledgersg_dev` (the P62 doctrine: the suite must never target the dev DB). |
+| `DB_USER` | `ledgersg_app` | `development.py` — the least-privilege serving role (FORCE RLS applies; the superuser never serves). The pytest leg overrides to `ledgersg`. |
+| `DB_PASSWORD` | from `Z_SANDBOX_APP_PASSWORD` | `development.py`. The pytest leg overrides to the superuser password. |
+| `DB_HOST` | `db` | `development.py`/`base.py` — the compose service name. |
+| `DB_PORT` | `5432` | `base.py`. |
+| `REDIS_URL` | `redis://:<pw>@redis:6379/0` | `base.py` — ONE URL feeds THREE consumers: `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` and the default cache `LOCATION`. (Unset, the code defaults are `…/0` for Celery and `…/1` for the cache; in the mirror both land on db 0. The testing profile replaces the cache with its own `TEST_REDIS_URL` default, `redis://localhost:6379/1` — the reason the runner starts a loopback relay.) |
+| `TRUSTED_PROXIES` · `CORS_ALLOWED_ORIGINS` · `WEBAUTHN_RP_ID` · `WEBAUTHN_ORIGIN` · `HEALTH_DETAIL_TOKEN` · `LEDGERSG_BUILD_SHA` · `SESSION_HINT_COOKIE_DOMAIN` · `BREACH_EMAIL_CORPUS_FILE` | from the `Z_SANDBOX_*` / `BREACH_*` variables of section A | `base.py` (+ `development.py` for the CORS toggle) — see section A. |
+| db: `POSTGRES_DB` | `ledgersg_dev` | the official postgres entrypoint — the database created on first boot, into which `01-schema.sql` (the mounted `apps/backend/database_schema.sql`) loads. |
+| db: `POSTGRES_USER` | `ledgersg` | the entrypoint — the superuser it creates; `POSTGRES_PASSWORD` is its password. The initdb scripts connect as this user. |
+| db: `POSTGRES_PASSWORD` | from `Z_SANDBOX_DB_PASSWORD` | the entrypoint (first boot only). |
+| db: `POSTGRES_APP_PASSWORD` | from `Z_SANDBOX_APP_PASSWORD` | `docker-initdb/03-app-role.sh` (`ALTER ROLE ledgersg_app`). |
+| db: `POSTGRES_TEST_DB` | `test_ledgersg_dev` | `docker-initdb/02-test-db.sh` (creates the database and loads the same schema) and `docker/z-sandbox-initdb/04-demo-substrate.sh` (the dev/test object-count parity assertion). Stated explicitly in the compose; the scripts' own default is the same name. |
+| redis: `Z_SANDBOX_REDIS_PASSWORD` | from the host variable | the redis `command:` (`--requirepass "$Z_SANDBOX_REDIS_PASSWORD"`) and healthcheck, through the `$$` form. |
+| web: `NEXT_PUBLIC_API_URL` | from the host variable | see section A. |
+| web: `NODE_ENV` | `development` | Next.js (the dev server) and `next.config.ts` (the `/api/*` rewrite is registered only under `development`). |
+
+## C. Variables the backend reads that the compose does NOT set (code defaults apply inside the mirror)
+
+Listed so the picture is complete: `apps/backend/.env.example` documents
+these for a native sandbox; in the mirror they are absent from the
+environment, so each takes the value shown. Development-profile defaults
+unless noted; "production-only" rows are not read by the development
+profile at all.
+
+| Variable | Default inside the mirror | Consumed by |
+|---|---|---|
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | `base.py` (Csv); `development.py` re-reads the env (the P215/CR-1 seam — NOT hardcoded; the compose simply does not plumb it). Effect: `Host: api:8000` is a `DisallowedHost` 400 — the "localhost rule". A tunnel host therefore needs its cloudflared origin request to present a Host this list accepts (the recorded live verification passed, so that host's tunnel configuration already does; the tunnel config itself is operator-side). |
+| `CORS_ALLOW_ALL_ORIGINS` | derived — `True` while `CORS_ALLOWED_ORIGINS` is unset | `development.py`. |
+| `DEBUG_TOOLBAR` | `True` (the toolbar mounts; `INTERNAL_IPS = ["127.0.0.1"]`) | `development.py`. |
+| `CELERY_ALWAYS_EAGER` | `True` — tasks run inline, synchronously | `development.py` (the mirror has no celery/beat services by design). |
+| `ENABLE_ADMIN` | `True` — `/admin/` mounts | `development.py` → `config/urls.py`. |
+| `RATELIMIT_ENABLE` | `True` (the dev profile raises the e2e budgets: login 60/min per IP, etc.) | `base.py`. |
+| `WEBAUTHN_RATELIMIT_IP` · `WEBAUTHN_RATELIMIT_USER` | `60/minute` each | `development.py`. |
+| `DEFAULT_FROM_EMAIL` | `noreply@ledgersg.sg` | `base.py`. |
+| `INVITATION_WEB_URL` | `http://localhost:3000` | `base.py` → `apps/core/services/email_invitation_service.py` (invitation claim links). |
+| `EMAIL_BACKEND` | the console backend — `development.py` hardcodes it; the env var is inert under the dev profile (verification tokens therefore appear in `docker logs z_sandbox_api`) | `development.py`. |
+| `AP_ENCRYPTION_KEY` · `MFA_ENCRYPTION_KEY` | `development.py`'s labelled dev literals (the env values are inert under the dev profile) | `development.py` (rebinding `base.py`). |
+| `AP_ENCRYPTION_KEY_PREVIOUS` · `MFA_ENCRYPTION_KEY_PREVIOUS` | empty — no rotation window | `base.py`. |
+| `MFA_RECOVERY_PEPPER` | empty — recovery codes hash without a server pepper | `base.py`. |
+| `AP_URL_ALLOWLIST` | `api.storecove.com,api-sandbox.storecove.com` | `base.py` (Csv). |
+| `REQUIRE_FILING_MFA` | `False` (the dev default; production flips it to `True`) | `base.py` (`_config_bool`). |
+| `UEN_CLAIM_WINDOW_DAYS` · `FILING_BREAK_GLASS_WINDOW_DAYS` | `14` · `7` | `base.py`. |
+| `BREACH_PASSWORD_CORPUS_FILE` | empty — password screening OFF | `base.py` → `apps/core/validators.py`. |
+| `BREACH_CORPUS_MAX_BYTES` | `268435456` | `base.py`. |
+| `RATELIMIT_IP_META_KEY` | unset — key on `REMOTE_ADDR` | `base.py`. |
+| `AUDIT_CHANGED_FIELDS_FROM` | unset — full coverage | `base.py`. |
+| `SENTRY_DSN` | unset — no Sentry | `base.py`. |
+| `ADMIN_EMAIL` · `LOG_DIR` · `EMAIL_HOST` · `EMAIL_PORT` · `EMAIL_USE_SSL` · `EMAIL_HOST_USER` · `EMAIL_HOST_PASSWORD` | production-only — read by `config/settings/production.py`, never by the development profile | — |
+
+## D. Test-run variables (the runner's `docker exec -e` overrides — never part of the serving environment)
+
+| Variable | Value the runner passes | Consumed by |
+|---|---|---|
+| `DB_NAME` | `test_ledgersg_dev` | `config/settings/testing.py` — read from the ENVIRONMENT ONLY (never decouple/.env): both the connection and pytest's `TEST.NAME`. The schema-loaded test database; the dev database is never touched. |
+| `DB_USER` · `DB_PASSWORD` | `ledgersg` · the superuser password | `testing.py` — the suite's owner connection (decouple read; env wins). |
+| `DJANGO_SETTINGS_MODULE` | `config.settings.testing` | pytest's Django setup — the testing profile (DEBUG off, MD5 hashing, throttles off, synchronous Celery, the tolerant urlconf). |
+| `RUFF_CACHE_DIR` | `/tmp/ruff-cache-nobody` (a nobody-owned dir) | ruff, invoked by the tree's lint-gate tests. `/repo` is read-only; the image bakes `/tmp/ruff-cache`, the unprivileged leg needs its own writable dir. |
+| `TEST_PG_HOST` | `127.0.0.1` | the direct-psycopg tests (`test_app_role_lane_p276.py`, the RLS suites) — the P215/CR-3 host seam; reaches `db` through the loopback forwarder. (`TEST_PG_PORT` defaults to 5432.) |
+| `SECRET_KEY` | a pytest-only literal | inert under the testing profile (which pins its own literal) — passed for parity with the P110 orchestrator's invocation. |
+| `HOME` | `/tmp` | the unprivileged (`-u 65534`) pytest leg's home. |
+| `PGPASSWORD` · `PG_BIN` | the superuser password · `/usr/lib/postgresql/17/bin/psql` | the rung-history gates that shell out to psql (the P244 family). |
+| `GIT_CONFIG_COUNT` · `GIT_CONFIG_KEY_0` · `GIT_CONFIG_VALUE_0` | `1` · `safe.directory` · `/repo` | git, invoked by the root-census gate (`git ls-files` over the read-only mount owned by another uid). |
+| web: `E2E_API_URL` | `http://localhost:8000` (the browser leg) | `apps/web/playwright.config.ts` (a set value = the LIVE suite: serial, one worker) and the backend-gated specs (`mobile-nav.spec.ts` skips without it). |
+| web: `E2E_DEMO_EMAIL` · `E2E_DEMO_PASSWORD` | the demo substrate pair (`demo@ledgersg.sg` / `demo1234pass`) — for the mobile-nav gate | `apps/web/e2e/creds.ts` (`runEmail()`/`runPassword()` — a missing pair is a visible error, the P99/L-04 contract). |
+| web: `E2E_BACKEND_LOG` | `/tmp/backend.log` inside the web container | the e2e runner (`scripts/e2e-full-runner.mjs`) and the forced-reset spec — the api log the runner streams into the container. |
+| web: `E2E_FORCED_RESET_EMAIL` · `E2E_FORCED_RESET_PASSWORD` | the per-run minted corpus pair | `e2e/creds.ts` (`forcedResetEmail()`) + the forced-reset spec. |
+| forwarder: `LOOPBACK_HTTP` | `1` in the web container | `docker/z-sandbox-loopback-forwarder.py` — adds the `127.0.0.1:8000 → api:8000` relay (the browser leg's API origin). `LOOPBACK_DB_HOST`/`LOOPBACK_DB_PORT`/`LOOPBACK_REDIS_HOST`/`LOOPBACK_REDIS_PORT` default to `db`/`5432`/`redis`/`6379`; `Z_SANDBOX_REDIS_PASSWORD` is the AUTH it injects. |
+
+## E. Image-baked environment and build arguments (the two Dockerfiles)
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `PYTHONDONTWRITEBYTECODE=1` · `PYTHONUNBUFFERED=1` · `PIP_NO_CACHE_DIR=1` · `PIP_DISABLE_PIP_VERSION_CHECK=1` · `DEBIAN_FRONTEND=noninteractive` · `PATH=/opt/venv/bin:…` | `docker/z-sandbox-backend.Dockerfile` (`ENV`) | the venv leg's Python/pip posture; `PATH` puts the venv's `python`/`pytest`/`ruff` first. |
+| `RUFF_CACHE_DIR=/tmp/ruff-cache` | the backend Dockerfile (`ENV`) | ruff's cache outside the read-only `/repo` (the class-K fix). |
+| `NODE_ENV=development` · `NEXT_TELEMETRY_DISABLED=1` | `docker/z-sandbox-web.Dockerfile` (`ENV`) | the dev-server posture; no telemetry. |
+| `WITH_PLAYWRIGHT` | the web Dockerfile (`ARG`, default `0`) | `docker compose build --build-arg WITH_PLAYWRIGHT=1 web` bakes chromium into the image (the documented alternative to the runner's runtime install). |
+| `PLAYWRIGHT_BROWSERS_PATH` | read by Playwright at runtime (unset → `~/.cache/ms-playwright`) | the runner's tools check looks for `chromium*` there before installing. |
+
+## F. The web app's own variables (for completeness — `apps/web/.env.example`)
+
+| Variable | Dev value | Consumed by |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` natively; see section A in the mirror | `next.config.ts`, `src/proxy.ts`, `src/lib/csp.ts`, `src/lib/api-client.ts`. |
+| `NEXT_OUTPUT_MODE` | `standalone` (the default when unset) | `next.config.ts` (`output`/`distDir`). The dev server ignores the distinction until `next build`. |
+| `PLAYWRIGHT_BASE_URL` | `http://localhost:3000` (unset) | `playwright.config.ts` — `baseURL` and the `webServer` readiness probe. |
+| `PLAYWRIGHT_PROJECTS` | unset = chromium + mobile-nav; `all` = the five-browser matrix | `playwright.config.ts`. |
+| `CI` | unset (the runner never sets it) | `playwright.config.ts` — `forbidOnly`, retries, `workers`, and `reuseExistingServer` (unset = REUSE the compose web service's dev server; a set value would launch a doomed second `next dev` on the read-only mount). |
+| `E2E_API_URL` · `E2E_DEMO_EMAIL` · `E2E_DEMO_PASSWORD` · `E2E_DEMO_UEN` · `E2E_BACKEND_LOG` · `E2E_FORCED_RESET_EMAIL` · `E2E_FORCED_RESET_PASSWORD` | Playwright/e2e tooling only — never read by the app | see section D and `apps/web/.env.example`'s E2E section. |
+
+---
+
+# DATED RECORD (retained verbatim) — the P192-era walk, the P193 knob addendum and the per-refresh execution notes
+
 Checking the live account landscape, the token/cookie lifetimes in code, and how each of those env vars is wired through the compose file:
 +4 commands, 3 thoughts, 1 read
 Code evidence is complete (access 15 min, refresh 7 days sliding, no idle-logout timer anywhere in the frontend). Now the live empirical check — decoding the actually-issued external tokens (lifetimes only, never the values) and proving refresh rotation extends the session:

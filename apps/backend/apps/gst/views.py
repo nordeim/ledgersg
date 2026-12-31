@@ -859,10 +859,15 @@ class GSTReturnRequestF7View(APIView):
 
         serializer = GSTReturnRequestF7Serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        from apps.core.services import mfa_service
+
+        # P336/B1: the actor + lineage ride the filing gate
         gst_return = GSTReturnService.request_f7(
             org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
             reason=serializer.validated_data["reason"],
+            actor_id=request.user.pk,
+            actor_sid=mfa_service.actor_sid(request),
         )
         return Response(
             {

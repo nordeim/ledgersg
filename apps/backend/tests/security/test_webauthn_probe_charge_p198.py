@@ -56,14 +56,18 @@ _OLD_PW = "testpassword123"
 
 def _enroll_passkey(user: AppUser):
     """The registration through the service seam — returns the bound
-    software authenticator (the p139 helper's own shape)."""
-    from tests.security.software_authenticator import b64url_decode
+    software authenticator (the p139 helper's own shape). P336/A1: the
+    second and later enrolments need the ``factor_add`` window on the
+    calling lineage (the live-set ladder registers several credentials)
+    — the fixture arms it for every enrolment; the first is exempt."""
+    from tests.security.software_authenticator import arm_factor_add, b64url_decode
 
+    sid = arm_factor_add(user)
     authenticator = _authenticator(user)
-    begin = webauthn_service.begin_registration(user, _OLD_PW)
+    begin = webauthn_service.begin_registration(user, _OLD_PW, sid=sid)
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
-    webauthn_service.finish_registration(user, payload, _OLD_PW)
+    webauthn_service.finish_registration(user, payload, _OLD_PW, sid=sid)
     return authenticator
 
 

@@ -483,6 +483,20 @@
 #           pair [seed + manage]; P104 reinit + the verification pair
 #           [test + shell]. The non-Docker serving path remains
 #           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
+#           P336/F5 (the backend Docker family — deliberately NO
+#           version entry: the version cells are owned elsewhere in
+#           this wave): the serving trio (api/celery/beat) runs the
+#           SERVICE profile (config.settings.service — the Docker/
+#           script API entrypoint profile; the compose anchor named
+#           the development profile before, which pins DEBUG on and
+#           signs every JWT with a repo-public throwaway key whatever
+#           the compose's DEBUG/SECRET_KEY knobs said). `up`/`reinit`/
+#           `update` now report a failed `up --wait` with the commands
+#           that explain it (the service profile REFUSES a weak
+#           SECRET_KEY at boot); `up` prints the profile and the boot
+#           order; `health` adds the checker's own authenticated Redis
+#           PING and the explicit test-database existence probe. No
+#           command, env knob, port or compose service changes.)
 # Last Updated: 2026-12-30
 # ============================================================================
 
@@ -605,6 +619,25 @@ compose_cmd() {
     docker compose -f "$COMPOSE_FILE" --env-file "$DOCKER_ENV_FILE" "$@"
 }
 
+# P336/F5: the shared explanation for a failed `up --wait` (the three
+# call sites — up/reinit/update — keep their own explicit
+# `compose_cmd up -d --wait`: the P94 gate reads the wait IN each
+# function, and the wait is the contract). Under set -e the failure was
+# a bare compose non-zero exit; these lines name the commands that
+# explain every failure class. The service profile REFUSES a weak
+# SECRET_KEY at boot (the api then crash-loops and --wait times out) —
+# a refusal the pre-P336 development profile could never make, so the
+# operator gets the remedy here. Logging only; the caller exits 1.
+explain_up_wait_failure() {
+    log_error "compose up --wait FAILED — a service did not reach healthy"
+    log_error "  read the failing service's log:  $SCRIPT_NAME logs api 200   (or: logs db 200 / logs redis 200)"
+    log_error "  api crash-looping on SECRET_KEY: $DOCKER_ENV_FILE carries a weak LEDGERSG_DOCKER_SECRET_KEY —"
+    log_error "                                  config.settings.service requires >= 50 chars and no weak prefix;"
+    log_error "                                  fix that line (or remove the file and re-run up to mint a fresh one)"
+    log_error "  db never healthy:                the first-boot initdb chain aborted (a partial schema never boots) —"
+    log_error "                                  the fail-closed reason is in: $SCRIPT_NAME logs db 200"
+}
+
 # 2.52.0: the next useful commands, printed after every boot — the
 # health URL, the substrate bootstrap, the contained pytest lane, the
 # database seams and the log tail. Pure echo; no state.
@@ -632,7 +665,10 @@ stack_up() {
     log_header "BOOTING THE CONTAINED BACKEND STACK"
     log_info "compose file: $COMPOSE_FILE (env: .docker.env — auto-generated)"
     log_info "services: db (ledgersg_dev + test_ledgersg_dev) · redis · api · celery · beat"
-    compose_cmd up -d --wait
+    log_info "profile:  config.settings.service (the Docker/script API entrypoint — DEBUG off; the SECRET_KEY comes from .docker.env)"
+    log_info "boot order: db first boot runs the initdb chain (01-schema → ledgersg_dev · 02-test-db → test_ledgersg_dev · 03-app-role → the init-complete marker),"
+    log_info "            db is healthy only once the marker exists, and api/celery/beat start only then — never against a half-provisioned database"
+    if ! compose_cmd up -d --wait; then explain_up_wait_failure; exit 1; fi
     log_success "the stack is up and healthy"
     log_info "API:        ${API_BASE}/api/v1/  (the published bind: ${LEDGERSG_DOCKER_API_BIND:-127.0.0.1} — set LEDGERSG_DOCKER_API_BIND=0.0.0.0 for a cloud host)"
     log_info "Health:     $API_URL"
@@ -666,7 +702,7 @@ stack_reinit() {
     log_header "RE-PROVISIONING THE CONTAINED BACKEND STACK (down -v + up)"
     log_warning "this DESTROYS the postgres_data/redis_data volumes — the initdb hook re-lands the schema on boot"
     compose_cmd down -v
-    compose_cmd up -d --wait
+    if ! compose_cmd up -d --wait; then explain_up_wait_failure; exit 1; fi
     log_success "the stack is re-provisioned from database_schema.sql (both dev databases — fresh, so the P332 populated-database guard passes)"
     run_health || log_warning "the health sweep FAILED on the fresh volume — read the FAIL rows above"
     print_next_steps
@@ -1108,7 +1144,7 @@ stack_update() {
         exit 1
     }
     compose_cmd build
-    compose_cmd up -d --wait
+    if ! compose_cmd up -d --wait; then explain_up_wait_failure; exit 1; fi
     log_success "the stack is updated and healthy"
     stack_version
     log_info "if the drift report names a stale volume, apply the §13 ladder from docs/DEPLOYMENT.md (or reinit to re-provision — DESTROYS data)"
@@ -1139,7 +1175,8 @@ COMMANDS:
     restart           Restart the services
     status            docker compose ps + the health check
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
-    health            tests/check_docker_health.py — all five services (exit 0/1/2;
+    health            tests/check_docker_health.py — all five services + the authenticated Redis PING
+                      + both databases' existence (exit 0/1/2;
                       --json prints machine-readable output)
     smoke             health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
     test              The contained pytest suite (a throw-away api container auto-starts db+redis; the dev
@@ -1200,7 +1237,7 @@ CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMEN
                                  schema loads via the initdb hook, BOTH databases;
                                  the P179 17-family pin — glibc trixie, digest-pinned)
     redis   redis:7-alpine       cache + the celery queue (authenticated)
-    api     built Dockerfile     Django on :8000 (manage.py check first — never migrate)
+    api     built Dockerfile     Django on :8000 under config.settings.service (manage.py check first — never migrate)
     celery  built Dockerfile     the task worker
     beat    built Dockerfile     the DatabaseScheduler (the serving pair's other half, P94)
 

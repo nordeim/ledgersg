@@ -1,11 +1,31 @@
 # The z-dev-sandbox mirror — a second, fully-contained Docker setup
 
 `docker/docker-compose-z-dev-sandbox.yml` reproduces the development
-sandbox this repo is built in — **four services** (PostgreSQL 17, Redis,
-the backend venv, the web dev server), the **code and the complete
-dev/test schemas deployed automatically when the image is built** — so
-an independent host can run the same suites and validate the same
-results, with or without the frontend.
+sandbox this repo is built in — **four services** (PostgreSQL 17, Redis
+7, the backend venv serving the development settings with Django's dev
+server, and the web app on the Next dev server), the **code and the
+complete dev/test schemas deployed automatically when the image is
+built** — so an independent host can run the same suites and validate
+the same results.
+
+> **P336 refresh (2026-12-31, remediation wave P336 item F6):** the
+> family is brought level with the four-service development sandbox that
+> was rebuilt and proven on a bare host this session (PostgreSQL 17 on
+> :5432 with `ledgersg_dev` AND `test_ledgersg_dev` loaded from
+> `apps/backend/database_schema.sql` — 48 tables / 158 RLS policies;
+> Redis 7 on :6379; the API on :8000; the web app on :3000). The mirror
+> is INTENTIONALLY a testing/development/demo environment — DEBUG on,
+> the two dev servers, the demo credentials — and
+> `https://ledgersg.jesspete.shop` / `https://ledgersg-api.jesspete.shop`
+> are this same dev stack behind a Cloudflare Tunnel. What moved: the
+> gate runner now runs the full native gate set (`vitest`, `tsc`,
+> `eslint`, the Playwright `mobile-nav` project live — 17 rows, zero
+> skips — beside the backend suite and the e2e:full leg), the compose
+> header and env guidance were corrected, and every variable the
+> compose and the two apps read is tabulated in
+> `docker/env_settings_explained.md`. Validation of the Docker side at
+> this refresh is STATIC (no Docker daemon on the authoring host — see
+> "Honest boundaries"); the same gate set was run green natively.
 
 It is the *mirror* stack; `apps/backend/docker-compose.yml` (the P110
 stack) remains the production-oriented backend-only deployment. The
@@ -92,15 +112,33 @@ differences, stated plainly:
 ## The canonical procedure (one command)
 
 ```bash
-bash docker/run_z_sandbox_tests.sh            # build + up + substrate + all 3 suites
-bash docker/run_z_sandbox_tests.sh --e2e-only # just the e2e leg (stack already up)
+bash docker/run_z_sandbox_tests.sh            # build + up + substrate + every gate
+bash docker/run_z_sandbox_tests.sh --no-e2e   # the gate set minus the e2e:full leg
+bash docker/run_z_sandbox_tests.sh --e2e-only # just the e2e:full leg (stack already up)
 ```
 
-Flags: `--skip-build`, `--skip-up`, `--no-e2e`, `--backend-only`,
-`--web-only`, `--e2e-only`. The script exits non-zero if any selected
-suite fails, leaves the stack **running in plain configuration**, and
-restores everything it touches on the host (trap-protected). The rest
-of this document is the manual equivalent, with the reasoning.
+The runner's gates, in order — each prints `[PASS]`/`[FAIL]` with its
+summary line, and **any failure exits non-zero**:
+
+| Gate | Where it runs | What it is |
+|---|---|---|
+| backend pytest | api container, `/repo/apps/backend` | `python -m pytest -q -p no:cacheprovider` with the testing overrides (`DB_NAME=test_ledgersg_dev`, superuser `DB_USER`, `config.settings.testing`), unprivileged (`-u 65534`) |
+| web vitest | web container, `/app` | `npx vitest run` — the web unit suite |
+| web tsc | web container, `/app` | `npx tsc --noEmit` |
+| web lint | web container, `/app` | `npm run lint` (eslint) |
+| web playwright mobile-nav | web container, `/app` | `npx playwright test --project=mobile-nav`, **live**: the browser leg is armed first so the rows that need `E2E_API_URL` run; zero skips and zero failures are required (17 rows) |
+| e2e full | web container, `/app` | the repo's e2e runner (`scripts/e2e-full-runner.mjs`) with the forced-reset legs armed — skipped with `--no-e2e` |
+
+Flags: `--skip-build`, `--skip-up`, `--no-e2e`, `--no-mobile-nav`,
+`--backend-only`, `--web-only`, `--e2e-only`. `--web-only` runs vitest +
+tsc + lint + mobile-nav; `--no-e2e --no-mobile-nav` is the cheap path
+(no container is recreated). The script leaves the stack **running in
+its pre-run configuration** — the web container is restored to the
+`NEXT_PUBLIC_API_URL` it carried before the run, the api container
+plain (corpus off) — and restores everything it touches on the host
+(trap-protected, also on Ctrl-C). Evidence logs land in
+`docker/logs/<stamp>/`. The rest of this document is the manual
+equivalent, with the reasoning.
 
 ## First boot (a freshly-cloned host)
 
@@ -228,10 +266,10 @@ development settings. The working invocation (the P110 orchestrator's
 mount):
 
 ```bash
-# one-time container prep (both survive only until the container is
-# recreated — reinstall after every recreate):
-docker exec z_sandbox_api sh -c \
-  'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git)'
+# one-time container prep — survives only until the container is
+# recreated. git, ripgrep and the psql path shim are BAKED into the
+# current api image (docker/z-sandbox-backend.Dockerfile); only the
+# loopback forwarder is a real per-run step:
 docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=… z_sandbox_api \
   python3 /repo/docker/z-sandbox-loopback-forwarder.py
 
@@ -239,11 +277,16 @@ docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=… z_sandbox_api \
 # non-whitelisted top-level DIR aside (the root-census gate) and shim
 ln -s /opt/venv apps/backend/.venv        # only if apps/backend/.venv is absent
 
-docker exec -w /repo/apps/backend \
+# the nobody-owned ruff cache dir (as root — /repo is read-only)
+docker exec z_sandbox_api sh -c \
+  'mkdir -p /tmp/ruff-cache-nobody && chown 65534:65534 /tmp/ruff-cache-nobody'
+# the suite, unprivileged
+docker exec -u 65534:65534 -w /repo/apps/backend \
+  -e HOME=/tmp \
   -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg \
   -e DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
   -e DJANGO_SETTINGS_MODULE=config.settings.testing \
-  -e RUFF_CACHE_DIR=/tmp/ruff-cache \
+  -e RUFF_CACHE_DIR=/tmp/ruff-cache-nobody -e TEST_PG_HOST=127.0.0.1 \
   z_sandbox_api python -m pytest -q -p no:cacheprovider
 ```
 
@@ -254,8 +297,13 @@ Why each piece:
   `Path(__file__).parents[4]` and walk `docs/`, `scripts/`,
   `.github/`; from `/app` they die at collection (`IndexError: 4`) or
   read wrong paths (`/apps/backend/apps/peppol/schemas`).
+- **`-u 65534:65534` + `HOME=/tmp`** — the pytest leg runs as
+  `nobody`: three chmod-000 unreadability rows (p288-a2c, p289-a4a,
+  p292-a4) answer DID NOT RAISE when the reader is root (root reads
+  through mode-000 files). The nobody-owned `RUFF_CACHE_DIR` is created
+  first because `/repo` is read-only.
 - **Loopback forwarder** (`docker/z-sandbox-loopback-forwarder.py`,
-  stdlib-only): `config/settings/testing.py` hardcodes the cache at
+  stdlib-only): `config/settings/testing.py` defaults the cache to
   `redis://localhost:6379/1` and several tests connect directly to
   `host=127.0.0.1 port=5432` — inside the api container those loopback
   ports are empty (services live at `db`/`redis` DNS names, Redis
@@ -292,7 +340,59 @@ The `/docs` symlink exists solely so the GST-parity fixture test —
 which reads `docs/parity_fixtures/gst_parity_p152.json` five levels
 above its source file — resolves into the mounted repo.
 
+### Web type-check and lint (the two static gates — zero problems = green)
+
+```bash
+docker exec -w /app z_sandbox_web npx tsc --noEmit     # the `npm run typecheck` gate
+docker exec -w /app z_sandbox_web npm run lint         # eslint
+```
+
+Both run from `/app` for the same reason as vitest (complete
+`node_modules`); neither touches the containers, so the runner always
+has them in the cheap path.
+
+### Playwright mobile-nav project (live — 17 rows, zero skips)
+
+The `mobile-nav` project (`apps/web/playwright.config.ts`: Chromium at
+a Pixel 5 viewport over the three `mobile-nav*.spec.ts` files) is the
+mobile-navigation contract's gate. Ten of its rows are backend-free
+(`page.route()` mocks); the seven in `mobile-nav.spec.ts` **skip
+without `E2E_API_URL`** and sign in through the e2e creds seam, so a
+green run of all 17 needs the live browser leg:
+
+```bash
+# 1. the browser leg (the localhost rule below): recreate web pinned to
+#    http://localhost:8000, install the tools a web recreate wipes
+#    (python3 for the relay, chromium for Playwright), start the HTTP relay
+NEXT_PUBLIC_API_URL=http://localhost:8000 sudo env … docker compose -f docker/docker-compose-z-dev-sandbox.yml up -d --wait web
+docker exec z_sandbox_web sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends bash curl python3 && npx playwright install --with-deps chromium'
+docker exec -d -e LOOPBACK_HTTP=1 -e Z_SANDBOX_REDIS_PASSWORD=… z_sandbox_web python3 /repo/docker/z-sandbox-loopback-forwarder.py
+
+# 2. the project, live: CI stays unset so Playwright REUSES the compose
+#    web service's dev server on :3000
+docker exec -w /app \
+  -e E2E_API_URL=http://localhost:8000 \
+  -e E2E_DEMO_EMAIL=demo@ledgersg.sg -e E2E_DEMO_PASSWORD=demo1234pass \
+  z_sandbox_web npx playwright test --project=mobile-nav
+# expect the list reporter's last line: "  17 passed (…)" — a line that
+# reads "N passed, M skipped" means the browser leg was not armed.
+```
+
+The demo pair is the substrate's standing credentials (the "demo
+substrate" section above); the runner passes exactly these values and
+fails the gate on any skip, any failure, or fewer than 17 passes. Run
+it from `/app` — Playwright's `outputDir` cannot live on the read-only
+`/repo` mount.
+
 ### E2E (expect the manifest's `e2e` count — see "Expected suite totals" below)
+
+The runner's e2e:full leg — the one gate the `--no-e2e` flag skips (it
+is the long leg: ~9 minutes plus its container arming). It shares the
+browser leg the mobile-nav gate armed, then arms the forced-reset
+corpus pair (an api recreate) and streams the api log into the web
+container; afterwards the runner restores api plain and web to its
+pre-run `NEXT_PUBLIC_API_URL` (on a tunnel host that is the public API
+origin — never the loopback value).
 
 Never run bare `npx playwright test` for the live suite: the specs
 expect the **runner's** per-run credentials (`E2E_DEMO_EMAIL/
@@ -333,9 +433,9 @@ docker exec -w /app \
 leg to the *name* `localhost`, and each produces a distinct failure
 cluster when violated (all observed live):
 
-1. Django's development `ALLOWED_HOSTS = ["localhost", "127.0.0.1"]`
-   (hardcoded in `config/settings/development.py` — the env var does
-   **not** override it) rejects `Host: api:8000` with
+1. Django's development `ALLOWED_HOSTS` — the env-read default
+   `["localhost", "127.0.0.1"]` (`config/settings/development.py`; the
+   compose does not plumb the variable) rejects `Host: api:8000` with
    `DisallowedHost` — service-name addressing never works
    browser-side.
 2. Cookies are host-scoped (ports ignored): `session_hint` +
@@ -396,7 +496,7 @@ stays in `/app`.
 | 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
 | 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
 | 9 | census reads **above 48** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → the current pair, 48/158 at v1.2.108 |
-| 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
+| 10 | git-dependent tests fail | no `git` in the api image — only on an image older than the 2026-12-25 rebuild round: git and ripgrep are BAKED into `docker/z-sandbox-backend.Dockerfile` since (the runner keeps an idempotent `command -v git \|\| apt-get install` line for older images) | rebuild the api image; on an old image `apt-get install git` in api (lost on recreate) |
 | 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
 | 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
 | 13 | session specs bounce to `/login` after reload | cookie host ≠ origin host (`127` vs `localhost`) | localhost rule — never mix hostnames |
@@ -410,6 +510,8 @@ stays in `/app`.
 | 21 | substrate bootstrap: `FAIL: no verification token in /tmp/backend.log` on a fresh DB | since P197 the verify-email token is delivered to the api container's stdout (console backend; the outbox row still stamps SENT inline) — the host has no `/tmp/backend.log` unless one is streamed | stream `sudo docker logs -f z_sandbox_api` to the file `E2E_BACKEND_LOG` points at for the bootstrap (the runner does this since 2026-12-12; the e2e leg's in-web streamer is the same channel) |
 | 22 | mirror reruns only: substrate bootstrap fails *again* (`no verification token` / `confirm rejected twice`) on a verified standing demo; forced-reset spec stuck at `/login/` | two P197 edges the mirror arming missed: the bootstrap demands a live token confirm even for an already-verified user (resend is a calm no-op; the token history died with the last api recreate), and the mirror's forced-reset pair was registered but never verified (native runner verifies it — `e2e-full-runner.mjs` §1b — the verified-email login gate then refuses the pair) | runner (2026-12-12): skip the bootstrap when demo login + substrate documents already exist; verify the forced-reset pair from the streamed log exactly like the native runner |
 | 23 | intermittent 500s on WRITE paths only (register 500, confirm `internal_error`, empty confirm bodies, one outbox flake) while reads stay green; eventually the DB checkpointer PANICs `No space left on device` and crash-loops once | the HOST disk reached 100% (`/Home1` 139G/147G): Docker builder cache (13.4GB) + stale images squeezed out WAL checkpoint temp writes and log writes first — reads survive, writes fail | check `df -h` on the Docker root BEFORE debugging app code; `sudo docker builder prune -f` reclaimed 11.13GB at the P215 refresh (disk back to 91%, 14G free) and every transient vanished (steady-state loops 3/3 green). Prune between refresh cycles; never debug a write-path 500 on a full disk |
+| 24 | playwright `mobile-nav` answers `10 passed, 7 skipped` | the seven rows in `mobile-nav.spec.ts` skip without `E2E_API_URL` (green-by-default contract) — the browser leg was not armed: web still serves the `http://api:8000` bundle, the HTTP relay is absent, or the demo pair was not passed | the runner arms the leg (`[FAIL]` on any skip); manually: recreate web with `NEXT_PUBLIC_API_URL=http://localhost:8000`, install python3 + chromium in web, start the `LOOPBACK_HTTP=1` relay, pass `E2E_API_URL` + `E2E_DEMO_EMAIL/PASSWORD` |
+| 25 | after a runner or e2e run on the tunnel host, the public site's CSP names `http://api:8000` / the browser cannot reach the API | a restore that hard-coded the loopback `NEXT_PUBLIC_API_URL` | the P336 runner captures the web container's `NEXT_PUBLIC_API_URL` before any browser-leg recreate and restores THAT value (also on Ctrl-C); recreate web by hand with the public origin if an older runner left it loopback |
 
 ## Bugs found by the mirror (fixed at source)
 
@@ -507,7 +609,21 @@ Expected suite totals: backend **5750 passed** · web **1506 passed (189 files)*
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
 mirror runs the SAME suites from the SAME tree, so the manifest IS
-the honest expectation; the re-pin is never hand-typed). The last
+the honest expectation; the re-pin is never hand-typed).
+**P336 addendum (2026-12-31):** the gate set the runner executes was
+brought level with the native development sandbox — beside the backend
+suite, vitest and e2e:full it now runs `tsc --noEmit`, `npm run lint`
+and the Playwright `mobile-nav` project live (17 rows, zero skips — the
+manifest's e2e note carries the 17). The manifest stayed at the P335
+wave through this refresh (the P336 re-pin is its own item): the three
+expect-lines and this row therefore still read 5750 / 1506 / 92 while
+the P336 tree already collects more backend rows; the runner reports a
+count that differs from the manifest as a NOTE, never as a failure —
+the gate is the suite's exit code. Natively, on the reference sandbox
+this refresh mirrors, the same gates answered: vitest 1506 passed (189
+files), tsc 0 errors, eslint 0 problems, `mobile-nav` 17 passed; the
+Docker side was validated statically only (see "Honest boundaries").
+The last
 **P206 addendum (2026-12-14):** the repo's canonical counts moved
 3594 → **3615** backend (+21 the file-seam-integrity wave's rows — the
 IGDS refusal family, the payment-evidence pair, the period-creation
@@ -851,6 +967,18 @@ Dev-only artefacts seen through the tunnel (harmless, do not chase):
 Next HMR websocket `502`s, and Cloudflare's injected Insights beacon
 blocked by `script-src` (the site CSP is doing its job).
 
+Two things the P336 refresh states plainly about this topology. (1)
+The development `ALLOWED_HOSTS` default is `localhost,127.0.0.1`
+(`config/settings/development.py`, env-read but not plumbed by the
+compose), so the tunnel's origin request must present a Host that list
+accepts — cloudflared's `httpHostHeader` (or an equivalent origin
+rule). The live verifications above passed, so the operator's tunnel
+configuration already does this; that configuration is operator-side
+and not in this repo. (2) Running the gate runner on the tunnel host is
+safe: it pins the web container to `http://localhost:8000` only for
+the browser leg and restores the `NEXT_PUBLIC_API_URL` it found before
+the run — the public origin — when it ends, including on Ctrl-C.
+
 ## Publishing the ports (a CI host)
 
 Everything binds loopback by default. To let other machines (or agents)
@@ -865,6 +993,27 @@ export Z_SANDBOX_WEB_BIND=0.0.0.0   # the dev server
 
 ## Honest boundaries
 
+- **P336 (2026-12-31) — the Docker side is validated STATICALLY on the
+  authoring host:** the compose file parses (PyYAML 6.0.4: four
+  services, each with a healthcheck; `api` gated on healthy `db` +
+  `redis`, `web` on healthy `api`), every `${VAR}` it interpolates is
+  tabulated in `docker/env_settings_explained.md` (18/18), the runner
+  is `bash -n` clean and its control flow was exercised end-to-end
+  against stubbed `docker`/`sudo`/`curl` binaries (gate accounting,
+  exit codes, the browser-leg arm/restore, the cleanup trap) — NOT
+  against a Docker daemon, which the authoring host does not have. The
+  in-container commands themselves are the ones proven live at the
+  P335-and-earlier refreshes; the two new legs (`tsc`, `lint`) and the
+  mobile-nav gate were proven natively on the reference sandbox (the
+  same commands from `apps/web`), not in the containers. A Docker host
+  re-validates them with one `bash docker/run_z_sandbox_tests.sh`.
+- **Port 8000 is deliberate.** The API serves on :8000 because the e2e
+  tooling expects it (`apps/web/playwright.config.ts`,
+  `scripts/e2e-full-runner.mjs`'s `RUNSERVER_PATTERN`,
+  `NEXT_PUBLIC_API_URL`'s default). The :8001 of the session docs is
+  the SECOND, app-role dev instance some sessions run beside it
+  (`rls_smoke` as `ledgersg_app`) — not a port the e2e config reads,
+  and not a service this compose defines.
 - **Daemon proof complete (2026-12-10):** the compose and both
   Dockerfiles were built and booted on Docker 29.7.2 and all three
   suites ran green inside the containers (see above). The earlier

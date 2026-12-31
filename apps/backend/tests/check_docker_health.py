@@ -38,6 +38,15 @@ a stale volume predating the rung silently carries the CASCADE org
 FKs the ORM PROTECT mirrors would then fight at runtime — the
 stale-volume remedy is reinit or re-run scripts/apply_p325_rung.py
 host-side).
+
+P336/F5 (2026-12-31): two probes the sweep implied but never ran
+itself. (1) Redis answers PING — executed inside the redis container
+with its own ``REDIS_PASSWORD``; the sweep previously relayed Docker's
+compose-healthcheck verdict for redis and nothing more. (2) The
+pytest database EXISTS — ``pg_database`` is probed by name for BOTH
+databases before the schema probes, so a missing ``test_ledgersg_dev``
+is reported as that (naming the first-boot step that creates it)
+instead of a bare ``psql exit 1`` from the first schema probe.
 """
 
 from __future__ import annotations
@@ -515,6 +524,22 @@ P229_GRANTS_SQL = (
 )
 BOTH_DATABASES = ("ledgersg_dev", POSTGRES_TEST_DB)
 
+# P336/F5: the explicit existence probe. The database NAME rides a psql
+# variable (``:'dbname'`` — psql emits it as a quoted literal): the test
+# database's name is operator input (POSTGRES_TEST_DB), so it is never
+# interpolated into the SQL text.
+DATABASE_EXISTS_SQL = "SELECT count(*) FROM pg_database WHERE datname = :'dbname'"
+# P336/F5: the Redis PING, executed inside the redis container. The
+# credential is read from the container's OWN environment (the compose
+# redis service sets REDIS_PASSWORD), so it never appears in this
+# process's argument list or output. The command mirrors the compose
+# healthcheck line for line.
+REDIS_PING_CMD: tuple[str, ...] = (
+    "sh",
+    "-c",
+    'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning ping',
+)
+
 # P106: the least-privilege serving posture, proven INSIDE the db
 # container — the ledgersg_app role connects (the exec itself is the
 # connection proof over the container's local socket) and is NOT a
@@ -693,19 +718,98 @@ def _api_health(url: str = API_URL) -> CheckResult:
         return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
 
 
+def _exec_text(out: Any) -> str:
+    """The text of a ``container.exec_run`` output (bytes or str)."""
+    if isinstance(out, (bytes, bytearray)):
+        return (out or b"").decode(errors="replace")
+    return str(out or "")
+
+
+def _redis_ping(client: Any) -> CheckResult:
+    """P336/F5: Redis answers PING — authenticated. The compose
+    healthcheck runs this same command inside the container; the sweep
+    runs it itself so the verdict is the checker's own proof, not a
+    relay of Docker's: a redis that is running yet refuses the
+    credential (a container started with a different REDIS_PASSWORD
+    than the api anchor reads — both come from .docker.env) surfaces
+    here as the credential class it is."""
+    name = "redis answers PING (authenticated)"
+    try:
+        container = client.containers.get(REDIS_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"redis not found ({exc.__class__.__name__})")
+    try:
+        code, out = container.exec_run(list(REDIS_PING_CMD))
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+    reply = _exec_text(out).strip()
+    if code == 0 and reply == "PONG":
+        return CheckResult(name, True, "PONG")
+    return CheckResult(
+        name,
+        False,
+        f"{reply[:60]!r} (exec exit {code}) — the container is up but did not "
+        "answer PONG; inspect: ./backend_api_service_docker.sh logs "
+        f"{REDIS_CONTAINER} 200  (a NOAUTH reply means the container's "
+        "REDIS_PASSWORD is not the one it was started with — re-run: "
+        "./backend_api_service_docker.sh up)",
+    )
+
+
 def _both_databases(client: Any) -> CheckResult:
     """P98: the P62 both-databases doctrine, asserted INSIDE the db
     container — ledgersg_dev AND test_ledgersg_dev each carry the
     SQL-First schema (P106: the domain-object count AND the policy
     count — the drift pair). A broken initdb chain (a re-init volume, a
     half-applied bootstrap) surfaces here as an unhealthy stack instead
-    of at the first pytest run on the host."""
+    of at the first pytest run on the host.
+
+    P336/F5: each database's EXISTENCE is probed by name first — a
+    missing pytest database is reported as that, never as a bare psql
+    exit from the schema probe."""
     name = "both dev databases carry the SQL-First schema"
     try:
         container = client.containers.get(DB_CONTAINER)
     except Exception as exc:
         return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
     for db_name in BOTH_DATABASES:
+        # P336/F5: the explicit existence probe — pg_database by name
+        # (the name rides a psql variable; see DATABASE_EXISTS_SQL).
+        try:
+            code, out = container.exec_run(
+                [
+                    "psql",
+                    "-U",
+                    "ledgersg",
+                    "-d",
+                    "postgres",
+                    "-v",
+                    f"dbname={db_name}",
+                    "-tAc",
+                    DATABASE_EXISTS_SQL,
+                ]
+            )
+        except Exception as exc:
+            return CheckResult(name, False, f"{db_name}: {exc.__class__.__name__}")
+        if code != 0:
+            # The P293/D2 doctrine: a FAILED probe classifies nothing.
+            return CheckResult(
+                name,
+                False,
+                f"{db_name}: the existence probe itself FAILED (psql exit {code}: "
+                f"{_exec_text(out).strip()[:60]!r}) — fix the probe's connection, "
+                f"not the volume",
+            )
+        if _exec_text(out).strip() != "1":
+            return CheckResult(
+                name,
+                False,
+                f"the database {db_name} does not exist — the first-boot initdb "
+                "chain (docker-initdb/02-test-db.sh) did not create it "
+                "(ledgersg_dev comes from 01-schema.sql). Re-provision with "
+                "./backend_api_service_docker.sh reinit (DESTROYS the volumes), "
+                "or create it host-side per docs/DEPLOYMENT.md §4",
+            )
         try:
             code, out = container.exec_run(
                 ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", DOMAIN_OBJECTS_SQL]
@@ -1408,6 +1512,9 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
         return report
     report.results.append(_container_state(client, DB_CONTAINER))
     report.results.append(_container_state(client, REDIS_CONTAINER))
+    # P336/F5: the checker's own PING — not only Docker's verdict on
+    # the compose healthcheck.
+    report.results.append(_redis_ping(client))
     report.results.append(_container_state(client, API_CONTAINER))
     report.results.append(_container_state(client, CELERY_CONTAINER))
     report.results.append(_container_state(client, BEAT_CONTAINER))
@@ -1445,6 +1552,8 @@ class FakeContainer:
         p229_column: str | None = None,
         p229_grants: str | None = None,
         rung_probes: dict[str, str] | None = None,
+        redis_reply: str | None = None,
+        test_db_exists: bool = True,
     ) -> None:
         state: dict[str, Any] = {"Status": status}
         if health is not None:
@@ -1460,6 +1569,8 @@ class FakeContainer:
         self._p229_column = p229_column
         self._p229_grants = p229_grants
         self._rung_probes = rung_probes
+        self._redis_reply = redis_reply
+        self._test_db_exists = test_db_exists
 
     def exec_run(self, cmd: Any) -> tuple[int, bytes]:
         # the probes dispatch on the SQL the real health check sends:
@@ -1469,6 +1580,20 @@ class FakeContainer:
         # append_event existence probe, and the legacy domain-objects
         # answer for the pre-P106 fakes.
         joined = " ".join(str(part) for part in cmd)
+        if "redis-cli" in joined:
+            # P336/F5: the Redis PING probe — the healthy answer is
+            # PONG (exit 0); a fake can set a NOAUTH/empty reply to
+            # prove the unhealthy path (any non-PONG reply is exit 1).
+            reply = self._redis_reply if self._redis_reply is not None else "PONG"
+            return (0 if reply.strip() == "PONG" else 1), (reply + "\n").encode()
+        if "pg_database" in joined:
+            # P336/F5: the existence probe — 1 = the database exists
+            # (the healthy shape); a fake with test_db_exists=False
+            # answers 0 for the TEST database only, proving the
+            # missing-database path by name.
+            if not self._test_db_exists and f"dbname={POSTGRES_TEST_DB} " in joined:
+                return 0, b"0\n"
+            return 0, b"1\n"
         if "pg_policies" in joined:
             # P244 in-step: the healthy default is the live census (151)
             # P251 in-step: 151 -> 157 (the logout-scoping rung's THREE
@@ -1779,6 +1904,63 @@ def self_test() -> bool:
         )
         return False
 
+    # P336/F5: the Redis PING probe — a redis container that is running
+    # and compose-healthy yet does not answer PONG (NOAUTH: the
+    # credential class) must FAIL the sweep naming the reply; the
+    # healthy default (PONG) passes it.
+    silent_redis = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy"),
+            REDIS_CONTAINER: FakeContainer(
+                "running",
+                "healthy",
+                redis_reply="NOAUTH Authentication required.",
+            ),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(silent_redis, api_url="http://127.0.0.1:9")
+    ping = [r for r in report.results if "answers PING" in r.name]
+    if len(ping) != 1 or ping[0].ok is not False or "NOAUTH" not in ping[0].detail:
+        print(
+            "self-test FAIL: a redis that does not answer PONG must fail "
+            "the PING probe naming the reply"
+        )
+        return False
+    report = check_stack(healthy, api_url="http://127.0.0.1:9")
+    ping = [r for r in report.results if "answers PING" in r.name]
+    if len(ping) != 1 or ping[0].ok is not True or "PONG" not in ping[0].detail:
+        print("self-test FAIL: the healthy default must pass the redis PING probe")
+        return False
+
+    # P336/F5: the test-database existence probe — a missing pytest
+    # database must FAIL the both-databases probe naming the database
+    # and the first-boot step that creates it (never a bare psql exit).
+    no_test_db = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", test_db_exists=False),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(no_test_db, api_url="http://127.0.0.1:9")
+    both = [r for r in report.results if "both dev databases" in r.name]
+    if (
+        len(both) != 1
+        or both[0].ok is not False
+        or "does not exist" not in both[0].detail
+        or "02-test-db.sh" not in both[0].detail
+    ):
+        print(
+            "self-test FAIL: a missing test database must fail the "
+            "both-databases probe naming it and the initdb step"
+        )
+        return False
+
     class _NoDaemon:
         def containers(self) -> Any:  # pragma: no cover — never reached
             raise RuntimeError("no daemon")
@@ -1958,8 +2140,10 @@ def self_test() -> bool:
         print("self-test FAIL: the healthy default must pass the P236 rung probe")
         return False
     print(
-        "self-test PASS — the five-service sweep, the both-databases "
-        "probe (objects + policies + merged audit words), the app-role "
+        "self-test PASS — the five-service sweep (the authenticated redis "
+        "PING probe: PONG + the NOAUTH refusal), the both-databases probe "
+        "(the test-database existence check + objects + policies + merged "
+        "audit words), the app-role "
         "posture probe, the append_event existence probe, the "
         "env-driven POSTGRES_TEST_DB pair (renamed test-db case), the "
         "build-provenance parse (version/build_sha, fail-soft off-JSON), "

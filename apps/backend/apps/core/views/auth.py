@@ -284,6 +284,20 @@ def logout_view(request: Request) -> Response:
             auth_service.logout_user(refresh_token, caller_id=request.user.pk)
         except ValidationError as e:
             return _typed_envelope(e, status.HTTP_401_UNAUTHORIZED)
+    else:
+        # P336/A3 (the 2026-12-30_4 report's M-02): NO credential
+        # presented — the pre-change branch skipped the revocation whole
+        # and still answered "Logged out successfully" beside a LOGOUT
+        # audit row (nothing had been revoked). The caller's access
+        # token names its own lineage: the same P251 fence row lands
+        # here, and the success below is true. The branch is total —
+        # the authentication class refuses a sid-less access token
+        # before this view runs.
+        from apps.core.services import mfa_service
+
+        auth_service.revoke_lineage(
+            request.user, sid=mfa_service.actor_sid(request), reason="LOGOUT"
+        )
 
     # P11/M-8: the logout event lands in the immutable audit trail.
     # (P165: the DRF user union narrowed per the _mfa_caller doctrine —
@@ -358,10 +372,14 @@ def change_password_view(request: Request) -> Response:
         raise ValidationError("Authentication required.", code="not_authenticated")
 
     try:
+        from apps.core.services import mfa_service
+
+        # P336/A4: the re-auth lane is the caller's own lineage
         auth_service.change_password(
             user=caller,
             old_password=serializer.validated_data["old_password"],
             new_password=serializer.validated_data["new_password"],
+            sid=mfa_service.actor_sid(request),
         )
 
         # Every outstanding refresh token was revoked server-side — the
@@ -867,8 +885,11 @@ def mfa_view(request: Request) -> Response:
     serializer.is_valid(raise_exception=True)
 
     try:
+        # P336/A1: the caller's lineage rides the factor_add gate
         payload = mfa_service.begin_enrollment(
-            _mfa_caller(request), serializer.validated_data["password"]
+            _mfa_caller(request),
+            serializer.validated_data["password"],
+            sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
         return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
@@ -894,10 +915,13 @@ def mfa_confirm_view(request: Request) -> Response:
     serializer.is_valid(raise_exception=True)
 
     try:
+        # P336/A1: the confirm re-checks the factor_add window on the
+        # same lineage the begin was opened for
         payload = mfa_service.confirm_enrollment(
             _mfa_caller(request),
             serializer.validated_data["code"],
             serializer.validated_data["password"],
+            sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
         return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
@@ -1027,8 +1051,14 @@ def webauthn_register_begin_view(request: Request) -> Response:
     # body; the service's verifier refuses the blank/wrong password
     # with the typed invalid_credentials envelope
     try:
+        from apps.core.services import mfa_service
+
         payload = webauthn_service.begin_registration(
-            _mfa_caller(request), str(request.data.get("password") or "")
+            _mfa_caller(request),
+            str(request.data.get("password") or ""),
+            # P336/A1: the ``factor_add`` window is sid-bound like every
+            # other scope — the lineage id rides the access token.
+            sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
         return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
@@ -1058,8 +1088,13 @@ def webauthn_register_finish_view(request: Request) -> Response:
     serializer = WebauthnBrowserPayloadSerializer(data=data)
     serializer.is_valid(raise_exception=True)
     try:
+        from apps.core.services import mfa_service
+
         payload = webauthn_service.finish_registration(
-            _mfa_caller(request), serializer.validated_data, password
+            _mfa_caller(request),
+            serializer.validated_data,
+            password,
+            sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
         return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)
@@ -1216,8 +1251,16 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
             status=status.HTTP_400_BAD_REQUEST,
         )
     try:
+        # P336/A9: the request context rides the LOGIN audit row
         payload = webauthn_service.finish_assertion(
-            payload, sid=mfa_service.actor_sid(request), scope=scope
+            payload,
+            sid=mfa_service.actor_sid(request),
+            scope=scope,
+            request_context={
+                "ip_address": request.META.get("REMOTE_ADDR") or None,
+                "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:500],
+                "request_path": request.path[:500],
+            },
         )
     except ValidationError as e:
         return _typed_envelope(e, status.HTTP_400_BAD_REQUEST)

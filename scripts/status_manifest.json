@@ -1,12 +1,12 @@
 {
-  "backend": 5750,
+  "backend": 5842,
   "web_unit": 1506,
   "e2e": 92,
   "e2e_always": 21,
   "e2e_gated": 71,
   "badge_total": 7348,
   "generated_at": "2026-12-30",
-  "note": "P335 (session 675 — the P334 follow-through under fresh eyes + the narrow Origin arm on the cross-site guard: the racy re-auth counter, the expired-lock sliver, the typed envelope everywhere, the P159 lint's fatal ledger + import aliases, the SIGTERM-swallowing seed trap, the strict filing-MFA gate on the F7 deadline extension, the same-site Origin arm; the web tier: the F7 dialog's viewport fit, the drawer's inert backdrop + dvh fallback, the reports step-up lanes, the login focus return, the lane card's <dl>; the Playwright matrix's WebKit/Firefox drawer coverage restored; schema v1.2.108 HOLDS — no schema-file edit; census 48/158): backend 5700 -> 5750 (+50), web_unit 1493 -> 1506 (+13; 189 files), e2e 89 -> 92 (+3, all in the mobile-nav project: 17), e2e_always 18 -> 21, badge 7282 -> 7348. The P334 wave: backend 5627 -> 5700 (+73), web_unit 1485 -> 1493, e2e 86 -> 89.",
+  "note": "P335 (session 675 \u2014 the P334 follow-through under fresh eyes + the narrow Origin arm on the cross-site guard: the racy re-auth counter, the expired-lock sliver, the typed envelope everywhere, the P159 lint's fatal ledger + import aliases, the SIGTERM-swallowing seed trap, the strict filing-MFA gate on the F7 deadline extension, the same-site Origin arm; the web tier: the F7 dialog's viewport fit, the drawer's inert backdrop + dvh fallback, the reports step-up lanes, the login focus return, the lane card's <dl>; the Playwright matrix's WebKit/Firefox drawer coverage restored; schema v1.2.108 HOLDS \u2014 no schema-file edit; census 48/158): backend 5700 -> 5750 (+50), web_unit 1493 -> 1506 (+13; 189 files), e2e 89 -> 92 (+3, all in the mobile-nav project: 17), e2e_always 18 -> 21, badge 7282 -> 7348. The P334 wave: backend 5627 -> 5700 (+73), web_unit 1485 -> 1493, e2e 86 -> 89.",
   "mypy_tests": 3428,
   "wave": "P335",
   "session_log": "session_675"

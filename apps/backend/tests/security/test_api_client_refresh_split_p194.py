@@ -242,19 +242,33 @@ class TestLogoutInputSplitP194:
 
         login_response = _login(api_client, test_user, api_client_header=True)
         body_refresh = login_response.data["tokens"]["refresh"]
-        client = self._authed_client(login_response.data["tokens"]["access"])
+        access = login_response.data["tokens"]["access"]
+        # P336/A3: the caller's own lineage IS revoked by a credential-less
+        # logout (the access token's sid — the act that row pins), so the
+        # body-presented token must stand for a DIFFERENT lineage to keep
+        # proving the P194 doctrine (the body field is not a channel)
+        other_login = _login(api_client, test_user, api_client_header=True)
+        other_refresh = other_login.data["tokens"]["refresh"]
+        client = self._authed_client(access)
 
         response = client.post(
-            LOGOUT_URL, {"refresh": body_refresh}, format="json"
+            LOGOUT_URL, {"refresh": other_refresh}, format="json"
         )
         assert response.status_code == status.HTTP_200_OK, response.data
 
-        # the body field was NOT a channel — the token still rotates
-        tokens = auth_service.refresh_access_token(body_refresh)
+        # the body field was NOT a channel — the presented token still
+        # rotates (its lineage was never named by the caller's session)
+        tokens = auth_service.refresh_access_token(other_refresh)
         assert "access" in tokens, (
             "the header-less body logout must NOT have blacklisted the "
             "token — the cookie is the only browser channel"
         )
+        # ...while the CALLER's own lineage is dead (the truthful logout)
+        from common.exceptions import ValidationError
+
+        with pytest.raises(ValidationError) as err:
+            auth_service.refresh_access_token(body_refresh)
+        assert err.value.code == "refresh_revoked"
 
     def test_body_logout_with_the_header_blacklists(self, api_client, test_user) -> None:
         login_response = _login(api_client, test_user, api_client_header=True)

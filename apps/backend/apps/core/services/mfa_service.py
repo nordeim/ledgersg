@@ -649,7 +649,7 @@ def _revoke_legacy_recovery_siblings(user: AppUser, exclude_pk: uuid.UUID) -> No
 # ---------------------------------------------------------------------------
 
 
-def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
+def begin_enrollment(user: AppUser, password: str, *, sid: str | None = None) -> dict[str, str]:
     """Start a TOTP enrollment: a PENDING device row (any pending
     predecessor is revoked — one live row), the fresh secret SEALED at
     rest, the provisioning URI + the base32 secret in the response (the
@@ -659,6 +659,13 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
     hands back the RAW SECRET, so the seam mirrors the deactivate's own
     verifier (a stolen access token alone can no longer read the secret
     or arm a factor).
+
+    P336/A1 (the 2026-12-31_1 report's MFA-01, the symmetric half): a
+    PASSKEY-holding actor adding a TOTP device also needs a
+    ``factor_add`` step-up window (``sid`` — the caller's lineage): the
+    precedence rule makes the new device take over the account's login
+    lane, so the password alone no longer arms it. A factor-less actor
+    enrols on the password alone (the opt-in contract).
 
     P185 (audit 2's M-03): the ceremony is serialised per user — the
     AppUser row is taken FOR UPDATE inside ONE atomic block FIRST (the
@@ -678,6 +685,7 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
         message="Invalid password — the re-auth is required to start "
         "multi-factor enrollment.",
         reauth=True,
+        sid=sid,
     )
     import pyotp
 
@@ -695,6 +703,11 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
                     "(MFA is never silently replaced).",
                     code="mfa_already_enabled",
                 )
+            # P336/A1: the factor_add window — placed AFTER the
+            # already-enabled refusal (that word is the typed contract
+            # and no factor is added past it) and BEFORE the pending
+            # write the enrolment IS.
+            require_factor_add_window(user, sid)
             if live is not None:
                 live.revoked_at = timezone.now()
                 live.save(update_fields=["revoked_at", "updated_at"])
@@ -712,7 +725,7 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
 
 
 def confirm_enrollment(
-    user: AppUser, code: str, password: str
+    user: AppUser, code: str, password: str, *, sid: str | None = None
 ) -> dict[str, list[str]]:
     """Activate the pending enrollment: the code verifies against the
     sealed secret, the row turns confirmed, the 8 single-use recovery
@@ -721,7 +734,10 @@ def confirm_enrollment(
 
     P147 (audit report _3's F-02): the confirm re-auth — arming the
     factor rides the same verifier as the disarm (the deactivate
-    mirror); a blank password is the verifier's typed refusal."""
+    mirror); a blank password is the verifier's typed refusal.
+
+    P336/A1: the confirm re-checks the ``factor_add`` window (the
+    begin's own gate — the two legs never diverge)."""
     from apps.core.services.auth_service import verify_password_with_lockout
 
     verify_password_with_lockout(
@@ -730,6 +746,7 @@ def confirm_enrollment(
         message="Invalid password — the re-auth is required to enable "
         "multi-factor authentication.",
         reauth=True,
+        sid=sid,
     )
     # P146 (audit report _3's F-01d): the confirm's device read takes
     # the row FOR UPDATE — the check-then-set on confirmed_at (two
@@ -750,6 +767,11 @@ def confirm_enrollment(
             "Multi-factor authentication is already enabled on this account.",
             code="mfa_already_enabled",
         )
+    # P336/A1: the factor_add window — AFTER the two state words above
+    # (a confirmed device answers its own honest refusal; no factor is
+    # armed past it) and BEFORE the pending→confirmed write that IS
+    # the enrolment.
+    require_factor_add_window(user, sid)
     # P334/D2 (report 4's L-06 member): a pending enrolment is a
     # short-lived intent, not a standing state — past the window the
     # stale row is revoked (the status surface stops reporting
@@ -855,6 +877,7 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
         message="Invalid password — the password re-auth is required to "
         "disable multi-factor authentication.",
         reauth=True,
+        sid=sid,
     )
 
     device = _live_device(user)
@@ -1248,6 +1271,14 @@ STEP_UP_SCOPES: frozenset[str] = frozenset(
         "gst_settings",
         "coverage_correction",
         "bank_details",
+        # P336/A1+A2 (the 2026-12-31_1 report's MFA-01 / MFA-02): adding a
+        # factor and rewriting the org's MFA policy are crown-jewel actions —
+        # each demands a window stamped for ITSELF (the P202 rule). A
+        # password re-auth alone no longer plants a passkey on a factor-
+        # holding account, and a manager session cannot weaken the policy
+        # without the fresh window.
+        "factor_add",
+        "org_policy",
     }
 )
 
@@ -1274,6 +1305,8 @@ STEP_UP_STAMPED_SCOPES: frozenset[str] = frozenset(
         "gst_settings",
         "coverage_correction",
         "bank_details",
+        "factor_add",
+        "org_policy",
     }
 )
 
@@ -1314,6 +1347,18 @@ def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> N
     # it may NEVER read as a silent pass).
     if scope not in STEP_UP_SCOPES:
         raise ValueError(f"unregistered step-up scope: {scope!r}")
+
+    # P336/A1: ``factor_add`` is the ENROLMENT REMEDY itself — the P150
+    # privileged gate and the P157 knob gate below both answer a
+    # factor-less actor with "enable two-factor", so demanding a factor
+    # on the route that adds one would deadlock every privileged
+    # factor-less actor (past or without the 14-day window) out of the
+    # remedy. The scope therefore binds ONLY a factor-HOLDING actor
+    # (the second factor must be proven before another is added); the
+    # factor-less actor enrols on the password re-auth (the opt-in
+    # contract every enrolment route has always had).
+    if scope == "factor_add" and not actor_holds_confirmed_factor(user_id):
+        return
 
     device = TotpDevice.objects.filter(
         user_id=user_id, revoked_at=None, confirmed_at__isnull=False
@@ -1385,3 +1430,13 @@ def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> N
             "factor": factor,
         }
     )
+
+
+def require_factor_add_window(user: AppUser, sid: str | None) -> None:
+    """P336/A1 (the 2026-12-31_1 report's MFA-01): the ONE gate every
+    factor-ADDING seam calls — the passkey registration pair
+    (``webauthn_service``) and the TOTP enrolment pair (this module).
+    A factor-holding actor needs a ``factor_add`` window stamped for
+    the calling lineage; the factor-less actor passes (the exemption
+    lives in ``require_step_up``, beside the scope's registry)."""
+    require_step_up(user.id, scope="factor_add", sid=sid)

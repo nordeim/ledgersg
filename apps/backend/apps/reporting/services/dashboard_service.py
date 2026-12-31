@@ -689,11 +689,27 @@ class DashboardService:
                     ),
                 }
             )
-        if (
-            days_remaining <= 14
-            and days_remaining > 0
-            and prescribed_return is None
-        ):
+        # P336/B4 (this wave's baseline find, DASH-01): the approaching
+        # arm covers the DUE DAY itself. The pre-P336 ``days_remaining >
+        #`` bound read the calendar due date (always a month end) — on
+        # the last day of a month ``days_remaining == 0`` and NO arm
+        # fired: the alert was silent on the one day that still avoids
+        # the penalty (the P274 comment's premise — "the calendar due
+        # date is always ahead of today" — is false on a month end).
+        if days_remaining == 0 and prescribed_return is None:
+            alerts.append(
+                {
+                    "id": f"gst_filing_due_today_{org_id}",
+                    "severity": "HIGH",
+                    "title": "GST Filing Due Today",
+                    "message": (
+                        f"GST filing is due TODAY ({filing_due_date.strftime('%d %b %Y')}) "
+                        "— late filing penalties apply from tomorrow."
+                    ),
+                    "action_required": "Submit the GST return today.",
+                }
+            )
+        elif days_remaining <= 14 and days_remaining > 0 and prescribed_return is None:
             alerts.append(
                 {
                     "id": f"gst_filing_{org_id}",

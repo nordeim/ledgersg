@@ -409,7 +409,7 @@ class TestRegistration:
         passkey) — the verification passes, the live row rejects."""
         from apps.core.services import webauthn_service
         from common.exceptions import ValidationError
-        from tests.security.software_authenticator import b64url_decode
+        from tests.security.software_authenticator import arm_factor_add, b64url_decode
 
         authenticator = _authenticator(test_user)
         begin = webauthn_service.begin_registration(test_user, "testpassword123")
@@ -417,11 +417,18 @@ class TestRegistration:
         webauthn_service.finish_registration(
             test_user, authenticator.registration_response(challenge)
         , "testpassword123")
-        second_begin = webauthn_service.begin_registration(test_user, "testpassword123")
+        # P336/A1: the actor now HOLDS a factor — the second enrolment
+        # rides a factor_add window (the duplicate probe is the subject)
+        sid = arm_factor_add(test_user)
+        second_begin = webauthn_service.begin_registration(
+            test_user, "testpassword123", sid=sid
+        )
         second_challenge = b64url_decode(second_begin["public_key"]["challenge"])
         payload = authenticator.registration_response(second_challenge)
         with pytest.raises(ValidationError) as exc:
-            webauthn_service.finish_registration(test_user, payload, "testpassword123")
+            webauthn_service.finish_registration(
+                test_user, payload, "testpassword123", sid=sid
+            )
         assert exc.value.code == "webauthn_credential_exists"
 
     def test_an_expired_challenge_is_refused(self, test_user) -> None:
@@ -481,7 +488,11 @@ class TestTheLoginFactor:
         """A user with BOTH factors: the P136 login gate is untouched —
         the typed mfa_required (never webauthn_required)."""
         _enroll_totp(test_user)
-        _enroll_passkey(test_user)
+        # P336/A1: the passkey joins a factor-holding account inside a
+        # factor_add window (the password lane's precedence is the subject)
+        from tests.security.software_authenticator import arm_factor_add
+
+        _enroll_passkey(test_user, sid=arm_factor_add(test_user))
         response = api_client.post(
             LOGIN, {"email": test_user.email, "password": _OLD_PW}, format="json"
         )
@@ -658,7 +669,11 @@ class TestTheStepUpFactor:
             mfa_service.require_step_up(test_user.id, scope="exports")
         assert exc.value.details["factor"] == "webauthn"
 
-        _enroll_totp(test_user)  # the totp factor now wins the precedence
+        from tests.security.software_authenticator import arm_factor_add
+
+        # P336/A1: the totp joins a passkey holder inside a factor_add
+        # window — the totp factor now wins the precedence
+        _enroll_totp(test_user, sid=arm_factor_add(test_user))
         with pytest.raises(MfaStepUpRequired) as exc:
             mfa_service.require_step_up(test_user.id, scope="exports")
         assert exc.value.details["factor"] == "totp"
@@ -937,18 +952,20 @@ class TestTheKnobs:
 # ---------------------------------------------------------------------------
 
 
-def _enroll_totp(user: AppUser) -> str:
+def _enroll_totp(user: AppUser, sid: str | None = None) -> str:
     """The P136 enrollment through the service seam — returns the secret
     (the confirm rides the CURRENT step's code; the later step-up /
     assertion ceremonies ride the next-step codes — the anti-replay
-    budget is per-ceremony)."""
+    budget is per-ceremony). P336/A1: a passkey-holding actor's TOTP
+    enrolment needs the ``factor_add`` window — pass the sid
+    ``arm_factor_add`` stamped."""
     import pyotp
 
     from apps.core.services import mfa_service
 
-    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
+    secret = mfa_service.begin_enrollment(user, "testpassword123", sid=sid)["secret"]
     mfa_service.confirm_enrollment(
-        user, pyotp.TOTP(secret).now(), "testpassword123"
+        user, pyotp.TOTP(secret).now(), "testpassword123", sid=sid
     )["recovery_codes"]
     return secret
 
@@ -965,17 +982,22 @@ def _next_totp_code(secret: str) -> str:
 
 # P235: the typed shape (the tests-tree mypy slice — the P230
 # re-mint param; the return row stays the P199-era pin's own)
-def _enroll_passkey(user: AppUser, client: APIClient | None = None):
+def _enroll_passkey(
+    user: AppUser, client: APIClient | None = None, sid: str | None = None
+):
     """The registration through the service seam — returns the bound
-    software authenticator (for the later assertion ceremonies)."""
+    software authenticator (for the later assertion ceremonies).
+    P336/A1: a factor-holding actor's enrolment needs the ``factor_add``
+    window — pass the sid ``arm_factor_add`` stamped (``sid=None`` is
+    the factor-less actor's shape)."""
     from apps.core.services import webauthn_service
     from tests.security.software_authenticator import b64url_decode
 
     authenticator = _authenticator(user)
-    begin = webauthn_service.begin_registration(user, "testpassword123")
+    begin = webauthn_service.begin_registration(user, "testpassword123", sid=sid)
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
-    webauthn_service.finish_registration(user, payload, "testpassword123")
+    webauthn_service.finish_registration(user, payload, "testpassword123", sid=sid)
     if client is not None:
         # P230 (the flake closure): the enrollment STAMPS the P229
         # cutoff — a pre-arm fixture token rides only the same-second

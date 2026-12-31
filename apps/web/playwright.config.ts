@@ -14,6 +14,20 @@ import { defineConfig, devices } from "@playwright/test";
  *   `npm run test:e2e` fail wholesale; green-by-default beats red-by-default.
  *   Mobile viewport coverage is always exercised by the responsive tests in
  *   e2e/navigation.spec.ts via setViewportSize, so the default set loses nothing.
+ * - mobile-nav (P333): the mobile-navigation contract — Chromium at a Pixel 5
+ *   viewport. It owns e2e/mobile-nav*.spec.ts and is the ONLY project that
+ *   runs them (the `chromium` project testIgnores them); see MOBILE_NAV_SPECS.
+ *
+ * Selecting a set (P336/E3 — the two suites the owner asked to keep distinct):
+ * - No-backend set (the CI fast lane): `npx playwright test` — every project,
+ *   and the backend-gated specs skip with a documented reason. One project by
+ *   name: `npx playwright test --project=mobile-nav` (10 run, 7 skip without
+ *   E2E_API_URL) or `--project=chromium`.
+ * - Backend-gated set: `npm run test:e2e:full` (mints the per-run credential
+ *   pair, seeds the substrate, sets E2E_API_URL) — or directly
+ *   `E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=… E2E_DEMO_PASSWORD=… \
+ *   npx playwright test`. Narrow either with `--project=<name>` / `--grep=<text>`;
+ *   with E2E_API_URL set the run is serial by contract (see liveBackend below).
  *
  * Backend-dependent specs (auth error surfacing, the authenticated invoice
  * form, the session-persistence/reload specs) read E2E_API_URL and skip when

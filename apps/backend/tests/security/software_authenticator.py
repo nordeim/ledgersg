@@ -20,10 +20,13 @@ import base64
 import hashlib
 import json
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
+
+if TYPE_CHECKING:  # pragma: no cover - the annotation-only import
+    from apps.core.models import AppUser
 
 
 def _b64url(raw: bytes) -> str:
@@ -180,3 +183,26 @@ class SoftwareAuthenticator:
 # the module's own re-exports (the suites import the pair)
 b64url = _b64url
 b64url_decode = _b64url_decode
+
+
+# P336/A1 (the 2026-12-31_1 report's MFA-01): a factor-HOLDING actor's
+# enrolment — a second passkey, a passkey beside a confirmed TOTP
+# device, a TOTP device beside a passkey — needs a ``factor_add``
+# step-up window stamped for the calling lineage. The fixture stamps the
+# window for ``sid`` and returns the sid to thread through the enrolment
+# pair; a factor-less actor's FIRST enrolment ignores it (the exemption
+# in ``mfa_service.require_step_up``: the enrolment is the remedy).
+FACTOR_ADD_SID = "sid-factor-add-fixture"
+
+
+def arm_factor_add(user: AppUser, sid: str = FACTOR_ADD_SID) -> str:
+    from django.utils import timezone as dj_tz
+
+    # the row class is read off the instance (the module stays importable
+    # without Django setup — its standalone-probe contract)
+    user.__class__.objects.filter(pk=user.pk).update(
+        mfa_step_up_at=dj_tz.now(),
+        mfa_step_up_sid=sid,
+        mfa_step_up_scope="factor_add",
+    )
+    return sid

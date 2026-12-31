@@ -4,6 +4,20 @@
 # dev/test schemas baked at BUILD time — so an independent host can run
 # the same suites and validate the same results.
 #
+# P336 REFRESH (2026-12-31, remediation wave P336 item F6): the file is
+# brought level with the four-service development sandbox that was built
+# and proven on a bare host this session — PostgreSQL 17 on :5432 with
+# BOTH databases (ledgersg_dev + test_ledgersg_dev) loaded from
+# apps/backend/database_schema.sql (48 tables / 158 RLS policies), Redis
+# 7 on :6379, the backend venv serving the development settings on
+# :8000, and `npm run dev` serving the web app on :3000. No service,
+# port, container-name, volume or environment SEMANTIC changed: this is
+# a testing/development/demo environment ON PURPOSE (DEBUG on, the Django
+# dev server, the Next dev server, the demo credentials) and stays that
+# way — the public mirror https://ledgersg.jesspete.shop /
+# https://ledgersg-api.jesspete.shop is this same dev stack behind a
+# Cloudflare Tunnel (docker/readme_cloudflare_tunnel_config.md).
+#
 # Differences from apps/backend/docker-compose.yml (the P110 production
 # stack — backend-only, code bind-mounted, schema via initdb):
 #   - FOUR services: db (PG 17 — postgres:17-trixie, the same digest as the
@@ -26,17 +40,44 @@
 #     rung host-side (python3 scripts/apply_p332_rung.py, both databases)
 #     or wipe the volumes (down -v) and let initdb reload the file.
 #   - The dev-sandbox settings (config.settings.development) — DEBUG on,
-#     the dev secrets from .env, the same as the sandbox's own .env.
-#   - Purpose: TEST MIRRORING, not serving. The ports bind loopback by
-#     default; a CI host publishes them deliberately.
+#     the dev secrets from the environment block below, the same posture
+#     as the sandbox's own .env. The api image carries NO .env file
+#     (dockerignored), so the `environment:` block is the ONLY env layer
+#     the settings read — every variable it does not name takes the
+#     code default (docker/env_settings_explained.md lists them all).
+#   - Purpose: TEST MIRRORING + the demo mirror, never production
+#     serving. The ports bind loopback by default; a CI host or the
+#     tunnel host publishes them deliberately through the *_BIND knobs.
 #
-# Validated statically (docker compose config) — no Docker daemon exists
-# in the authoring sandbox; building it on a Docker host is the
-# registered follow-up (the P11 validation-honesty note applies).
+# Ports mirror the native sandbox exactly (docs/DEPLOYMENT.md's fresh-host
+# quick path): 5432 / 6379 / 8000 / 3000. The API is :8000 because that is
+# what the e2e tooling expects (apps/web/playwright.config.ts,
+# scripts/e2e-full-runner.mjs's RUNSERVER_PATTERN, NEXT_PUBLIC_API_URL's
+# default) — the :8001 seen in the session docs is the SECOND, app-role
+# dev instance (rls_smoke), not the e2e port.
+#
+# Validation at the P336 refresh is STATIC (PyYAML parse + the env-doc
+# cross-check — no Docker daemon in the authoring sandbox). The same
+# service shape was last built and run live at the P335 refreshes; see
+# docker/z_sandbox_last_refresh_summary.md for the live-run record and
+# docker/README.md for bring-up, tests, teardown and the tunnel.
 name: ledgersg-z-dev-sandbox
 
+# ─────────────────────────────────────────────────────────────────────
+# Host-side interpolation. Every ${VAR} below is read from the HOST
+# environment (or a .env file beside this compose file) BEFORE any
+# container exists. To change a value for the api container, set the
+# Z_SANDBOX_* / NEXT_PUBLIC_* variable on the host and re-run
+# `up -d` — never add a Z_SANDBOX_* key inside the anchor below: the
+# anchor's keys are CONTAINER variable names.
+# ─────────────────────────────────────────────────────────────────────
 x-dev-env: &dev-env
+  # Read by base.py, then pinned to True by development.py — kept so the
+  # container's environment states the dev posture explicitly.
   DEBUG: "true"
+  # development.py rebinds Django's SECRET_KEY to its own labelled dev
+  # literal; the env value still signs the JWTs (base.py captures it into
+  # SIMPLE_JWT.SIGNING_KEY before the rebind).
   SECRET_KEY: "${Z_SANDBOX_SECRET_KEY:?set Z_SANDBOX_SECRET_KEY (dev-only; any >=50-char value)}"
   DB_NAME: ledgersg_dev
   DB_USER: ledgersg_app
@@ -47,30 +88,27 @@ x-dev-env: &dev-env
   DJANGO_SETTINGS_MODULE: config.settings.development
   # P170: breach-corpus passthrough for the e2e forced-reset legs
   # (empty = screening OFF, the documented availability doctrine;
-  # the capture script sets it to a minted one-line corpus file
-  # inside the /repo mount and recreates api corpus-equipped).
+  # the test runner sets it to a minted one-line corpus file inside the
+  # /repo mount and recreates api corpus-equipped).
   BREACH_EMAIL_CORPUS_FILE: "${BREACH_EMAIL_CORPUS_FILE:-}"
   # P193 (the 2026-12-12 audit pair's deployment rows): the four
   # before-you-expose knobs. The dev mirror's defaults stay
-  # localhost-safe; a PUBLIC tunnel deployment sets all four — see
-  # docker/readme_cloudflare_tunnel_config.md's hardening section.
+  # localhost-safe; the public tunnel deployment sets all four — see
+  # docker/readme_cloudflare_tunnel_config.md.
   # TRUSTED_PROXIES: the proxy IPs/CF ranges whose CF-Connecting-IP
-  #   the rate limiter trusts (empty behind no proxy — REMOTE_ADDR;
-  #   behind the Cloudflare tunnel set the CF ranges per M-04).
+  #   the rate limiter trusts (empty behind no proxy — REMOTE_ADDR).
   TRUSTED_PROXIES: "${Z_SANDBOX_TRUSTED_PROXIES:-}"
-  # CORS_ALLOWED_ORIGINS: the exact web origins (the dev settings
-  #   reflect ANY origin with credentials — fine loopback-only, WRONG
-  #   publicly; set the real hostname list per M-01).
+  # CORS_ALLOWED_ORIGINS: the exact web origins. UNSET (the default) the
+  #   development settings allow ANY origin with credentials — the
+  #   loopback DX posture; SET (e.g. on the tunnel host) allow-all turns
+  #   OFF and exactly this list binds (the P200 fix). Set it on the HOST:
+  #     export Z_SANDBOX_CORS_ORIGINS=https://ledgersg.jesspete.shop
+  #   (or put it in docker/.env) before `up -d`.
   CORS_ALLOWED_ORIGINS: "${Z_SANDBOX_CORS_ORIGINS:-}"
-  # EXTERNAL DOMAIN OPTION: when the web UI is reachable through a public
-  # hostname (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop), uncomment
-  # the override below so the API's CORS policy allows browser requests
-  # from that origin (the default empty string refuses cross-origin
-  # cookie-bearing requests from public hosts):
-  # Z_SANDBOX_CORS_ORIGINS: "https://ledgersg.jesspete.shop"
   # WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN: the passkey ceremony's identity
-  #   pair — localhost defaults BREAK passkeys on any public hostname
-  #   (M-02's live find); set both to the real web origin.
+  #   pair — the localhost defaults BREAK passkeys on any public hostname
+  #   (M-02's live find); a tunnel deployment sets both on the HOST to
+  #   the real web origin (Z_SANDBOX_WEBAUTHN_RP_ID / _ORIGIN).
   WEBAUTHN_RP_ID: "${Z_SANDBOX_WEBAUTHN_RP_ID:-localhost}"
   WEBAUTHN_ORIGIN: "${Z_SANDBOX_WEBAUTHN_ORIGIN:-http://localhost:3000}"
   # P193 (report 1's L-2): the health-detail gate — UNSET keeps the
@@ -85,24 +123,20 @@ x-dev-env: &dev-env
   # runtime env is the honest source: set Z_SANDBOX_BUILD_SHA to the
   # commit the images were built from and /api/v1/health/ self-reports
   # it as ``build_sha``. UNSET (the default) the key is ABSENT — the
-  # additive contract; the mirror's own refresh runs export it from
-  # `git rev-parse HEAD` at the compose invocation.
+  # additive contract; the mirror's refresh runs export it from
+  # `git rev-parse HEAD` at the compose invocation (the runner passes a
+  # host-exported value through unchanged).
   LEDGERSG_BUILD_SHA: "${Z_SANDBOX_BUILD_SHA:-}"
   # P202 (docker/README row 20's registered closure, option 2): the
-  # split-host hint-cookie Domain knob. UNSET (the default — the
-  # mirror's own posture today) keeps the JS-readable session_hint
-  # marker HOST-ONLY on the API hostname: a full reload of the web
-  # origin still bounces to /login on the split-hostname tunnel
-  # topology. SET it to the shared registrable domain (e.g.
-  # jesspete.shop) when the operator wants the closure: the hint
-  # morsel carries Domain= and the web host's JS sees the marker;
-  # only the HINT moves — the HttpOnly refresh token stays host-only
-  # on the API host. EXTERNAL DOMAIN OPTION: uncomment the override
-  # below when the web UI is reachable through a public hostname
-  # (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop) so that a
-  # page reload does not bounce the user to /login.
+  # split-host hint-cookie Domain knob. UNSET (the default) keeps the
+  # JS-readable session_hint marker HOST-ONLY on the API hostname (a
+  # full reload of the web origin bounces to /login on the split-host
+  # tunnel topology). SET on the HOST to the shared registrable domain
+  # (Z_SANDBOX_SESSION_HINT_DOMAIN=.jesspete.shop) when the operator
+  # wants the closure: the hint morsel carries Domain= and the web
+  # host's JS sees the marker; only the HINT moves — the HttpOnly
+  # refresh token stays host-only on the API host.
   SESSION_HINT_COOKIE_DOMAIN: "${Z_SANDBOX_SESSION_HINT_DOMAIN:-}"
-  # Z_SANDBOX_SESSION_HINT_DOMAIN: ".jesspete.shop"
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation
@@ -122,6 +156,12 @@ services:
       POSTGRES_USER: ledgersg
       POSTGRES_PASSWORD: "${Z_SANDBOX_DB_PASSWORD:?set Z_SANDBOX_DB_PASSWORD (the superuser bootstrap password)}"
       POSTGRES_APP_PASSWORD: "${Z_SANDBOX_APP_PASSWORD:?same as Z_SANDBOX_APP_PASSWORD}"
+      # The second database the initdb chain creates + loads (02-test-db.sh
+      # reads it; the default is the same name — stated here so the compose
+      # itself names both databases the mirror serves: the dev server uses
+      # ledgersg_dev, the pytest suite uses test_ledgersg_dev, both from the
+      # SAME schema file).
+      POSTGRES_TEST_DB: test_ledgersg_dev
     ports:
       - "${Z_SANDBOX_DB_BIND:-127.0.0.1}:5432:5432"
     volumes:
@@ -132,17 +172,30 @@ services:
       - ../apps/backend/database_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ../apps/backend/docker-initdb/02-test-db.sh:/docker-entrypoint-initdb.d/02-test-db.sh:ro
       - ../apps/backend/docker-initdb/03-app-role.sh:/docker-entrypoint-initdb.d/03-app-role.sh:ro
-      # P166: the demo substrate — the sandbox's dev databases carry the
-      # seeded demo org (scripts/compact_demo_substrate.py output); the
-      # mirror loads it at first boot so the UI screenshots reproduce.
+      # P166: the chain's final assertion — despite its file name it seeds
+      # NOTHING: the demo substrate is bootstrapped THROUGH THE API after
+      # `up` (docker/run_z_sandbox_tests.sh step 4). It only proves the dev
+      # and test databases carry the SAME domain-object count (the P62
+      # both-databases doctrine) and aborts the boot on drift. NOTE: the
+      # completion marker the healthcheck waits on is touched by
+      # 03-app-role.sh, one step EARLIER, so `up --wait` can release the
+      # api while this read-only assertion is still running — the runner's
+      # census gate (48/158 on BOTH databases) is the authoritative
+      # post-up check.
       - ./z-sandbox-initdb/04-demo-substrate.sh:/docker-entrypoint-initdb.d/04-demo-substrate.sh:ro
     healthcheck:
+      # ${PGDATA:-…} is compose-side interpolation with a default (do not
+      # export PGDATA on the host — it would re-point this probe).
       test: ["CMD-SHELL", "pg_isready -U ledgersg -d ledgersg_dev && test -f ${PGDATA:-/var/lib/postgresql/data}/.ledgersg-init-complete"]
       interval: 5s
       timeout: 5s
       retries: 5
       start_period: 180s
 
+  # Redis 7 — the celery broker/result backend AND the default cache
+  # behind REDIS_URL (base.py reads the one URL for all three). The native
+  # sandbox runs Redis 7.2.5 from source without auth; the mirror keeps
+  # its requirepass (the image's major is the same 7.x line).
   redis:
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: z_sandbox_redis
@@ -165,6 +218,8 @@ services:
   # builds from pyproject AT IMAGE BUILD (pip install -e ".[dev]" — the
   # dev extra: pytest, mypy, ruff, the whole tool chain), so `pytest`
   # runs INSIDE this container against the mirrored dev/test databases.
+  # The container serves the development settings with Django's dev
+  # server (runserver) — the native sandbox's own posture.
   api:
     build:
       context: ../apps/backend
@@ -194,6 +249,9 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
+      # In-network probe of /api/v1/health/ over loopback (the only Host
+      # the development ALLOWED_HOSTS accepts by default); sends the
+      # detail token when one is set, so the full body stays reachable.
       test:
         - CMD
         - python
@@ -214,9 +272,9 @@ services:
              python manage.py runserver 0.0.0.0:8000"
 
   # The web dev server — mirrors docs/setup_leg_web.sh: node_modules
-  # install AT IMAGE BUILD, then `next dev` on :3000 pointing at the api
-  # service. The screenshot set (docs/screenshots/) reproduces from this
-  # container against the demo substrate.
+  # install AT IMAGE BUILD (npm ci), then `next dev` on :3000. The
+  # screenshot set (docs/screenshots/) reproduces from this container
+  # against the demo substrate.
   web:
     build:
       context: ../apps/web
@@ -225,22 +283,20 @@ services:
     restart: unless-stopped
     # P170: the repo-root mount (read-only) — the web suite's
     # repo-relative fixture (docs/parity_fixtures/…) needs the
-    # monorepo layout. Run vitest from /repo/apps/web; the dev server
-    # still serves the /app copy.
+    # monorepo layout. The runner symlinks /docs -> /repo/docs; the dev
+    # server serves the /app copy.
     volumes:
       - ../:/repo:ro
     environment:
-      # P170: parameterised so the e2e capture flow can pin the
-      # browser-legible http://127.0.0.1:8000 (Django development
-      # ALLOWED_HOSTS rejects the `api` service name as a Host);
-      # the default keeps service-to-service addressing.
+      # The browser-facing API origin, read at dev-server start by
+      # next.config.ts (rewrites), src/proxy.ts (the CSP connect-src)
+      # and src/lib/api-client.ts (API_BASE_URL). Default = service-to-
+      # service addressing inside the compose network. The e2e browser
+      # leg pins it to http://localhost:8000 (the runner does this); a
+      # public tunnel deployment sets it on the HOST to the public API
+      # origin (NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop)
+      # — browsers outside the compose network cannot resolve `api`.
       NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://api:8000}"
-      # EXTERNAL DOMAIN OPTION: when the web UI is reachable through a
-      # public hostname (e.g. Cloudflare Tunnel at ledgersg.jesspete.shop),
-      # uncomment the override below so the browser-side API client points
-      # at the public API origin instead of the Docker service name
-      # (which browsers outside the compose network cannot resolve):
-      # NEXT_PUBLIC_API_URL: "https://ledgersg-api.jesspete.shop"
       NODE_ENV: development
     ports:
       - "${Z_SANDBOX_WEB_BIND:-127.0.0.1}:3000:3000"

@@ -75,6 +75,15 @@ def _make_limited_member(org):
     return user
 
 
+def _claims(access_token: str) -> dict:
+    import base64
+    import json
+
+    payload = access_token.split(".")[1]
+    payload += "=" * (-len(payload) % 4)
+    return json.loads(base64.urlsafe_b64decode(payload))
+
+
 class TestThePolicyList:
     def url(self, org):
         return f"/api/v1/{org.id}/settings/policies/"
@@ -110,17 +119,49 @@ class TestThePolicyPut:
         return f"/api/v1/{org.id}/settings/policies/{key}/"
 
     def test_the_happy_path_stores_and_stamps(
-        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+        self, api_client: APIClient, test_organisation: Organisation, test_user: AppUser
     ) -> None:
-        from apps.core.models import AppUser
+        import time
 
-        # the conftest substrate carries an ACTIVE P150 window (the
-        # standing grandfather posture) — clear it: the fresh-window
-        # case is this test's own shape
-        AppUser.objects.filter(pk=test_user.pk).update(
-            mfa_enrolment_deadline=None
+        import pyotp
+
+        from apps.core.models import AppUser, TotpDevice, UserOrganisation
+        from apps.core.services import auth_service, mfa_service
+        from common.mfa_crypto import seal
+
+        # P336/A2: the policy write is step-up-gated — the writer holds a
+        # factor and an ``org_policy`` window on its own lineage; the
+        # member whose window the save STAMPS is a second factor-less
+        # Owner with no window (the fresh-window case is this row's own
+        # shape, unchanged).
+        secret = pyotp.random_base32()
+        TotpDevice.objects.create(
+            user=test_user, secret=seal(secret), confirmed_at=dj_tz.now()
         )
-        response = auth_client.put(
+        AppUser.objects.filter(pk=test_user.pk).update(mfa_enrolment_deadline=None)
+        owner_role = UserOrganisation.objects.get(
+            user=test_user, org=test_organisation
+        ).role
+        fresh_owner = AppUser.objects.create(
+            email=f"p157-fresh-owner-{uuid.uuid4().hex[:6]}@t.sg",
+            full_name="P157 fresh Owner",
+            is_active=True,
+        )
+        UserOrganisation.objects.create(
+            user=fresh_owner,
+            org=test_organisation,
+            role=owner_role,
+            invited_at=dj_tz.now(),
+            accepted_at=dj_tz.now(),
+        )
+        tokens = auth_service.generate_tokens(test_user)
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        sid = str(_claims(tokens["access"])["sid"])
+        next_step = (int(time.time() // 30) + 1) * 30
+        mfa_service.step_up(
+            test_user, pyotp.TOTP(secret).at(next_step), sid=sid, scope="org_policy"
+        )
+        response = api_client.put(
             self.url(test_organisation), {"roles": ["Owner"]}, format="json"
         )
         assert response.status_code == 200, response.data
@@ -128,10 +169,14 @@ class TestThePolicyPut:
         assert body["setting_key"] == "require_mfa_for_roles"
         assert body["setting_value"] == {"roles": ["Owner"]}
         assert body["stamped_enrolment_windows"] == 1, (
-            "the factor-less Owner (the cleared substrate) gets the window"
+            "the factor-less Owner (the window-less member) gets the window"
         )
+        fresh_owner.refresh_from_db()
+        assert fresh_owner.mfa_enrolment_deadline is not None
         test_user.refresh_from_db()
-        assert test_user.mfa_enrolment_deadline is not None
+        assert test_user.mfa_enrolment_deadline is None, (
+            "a factor-holding member is never stamped"
+        )
 
     def test_an_active_window_is_never_counted_or_moved(
         self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser

@@ -1,8 +1,8 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.156.0
-> **Last Updated**: 2026-12-30
+> **Version**: 3.157.0
+> **Last Updated**: 2026-12-31
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
@@ -962,6 +962,17 @@ throw-away container), `db [name]` (psql exec), `query 'SELECT 1'` (the
 TTY-agnostic probe), `update` (the ff-only upgrade). The frontend apps/web
 is deliberately excluded (run it natively per docs/DEPLOYMENT.md §9). See
 README.md §Deployment and docs/DEPLOYMENT.md §the Docker route.
+**P336/F5 (2026-12-31):** the api/celery/beat trio runs the
+**`config.settings.service`** profile (the Docker/script API entrypoint:
+DEBUG off by the profile, the env-sourced `SECRET_KEY` consumed and
+gated — a weak key stops the api at boot and `up` prints the remedy; the
+anchor named the development profile before, which pinned DEBUG on and
+signed JWTs with a repo-public throwaway key regardless of the compose's
+knobs). `health` runs its own authenticated Redis `PING` and probes the
+test database's existence by name, and
+`tests/security/test_backend_docker_compose_truth_p336.py` pins the
+compose structure. Statically verified only (no Docker daemon in the
+authoring sandbox).
 
 **The z-dev-sandbox mirror (P166 — a SECOND Docker route)**:
 `docker/docker-compose-z-dev-sandbox.yml` reproduces the dev sandbox

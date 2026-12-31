@@ -96,12 +96,28 @@ class Command(BaseCommand):
             action="store_true",
             help="write the unlock (the default is the dry-run)",
         )
+        parser.add_argument(
+            "--as-user",
+            default=None,
+            help=(
+                "the OPERATOR's LedgerSG account (email or UUID) — P336/A8: "
+                "the audit row's actor. Omitted, the row keeps the legacy "
+                "target-as-subject shape and is marked 'unattributed'."
+            ),
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:  # noqa: ARR401
         commit: bool = bool(options["commit"])
         raw_user: str = str(options["user"])
+        raw_operator: str | None = options.get("as_user")
 
         user = _resolve_user(raw_user)
+        # P336/A8 (the 2026-12-31_1 report's MFA-08): the operator is
+        # resolved BEFORE any write — an unknown --as-user refuses here,
+        # with the device untouched and no audit row.
+        operator: AppUser | None = (
+            _resolve_user(str(raw_operator)) if raw_operator else None
+        )
 
         device = (
             TotpDevice.objects.filter(user=user, revoked_at=None)
@@ -165,6 +181,13 @@ class Command(BaseCommand):
             # rides the auth-shape vocabulary). The row's new_data
             # carries the account's email + the cleared triple — never
             # a secret
+            # P336/A8 (the 2026-12-31_1 report's MFA-08): the row's SUBJECT
+            # stays the unlocked account — the schema's own law
+            # (audit.append_event refuses an auth-shape row whose
+            # entity_id differs from user_id: the vocabulary audits the
+            # acting subject) — and the OPERATOR now rides new_data
+            # explicitly (--as-user); without it the row is marked
+            # unattributed, never implying the locked account acted.
             AuditEventLog.emit(
                 user_id=user.id,
                 action=_ACTION,
@@ -173,6 +196,9 @@ class Command(BaseCommand):
                 entity_id=user.id,
                 new_data={
                     "email": user.email,
+                    "actor": "operator" if operator is not None else "unattributed",
+                    "actor_user_id": str(operator.id) if operator is not None else None,
+                    "actor_email": operator.email if operator is not None else None,
                     "device_id": str(device.pk),
                     "cleared": {
                         "locked_until": None,
