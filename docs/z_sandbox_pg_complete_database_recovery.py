@@ -38,6 +38,16 @@ TimeoutExpired``) or any other exception inside a step becomes that step's
 FAIL record and the phase aborts through its own path (api restart, the
 status report) — never a traceback with the api container left stopped.
 Every abort names the api remedy ``docker start z_sandbox_api``.
+
+P338 (the register's C4): the preflight DISCOVERS pre-existing
+``*_quarantine_*`` databases by pattern (before any rename or drop) and
+aborts fail-closed when any exist — a re-run after an abort would
+otherwise orphan the earlier run's quarantine pair (a fresh process's
+QUARANTINE_NAMES starts empty) or fail confusingly at its own cutover
+when the earlier abort fell between the quarantine and the rename (the
+live names no longer exist). Each orphan is named as a potential
+rollback copy with its remedy (drop deliberately, or rename back); the
+tool never adopts or auto-drops an orphan.
 """
 
 from __future__ import annotations
@@ -275,6 +285,48 @@ def preflight() -> str:
 
     if not record("preflight.containers", _containers).status == "PASS":
         raise Abort("db/api containers not healthy — restore aborted before any change")
+
+    # P338 (the register's C4): the re-run-after-an-abort gate. The
+    # quarantine pair this run mints is dropped only after the api
+    # answers healthy — an earlier run that aborted before that drop
+    # left its pair standing, and a fresh process's QUARANTINE_NAMES
+    # starts EMPTY, so the re-run would never drop the orphans; worse,
+    # when the earlier abort fell BETWEEN the quarantine and the cutover
+    # rename the live names no longer exist and this run's own cutover
+    # would fail confusingly (ALTER DATABASE ... RENAME on a missing
+    # name). Fail-closed: DISCOVER the orphans by pattern BEFORE any
+    # rename or drop and make the operator's decision explicit — never
+    # adopt them (an auto-drop would destroy a potential rollback copy).
+    def _stale_quarantine() -> tuple[bool, str]:
+        rc, out = psql(
+            "postgres",
+            "SELECT datname FROM pg_database "
+            f"WHERE datname LIKE '%{QUARANTINE_SUFFIX}%' ORDER BY datname",
+        )
+        if rc != 0:
+            return False, (
+                "the stale-quarantine discovery read failed "
+                f"(rc {rc}: {out.strip()[-200:] or 'no output'})"
+            )
+        stale = [line.strip() for line in out.splitlines() if line.strip()]
+        if stale:
+            return False, f"pre-existing quarantine database(s): {', '.join(stale)}"
+        return True, "no pre-existing quarantine database — a clean slate"
+
+    s = record("preflight.stale_quarantine", _stale_quarantine)
+    if not s.status == "PASS":
+        raise Abort(
+            f"{s.detail} — each is a potential ROLLBACK COPY from an earlier "
+            "aborted run, and this one refuses to orphan it further or to "
+            "adopt it silently: either drop them deliberately once the "
+            "standing databases are known good (docker exec "
+            f"{DB_CONTAINER} dropdb -U ledgersg --if-exists <name>), or — "
+            "if the earlier run stopped BETWEEN the quarantine and the "
+            "cutover rename, leaving no live database — rename the "
+            "quarantine pair back to the live names (ALTER DATABASE "
+            f"\"<name>\" RENAME TO \"{DEV_DB}\" / \"{TEST_DB}\"), then "
+            "re-run. Nothing was touched by this run."
+        )
 
     def _dump_present() -> tuple[bool, str]:
         _, out = docker("exec", DB_CONTAINER, "sh", "-c",

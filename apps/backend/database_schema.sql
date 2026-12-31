@@ -14315,8 +14315,13 @@ END $$;
 -- (e) the pre-FILED compute snapshot is immutable (GST-08):
 --     gst."return".computed_boxes_snapshot may change only in the statement that
 --     re-stamps computed_at (the P324 evidence column gains its DB-level guard);
--- (f) the 1.2.90 / 1.2.91 ledger rows are stamped fresh-boot (the
---     STANDALONE-UPGRADE label was the standalone block's own, never a fresh boot's).
+-- (f) the 1.2.90 / 1.2.91 ledger rows are stamped fresh-boot ON THE WHOLE-FILE
+--     LOAD ONLY (the STANDALONE-UPGRADE label was the standalone block's own,
+--     never a fresh boot's); the relabel is the load's own tail BELOW the
+--     fresh-boot seed anchor, so the rung applier's held-volume path
+--     (marker → seed) EXCLUDES this tail and a held volume keeps its genuine
+--     STANDALONE-UPGRADE provenance (the P337 fix; P338 scopes the claim to
+--     the load that actually runs it — the applier's payload once read it).
 -- CONSTRAINT-WIDENING, ACL, FUNCTION-BODY and TRIGGER moves — NO new object: the
 -- census HOLDS 48/158. The gates: tests/security/test_p336_schema_rung_p336.py.
 

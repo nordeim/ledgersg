@@ -19,6 +19,16 @@ integrity failure at the create would have committed the one-shot
 payment stamps with NO ledger row (the exact divergence the seam's own
 comment says must never happen). Only SQLSTATE 23505 is the idempotent
 skip now; anything else propagates and the payment stamp rolls back.
+
+P338 (the P337 audit's L1) reshapes the same seam to the canonical
+``get_or_create`` form: the ``except IntegrityError`` sits OUTSIDE the
+savepoint atomic (``try: with transaction.atomic(): create(...)`` /
+``except IntegrityError``), so the clean exit rides the atomic's own
+documented exception path instead of ``Model.save()``'s internal
+``mark_for_rollback_on_error`` flag — a duplicate raised through RAW
+SQL (the audit's refactor direction, which never touches that internal
+mark) is swallowed with the outer transaction left USABLE, and a
+subsequent ORM write in the same outer atomic commits.
 """
 
 from __future__ import annotations
@@ -27,7 +37,7 @@ import ast
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.db import IntegrityError, connection
@@ -114,47 +124,68 @@ class TestTheDeclarationLocksItsRow:
 
 class TestThePaySeamSuppressesInsideASavepoint:
     def test_the_suppressed_create_rides_its_own_atomic(self) -> None:
-        """The savepoint pin (P336/B3) — the integrity handling sits in
-        its OWN ``transaction.atomic()`` block, so the swallowed
-        duplicate never aborts the outer transaction. P337 (L3) moved
-        the narrow ``except IntegrityError`` INSIDE that block (the
-        blanket ``suppress`` is gone); the structural contract is the
-        same one: atomic block → try → the create."""
+        """The savepoint pin (P336/B3) — the integrity handling reads the
+        create's failure through its OWN ``transaction.atomic()`` block's
+        exception exit, so the swallowed duplicate never aborts the outer
+        transaction. P338 (the P337 audit's L1) re-aimed the pin at the
+        canonical ``get_or_create`` shape: the try holds the savepoint
+        atomic (atomic block → the create) and the narrow ``except
+        IntegrityError`` sits OUTSIDE it (P337 had it inside — a clean
+        exit that leaned on the ORM's internal mark-for-rollback). The
+        pin's meaning is unchanged: a savepoint + a narrow except that
+        re-raises every non-unique violation."""
         func = _function("pay_return")
         found = False
         for node in ast.walk(func):
-            if not isinstance(node, ast.With):
+            if not isinstance(node, ast.Try):
                 continue
-            has_atomic = any(
-                isinstance(item.context_expr, ast.Call)
-                and isinstance(item.context_expr.func, ast.Attribute)
-                and item.context_expr.func.attr == "atomic"
-                for item in node.items
-            )
-            if not has_atomic:
-                continue
-            handlers = [
-                handler
-                for inner in ast.walk(node)
-                if isinstance(inner, ast.Try)
-                for handler in inner.handlers
-                if "IntegrityError" in _caught_names(handler)
+            # the try's BODY directly holds the savepoint atomic …
+            savepoints = [
+                item
+                for item in node.body
+                if isinstance(item, ast.With)
+                and any(
+                    isinstance(entry.context_expr, ast.Call)
+                    and isinstance(entry.context_expr.func, ast.Attribute)
+                    and entry.context_expr.func.attr == "atomic"
+                    for entry in item.items
+                )
             ]
+            if not savepoints:
+                continue
+            # … the savepoint holds the create …
             creates = [
                 call
-                for call in ast.walk(node)
+                for sp in savepoints
+                for call in ast.walk(sp)
                 if isinstance(call, ast.Call)
                 and getattr(call.func, "attr", "") == "create"
             ]
-            if handlers and creates:
-                assert "suppress(" not in ast.unparse(node), (
-                    "the blanket suppress(IntegrityError) is gone — only the "
-                    "duplicate (SQLSTATE 23505) is swallowed"
+            # … and the narrow IntegrityError handler rides the TRY
+            # (outside the savepoint — the atomic's own exception exit
+            # does the restore)
+            handlers = [
+                handler
+                for handler in node.handlers
+                if "IntegrityError" in _caught_names(handler)
+            ]
+            if not (creates and handlers):
+                continue
+            for sp in savepoints:
+                assert not any(
+                    isinstance(inner, ast.ExceptHandler) for inner in ast.walk(sp)
+                ), (
+                    "the except sits OUTSIDE the savepoint — the atomic's own "
+                    "exception exit restores the transaction"
                 )
-                assert "_is_unique_violation(" in ast.unparse(node), (
-                    "the handler re-raises everything that is not the duplicate key"
-                )
-                found = True
+            assert "suppress(" not in ast.unparse(node), (
+                "the blanket suppress(IntegrityError) is gone — only the "
+                "duplicate (SQLSTATE 23505) is swallowed"
+            )
+            assert "_is_unique_violation(" in ast.unparse(node), (
+                "the handler re-raises everything that is not the duplicate key"
+            )
+            found = True
         assert found, "the pay seam's savepoint + IntegrityError site was not found"
 
 
@@ -313,3 +344,91 @@ class TestThePaySeamSwallowsOnlyTheDuplicate:
 
         row.refresh_from_db()
         assert row.paid_at is None
+
+    def test_a_driver_level_duplicate_leaves_the_outer_transaction_usable(
+        self, test_organisation: Organisation, test_user: AppUser, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """P338 (the audit's L1): the swallow must not ride the ORM's
+        internal mark-for-rollback. The seam's create is replayed through
+        RAW SQL (the audit's refactor direction — an INSERT on the
+        driver that never passes through ``Model.save()``'s internal
+        ``mark_for_rollback_on_error``, so nothing sets
+        ``needs_rollback``): the duplicate must still be swallowed and
+        the outer transaction must stay USABLE — a subsequent ORM write
+        in the SAME outer atomic commits. The inside-atomic handler
+        shape relied on the ORM's flag for the clean exit and turned
+        this exact duplicate into an error (the aborted transaction
+        failed the savepoint release); the handler sits OUTSIDE the
+        savepoint atomic now, so the atomic's own exception exit does
+        the restore — the documented path, no internals required."""
+        from django.db import transaction
+
+        from apps.core.models import GSTSettlementAllocation
+
+        row = _filed_f5(test_organisation)
+        standing = GSTSettlementAllocation.objects.create(
+            org=test_organisation,
+            gst_return=row,
+            idempotency_key=f"pay-seam:{row.id}",
+            allocation_type="PAYMENT",
+            amount=Decimal("900.0000"),
+            payment_date=date(2026, 2, 15),
+            payment_reference="MANUAL-P338",
+            recorded_by=test_user,
+            status="REVERSED",
+        )
+
+        def _raw_sql_create(**kwargs: Any) -> None:
+            """The raw-SQL twin of the seam's create — the same INSERT
+            the ORM would issue, driven straight through the cursor so
+            the raised duplicate never touches the ORM's save internals."""
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO gst.settlement_allocation "
+                    "(org_id, return_id, idempotency_key, allocation_type, "
+                    "amount, payment_date, payment_reference, recorded_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    [
+                        kwargs["org_id"],
+                        kwargs["gst_return_id"],
+                        kwargs["idempotency_key"],
+                        kwargs["allocation_type"],
+                        kwargs["amount"],
+                        kwargs["payment_date"],
+                        kwargs["payment_reference"],
+                        kwargs["recorded_by_id"],
+                    ],
+                )
+            raise AssertionError("unreachable — the INSERT duplicates the seam key")
+
+        monkeypatch.setattr(GSTSettlementAllocation.objects, "create", _raw_sql_create)
+
+        marker_key = f"p338-marker:{row.id}"
+        with transaction.atomic():
+            paid = _pay(row, test_user)  # the driver-level duplicate, swallowed
+            # the subsequent ORM write in the SAME outer atomic — the
+            # transaction-usability probe (bulk_create bypasses the
+            # patched ``create``, so this is a genuine ORM INSERT)
+            GSTSettlementAllocation.objects.bulk_create(
+                [
+                    GSTSettlementAllocation(
+                        org=test_organisation,
+                        gst_return=row,
+                        idempotency_key=marker_key,
+                        allocation_type="PAYMENT",
+                        amount=Decimal("1.0000"),
+                        payment_date=date(2026, 2, 15),
+                        payment_reference="P338-MARKER",
+                        recorded_by=test_user,
+                    )
+                ]
+            )
+
+        paid.refresh_from_db()
+        assert paid.paid_at is not None, "the payment records past the driver-level duplicate"
+        allocations = list(GSTSettlementAllocation.objects.filter(gst_return=row))
+        assert {a.idempotency_key for a in allocations} == {
+            f"pay-seam:{row.id}",
+            marker_key,
+        }, "the standing row is left standing and the marker write committed"
+        assert allocations[0].pk == standing.pk or allocations[1].pk == standing.pk

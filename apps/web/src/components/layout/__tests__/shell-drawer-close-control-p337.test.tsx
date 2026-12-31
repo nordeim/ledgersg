@@ -150,8 +150,10 @@ describe("Shell drawer — a close control inside the dialog (P337)", () => {
     const closeIndex = focusables.findIndex(
       (el) => el.getAttribute("aria-label") === "Close navigation"
     );
+    // P338 (the web audit's Low): the P335 contract is "after the logo"
+    // — the exact DOM index is not the contract (a future focusable
+    // between logo and close would break the row without breaking it)
     expect(closeIndex, "the close control is inside the trap").toBeGreaterThan(0);
-    expect(closeIndex).toBe(1);
 
     // focus moves in on open — the first navigation link (unchanged)
     expect(document.activeElement).toBe(

@@ -22,9 +22,9 @@ apply_p331/apply_p332 family shape):
 
 The rung is census-neutral (48/158): a CHECK widening, an ACL move, two
 function bodies re-applied code-identical to their base definitions (the
-P228 identical-bodies invariant), one new trigger (the two ledger-label
-moves — the seed and the 1.2.90/1.2.91 relabel — stay the whole-file
-load's own tail, never the applier's).
+P228 identical-bodies invariant), one new trigger. The two ledger-label
+moves — the fresh-boot seed and the 1.2.90/1.2.91 relabel — stay the
+whole-file load's own tail, never the applier's.
 
 Environment: PG_BIN (the psql binary or its directory) or PATH;
 PGPASSWORD — REQUIRED; PGHOST (127.0.0.1), PGUSER (ledgersg),

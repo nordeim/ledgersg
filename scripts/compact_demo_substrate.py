@@ -501,9 +501,10 @@ def _configured_redis_url() -> str:
 
 def _redis_sweep_endpoints():
     """The sweep's endpoints — one per (host, port) universe, each as
-    ``(host, port, username, password)``: the configured REDIS_URL's
-    host carrying the URL's OWN credentials, plus the local-dev default
-    (deduplicated) with NO credentials.
+    ``(host, port, username, password, scheme)``: the configured
+    REDIS_URL's host carrying the URL's OWN credentials and scheme,
+    plus the local-dev default (deduplicated) with NO credentials and
+    the plaintext ``redis`` scheme.
 
     P336/D3 (the OPS-01 row): the sweep used to open every client with
     ``host=, port=, db=`` ONLY — a REDIS_URL of the
@@ -517,7 +518,15 @@ def _redis_sweep_endpoints():
     convention, and an AUTH against a passwordless Redis is itself
     refused ("ERR AUTH <password> called without any password
     configured"), so spreading the password over both pairs would
-    silence the companion sweep instead."""
+    silence the companion sweep instead.
+
+    P338 (the register's C2): the SCHEME rides the tuple too — a
+    ``rediss://`` (TLS) URL was swept with a plaintext client (the
+    handshake failed against the TLS port and the sweep logged
+    "unreachable — skipped" — the same stale-mirror no-op class D3
+    closed for credentials). The client construction derives
+    ``ssl=(scheme == "rediss")`` (redis-py's boolean, SSLConnection
+    underneath); the loopback companion stays plaintext."""
     from urllib.parse import unquote, urlparse
 
     endpoints = []
@@ -527,18 +536,20 @@ def _redis_sweep_endpoints():
         if parsed.hostname:
             password = unquote(parsed.password) if parsed.password else None
             username = unquote(parsed.username) if (parsed.username and password) else None
-            endpoints.append((parsed.hostname, parsed.port or 6379, username, password))
+            endpoints.append(
+                (parsed.hostname, parsed.port or 6379, username, password, parsed.scheme)
+            )
     except ValueError:
         pass
-    if ("127.0.0.1", 6379) not in [(host, port) for host, port, _u, _p in endpoints]:
-        endpoints.append(("127.0.0.1", 6379, None, None))
+    if ("127.0.0.1", 6379) not in [(host, port) for host, port, _u, _p, _s in endpoints]:
+        endpoints.append(("127.0.0.1", 6379, None, None, "redis"))
     return endpoints
 
 
 def _redis_sweep_targets():
     """The (host, port) pairs to sweep: the configured REDIS_URL's host
     plus the local-dev default (deduplicated)."""
-    return [(host, port) for host, port, _username, _password in _redis_sweep_endpoints()]
+    return [(host, port) for host, port, _u, _p, _s in _redis_sweep_endpoints()]
 
 
 def sweep_cache_keys(org) -> None:
@@ -558,15 +569,19 @@ def sweep_cache_keys(org) -> None:
     for account_id in Account.objects.filter(org=org).values_list("id", flat=True):
         keys.append(f":1:account_balance:{account_id}")
 
-    for host, port, username, password in _redis_sweep_endpoints():
+    for host, port, username, password, scheme in _redis_sweep_endpoints():
         for db_num in (0, 1):
             client = None
             try:
                 # P336/D3: the client carries the configured universe's own
-                # credentials (None for the passwordless loopback companion)
+                # credentials (None for the passwordless loopback companion).
+                # P338 (the register's C2): and the URL's own scheme — a
+                # ``rediss://`` universe is constructed with TLS (redis-py's
+                # ``ssl`` boolean), never a plaintext handshake at a TLS port.
                 client = redis_lib.Redis(
                     host=host, port=port, db=db_num,
                     username=username, password=password,
+                    ssl=(scheme == "rediss"),
                     socket_connect_timeout=2, socket_timeout=2,
                 )
                 deleted = client.delete(*keys)

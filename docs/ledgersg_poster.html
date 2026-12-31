@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0A0A0C">
 <title>LedgerSG — Accounting that agents can trust</title>
-<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 7,619 gate-pinned tests. Built for humans and AI agents.">
+<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 7,636 gate-pinned tests. Built for humans and AI agents.">
 <meta property="og:title" content="LedgerSG — Accounting that agents can trust">
 <meta property="og:description" content="SQL-first double-entry accounting for Singapore SMBs. GST F5, InvoiceNow/Peppol, BCRS, database-enforced multi-tenancy, deterministic money — and every claim pinned by a gate that can fail.">
 <meta property="og:type" content="website">
@@ -18,8 +18,8 @@
   LedgerSG canonical promotional poster — single file, zero external requests.
   Figures: scripts/status_manifest.json (P337, generated 2026-12-31 —
   the exact counts live in the manifest; the poster carries generic phrases):
-  backend 5972 · web 1553 · e2e 94 (22 always + 72 gated) · badge 7619.
-  P337 (the baseline-truth wave): the P336 residue closed, the P336 code audited fresh and its validated findings fixed; P336 (the auth/MFA integrity wave) added the factor-holding
+  backend 5988 · web 1554 · e2e 94 (22 always + 72 gated) · badge 7636.
+  P338 (the P337-code audit wave + the no-rung register): the P337 changes audited fresh and fixed, the register closed; P337 (the baseline-truth wave) closed the P336 residue; P336 (the auth/MFA integrity wave) added the factor-holding
   account needs a factor_add step-up window; a TOTP-enrolled user's passkey
   sign-in is refused (mfa_required); a credential-less logout revokes the
   caller's own lineage; the org policy PUT and the F7 request carry the
@@ -348,7 +348,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P337 · schema v1.2.109 · manifest 2026-12-31</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P338 · schema v1.2.109 · manifest 2026-12-31</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -386,7 +386,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="7619" data-final="7,619" aria-hidden="true">7,619</b><span class="sr-only">7,619</span>
+        <b class="num" data-n="7636" data-final="7,636" aria-hidden="true">7,636</b><span class="sr-only">7,636</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -397,12 +397,12 @@ footer{padding:18px 0}}
         <b class="num" data-n="48" data-final="48" aria-hidden="true">48</b><span class="sr-only">48</span>
         <small>Domain objects · 7 PostgreSQL schemas</small>
       </a>
-      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-31_P337.md" target="_blank" rel="noopener noreferrer">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-31_P338.md" target="_blank" rel="noopener noreferrer">
         <b class="num">216+</b>
-        <small>RED→GREEN sprints · latest P337</small>
+        <small>RED→GREEN sprints · latest P338</small>
       </a>
     </div>
-    <p class="stat-note">Figures as of P336 (2026-12-31): 5,972 backend (pytest) · 1,518 web (vitest, 191 files) · 94 e2e (22 always + 72 backend-gated) — the source is <a href="../scripts/status_manifest.json">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">Figures as of P336 (2026-12-31): 5,988 backend (pytest) · 1,518 web (vitest, 191 files) · 94 e2e (22 always + 72 backend-gated) — the source is <a href="../scripts/status_manifest.json">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -616,7 +616,7 @@ footer{padding:18px 0}}
         <li>API/CLI guide truth passes, re-validated against the live stack.</li>
       </ul>
     </div>
-    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-31_P337.md" target="_blank" rel="noopener noreferrer">remediation plan (P336)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-31_P338.md" target="_blank" rel="noopener noreferrer">remediation plan (P336)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
   </div>
 </section>
 
@@ -652,7 +652,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P337 · generated 2026-12-31 · schema v1.2.109 · census 48 objects / 158 policies / 41 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P338 · generated 2026-12-31 · schema v1.2.109 · census 48 objects / 158 policies / 41 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

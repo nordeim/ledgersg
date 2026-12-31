@@ -1,0 +1,21 @@
+# Session 681 — P338: the P337-code audit wave + the no-rung register (2026-12-31)
+
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-31_P338.md`. **Baseline:** `main` @ `ce918757` (the P337 push + the owner's `docs/session_680.md`).
+
+## What was done (test-first; each fix mutation-checked)
+- **The fresh audit of the P337 code.** Backend: Critical 0 / High 0 / Medium 0 / Low 1 / Informational 2 — all four P337 changes verified correct, no security regression (a cross-user logout vector explicitly ruled out; the revival reset is not a lockout bypass — it needs the password re-auth + the factor_add step-up + a fresh attestation). Web/Docker: the mobile navigation re-verified live (19/19 Playwright; the eight-viewport probe; the P337 fixes re-measured), no Tailwind v4 bug; one High finding — the P336/E1 vitest row is wall-clock-flaky (diagnosed with an instrumented proof: the component's next re-request legally fires inside user.click's await chain under load).
+- **Fixed from the audit:** the pay seam's suppression restructured to the canonical handler-outside-atomic shape (a raw-SQL RED row reproduced the audit's exact 500 — the old shape's clean exit relied on Django's internal mark_for_rollback_on_error); the rung header's (f) prose scoped to the whole-file load; the applier docstring's census sentence.
+- **The no-rung register closed:** the banking deprecated-create and journal validate-report envelopes typed (journal additively — `valid` stays); the compactor's `rediss://` TLS shape; the atomic lint's return-create/comprehension blindness (the live tree stays 47 modules clean); the restore script's preflight now discovers orphaned quarantine databases and aborts fail-closed.
+- **The web fixes:** the flaky P336/E1 row made frame-relative (the refusal counted at attempt time; 3× green under tsc contention where it previously failed 20/20 solo); the close-control test's exact-index over-pin dropped; the route prefix match given a segment boundary (+1 row: `/invoices-archive` marks nothing current).
+- **The API-guide route pin caught a real error in this wave's own entry** — the two documented paths missed their url prefixes; corrected to `/api/v1/{org_id}/banking/payments/` and `/api/v1/{org_id}/journal-entries/entries/validate/`.
+
+## The run-1 incident
+The first complete run errored 246 times: the shared test database carried a stray Django-native `django_content_type` (the P338 backend audit's disclosed probe incident — an interrupted migrate; the schema-file repair's IF NOT EXISTS silently skipped the stray). Per the skill's documented remedy the test DB was dropped and rebuilt from the schema file; verified (the census gate + four previously-erroring families, 49 passed) before re-running. The dev database was never touched.
+
+## Gates (all on the final tree)
+Backend: **5988 passed, 0 failed, 0 skipped** (run 3, exit 0 — the first all-green complete run since the corpus re-pins began; runs 1–2 recorded above). Run 3's first attempt was killed at its 56% mark by the sandbox's 6-hour process reaper — PostgreSQL received a smart shutdown at 13:23:48, exactly six hours after its 07:23 start, taking the API and web daemons with it; the server was restarted from its intact data directory, both databases verified, the daemons restored, and the suite re-run to the recorded green. Ruff ×2 clean; the tests ratchet 3425/3425; the product ratchet 0/0; the corpus family 105 passed. Web: vitest 1554 / 195 files; tsc exit 0; eslint clean; Playwright 94 (75 chromium + 19 mobile-nav). Eight screenshots: `docs/screenshots/p338_*`.
+
+## Registered (not this wave)
+- The v1.2.110 rung: the `compute_f5_return` SQL twin; the `RECOVERY_CODES_REGENERATED` audit word + the outbox notice kind; the outbox CHECK's `NOT VALID` + `VALIDATE` shape.
+- A live boot of the contained Docker stack (no Docker daemon in this sandbox — re-checked this wave; `./backend_api_service_docker.sh up` on any docker host is the verification command).
+- The F7-owed indicator (product). The z-sandbox mirror's own published-bind knob (the owner's dev/demo mirror — untouched by instruction). The `is_loopback_bind` whitespace stripping (pathological; compose rejects the invalid bind anyway). The TLS Redis live verification (no redis-server here).

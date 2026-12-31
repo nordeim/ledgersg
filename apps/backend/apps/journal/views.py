@@ -369,7 +369,23 @@ class ValidateBalanceView(APIView):
             raise ServiceValidationError("'lines' must be a list of line objects")
 
         if len(lines) < 2:
-            return Response({"valid": False, "error": "Entry must have at least 2 lines"})
+            # P338 (the register's C1): the report's ``error`` key
+            # carries the typed shape — a validation REPORT body, not a
+            # refusal envelope (``valid`` is the contract the clients
+            # read; the totals ride the balanced answer beside it). The
+            # plain string pinned no client (no test, no guide entry,
+            # no frontend call reads it); the code/message/details
+            # shape is the additive fix.
+            return Response(
+                {
+                    "valid": False,
+                    "error": {
+                        "code": "entry_needs_two_lines",
+                        "message": "Entry must have at least 2 lines",
+                        "details": {},
+                    },
+                }
+            )
 
         parsed_totals: list[tuple[Decimal, Decimal]] = []
         for line in lines:

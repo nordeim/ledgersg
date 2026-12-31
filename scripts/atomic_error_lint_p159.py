@@ -27,6 +27,12 @@ Model.objects.create(...)``, ``obj, _ = Model.objects.get_or_create(...)``,
 ``row: T = Model.objects.create(...)``, the walrus ``if (row := ...):``);
 the pre-P336 matcher saw the bare statement only, so an assigned write
 bypassed the rule.
+P338/C3 (the P337 audit's probe): two more shapes the walk was blind
+to — ``return Model.objects.create(...)`` (a Return whose VALUE is the
+write call) and writes inside comprehensions
+(``[X.objects.create(...) for _ in y]`` — the statement's value is a
+comprehension node, not a Call). Both are findings at depth 0 under the
+same WRITE_METHODS set.
 
 Exit codes: 0 = clean, 1 = violations (one line each, the file:line
 the function name, and the offending write).
@@ -166,9 +172,12 @@ def _is_write_call(node: ast.AST) -> str | None:
     refusal and left the caller's partial state committed with the gate
     silent. The same WRITE_METHODS set now governs every shape whose
     VALUE is the write call: ``ast.Expr`` (the bare call), ``ast.Assign``,
-    ``ast.AnnAssign`` and ``ast.NamedExpr``."""
+    ``ast.AnnAssign``, ``ast.NamedExpr`` — and, since P338/C3 (the P337
+    audit's probe), ``ast.Return`` (``return Model.objects.create(...)``
+    — a returned write committed just the same, and the pre-P338 shapes
+    list had no node for it)."""
     value: ast.AST | None
-    if isinstance(node, ast.Expr):
+    if isinstance(node, (ast.Expr, ast.Return)):
         value = node.value
     elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
         value = node.value
@@ -204,18 +213,47 @@ def _iter_own_exprs(stmt: ast.stmt) -> Iterator[ast.AST]:
 def _write_sites(stmt: ast.stmt) -> list[tuple[int, str]]:
     """Every DB-write site a depth-0 statement owns, as ``(lineno,
     method)``: the statement's own write (the bare call, the assigned
-    call, the annotated assignment) plus each walrus write in the
-    statement's own expressions (an ``if``/``while`` test, a ``return``
-    value, an assignment's right-hand side)."""
+    call, the annotated assignment, the returned call), each walrus
+    write in the statement's own expressions (an ``if``/``while`` test,
+    a ``return`` value, an assignment's right-hand side), and — since
+    P338/C3 (the P337 audit's probe) — each write call inside a
+    comprehension the statement's own expressions carry
+    (``[X.objects.create(...) for _ in y]``: the statement's value is a
+    ListComp/SetComp/DictComp/GeneratorExp, never a Call, so the shape
+    matcher above could not see the writes its element expression
+    performs). A write node is reported once (the walrus rule and the
+    comprehension rule can both reach a walrus inside a comprehension)."""
     sites: list[tuple[int, str]] = []
+    reported: set[int] = set()
+
+    def _add(lineno: int, method: str, call: ast.AST) -> None:
+        if id(call) in reported:
+            return
+        reported.add(id(call))
+        sites.append((lineno, method))
+
     method = _is_write_call(stmt)
     if method is not None:
-        sites.append((stmt.lineno, method))
+        value = getattr(stmt, "value", None)
+        _add(stmt.lineno, method, value if isinstance(value, ast.Call) else stmt)
     for node in _iter_own_exprs(stmt):
         if isinstance(node, ast.NamedExpr):
             walrus = _is_write_call(node)
             if walrus is not None:
-                sites.append((node.lineno, walrus))
+                walrus_value = node.value
+                _add(
+                    node.lineno,
+                    walrus,
+                    walrus_value if isinstance(walrus_value, ast.Call) else node,
+                )
+        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            for sub in ast.walk(node):
+                if (
+                    isinstance(sub, ast.Call)
+                    and isinstance(sub.func, ast.Attribute)
+                    and sub.func.attr in WRITE_METHODS
+                ):
+                    _add(sub.lineno, sub.func.attr, sub)
     return sites
 
 

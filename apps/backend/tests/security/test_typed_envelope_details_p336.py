@@ -34,6 +34,14 @@ P337 (I5) adds the one body the P336 sweep never saw — the bank
 transaction import's PLAIN-STRING ``{"error": "CSV file is required."}``
 400 (not a two-key literal, so the AST pin had nothing to flag): it
 rides the typed envelope now, pinned here through HTTP (``d1i``).
+
+P338 (the register's C1) adds the two the whole family never saw —
+plain-STRING ``error`` values (the P335/P336 pins hunt the two-key
+DICT literal; a string-valued ``error`` key was invisible to every
+sweep): the deprecated payment-create refusal (``d1j`` — the hint
+rides ``details``) and the journal validate-entry report's ``error``
+key (pinned in its own workflow file — a 200 REPORT body, not a
+refusal).
 """
 
 from __future__ import annotations
@@ -255,6 +263,29 @@ class TestTheViewLiteralsCarryDetails:
             "code": "csv_file_required",
             "message": "CSV file is required.",
             "details": {},
+        }
+
+    def test_d1j_the_deprecated_payment_create_refusal_is_typed(
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
+        """banking/views.py — the deprecated payment-create refusal
+        (P338, the register's C1): the plain-string ``{"error": <str>,
+        "hint": <str>}`` 400 — a string-valued ``error`` key, the one
+        shape every sweep missed — answers the house envelope now, the
+        message byte-identical and the hint riding ``details``."""
+        response = auth_client.post(
+            f"/api/v1/{test_organisation.id}/banking/payments/", {}, format="json"
+        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
+        assert _error(response) == {
+            "code": "payment_create_deprecated",
+            "message": "Use /payments/receive/ or /payments/make/ to create payments.",
+            "details": {
+                "hint": (
+                    "POST to /payments/receive/ for customer payments, "
+                    "/payments/make/ for supplier payments."
+                ),
+            },
         }
 
 

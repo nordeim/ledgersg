@@ -110,22 +110,35 @@ describe("Shell mobile navigation overlay (P12/A-1)", () => {
     const realFocus = HTMLElement.prototype.focus;
     let openFrame: number | null = null;
     let drawerAttempts = 0;
+    // P338 (the web audit's flake diagnosis): the refusal is counted AT
+    // attempt time. The absolute count after the click ("exactly one
+    // attempt") was a wall-clock coin flip — user.click's await spans
+    // 2+ real jsdom frames under load, so the component's next re-request
+    // legally fires INSIDE it. The contract is that the CLICK-TIME request
+    // is made into the still-hidden drawer and refused (a hypothetical
+    // "wait until visible" implementation never produces a refused
+    // attempt — this count catches it); the landing and the stop-at-
+    // landing assertions below carry the rest.
+    let refusedAttempts = 0;
     const focusSpy = vi
       .spyOn(HTMLElement.prototype, "focus")
       .mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
         if (this.closest("aside")) {
           drawerAttempts += 1;
           openFrame ??= frame;
-          if (frame - openFrame < 2) return; // visibility:hidden — refused
+          if (frame - openFrame < 2) {
+            refusedAttempts += 1; // visibility:hidden — refused
+            return;
+          }
         }
         realFocus.call(this, options);
       });
 
     await user.click(getToggle());
 
-    // the click-time request was refused — focus is NOT in the drawer yet
-    expect(drawerAttempts).toBe(1);
-    expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveFocus();
+    // the click-time request was made into the hidden drawer and refused
+    // — however many frames the click itself spanned under load
+    expect(refusedAttempts).toBeGreaterThanOrEqual(1);
 
     // …and the deferred request lands once the drawer is visible
     await waitFor(

@@ -199,7 +199,15 @@ export function Shell({ children }: ShellProps) {
         normalisedPathname === "/dashboard" || normalisedPathname === "/"
       );
     }
-    return normalisedPathname?.startsWith(href) ?? false;
+    // P338 (the web audit's informational, fixed): a SEGMENT boundary —
+    // a bare startsWith would mark a hypothetical "/invoices-archive"
+    // as the Invoices route. No current route collides, but the mark is
+    // a contract, not a coincidence.
+    if (normalisedPathname === null) return false;
+    return (
+      normalisedPathname === href ||
+      normalisedPathname.startsWith(href + "/")
+    );
   };
 
   const handleOrgSwitch = (orgId: string) => {

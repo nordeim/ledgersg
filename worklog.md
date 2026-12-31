@@ -18101,3 +18101,6 @@ Resumed on 91 red tests (the header re-pin in 44 files, the rung's identical-bod
 
 ### 2026-12-31 — P337 (session 679)
 The baseline-truth wave: the P336 residue closed, the P336 code audited fresh (backend 0 Critical/High, 7 Low; web 2 Medium), every validated finding fixed test-first, the mobile navigation verified live with screenshots, the regeneration UI landed. Complete backend run 5960 passed / 2 failed (both then fixed). The manifest re-pin and the version cells are carried to the next wave.
+
+### 2026-12-31 — P338 (session 681)
+The P337-code audit wave + the no-rung register: the P337 changes audited fresh (0 Critical/High) and their validated findings fixed test-first; the register closed (the typed envelopes, the rediss shape, the lint walk, the restore preflight); the flaky vitest row made frame-relative; the mobile navigation re-verified live with screenshots. The shared test DB was rebuilt after the audit's probe incident (the run-1 246 errors). The final complete run is 100% green: 5988 passed / 0 failed — the manifest figure observed, not derived. The corpus re-pinned: 5988 / 1554 / 94 / 3425, badge 7636, wave P338, session_681.

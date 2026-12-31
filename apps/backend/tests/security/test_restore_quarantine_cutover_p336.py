@@ -19,6 +19,17 @@ The contract pinned here:
   the quarantine in place for the rollback rename.
 The replay's zero-tolerance census (role / database / FK classes only)
 is unchanged and already pinned by the P330 family.
+
+P338 (the register's C4) adds the re-run-after-an-abort gate: the
+quarantine pair this run mints is dropped after the api answers healthy,
+but an earlier run that aborted before that drop left its pair standing
+— and a fresh process's ``QUARANTINE_NAMES`` starts EMPTY, so the re-run
+neither dropped the orphans nor could its own cutover quarantine the
+live pair when the earlier abort fell between the quarantine and the
+rename (the live names no longer existed). The preflight now DISCOVERS
+pre-existing ``*_quarantine_*`` databases by pattern before any
+rename/drop and ABORTS fail-closed, naming each orphan as a potential
+rollback copy with its remedy.
 """
 
 from __future__ import annotations
@@ -139,3 +150,93 @@ def mod_path() -> pathlib.Path:
     from tests.security.test_recovery_artefacts_p330 import SCRIPT
 
     return SCRIPT
+
+
+class TestTheRerunAfterAnAbortP338:
+    """P338 (the register's C4): a re-run after an abort must not
+    silently orphan an earlier run's quarantine pair — the preflight
+    discovers ``*_quarantine_*`` databases by pattern (before any
+    rename/drop) and aborts fail-closed with the operator's decision
+    spelled out."""
+
+    _ORPHANS = (
+        "ledgersg_dev_quarantine_20261230_010203\n"
+        "test_ledgersg_dev_quarantine_20261230_010203\n"
+    )
+
+    def _patched(
+        self, mod: ModuleType, monkeypatch: pytest.MonkeyPatch, fake: _FakeDocker
+    ) -> _FakeDocker:
+        monkeypatch.setattr(mod, "docker", fake)
+        monkeypatch.setattr(mod, "psql", lambda db, sql: fake(
+            "exec", mod.DB_CONTAINER, "psql", "-U", "ledgersg", "-d", db, "-tAc", sql
+        ))
+        monkeypatch.setattr(mod, "run", lambda cmd, timeout=300: fake(*cmd, timeout=timeout))
+        mod.STEPS.clear()
+        return fake
+
+    def test_c4a_a_pre_existing_quarantine_pair_aborts_before_any_rename(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """THE re-run-after-an-abort row: the discovery query answers an
+        orphaned pair — the script ABORTS in the preflight (before any
+        rename or drop), names EVERY orphan (each a potential rollback
+        copy) and the two remedies (drop deliberately, or rename back
+        when the live names are gone), then asks for the re-run."""
+        mod = _load()
+        fake = self._patched(
+            mod, monkeypatch,
+            _FakeDocker(preflight=True, pg_database_quarantine=self._ORPHANS),
+        )
+        with pytest.raises(mod.Abort) as exc:
+            mod.preflight()
+        message = str(exc.value)
+        for orphan in (
+            "ledgersg_dev_quarantine_20261230_010203",
+            "test_ledgersg_dev_quarantine_20261230_010203",
+        ):
+            assert orphan in message, message
+        assert "ROLLBACK COPY" in message, message
+        assert "drop" in message.lower() and "rename" in message.lower(), message
+        assert "re-run" in message, message
+        # fail-closed: THIS run renamed and dropped nothing
+        assert not any("RENAME TO" in " ".join(c) for c in fake.calls), fake.calls
+        assert not any("dropdb" in c for c in fake.calls), fake.calls
+        # the discovery is a recorded step (the report names it)
+        assert any(s.name == "preflight.stale_quarantine" for s in mod.STEPS), [
+            s.name for s in mod.STEPS
+        ]
+
+    def test_c4b_a_failed_discovery_read_aborts_fail_closed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The read itself failing (rc != 0) is its own FAIL — the gate
+        never proceeds on an unreadable precondition."""
+        mod = _load()
+        fake = self._patched(
+            mod, monkeypatch,
+            _FakeDocker(preflight=True, pg_database_quarantine="", quarantine_rc=1),
+        )
+        with pytest.raises(mod.Abort) as exc:
+            mod.preflight()
+        assert "discovery read failed" in str(exc.value), str(exc.value)
+        assert not any("dropdb" in c for c in fake.calls), fake.calls
+        assert not any("RENAME TO" in " ".join(c) for c in fake.calls), fake.calls
+
+    def test_c4c_a_clean_slate_proceeds_as_before(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The control: no orphan answers the discovery — the preflight
+        passes (the step recorded PASS) and returns the dump md5 exactly
+        as before."""
+        mod = _load()
+        fake = self._patched(mod, monkeypatch, _FakeDocker(preflight=True))
+        md5 = mod.preflight()
+        assert "md5" in md5 or md5 == "<md5>", md5
+        step = next(s for s in mod.STEPS if s.name == "preflight.stale_quarantine")
+        assert step.status == "PASS", step.detail
+        assert "clean slate" in step.detail, step.detail
+        # the discovery query rode the script's own docker/psql seam
+        assert any(
+            "pg_database" in " ".join(c) and "LIKE" in " ".join(c) for c in fake.calls
+        ), fake.calls

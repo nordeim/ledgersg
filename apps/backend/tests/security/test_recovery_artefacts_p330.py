@@ -71,7 +71,8 @@ class _FakeDocker:
                  live_rc: int = 0, live_out: str | None = None,
                  pg_database_count: str = "0\n", preflight: bool = False,
                  raise_on: str | None = None,
-                 exc: Exception | None = None) -> None:
+                 exc: Exception | None = None,
+                 pg_database_quarantine: str = "", quarantine_rc: int = 0) -> None:
         self.calls: list[tuple[str, ...]] = []
         self.replay_out = replay_out
         self.restore_rows = restore_rows
@@ -87,6 +88,11 @@ class _FakeDocker:
         self.pg_database_count = pg_database_count
         self.preflight = preflight
         self.raise_on, self.exc = raise_on, exc
+        # P338/C4 knobs: the preflight's stale-quarantine discovery —
+        # the datname rows the LIKE query answers ("" = a clean slate)
+        # and the read's own rc (0 unless the discovery itself fails).
+        self.pg_database_quarantine = pg_database_quarantine
+        self.quarantine_rc = quarantine_rc
 
     def __call__(self, *args: str, timeout: int = 300) -> tuple[int, str]:
         self.calls.append(args)
@@ -119,6 +125,10 @@ class _FakeDocker:
             return self.live_rc, out + "\n"
         if "pg_database WHERE datname IN" in joined:
             return 0, self.pg_database_count
+        # P338/C4: the preflight's stale-quarantine discovery (the LIKE
+        # shape — no other query in the script reads pg_database by pattern)
+        if "pg_database WHERE datname LIKE" in joined:
+            return self.quarantine_rc, self.pg_database_quarantine
         return 0, ""
 
 

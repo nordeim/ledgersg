@@ -41,6 +41,14 @@ This suite pins BOTH halves:
    the walrus are findings at depth 0; never inside their own
    ``transaction.atomic()``; the intent marker covers them like any
    other write).
+
+4. THE RETURNED AND COMPREHENDED WRITE SHAPES (P338/C3, the P337
+   audit's probe) — the walk equally missed ``return
+   Model.objects.create(...)`` (a Return whose VALUE is the write call)
+   and writes inside comprehensions (``[X.objects.create(...) for _ in
+   y]`` — the statement's value is a ListComp, not a Call). Both are
+   findings at depth 0 under the same WRITE_METHODS set, never findings
+   inside their own ``transaction.atomic()``.
 """
 from __future__ import annotations
 
@@ -408,6 +416,7 @@ class TestTheAssignedWriteShapesAreWrites:
             ("obj, _ = Model.objects.get_or_create(org_id=1)", "get_or_create"),
             ("row: Invoice = Model.objects.create(org_id=1)", "create"),
             ("(row := Model.objects.update(id=1, a=2))", "update"),
+            ("return Model.objects.create(org_id=1)", "create"),
             ("row: Invoice", None),
             ("rows = Model.objects.filter(org_id=1)", None),
             ("row = Model(org_id=1)", None),
@@ -426,3 +435,97 @@ class TestTheAssignedWriteShapesAreWrites:
         if isinstance(parsed, ast.Expr) and isinstance(parsed.value, ast.NamedExpr):
             node = parsed.value  # the walrus is never a statement of its own
         assert lint._is_write_call(node) == expected, snippet
+
+
+class TestTheReturnAndComprehensionWritesAreWrites:
+    """P338 (the register's C3 — the P337 audit's probe): the walk missed
+    two shapes. (a) ``return Model.objects.create(...)`` — a Return whose
+    VALUE is the write call: no ``ast.Expr``/Assign/AnnAssign/NamedExpr
+    node, so the write was invisible and the partial state committed
+    behind the refusal. (b) a write inside a COMPREHENSION —
+    ``[X.objects.create(...) for _ in y]`` — the statement's value is a
+    ListComp, not a Call, and the own-expression walk only ever looked
+    for walrus nodes inside it. Both are findings at depth 0, the same
+    WRITE_METHODS set governing them; both inside their own
+    ``transaction.atomic()`` are the doctrine's remedy, never findings."""
+
+    def test_c3a_a_returned_create_preceding_a_typed_raise_is_a_finding(
+        self, tmp_path: Path
+    ) -> None:
+        """``return Invoice.objects.create(...)`` in the early-exit arm,
+        then the typed refusal at depth 0 — the returned write bypassed
+        the pre-P338 matcher completely."""
+        findings = _lint_body(
+            tmp_path,
+            "    if ready:\n"
+            "        return Invoice.objects.create(org_id=1)\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_c3b_a_comprehension_write_preceding_a_typed_raise_is_a_finding(
+        self, tmp_path: Path
+    ) -> None:
+        """``rows = [Invoice.objects.create(...) for i in range(3)]`` — the
+        write calls ride the ListComp's element expression, never a Call
+        the statement-shape matcher could see."""
+        findings = _lint_body(
+            tmp_path,
+            "    rows = [Invoice.objects.create(org_id=i) for i in range(3)]\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".create()" in " ".join(findings), findings
+
+    def test_c3c_a_bare_comprehension_write_is_a_finding_too(
+        self, tmp_path: Path
+    ) -> None:
+        """The bare statement form — ``[row.save() for row in rows]`` as an
+        expression statement of its own."""
+        findings = _lint_body(
+            tmp_path,
+            "    [row.save() for row in rows]\n"
+            "    raise ValidationError('dup', code='x')\n",
+        )
+        assert _flagged(findings) and ".save()" in " ".join(findings), findings
+
+    def test_c3d_both_shapes_inside_their_own_atomic_are_never_findings(
+        self, tmp_path: Path
+    ) -> None:
+        """The doctrine's remedy covers the new shapes unchanged: the
+        writes inside their own ``transaction.atomic()`` are never read as
+        depth-0 predecessors of a later raise."""
+        findings = _lint_body(
+            tmp_path,
+            "    with transaction.atomic():\n"
+            "        if ready:\n"
+            "            return Invoice.objects.create(org_id=1)\n"
+            "        rows = [Invoice.objects.create(org_id=i) for i in range(3)]\n"
+            "    raise ValidationError('after the atomic', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_c3e_the_intent_marker_covers_the_new_shapes(
+        self, tmp_path: Path
+    ) -> None:
+        """The documented escape hatch is shape-agnostic: the marked
+        returned write and the marked comprehension write both pass."""
+        findings = _lint_body(
+            tmp_path,
+            "    if ready:\n"
+            "        return Invoice.objects.create(org_id=1)  "
+            "# atomic-commit-intent: the row survives the refusal\n"
+            "    rows = [Invoice.objects.create(org_id=i) for i in range(3)]  "
+            "# atomic-commit-intent: the batch rows survive the refusal\n"
+            "    raise ValidationError('refused', code='x')\n",
+        )
+        assert findings == [], findings
+
+    def test_c3f_a_read_comprehension_is_never_a_finding(self, tmp_path: Path) -> None:
+        """The extension must not turn every comprehension into a finding:
+        a read comprehension (a filter, a get) is not a write."""
+        findings = _lint_body(
+            tmp_path,
+            "    rows = [r for r in Invoice.objects.filter(org_id=1)]\n"
+            "    raise ValidationError('refused', code='x')\n",
+        )
+        assert findings == [], findings

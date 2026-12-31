@@ -273,11 +273,24 @@ class PaymentListView(APIView):
         Use /payments/receive/ for customer payments.
         Use /payments/make/ for supplier payments.
         """
+        # P338 (the register's C1): the deprecated-create refusal joins
+        # the typed envelope — the plain-string ``error`` + sibling
+        # ``hint`` 400 (a string-valued ``error`` key, the one shape the
+        # P335/P336 two-key-DICT sweeps never saw) becomes the house
+        # shape: the message byte-identical, the hint riding
+        # ``details`` (additive).
         return Response(
             {
-                "error": "Use /payments/receive/ or /payments/make/ to create payments.",
-                "hint": "POST to /payments/receive/ for customer payments, "
-                "/payments/make/ for supplier payments.",
+                "error": {
+                    "code": "payment_create_deprecated",
+                    "message": "Use /payments/receive/ or /payments/make/ to create payments.",
+                    "details": {
+                        "hint": (
+                            "POST to /payments/receive/ for customer payments, "
+                            "/payments/make/ for supplier payments."
+                        ),
+                    },
+                }
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
@@ -575,11 +588,15 @@ class BankTransactionImportView(APIView):
 
         csv_file = request.FILES.get("file")
         if not csv_file:
-            # P337 (the P336 review's I5): the LAST plain-string
+            # P337 (the P336 review's I5): a plain-string
             # ``{"error": "…"}`` body in apps/ — not a two-key literal,
             # so the P335/P336 typed-envelope pins never saw it. The
             # house envelope rides the typed exception (``wrap_response``
             # renders code + message + ``details: {}`` at the 400).
+            # P338 (the register's C1): this was NOT the last — two
+            # string-valued ``error`` keys the sweeps equally missed
+            # (the deprecated payment-create refusal above, the journal
+            # validate report) joined the envelope in this wave.
             raise AppValidationError("CSV file is required.", code="csv_file_required")
 
         result = ReconciliationService.import_csv(

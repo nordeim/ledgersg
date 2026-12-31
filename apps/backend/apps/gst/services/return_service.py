@@ -5239,8 +5239,24 @@ class GSTReturnService:
             # it (the typed refusal family is upstream of this create —
             # an integrity error here is a defect to surface, not to
             # absorb).
-            with transaction.atomic():
-                try:
+            # P338 (the P337 audit's L1): the handler sits OUTSIDE the
+            # savepoint now — the canonical ``get_or_create`` shape
+            # Django itself uses (``try: with transaction.atomic():
+            # create(...) except IntegrityError: ...``). The P337 shape
+            # kept the except INSIDE the atomic body, so the clean exit
+            # leaned on ``Model.save()``'s internal
+            # ``mark_for_rollback_on_error`` setting ``needs_rollback``
+            # for the atomic's no-exception exit to notice: a create
+            # refactored to raw SQL (or another driver family) raised
+            # the duplicate past that internal mark, and the swallowed
+            # error still left the transaction aborted — the savepoint
+            # RELEASE itself failed (the audit's demonstrated 500).
+            # With the handler outside, the error ESCAPES the atomic:
+            # ``Atomic.__exit__`` rolls back to and releases the
+            # savepoint on its documented exception path and re-raises
+            # into the narrow except — no ORM internals on the seam.
+            try:
+                with transaction.atomic():
                     GSTSettlementAllocation.objects.create(
                         org_id=org_id,
                         gst_return_id=return_id,
@@ -5251,14 +5267,14 @@ class GSTReturnService:
                         payment_reference=payment_reference,
                         recorded_by_id=actor_id,
                     )
-                except IntegrityError as exc:
-                    if not _is_unique_violation(exc):
-                        raise
-                    logging.getLogger(__name__).info(
-                        "pay seam: settlement allocation %s already carries "
-                        "the seam key — the standing row is left in place",
-                        f"pay-seam:{return_id}",
-                    )
+            except IntegrityError as exc:
+                if not _is_unique_violation(exc):
+                    raise
+                logging.getLogger(__name__).info(
+                    "pay seam: settlement allocation %s already carries "
+                    "the seam key — the standing row is left in place",
+                    f"pay-seam:{return_id}",
+                )
             gst_return.refresh_from_db()
             return gst_return
 

@@ -117,6 +117,22 @@ describe("Shell active route — the trailing-slash pathname (P337, WCAG 2.4.8)"
     expect(headerTitle(container)).toBe("Dashboard");
   });
 
+  // P338 (the web audit's informational, fixed): the prefix match has a
+  // SEGMENT boundary — "/invoices-archive" shares the Invoices prefix
+  // but is NOT the Invoices route, so NOTHING is marked current.
+  it("a prefix-sharing non-route marks nothing current (the segment boundary)", () => {
+    pathnameRef.current = "/invoices-archive";
+    const { container } = renderShell();
+
+    expect(screen.getByRole("link", { name: "Invoices" })).not.toHaveAttribute(
+      "aria-current"
+    );
+    expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current"
+    );
+    expect(currentNavLinks(container)).toEqual([]);
+  });
+
   it("a trailing-slash child route marks only its own section", () => {
     pathnameRef.current = "/invoices/";
     const { container } = renderShell();

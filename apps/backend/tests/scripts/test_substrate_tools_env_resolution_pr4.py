@@ -308,6 +308,62 @@ class TestTheSweepHonoursTheUrlPasswordP336:
         assert all(len(pair) == 2 for pair in pairs), pairs
 
 
+class TestTheSweepSpeaksTlsP338:
+    """P338 (the register's C2): a ``rediss://`` (TLS) REDIS_URL — the
+    redis-py convention the repo's settings allow — was swept with a
+    PLAINTEXT client: ``_redis_sweep_endpoints`` parsed the URL for
+    host/port/credentials but never carried the scheme to the
+    construction, so every delete answered a TLS port with a plaintext
+    handshake and the sweep logged "unreachable — skipped" (the stale
+    mirror survived — the same no-op class P336/D3 closed for
+    credentials). The scheme rides the endpoint tuple now; the client
+    is constructed with ``ssl=(scheme == "rediss")`` (redis-py 6.x's
+    boolean — SSLConnection underneath)."""
+
+    def test_c2a_a_tls_url_constructs_tls_clients(self, monkeypatch: MonkeyPatch) -> None:
+        """``rediss://:secret@host:6399`` — the configured universe's
+        clients are TLS (``ssl=True``), the credentials still riding
+        (the D3 contract holds over TLS too); the loopback companion
+        stays plaintext (the local-dev convention)."""
+        constructed = _sweep(monkeypatch, "rediss://:s3cret@10.11.12.13:6399/5")
+        configured = [kw for kw in constructed if kw["host"] == "10.11.12.13"]
+        assert {kw["db"] for kw in configured} == {0, 1}, constructed
+        assert all(kw["ssl"] is True for kw in configured), constructed
+        assert all(kw["password"] == "s3cret" for kw in configured), constructed
+        companion = [kw for kw in constructed if kw["host"] == "127.0.0.1"]
+        assert {kw["db"] for kw in companion} == {0, 1}, constructed
+        assert all(kw["ssl"] is False for kw in companion), constructed
+
+    def test_c2b_a_plaintext_url_constructs_plaintext_clients(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """The historical shape stays: a ``redis://`` URL constructs
+        every client plaintext (``ssl=False`` — the explicit default,
+        never a TLS handshake against a plaintext port)."""
+        constructed = _sweep(monkeypatch, "redis://:s3cret@10.11.12.13:6399/5")
+        assert len(constructed) == 4, constructed
+        assert all(kw["ssl"] is False for kw in constructed), constructed
+
+    def test_c2c_the_endpoint_carries_the_scheme(self) -> None:
+        """The wiring pin: the endpoint tuple's fifth member is the
+        URL's own scheme (the ``ssl`` construction derives from it,
+        never a re-parse at the call site)."""
+        compactor = _load_compactor("c2c")
+        with override_settings(
+            CACHES={
+                "default": {
+                    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                    "LOCATION": "rediss://:s3cret@10.11.12.13:6399/5",
+                }
+            }
+        ):
+            endpoints = compactor._redis_sweep_endpoints()
+        configured = [ep for ep in endpoints if ep[0] == "10.11.12.13"]
+        assert configured and all(ep[4] == "rediss" for ep in configured), endpoints
+        companion = [ep for ep in endpoints if ep[0] == "127.0.0.1"]
+        assert companion and all(ep[4] == "redis" for ep in companion), endpoints
+
+
 class TestTheSetupPgGuardRiderP307:
     """C3 (the P306-registered environment-side row): the P63/M2
     guard's DIRECTORY probe alone cannot see FILE-level loss WITHIN a

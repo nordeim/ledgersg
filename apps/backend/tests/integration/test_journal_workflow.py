@@ -148,6 +148,34 @@ def test_journal_entry_validate_unbalanced(auth_client, test_organisation, test_
 
 
 @pytest.mark.django_db
+def test_journal_entry_validate_single_line_report_is_typed(
+    auth_client: APIClient,
+    test_organisation: Organisation,
+) -> None:
+    """P338 (the register's C1): the validate REPORT's fewer-than-two
+    lines answer keeps the documented report contract (``valid: False``
+    at 200 — a report, not a refusal) and its ``error`` key carries the
+    typed shape — a stable snake_case code, the message, ``details`` —
+    never a bare string (the plain-string shape pinned no client: no
+    test, no guide entry, no frontend call reads it)."""
+    url = f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/"
+
+    response = auth_client.post(
+        url,
+        {"lines": [{"debit": "100.00", "credit": "0.00"}]},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data["valid"] is False
+    assert response.data["error"] == {
+        "code": "entry_needs_two_lines",
+        "message": "Entry must have at least 2 lines",
+        "details": {},
+    }
+
+
+@pytest.mark.django_db
 def test_journal_entry_reversal(
     auth_client: APIClient,
     test_organisation: Organisation,
