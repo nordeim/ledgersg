@@ -7,7 +7,7 @@
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P335: pytest 5750 · vitest 1506 (189 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 92 · mobile-nav 17/17 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7348 · schema v1.2.108 · census 48/158.
+> the live truth). At P336: pytest 5750 · vitest 1506 (189 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 92 · mobile-nav 17/17 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7348 · schema v1.2.109 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
