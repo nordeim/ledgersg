@@ -56,6 +56,37 @@ test.describe("Mobile navigation (P12/A-1 + A-2)", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
+  // -------------------------------------------------------------------------
+  // P336/E1: focus moves INTO the drawer on open — in a real browser. The
+  // drawer's visibility is discretely transitioned (P13/H-2), so the
+  // click-time focus() ran while the computed value was still `hidden`
+  // and was a silent no-op: the P12/A-1 contract held only in jsdom (Tab
+  // still landed inside and Escape returned focus to the toggle, so
+  // nobody was stranded — but the intended move never happened). The
+  // shell now re-requests the focus on the following frames; it lands
+  // two frames after the click (~35ms, measured in Chromium). The 1s
+  // budget covers a slow first paint under dev-mode compilation.
+  // -------------------------------------------------------------------------
+  test("P336/E1: opening the drawer moves focus onto a link inside it (375x812)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await loginViaUi(page);
+
+    await getToggle(page).click();
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const active = document.activeElement;
+            return active instanceof HTMLAnchorElement && !!active.closest("aside");
+          }),
+        { timeout: 1_000 }
+      )
+      .toBe(true);
+  });
+
   test("nav link navigates AND auto-closes the sidebar", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await loginViaUi(page);

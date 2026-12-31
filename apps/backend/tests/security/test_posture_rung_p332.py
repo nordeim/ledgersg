@@ -78,14 +78,18 @@ class TestTheRungArtefacts:
 
         assert rung.RUNG_VERSION == "1.2.108"
         rung._guard_rung_copy()  # the twin-source doctrine: script == schema block
-        assert drill.THE_CHAIN[-1] == "apply_p332_rung.py"
+        # P336: the chain grew — the P332 applier stays IN it, ahead of the tail
+        assert "apply_p332_rung.py" in drill.THE_CHAIN
+        assert drill.THE_CHAIN.index("apply_p332_rung.py") < len(drill.THE_CHAIN) - 1
         assert "VALIDATE CONSTRAINT chk_igds_evidence" in rung._RUNG_DDL
         assert "REVOKE INSERT ON audit.event_log FROM ledgersg_app" in rung._RUNG_DDL
 
     def test_b5_the_schema_file_moves_together(self) -> None:
         text = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.108" in text
-        assert "LedgerSG v1.2.108 — PostgreSQL 16+ Database Initialization" in text
+        assert "Version:    1.2.109" in text
+        # P336 in-step: the END banner moves with the header (the three
+        # rung lines below are the P332 rung's own and stay at v1.2.108)
+        assert "LedgerSG v1.2.109 — PostgreSQL 16+ Database Initialization" in text
         assert "RUNG v1.2.108 (2026-12-30, P332" in text
         assert "-- v1.2.108 (2026-12-30) — the P332 posture rung" in text
         assert "VALUES ('1.2.108', 'FRESH-BOOT', 'fresh-boot')" in text

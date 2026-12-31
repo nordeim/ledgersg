@@ -318,7 +318,8 @@ class TestTheGuideRoutesResolve:
         # 92726 — INSIDE the 93000 window (274 bytes of headroom); this
         # entry pushed them to 95009 / 95862 — past the window; it
         # widens 93000 -> 98000, the same growth class.
-        head = text[:98000]
+        # P336 in-step: the version entries grew past the old 98,000-char window
+        head = text[:101000]
         assert "3.120.0" in head, "the guide's version header (P334 in-step)"
         assert "3.118.0" in head, "the guide's version header (P331 in-step)"
         assert "3.117.0" in head, "the guide's version header (P330 in-step)"

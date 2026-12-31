@@ -192,6 +192,8 @@ class TestTheRunbookScriptFileRecipeP333:
             "    *restore_restore*) echo 0 ;;\n"
             "    *information_schema.tables*) echo 48 ;;\n"
             "    *pg_policies*) echo 158 ;;\n"
+            # P336/D5: the quarantine census answers no surviving live name
+            "    *'pg_database WHERE datname IN'*) echo 0 ;;\n"
             "    *core.organisation*) echo 10 ;;\n"
             "  esac\n"
             "  return 0\n"
@@ -210,14 +212,19 @@ class TestTheRunbookScriptFileRecipeP333:
         assert calls.count("start z_sandbox_api") == 1, calls
         assert any("z-sandbox-loopback-forwarder.py" in c for c in calls), calls
         renames = [c for c in calls if "RENAME TO" in c]
-        assert len(renames) == 2, calls
-        # the order: replay -> census/parity reads -> live drop -> rename -> api start
+        # P336/D5: four renames — the live pair's quarantine, then the
+        # restores into the live names; no live database is dropped
+        assert len(renames) == 4, calls
+        assert not any(
+            "dropdb" in c and "ledgersg_dev_restore" not in c and "_quarantine_" not in c
+            for c in calls
+        ), calls
+        # the order: replay -> census/parity reads -> quarantine -> rename -> api start
         replay_at = next(i for i, c in enumerate(calls) if "-f " in c and "psql" in c)
-        drop_at = next(
-            i for i, c in enumerate(calls)
-            if "dropdb" in c and "ledgersg_dev_restore" not in c
+        quarantine_at = next(
+            i for i, c in enumerate(calls) if "_quarantine_" in c and "RENAME TO" in c
         )
-        assert replay_at < drop_at < calls.index("start z_sandbox_api")
+        assert replay_at < quarantine_at < calls.index("start z_sandbox_api")
 
     def test_b6_a_missing_live_database_skips_the_parity_test(
         self, tmp_path: pathlib.Path
@@ -245,6 +252,8 @@ class TestTheRunbookScriptFileRecipeP333:
             "    *restore_restore*) echo 0 ;;\n"
             "    *information_schema.tables*) echo 48 ;;\n"
             "    *pg_policies*) echo 158 ;;\n"
+            # P336/D5: the quarantine census answers no surviving live name
+            "    *'pg_database WHERE datname IN'*) echo 0 ;;\n"
             # the LIVE read answers psql's silence (its error goes to
             # stderr); the restore read answers a count
             "    *'-d ledgersg_dev -tAc'*organisation*) return 1 ;;\n"
@@ -264,5 +273,6 @@ class TestTheRunbookScriptFileRecipeP333:
         assert "SKIPPED" in proc.stderr and "parity" in proc.stderr, proc.stderr
         assert "ABORTED" not in proc.stderr, proc.stderr
         calls = log.read_text(encoding="utf-8").splitlines()
-        assert len([c for c in calls if "RENAME TO" in c]) == 2, calls
+        # P336/D5: the quarantine pair + the restores into place
+        assert len([c for c in calls if "RENAME TO" in c]) == 4, calls
         assert calls.count("start z_sandbox_api") == 1, calls

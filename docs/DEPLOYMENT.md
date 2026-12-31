@@ -1036,7 +1036,7 @@ for db in ledgersg_dev test_ledgersg_dev; do
 # ends with no ERROR: line; the version stamp reads 1.2.108
 ```
 
-Verify the census on BOTH databases (v1.2.108 — 48 domain objects /
+Verify the census on BOTH databases (v1.2.109 — 48 domain objects /
 158 RLS policies):
 
 ```bash
@@ -4645,6 +4645,18 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              drill DRIFTED live — the rung had shipped without an
 #              applier, so the applier-chain replay missed the columns
 #              a populated volume's P324 code writes).
+#   v1.2.109 → apply v1.2.109 (P336 — the five-reports rung,
+#              docs/REMEDIATION_PLAN_2026-12-31_P336.md §1 Wave C: the outbox
+#              kind CHECK widening (MFA_ENABLED / MFA_PASSKEY_ADDED), the audit
+#              schema's default-privilege INSERT REVOKE, the FILED→AMENDED
+#              append-only arm on gst.prevent_filed_return_mutation, the
+#              live-first core.claim_webauthn_credential, the compute-snapshot
+#              immutability trigger, the 1.2.90/1.2.91 ledger labels.
+#              Census-blind — the census HOLDS 48/158. The apply path: a fresh
+#              load (the rung block at the file's end) or
+#              scripts/apply_p336_rung.py (the live-volume applier — the shared
+#              pre-flight gate per database, the block extracted from the schema
+#              file at run time, the ledger stamp through _stamp_schema_rung.py).
 #   v1.2.108 → apply v1.2.108 (P332 — the posture rung,
 #              docs/REMEDIATION_PLAN_2026-12-30_P332.md §1 B: the 2026-12-29
 #              audit report 4's S-1 + S-5 — core.organisation.chk_igds_evidence

@@ -3691,14 +3691,18 @@ BEGIN
         END IF;
         IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
             -- P282 (v1.2.96): the AUTHORISED PURGE — the sole
-            -- deletion path past the statutory record's permanence:
-            -- past the five-year retention floor, not on legal hold,
-            -- through the separately authorised purge command's own
-            -- session setting (the audit row rides the command; the
-            -- raw path stays refused at ANY grant level).
-            -- P285/E3 (v1.2.97): the GUC's own gate + the SGT civil
-            -- date (code-identical to the latest rung's re-application
-            -- body — the p228/p235 paired-body doctrine)
+            -- deletion path past the statutory record's permanence
+            -- (past the five-year retention floor, not on legal
+            -- hold, the purge command's session setting; the audit
+            -- row rides the command).
+            -- P285/E3 (v1.2.97): the GUC's own gate — the carve-out
+            -- now requires the RETENTION ROLE alongside the setting
+            -- (the GUC is settable by any session; only the
+            -- provisioned operator role holds the grant), and the
+            -- floor comparison rides the Singapore civil date
+            -- ((now() AT TIME ZONE 'Asia/Singapore')::date — the
+            -- app.sgt_date() shape), never the DB timezone's
+            -- now()::date.
             IF current_setting('app.retention_purge', true) = 'authorised'
                AND pg_has_role(session_user, 'ledgersg_retention', 'member')
                AND OLD.legal_hold = FALSE
@@ -3713,24 +3717,11 @@ BEGIN
         RETURN OLD;
     END IF;
 
-    -- P235 (v1.2.76): the EXPIRED tombstone is TERMINAL at the DB
-    -- level too (the P233 service-gate doctrine, backed at the DB level): the
-    -- retired row never mutates — never recomputed, never extended,
-    -- never filed, never declared-on, never paid. The retirement
-    -- write itself is untouched (it lands while OLD.status is still
-    -- DRAFT/COMPUTED/REVIEWED — the guard reads OLD, never NEW); the
-    -- successor F7 mint is an INSERT. The service gates
-    -- (P233/P234/P235) refuse EXPIRED at every seam; this arm closes
-    -- the SQL-level-actor hole (any UPDATE on the tombstone passes
-    -- every arm below on the pre-rung body).
     IF OLD.status = 'EXPIRED' THEN
         RAISE EXCEPTION
             'An EXPIRED gst.return row is a retired tombstone (the IRAS request was deleted at expiry); it is terminal and never mutates — the successor F7 is the live request for the period.';
     END IF;
 
-    -- UPDATE on a statutory row: the amendment transition only. The
-    -- row-minus-(status, notes, updated_at) comparison is robust to
-    -- future column additions (no column list to drift).
     IF OLD.status IN ('FILED', 'AMENDED') THEN
         -- P282 (v1.2.96): the retention METADATA arm — the derived
         -- stamp + the legal hold are NEVER statutory evidence (the
@@ -3744,25 +3735,31 @@ BEGIN
         THEN
             RETURN NEW;
         END IF;
+        -- P336/C4 (v1.2.109, the 2026-12-31_1 report's GST-02): the
+        -- transition carries the SAME append-only conditions the
+        -- AMENDED-row arm below enforces — the notes may only GROW by
+        -- a literal prefix and the filing declaration may only GAIN
+        -- entries (JSONB containment). The pre-P336 arm excluded
+        -- filing_declaration from the comparison with no containment
+        -- test: the statutory declaration could be REWRITTEN across
+        -- the transition.
         IF OLD.status = 'FILED'
            AND NEW.status = 'AMENDED'
-           -- P151/M-02 (v1.2.40): the declaration's amendments array is
-           -- PART of the amendment transition's own evidence — the
-           -- structured append rides the same sanctioned write.
+           AND left(NEW.notes, length(COALESCE(OLD.notes, '')))
+               IS NOT DISTINCT FROM COALESCE(OLD.notes, '')
+           AND (
+               (OLD.filing_declaration IS NULL AND NEW.filing_declaration IS NULL)
+               OR (
+                   OLD.filing_declaration IS NOT NULL
+                   AND OLD.filing_declaration <@ NEW.filing_declaration
+               )
+           )
            AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
                IS NOT DISTINCT FROM
               (to_jsonb(NEW) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
         THEN
             RETURN NEW;
         END IF;
-        -- P149/Leg A (v1.2.38): the payment recording — the SECOND
-        -- sanctioned post-filing write: the settlement-evidence
-        -- columns (+ updated_at) on an otherwise-UNCHANGED statutory
-        -- row, one-shot at the DB level (OLD.paid_at IS NULL — the
-        -- interleaved-writer protection is the service's conditional
-        -- UPDATE; this is the belt-and-braces). The same robust
-        -- row-minus-the-changed-set comparison: no column list to
-        -- drift.
         IF OLD.paid_at IS NULL
            AND (to_jsonb(OLD) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
                IS NOT DISTINCT FROM
@@ -3770,15 +3767,7 @@ BEGIN
         THEN
             RETURN NEW;
         END IF;
-        -- P232 (v1.2.74): the AMENDED-row evidence append — the THIRD
-        -- sanctioned post-filing write. An already-AMENDED row may
-        -- receive the append-only supersession evidence (notes + the
-        -- amendments array of the declaration, status unchanged) when a
-        -- later F7 supersedes it: the same evidence-append class the
-        -- P151/M-02 clause sanctions for the FILED→AMENDED transition
-        -- (no figure mutation, no status change — the amend-then-F7
-        -- lifecycle trail; the pre-P232 shape refused the write
-        -- and the whole F7 filing died as an unhandled 500).
+        -- P232 (v1.2.74): the AMENDED-row evidence append —
         -- APPEND-ONLY, enforced at the DB level (the P119 doctrine:
         -- a rewrite is refused): the notes string may only GROW (a
         -- LITERAL prefix append — P233/v1.2.75: the prefix test is
@@ -7734,9 +7723,20 @@ AS $$
 DECLARE
     v_user_id UUID;
 BEGIN
+    -- P336 (v1.2.109): the LIVE row resolves first — a credential id
+    -- that ever names more than one row (the pre-P336 re-registration
+    -- shape, or a credential moved between accounts after removal)
+    -- must never resolve to a REMOVED row and fail its real owner's
+    -- sign-in; the removed rows still resolve (the caller refuses them
+    -- typed) when no live row exists.
     SELECT user_id INTO v_user_id
       FROM core.webauthn_credential
-     WHERE credential_id = p_credential_id;
+     WHERE credential_id = p_credential_id AND revoked_at IS NULL;
+    IF v_user_id IS NULL THEN
+        SELECT user_id INTO v_user_id
+          FROM core.webauthn_credential
+         WHERE credential_id = p_credential_id;
+    END IF;
     IF v_user_id IS NULL THEN
         RETURN NULL;
     END IF;
@@ -10841,6 +10841,13 @@ END $$;
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.109 (2026-12-31) — the P336 rung (per docs/REMEDIATION_PLAN_2026-12-31_P336.md §1 Wave C, the five new independent
+-- reports' schema-side rows): the email_outbox kind CHECK widens by MFA_ENABLED / MFA_PASSKEY_ADDED; the audit schema's default
+-- privileges hand future tables SELECT only (INSERT revoked); gst.prevent_filed_return_mutation's FILED→AMENDED arm carries the
+-- P232 append-only conditions; core.claim_webauthn_credential resolves the live row first; gst."return".computed_boxes_snapshot
+-- is immutable outside the compute (new trigger trg_return_snapshot_immutable); the 1.2.90/1.2.91 ledger rows are stamped
+-- fresh-boot. Census-neutral — the census HOLDS 48/158. Applier: scripts/apply_p336_rung.py.
 
 -- v1.2.108 (2026-12-30) — the P332 posture rung (per docs/REMEDIATION_PLAN_2026-12-30_P332.md §1 B, the 2026-12-29 audit report 4's S-1 + S-5, both validated live: ZERO violating rows for chk_igds_evidence on either live database; both audit writers SECURITY DEFINER): core.organisation.chk_igds_evidence — shipped NOT VALID by the P221 grandfathering — is VALIDATED (the pre-existing rows are finally checked; a violating row refuses the rung loudly); the dead table-level INSERT grant of ledgersg_app on audit.event_log is REVOKED (the append-only guarantee no longer depends on RLS policy state). The same revision lands the P332 populated-database GUARD at the file head (r4's S-4 — the P330 incident's own class): a load over a database that already carries the LedgerSG schemas REFUSES unless -v ledgersg_force_reload=1 (a load-time psql guard, no database object). A constraint-validation move and an ACL move are census-blind — the census HOLDS 48/158.
 -- v1.2.107 (2026-12-30) — the P331 audit auth-shape vocabulary rung (per docs/REMEDIATION_PLAN_2026-12-30_P331.md §1 A, the 2026-12-29 audit report 4's L-06 lifecycle gap, validated live: the chk_event_log_action CHECK vocabulary has carried RECOVERY_CODE_USED since the MFA rungs while audit.append_event's OWN auth-shape whitelist — the SECURITY DEFINER writer's core.app_user branch — lagged it, so the service layer's emission was refused 42501 and dropped on the fail-open leg: a burned recovery code, the one MFA login lane that left no evidence, stayed unevidenced. The rung re-creates audit.append_event with the word joined to the auth-shape whitelist (the p240/p241/p249/p274 precedent: a vocabulary extension is a function-body rung); the MFA service's consume path emits the row on the default non-critical leg. A function-body move changes neither the object nor the policy count — the census HOLDS 48/158.

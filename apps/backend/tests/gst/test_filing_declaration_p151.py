@@ -267,7 +267,8 @@ class TestTheRungSourceGatesP151:
         # P324 in-step: the v1.2.105 filing-evidence rung re-pin.
         # P325 in-step: the v1.2.106 statutory-retention rung re-pin
         # (the L-4 classification five).
-        assert "Version:    1.2.108" in sql, "the header bump"
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "Version:    1.2.109" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
     def test_the_model_carries_the_field(self) -> None:

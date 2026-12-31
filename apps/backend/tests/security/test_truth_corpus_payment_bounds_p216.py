@@ -116,9 +116,10 @@ class TestTruthCorpusSurfaces(TestCase):
         # P325 in-step: the v1.2.106 re-pin (the statutory-retention
         #   integrity rung — the compute-time snapshot + the review
         #   evidence columns; the census HOLDS 48/158).
-        # P332 in-step: the v1.2.108 re-pin (the posture rung — VALIDATE +
+        # P332 in-step: the v1.2.109 re-pin (the posture rung — VALIDATE +
         #   REVOKE; census-blind; the census HOLDS 48/158).
-        self.assertIn("v1.2.108", sentence, msg=sentence)
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        self.assertIn("v1.2.109", sentence, msg=sentence)
 
     def test_pad_total_passing_row_matches_the_manifest(self) -> None:
         m = _manifest()
@@ -174,8 +175,9 @@ class TestTruthCorpusSurfaces(TestCase):
         #   partial unique index uq_event_log_recovery_completes on
         #   audit.event_log; the census HOLDS 48/158).
         # P324 in-step: the v1.2.105 re-pin.
-        # P332 in-step: the v1.2.108 re-pin.
-        self.assertIn("v1.2.108", head)
+        # P332 in-step: the v1.2.109 re-pin.
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        self.assertIn("v1.2.109", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()

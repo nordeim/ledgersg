@@ -175,7 +175,7 @@ class TestThePhaseOrderP330:
             "restore.rewrite_dump_names",
             "restore.replay_fresh_names",
             "restore.verify_fresh_names",
-            "restore.cutover_drop_live",
+            "restore.cutover_quarantine_live",
             "restore.cutover_rename_restores",
         ]
         assert all(s.status == "PASS" for s in mod.STEPS)
@@ -183,15 +183,17 @@ class TestThePhaseOrderP330:
         # the raw snapshot
         replay = next(c for c in fake.calls if "-f" in c)
         assert replay[replay.index("-f") + 1] == mod.RESTORE_DUMP_PATH
-        # the live drop comes AFTER the replay in the recorded calls
-        drop_live = next(
+        # P336/D5: the live pair is QUARANTINED (renamed) AFTER the replay
+        # in the recorded calls — never dropped; then the restores take
+        # the live names (four renames in all)
+        quarantine = next(
             i for i, c in enumerate(fake.calls)
-            if "dropdb" in c and mod.DEV_DB in c and mod.RESTORE_SUFFIX not in " ".join(c)
+            if "RENAME TO" in " ".join(c) and mod.QUARANTINE_SUFFIX in " ".join(c)
         )
-        assert drop_live > fake.calls.index(replay)
-        # the renames land both restores into the live names
+        assert quarantine > fake.calls.index(replay)
+        assert _live_drops(mod, fake) == []
         renames = [c for c in fake.calls if "RENAME TO" in " ".join(c)]
-        assert len(renames) == 2
+        assert len(renames) == 4
 
     def test_f2b_a_failed_replay_never_reaches_the_live_drop(
         self, monkeypatch: pytest.MonkeyPatch
@@ -288,7 +290,7 @@ class TestTheRobustnessWaveP333:
             "restore.rewrite_dump_names",
             "restore.replay_fresh_names",
             "restore.verify_fresh_names",
-            "restore.cutover_drop_live",
+            "restore.cutover_quarantine_live",
             "restore.cutover_rename_restores",
         ]
         assert all(s.status == "PASS" for s in mod.STEPS), [
@@ -391,11 +393,13 @@ class TestTheRobustnessWaveP333:
         with pytest.raises(mod.Abort) as exc:
             mod.restore_phase()
         message = str(exc.value)
-        assert "rename failed after the live drop" in message
+        # P336/D5: the first RENAME is the live pair's quarantine — the
+        # timeout lands there, before any restore is renamed into place
+        assert "could not be quarantined" in message
         assert f"docker start {mod.API_CONTAINER}" in message, message
         assert "*_restore pair is intact" in message
         failed = [s for s in mod.STEPS if s.status != "PASS"]
-        assert [s.name for s in failed] == ["restore.cutover_rename_restores"]
+        assert [s.name for s in failed] == ["restore.cutover_quarantine_live"]
         assert "TimeoutExpired" in failed[0].detail
 
     def test_g1b4_a_failed_live_drop_names_the_api_restart(
@@ -411,7 +415,10 @@ class TestTheRobustnessWaveP333:
         with pytest.raises(mod.Abort) as exc:
             mod.restore_phase()
         message = str(exc.value)
-        assert "live drop failed" in message
+        # P336/D5: the census answers a surviving live name after the
+        # quarantine renames — the abort names the remedy and the restart
+        assert "could not be quarantined" in message
+        assert "still exist" in str(next(s for s in mod.STEPS if s.status != "PASS").detail)
         assert f"docker start {mod.API_CONTAINER}" in message, message
 
     def test_g1b5_a_failing_api_restart_during_the_abort_is_still_an_abort(

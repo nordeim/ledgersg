@@ -140,6 +140,34 @@ test.describe("Mobile navigation — the CI contract (P59/FE-P59-M1, no backend)
       .toBe("hidden");
   });
 
+  // -------------------------------------------------------------------------
+  // P336/E1: the open drawer takes focus — pinned in the no-backend lane
+  // too, because the live spec (mobile-nav.spec.ts) skips without
+  // E2E_API_URL and this contract is exactly the kind a Tailwind or
+  // globals.css refactor breaks silently (a discretely-transitioned
+  // visibility makes a click-time focus() a no-op while every other
+  // probe stays green). Same assertion as the live row, same 1s budget.
+  // -------------------------------------------------------------------------
+  test("P336/E1: opening the drawer moves focus onto a link inside it (375x812)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await loginViaMockedUi(page);
+
+    await page.getByRole("button", { name: /open navigation/i }).click();
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const active = document.activeElement;
+            return active instanceof HTMLAnchorElement && !!active.closest("aside");
+          }),
+        { timeout: 1_000 }
+      )
+      .toBe(true);
+  });
+
   test("the desktop band: toggle hidden, aside sticky and visible at 1280 (P13)", async ({
     page,
   }) => {

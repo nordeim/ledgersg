@@ -83,6 +83,12 @@ CENSUS_SQL = (
 DOCKER: list[str] = ["sudo", "docker"]  # resolved in preflight
 RESTORE_SUFFIX = os.environ.get("Z_SANDBOX_RESTORE_SUFFIX", "_restore")
 RESTORE_DUMP_NAME = "dump_restore_names.sql"
+# P336/D5 (OPS-01): the cutover QUARANTINES the live pair before the
+# restores take their names — a rename, never a drop; the quarantine pair
+# is dropped only after the api answers healthy (a failed health check
+# leaves it in place for the rollback rename).
+QUARANTINE_SUFFIX = "_quarantine_"
+QUARANTINE_NAMES: list[str] = []
 RESTORE_DUMP_PATH = f"/tmp/{RESTORE_DUMP_NAME}"
 # the single \b-anchored substitution: `_` is a word character, so
 # `test_ledgersg_dev` has NO word boundary before `ledgersg` and maps to
@@ -439,28 +445,51 @@ def restore_phase() -> None:
             f"{restart_api_after_abort()}, the *_restore pair left for inspection"
         )
 
-    def _drop_both() -> tuple[bool, str]:
-        for db in (DEV_DB, TEST_DB):
-            docker("exec", DB_CONTAINER, "dropdb", "-U", "ledgersg", "--if-exists", db, timeout=120)
-        rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg",
-                         "-d", "postgres", "-tAc",
-                         f"SELECT count(*) FROM pg_database WHERE datname IN ('{DEV_DB}','{TEST_DB}');",
-                         timeout=60)
-        return rc == 0 and out.strip() == "0", f"both live databases dropped ({out.strip()} remain)"
-
-    # P333: from the cutover's drop onward the api container is still
-    # STOPPED (it restarts only in phase 4) — every abort past this
-    # point names the remedy rather than leaving it stopped unmentioned.
+    # P333: from the cutover's quarantine onward the api container is
+    # still STOPPED (it restarts only in phase 4) — every abort past
+    # this point names the remedy rather than leaving it stopped unmentioned.
     api_remedy = (
         f"The api container {API_CONTAINER} is still STOPPED (it restarts only "
         f"after the cutover): once the rename is done run "
         f"docker start {API_CONTAINER}, then re-apply the R1 forwarder"
     )
 
-    if not record("restore.cutover_drop_live", _drop_both).status == "PASS":
+    def _quarantine_both() -> tuple[bool, str]:
+        """P336/D5: RENAME the live pair to <db>_quarantine_<stamp> (both
+        names recorded for the post-health drop). A failed rename aborts
+        with the live pair intact or the first database already under its
+        quarantine name — the remedy is a single rename back."""
+        stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
+        QUARANTINE_NAMES.clear()
+        done: list[str] = []
+        for db in (DEV_DB, TEST_DB):
+            quarantine = f"{db}{QUARANTINE_SUFFIX}{stamp}"
+            rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg", "-d", "postgres", "-c",
+                             f'ALTER DATABASE "{db}" RENAME TO "{quarantine}";', timeout=60)
+            if rc != 0:
+                remedy = (
+                    f" rename it back: ALTER DATABASE \"{done[0]}\" RENAME TO "
+                    f"\"{done[0].split(QUARANTINE_SUFFIX)[0]}\"." if done else ""
+                )
+                return False, (f"quarantine rename of {db} failed: {out.strip()[-200:]} — "
+                               f"the live pair is intact{remedy}")
+            QUARANTINE_NAMES.append(quarantine)
+            done.append(quarantine)
+        # the postcondition (the old drop census's shape): no live name
+        # survives — a surviving name means a rename silently missed
+        rc, out = docker("exec", DB_CONTAINER, "psql", "-U", "ledgersg",
+                         "-d", "postgres", "-tAc",
+                         f"SELECT count(*) FROM pg_database WHERE datname IN ('{DEV_DB}','{TEST_DB}');",
+                         timeout=60)
+        if rc != 0 or out.strip() != "0":
+            return False, (f"the live names still exist after the quarantine renames "
+                           f"({out.strip() or 'psql failed'}) — rename them back or finish by hand")
+        return True, f"{', '.join(QUARANTINE_NAMES)} (the live pair, quarantined)"
+
+    if not record("restore.cutover_quarantine_live", _quarantine_both).status == "PASS":
         raise Abort(
-            "live drop failed AFTER the replacements verified — the *_restore pair "
-            f"is intact; rename manually. {api_remedy}"
+            "the live pair could not be quarantined — the *_restore pair is intact "
+            f"and NO live database was dropped. {api_remedy}"
         )
 
     def _rename() -> tuple[bool, str]:
@@ -473,8 +502,9 @@ def restore_phase() -> None:
 
     if not record("restore.cutover_rename_restores", _rename).status == "PASS":
         raise Abort(
-            "rename failed after the live drop — the *_restore pair is intact; "
-            f"rename manually. {api_remedy}"
+            "rename of the restores failed — the live pair is intact under its "
+            f"quarantine names ({', '.join(QUARANTINE_NAMES)}); rename them back "
+            f"or finish the rename manually. {api_remedy}"
         )
 
 
@@ -629,6 +659,22 @@ def external_sanity() -> None:
     if not record("external.api_health", _health).status == "PASS":
         raise Abort("external API health check failed — is the tunnel up?")
 
+    def _drop_quarantine() -> tuple[bool, str]:
+        """P336/D5: the api answered healthy on the restored pair — the
+        quarantined live pair is now dropped. A failure here is reported,
+        never fatal: the restore is complete and the pair only occupies
+        space (drop it by hand)."""
+        if not QUARANTINE_NAMES:
+            return True, "no quarantine pair recorded (nothing to drop)"
+        for name in QUARANTINE_NAMES:
+            rc, out = docker("exec", DB_CONTAINER, "dropdb", "-U", "ledgersg", "--if-exists",
+                             name, timeout=120)
+            if rc != 0:
+                return False, f"drop of {name} failed: {out.strip()[-200:]} — drop it by hand"
+        return True, f"{', '.join(QUARANTINE_NAMES)} dropped"
+
+    record("restore.cutover_drop_quarantine", _drop_quarantine)
+
     def _web_root() -> tuple[bool, str]:
         try:
             status, headers, _ = http_request(WEB_URL + "/", allow_redirects=False)
@@ -745,8 +791,10 @@ def main() -> int:
         dump_md5 = result
 
         if not args.yes:
-            print("\nWARNING: the next phase DROPS BOTH DATABASES "
-                  f"({DEV_DB} + {TEST_DB}) and replays the snapshot.")
+            print("\nWARNING: the next phase QUARANTINES BOTH DATABASES "
+                  f"({DEV_DB} + {TEST_DB} are renamed, never dropped before the "
+                  "restores are in place) and replays the snapshot; the "
+                  "quarantine pair is dropped only after the api answers healthy.")
             answer = input("Type RESTORE to proceed: ").strip()
             if answer != "RESTORE":
                 print("Aborted by operator. Nothing was touched.")

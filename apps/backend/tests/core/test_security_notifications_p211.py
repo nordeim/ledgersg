@@ -166,7 +166,8 @@ class TestTheKindRung:
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin
         # (banking.payment org FK CASCADE → RESTRICT; the census HOLDS 48/158).
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.108" in text, (
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "Version:    1.2.109" in text, (
             "the schema header carries the v1.2.65 pin"
         )
         assert "v1.2.65 (2026-12-14)" in text, (

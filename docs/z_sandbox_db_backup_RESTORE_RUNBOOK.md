@@ -95,6 +95,10 @@ The recipe — `/tmp/z_sandbox_restore.sh`:
     ROLE=$(grep -c 'ERROR:.*role .* already exists' /tmp/restore_log.txt || true)
     FK=$(grep -c 'violates foreign key constraint' /tmp/restore_log.txt || true)
     test "$((OTHER - ROLE - FK))" = "0"   # anything else: STOP — the live databases are untouched
+    #    P336/D5: the FK class is tolerated ONLY because every one of its
+    #    lines is re-attached NOT VALID after the switch (step 6) — a count
+    #    that cannot be re-derived from the log's line numbers is a STOP.
+    test "$FK" = "$(grep 'violates foreign key' /tmp/restore_log.txt | grep -oE 'dump_restore_names.sql:[0-9]+:' | sort -u | wc -l)"
 
     # 4. the verification pass — ASSERTED on BOTH fresh databases
     #    (the census excludes the auth_/django_/token_blacklist_ families
@@ -121,11 +125,18 @@ The recipe — `/tmp/z_sandbox_restore.sh`:
     docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev_restore -tAc \
       'SELECT version FROM core.schema_rung_history ORDER BY applied_at DESC LIMIT 1'
 
-    # 5. the switch — ONLY after every assertion above passed. The
-    #    fresh pair is intact throughout; a failed rename leaves it
-    #    intact for a manual `ALTER DATABASE ... RENAME`.
-    docker exec z_sandbox_db dropdb -U ledgersg --if-exists ledgersg_dev
-    docker exec z_sandbox_db dropdb -U ledgersg --if-exists test_ledgersg_dev
+    # 5. the switch — ONLY after every assertion above passed. P336/D5
+    #    (OPS-01): the live pair is QUARANTINED (renamed), never dropped
+    #    before the restores are in place — a failed rename below leaves
+    #    the live data under its quarantine names for a single rollback
+    #    rename. The quarantine pair is dropped only AFTER the api
+    #    answers healthy (the "Verify after restore" section); until then
+    #    nothing is destroyed.
+    STAMP=$(date -u +%Y%m%d_%H%M%S)
+    docker exec z_sandbox_db psql -U ledgersg -d postgres -c "ALTER DATABASE ledgersg_dev RENAME TO ledgersg_dev_quarantine_${STAMP}"
+    docker exec z_sandbox_db psql -U ledgersg -d postgres -c "ALTER DATABASE test_ledgersg_dev RENAME TO test_ledgersg_dev_quarantine_${STAMP}"
+    docker exec z_sandbox_db psql -U ledgersg -d postgres -tAc \
+      "SELECT count(*) FROM pg_database WHERE datname IN ('ledgersg_dev','test_ledgersg_dev')" | grep -qx 0
     docker exec z_sandbox_db psql -U ledgersg -d postgres -c "ALTER DATABASE ledgersg_dev_restore RENAME TO ledgersg_dev"
     docker exec z_sandbox_db psql -U ledgersg -d postgres -c "ALTER DATABASE test_ledgersg_dev_restore RENAME TO test_ledgersg_dev"
 
@@ -136,7 +147,8 @@ The recipe — `/tmp/z_sandbox_restore.sh`:
 
 The one-command form of the SAME order is
 `docs/z_sandbox_pg_complete_database_recovery.py` (replay into the
-fresh names → verify → drop → rename; a failed replay or verification
+fresh names → verify → quarantine (rename) → rename the restores into place
+→ verify health → drop the quarantine (P336/D5); a failed replay or verification
 leaves the live databases untouched and restarts the api).
 
 ## The pytest-residue FK lesson (2026-12-26, live-proven — unchanged)
@@ -172,6 +184,21 @@ The recovery script performs this re-attach as its phase 3.
     # then: external health (https://ledgersg-api.../api/v1/health/ -> 200)
     # + UI login via the tunnel + Ctrl+R reload-stays-authenticated check.
 
+### Only after the health check passed — drop the quarantine (P336/D5)
+
+The quarantined live pair (`*_quarantine_<stamp>`) is the rollback path
+while the api is unverified. Once `/api/v1/health/` answers 200 and the
+UI login through the tunnel succeeds, drop it:
+
+    docker exec z_sandbox_db psql -U ledgersg -d postgres -tAc \
+      "SELECT datname FROM pg_database WHERE datname LIKE '%_quarantine_%'"
+    docker exec z_sandbox_db dropdb -U ledgersg --if-exists ledgersg_dev_quarantine_<STAMP>
+    docker exec z_sandbox_db dropdb -U ledgersg --if-exists test_ledgersg_dev_quarantine_<STAMP>
+
+If the health check FAILS, do NOT drop: stop the api, rename the restored
+pair back to `*_restore`, rename the quarantine pair back to the live
+names, start the api, and investigate.
+
 ## Durability caveat
 
 `/backup` lives in the db container's WRITABLE LAYER: it SURVIVES daemon
@@ -195,3 +222,19 @@ PostgreSQL 17 (a real `pg_dumpall` replayed into the `_restore` names,
 48/158 asserted on the restore, the live pair untouched) — the
 Docker-side `docker exec` steps follow the same order and are the
 owner's mirror rehearsal.
+
+## What changed at P336 (the 2026-12-30 independent audit reports' OPS-01 / H-07)
+
+- **The cutover quarantines before it replaces.** Step 5 renames the live
+  pair to `*_quarantine_<stamp>` (with a census that no live name survives)
+  before the restores take the live names; no step drops a live database
+  by name any more. The quarantine pair is dropped only after the health
+  check (the new closing step of "Verify after restore").
+- **The replay census is bound to the re-attach list.** The FK error class
+  is tolerated only because every one of its log lines is re-attached
+  `NOT VALID` in step 6; the runbook now asserts the FK count equals the
+  number of distinct re-attach lines. Any other error class is a STOP
+  (unchanged). The scripted recovery (`z_sandbox_pg_complete_database_recovery.py`)
+  carries the same quarantine cutover with its own step records
+  (`restore.cutover_quarantine_live`, `restore.cutover_drop_quarantine`),
+  pinned by `tests/security/test_restore_quarantine_cutover_p336.py`.

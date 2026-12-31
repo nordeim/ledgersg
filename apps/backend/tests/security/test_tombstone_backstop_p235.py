@@ -154,8 +154,9 @@ class TestTheTombstoneBackstopP235:
         # the §11e canonical body: the FIRST definition
         schema_body = self._body(schema_text)
 
-        # the v1.2.76 rung section's body: the LAST definition in the
-        # schema (the re-application site — the p228 convention)
+        # the three definitions: §11e (the canonical body), this rung's
+        # v1.2.76 re-application, and the v1.2.109 re-application (P336 —
+        # the FILED→AMENDED arm gained the P232 append-only conditions)
         starts = [
             m.start()
             for m in re.finditer(
@@ -165,21 +166,27 @@ class TestTheTombstoneBackstopP235:
                 re.IGNORECASE,
             )
         ]
-        assert len(starts) == 2, (
-            "the p228 two-definitions invariant: §11e + the LATEST "
-            f"rung — got {len(starts)} definitions"
+        assert len(starts) == 3, (
+            "the p228 definitions invariant: §11e + the rung re-applications "
+            f"— got {len(starts)} definitions"
         )
-        last_block = schema_text[starts[-1] : schema_text.find("$$;", starts[-1])]
-        rung_section_body = self._code_lines(last_block)
 
-        assert schema_body == script_body, (
-            "the rung script's trigger body must stay code-identical "
-            "to the schema's §11e body"
+        def _block_body(start: int) -> list[str]:
+            return self._code_lines(schema_text[start : schema_text.find("$$;", start)])
+
+        # P336: §11e == the NEWEST body (the p228 invariant, also pinned in
+        # test_schema_ladder_census_p228); THIS rung's twin-source doctrine is
+        # its own block — the script's embedded body == the v1.2.76 section
+        # (the historical body is never rewritten by a later rung)
+        assert schema_body == _block_body(starts[-1]), (
+            "the §11e body must stay code-identical to the NEWEST rung body "
+            "(the p228 invariant)"
         )
-        assert schema_body == rung_section_body, (
-            "the v1.2.76 rung section's body must stay code-identical "
-            "to the schema's §11e body (the p228 invariant)"
+        assert script_body == _block_body(starts[1]), (
+            "the rung script's trigger body must stay code-identical to its "
+            "own v1.2.76 section's body (the twin-source doctrine)"
         )
+
         # the v1.2.76 shape itself: the tombstone's TWO arms present
         # (the DELETE arm with the revision-history message; the
         # UPDATE arm with the terminality message — each arm carries

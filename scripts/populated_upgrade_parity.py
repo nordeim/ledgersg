@@ -15,7 +15,7 @@ chain has no replay drill. This script is that drill:
    family — the exact order a live volume would meet them);
 3. the normalized catalog comparison runs: the upgraded scratch vs a
    FRESH load of the CURRENT schema file (the header rung — at P335,
-   v1.2.108; the parity family's own 11 dimensions —
+   v1.2.109; the parity family's own 11 dimensions —
    tables, columns, RLS policies, constraints, indexes, triggers,
    function bodies, RLS flags, views, sequences, app-role grants;
    P319/B widened the drill's original 4 to the full set);
@@ -55,7 +55,8 @@ SCRATCH = "ledgersg_populated_upgrade_drill"
 # the chain this drill replays: the COMPLETE applier family since the
 # v1.2.102 baseline (apply_p311_rung.py / apply_p318_rung.py /
 # apply_p324_rung.py / apply_p325_rung.py / apply_p331_rung.py /
-# apply_p332_rung.py — the M-7 closure at P325:
+# apply_p332_rung.py / apply_p336_rung.py — the M-7 closure at P325, the chain
+# closed again at P336 (the v1.2.109 rung):
 # the chain never again trails the rungs the schema file itself
 # carries). The full v1.2.89 replay (the audits' 18-scenario class)
 # stays REGISTERED as the CI-lane follow-up.
@@ -66,6 +67,7 @@ THE_CHAIN = [
     "apply_p325_rung.py",
     "apply_p331_rung.py",
     "apply_p332_rung.py",
+    "apply_p336_rung.py",
 ]
 # P325/Wave A (r5's M-7 row, grown live: the chain ended at the v1.2.103
 # applier while the schema header read v1.2.105 — the drill answered

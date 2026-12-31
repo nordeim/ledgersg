@@ -304,7 +304,8 @@ class TestSchemaFreshBootOrderingP110:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.108" in text, "the header must carry v1.2.75"
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "Version:    1.2.109" in text, "the header must carry v1.2.75"
         assert "v1.2.75 (2026-12-16)" in text, (
             "the changelog must carry the P228 row"
         )

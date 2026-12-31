@@ -241,4 +241,5 @@ class TestTheRungSourceGatesP150:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.108" in sql, "the header bump"
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "Version:    1.2.109" in sql, "the header bump"

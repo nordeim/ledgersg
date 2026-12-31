@@ -310,6 +310,66 @@ export function ReportsClient() {
       });
     }
   };
+  // P336/E1 (REG-01's web half): the F7 REQUEST rides the FILING step-up
+  // window too (the backend gate landed in B1 — a statutory submission to
+  // IRAS carries both halves of the filing gate). Before this the lane
+  // had no 403 branch at all: an MFA-enabled filer met the typed refusal
+  // with the raw "Requesting the F7 failed" toast and no way to open the
+  // window. The extend/amend pattern verbatim: the typed 403 yields the
+  // reason dialog to the prompt with the request payload captured, Verify
+  // re-fires the SAME payload, a second 403 carries the backend's remedy
+  // copy, and the enrolment flavour routes to the persistent panel.
+  const [requestF7StepUp, setRequestF7StepUp] = React.useState(false);
+  const [requestF7StepUpFactor, setRequestF7StepUpFactor] = React.useState<
+    "totp" | "webauthn"
+  >("totp");
+  const [requestF7StepUpPending, setRequestF7StepUpPending] = React.useState<{
+    returnId: string;
+    reason: string;
+  } | null>(null);
+  const [requestF7StepUpNote, setRequestF7StepUpNote] = React.useState<string | null>(null);
+  const handleRequestF7StepUpVerified = () => {
+    const pending = requestF7StepUpPending;
+    setRequestF7StepUp(false);
+    setRequestF7StepUpNote(null);
+    if (pending) {
+      requestF7.mutate(pending, {
+        // P335/L5 (the extend twin): the success clears only ITS OWN
+        // captured payload — a later arm's prompt (armed while this retry
+        // was in flight) keeps its payload. The reason dialog already
+        // yielded to the prompt, so there is no dialog left to close.
+        onSuccess: () => {
+          setRequestF7StepUpPending((cur) => (cur === pending ? null : cur));
+        },
+        onError: (error: Error) => {
+          if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+            // P335/L4: the refusal's own copy rides the re-opened prompt —
+            // on a second 403 it is the only place the remedy reaches the
+            // operator (the hook skips the toast for every MFA code).
+            setRequestF7StepUpPending(pending);
+            setRequestF7StepUpFactor(
+              error.details?.factor === "webauthn" ? "webauthn" : "totp"
+            );
+            setRequestF7StepUpNote(error.message);
+            setRequestF7StepUp(true);
+          } else if (
+            error instanceof ApiError &&
+            error.code === "mfa_enrolment_required"
+          ) {
+            setEnrolmentRequired(true);
+            setRequestF7StepUpPending(null);
+            setRequestF7StepUpNote(null);
+          } else {
+            // every OTHER refusal toasts exactly once in the HOOK (the
+            // P333/B doctrine); the callsite only drops the captured
+            // payload so a later verify never re-fires a stale request
+            setRequestF7StepUpPending(null);
+            setRequestF7StepUpNote(null);
+          }
+        },
+      });
+    }
+  };
   const addRetainedAsset = useAddRetainedAsset(orgId ?? "");
   const removeRetainedAsset = useDeleteRetainedAsset(orgId ?? "");
   const declareFinal = useDeclareFinal(orgId ?? "");
@@ -520,6 +580,11 @@ export function ReportsClient() {
     setExtendStepUp(false);
     setExtendStepUpPending(null);
     setExtendStepUpNote(null);
+    // P336/E1: the F7 request lane is org-scoped like its siblings — a
+    // prompt armed for org A must never re-fire A's request against B.
+    setRequestF7StepUp(false);
+    setRequestF7StepUpPending(null);
+    setRequestF7StepUpNote(null);
     setAmendStepUp(false);
     setAmendStepUpPending(null);
     setAmendStepUpNote(null);
@@ -528,6 +593,7 @@ export function ReportsClient() {
     setFilingStepUp(false);
     setFilingStepUpPending(null);
     setExtendingF7(null);
+    setRequestingF7(null);
     setAmending(null);
     setPaying(null);
   }
@@ -1975,10 +2041,52 @@ export function ReportsClient() {
                   periodStart={requestingF7.period_start}
                   periodEnd={requestingF7.period_end}
                   onSubmit={({ reason }) => {
-                    requestF7.mutate(
-                      { returnId: requestingF7.id, reason },
-                      { onSuccess: () => setRequestingF7(null) }
-                    );
+                    const payload = { returnId: requestingF7.id, reason };
+                    requestF7.mutate(payload, {
+                      onSuccess: () => setRequestingF7(null),
+                      onError: (error: Error) => {
+                        // P336/E1: the typed filing step-up refusal opens
+                        // the prompt with the request captured (the hook
+                        // skips the code — the P175/P328 doctrine)
+                        if (
+                          error instanceof ApiError &&
+                          error.code === "mfa_step_up_required"
+                        ) {
+                          setRequestF7StepUpPending(payload);
+                          setRequestF7StepUpFactor(
+                            error.details?.factor === "webauthn" ? "webauthn" : "totp"
+                          );
+                          setRequestF7StepUpNote(error.message);
+                          setRequestF7StepUp(true);
+                          // the reason dialog yields to the prompt (the
+                          // modal overlay never stacks)
+                          setRequestingF7(null);
+                        } else if (
+                          error instanceof ApiError &&
+                          error.code === "mfa_enrolment_required"
+                        ) {
+                          setEnrolmentRequired(true);
+                          setRequestingF7(null);
+                        }
+                      },
+                    });
+                  }}
+                />
+              )}
+              {/* P336/E1 (WEB I-3): the request lane's prompt carries its
+                  OWN test id — three "filing" prompts share the page, and
+                  the generic id could not say which lane was open. */}
+              {requestF7StepUp && (
+                <StepUpPrompt
+                  factor={requestF7StepUpFactor}
+                  scope="filing"
+                  note={requestF7StepUpNote ?? undefined}
+                  testId="f7-request-step-up-prompt"
+                  onVerified={handleRequestF7StepUpVerified}
+                  onCancel={() => {
+                    setRequestF7StepUp(false);
+                    setRequestF7StepUpPending(null);
+                    setRequestF7StepUpNote(null);
                   }}
                 />
               )}

@@ -218,7 +218,8 @@ class TestSchemaRung:
         # linkage re-pointing guard; the census HOLDS 48/157).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P310 in-step: the v1.2.102 apportionment rung re-pin.
-        assert "Version:    1.2.108" in text, "the header version is stale"
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "Version:    1.2.109" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

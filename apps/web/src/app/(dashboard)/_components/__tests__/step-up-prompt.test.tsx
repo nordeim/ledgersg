@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StepUpPrompt } from "../step-up-prompt";
 import { ApiError } from "@/lib/api-client";
@@ -58,6 +58,35 @@ describe("StepUpPrompt (P137/H-02, the second leg)", () => {
     expect(screen.getByText(/payments action needs a fresh/i)).toBeInTheDocument();
     expect(screen.getByText(/5-minute window/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/two-factor code/i)).toBeInTheDocument();
+  });
+
+  it("P336/E1 (WEB I-3): a lane-specific testId names THIS lane's prompt; the generic root id yields", () => {
+    // Three scope="filing" prompts share this component (file, extend the
+    // F7 deadline, request an F7) under ONE root id — a test could not
+    // tell which lane's prompt was open. A lane passes its own id: the
+    // generic id is REPLACED on that instance (one data-testid per
+    // element), while the inner controls keep theirs — a query scoped to
+    // the lane's root still reaches them.
+    const { unmount } = render(
+      <StepUpPrompt
+        scope="filing"
+        testId="f7-request-step-up-prompt"
+        onVerified={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("f7-request-step-up-prompt")).toBeInTheDocument();
+    expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("f7-request-step-up-prompt")).getByTestId("step-up-code")
+    ).toBeInTheDocument();
+
+    // the default is unchanged — every lane that passes no id keeps the
+    // generic root (the e2e and vitest contracts of the other lanes)
+    unmount();
+    render(<StepUpPrompt scope="filing" onVerified={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    expect(screen.queryByTestId("f7-request-step-up-prompt")).not.toBeInTheDocument();
   });
 
   it("verify posts the code and fires onVerified", async () => {

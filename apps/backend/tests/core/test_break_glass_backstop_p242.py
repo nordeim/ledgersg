@@ -141,7 +141,8 @@ class TestTheBackstopRungP242:
         # vocabulary CHECK word; the census HOLDS 48/158).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
         # P318 in-step: the v1.2.104 ledger-seed rung re-pin.
-        assert "1.2.108" in head, (
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "1.2.109" in head, (
             "the top banner carries 1.2.83 — P244 in-step (the ledger rung)"
         )
 # P243 in-step: the v1.2.82 five-report rung re-pin (the census HOLDS 46/151).
@@ -162,7 +163,8 @@ class TestTheBackstopRungP242:
         #   repin script's END-banner rule matched only the
         #   "LedgerSG v1.2.100 " prefixed shape). The END banner
         #   itself reads v1.2.101 since the P295 rung.
-        assert "v1.2.108" in tail, (
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "v1.2.109" in tail, (
             "the END banner carries the current header rung (P331 re-pin: v1.2.107)"
         )
 

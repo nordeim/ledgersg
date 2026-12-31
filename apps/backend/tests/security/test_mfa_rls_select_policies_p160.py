@@ -154,7 +154,8 @@ class TestTheSelectPolicySourceP160(TestCase):
 # header/banner 1.2.86).
         # P253 in-step: the v1.2.87 TOTP future-window rung re-pin (ADD COLUMN ONLY).
         # P295 in-step: the v1.2.101 recovery-completion rung re-pin.
-        self.assertIn("Version:    1.2.108", s, "the header rung")
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        self.assertIn("Version:    1.2.109", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

@@ -38,6 +38,10 @@ ALLOWED_FUNCTION_MULTI_DEFS = {
     # reload; the two bodies are code-identical — the invariant row
     # below pins the sync)
     "gst.prevent_filed_return_mutation",
+    # P336 (v1.2.109): the assertion-finish pre-identification claim's
+    # live-first re-application — the base body and the rung body are
+    # code-identical (the same invariant as the trigger above)
+    "core.claim_webauthn_credential",
     # P236 (v1.2.77): the journal-invariant backstop family — the
     # §10d/§10d-ext canonical bodies + the P236 rung's upgrade-path
     # re-applications (the same two-site discipline; the identical-
@@ -222,7 +226,13 @@ class TestLadderCensusP228:
 
         text = SCHEMA.read_text(encoding="utf-8")
         counts = _function_definition_counts()
-        assert counts.get("gst.prevent_filed_return_mutation", 0) == 2
+        # P336 (v1.2.109): the THIRD definition — the base (§11e), the
+        # v1.2.74/P232 re-application, and the v1.2.109 re-application
+        # (the FILED→AMENDED arm gains the P232 append-only conditions).
+        # The invariant is unchanged: the FIRST (base) and the LAST
+        # (newest rung) bodies are code-identical; the middle copy is
+        # the historical intermediate a fresh load re-applies in order.
+        assert counts.get("gst.prevent_filed_return_mutation", 0) == 3
 
         # this family's bodies end at the bare $$; terminator (the
         # §11e style — LANGUAGE rides BEFORE the body, unlike the
@@ -233,13 +243,13 @@ class TestLadderCensusP228:
             _re.IGNORECASE,
         )
         starts = [m.start() for m in pattern.finditer(text)]
-        assert len(starts) == 2
+        assert len(starts) == 3
         blocks = []
         for start in starts:
             end = text.find("$$;", start)
             assert end != -1, "unterminated definition block"
             blocks.append(text[start:end])
-        first, last = blocks
+        first, last = blocks[0], blocks[-1]
 
         def code_lines(block: str) -> list[str]:
             return [
@@ -296,7 +306,7 @@ class TestLadderCensusP228:
                 end = text.find("$$;", start)
                 assert end != -1, "unterminated definition block"
                 blocks.append(text[start:end])
-            first, last = blocks
+            first, last = blocks[0], blocks[-1]
             assert code_lines(first) == code_lines(last), (
                 f"the two {name} bodies have drifted — the canonical "
                 "body and the v1.2.77 rung's re-application must stay "

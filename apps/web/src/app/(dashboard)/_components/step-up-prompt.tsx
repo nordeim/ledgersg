@@ -35,6 +35,16 @@ interface StepUpPromptProps {
    * hook skips the toast for every MFA-flavoured code.
    */
   note?: string;
+  /**
+   * P336/E1 (the 2026-12-30 audit's WEB I-3): the lane's own root test
+   * id. Several lanes share one scope ("filing": file, extend the F7
+   * deadline, request an F7) and therefore one prompt copy — under the
+   * single generic id a test could not tell WHICH lane's prompt was open.
+   * A lane that passes an id replaces the generic root id on its own
+   * instance (the inner controls keep theirs — scope a query to the
+   * lane's root to reach them). Unset: the generic id, as before.
+   */
+  testId?: string;
 }
 
 /** The backend-authored refusal message (ApiError, or the same
@@ -61,6 +71,7 @@ export function StepUpPrompt({
   scope,
   factor = "totp",
   note,
+  testId,
   onVerified,
   onCancel,
 }: StepUpPromptProps) {
@@ -127,7 +138,7 @@ export function StepUpPrompt({
   }
 
   return (
-    <Alert variant="destructive" className="rounded-sm" data-testid="step-up-prompt">
+    <Alert variant="destructive" className="rounded-sm" data-testid={testId ?? "step-up-prompt"}>
       <KeyRound className="h-4 w-4" />
       <AlertDescription>
         <p className="font-medium">

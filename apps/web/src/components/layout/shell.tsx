@@ -74,11 +74,37 @@ export function Shell({ children }: ShellProps) {
   useEffect(() => {
     if (!sidebarOpen) return;
     document.body.style.overflow = "hidden";
-    const firstFocus =
-      sidebarRef.current?.querySelector<HTMLElement>("#main-navigation a") ??
-      sidebarRef.current;
-    firstFocus?.focus();
+    // P336/E1 (a prior verification pass's find): the drawer's visibility
+    // is DISCRETELY TRANSITIONED (closed = `invisible`, P13/H-2) — right
+    // after the open class flip the computed value is still `hidden` (the
+    // transition is created at the next style recalc and begins the frame
+    // after), and focus() on a hidden element is a silent no-op. Measured
+    // in Chromium at 375×812: a focus() at the click, one frame later and
+    // a 0ms timeout were ALL refused; the value flips with `transitionrun`
+    // and a focus() two frames after the click takes. So the click-time
+    // call only held in jsdom. Request the focus, and while the browser
+    // refuses it, re-request it on the next frame. The request stops the
+    // moment the focus lands (at once in jsdom or under a no-transition
+    // engine — the reduced-motion contract is unchanged: the focus still
+    // moves in), and the cleanup cancels a request still pending when the
+    // drawer closes, so it can never focus into a closing drawer.
+    let frame = 0;
+    let cancelled = false;
+    const focusFirst = () => {
+      if (cancelled) return;
+      const firstFocus =
+        sidebarRef.current?.querySelector<HTMLElement>("#main-navigation a") ??
+        sidebarRef.current;
+      if (!firstFocus) return;
+      firstFocus.focus();
+      if (document.activeElement !== firstFocus) {
+        frame = requestAnimationFrame(focusFirst);
+      }
+    };
+    focusFirst();
     return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
       document.body.style.overflow = "";
     };
   }, [sidebarOpen]);

@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Shell } from "../shell";
 
@@ -61,6 +61,78 @@ describe("Shell mobile navigation overlay (P12/A-1)", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("link", { name: "Dashboard" })
     );
+  });
+
+  // -------------------------------------------------------------------------
+  // P336/E1: the contract above held only in jsdom. The drawer's
+  // visibility is DISCRETELY TRANSITIONED (closed = `invisible`, P13/H-2),
+  // so in a real browser the open class flip leaves the computed value
+  // `hidden` until the transition starts — measured in Chromium at
+  // 375×812: focus() at the click, one frame later and a 0ms timeout were
+  // all silent no-ops; the value flips with `transitionrun` and a focus()
+  // two frames after the click takes. jsdom has no layout or transitions,
+  // so this row models that measured rule: a focus() on an element inside
+  // the open drawer is refused until two animation frames have run since
+  // the open — the click-time request alone never lands (RED on the old
+  // code), and neither does a single deferred frame.
+  // -------------------------------------------------------------------------
+  it("P336/E1: re-requests the focus on the next frames while the browser refuses the not-yet-visible drawer", async () => {
+    const user = userEvent.setup();
+    render(
+      <Shell>
+        <div>content</div>
+      </Shell>
+    );
+
+    // the browser's frame clock: one tick per animation frame, for the
+    // whole row (the mock compares frame indices, so callback order
+    // within a frame does not matter)
+    let frame = 0;
+    let clockRunning = true;
+    const tick = () => {
+      if (!clockRunning) return;
+      frame += 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    const realFocus = HTMLElement.prototype.focus;
+    let openFrame: number | null = null;
+    let drawerAttempts = 0;
+    const focusSpy = vi
+      .spyOn(HTMLElement.prototype, "focus")
+      .mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+        if (this.closest("aside")) {
+          drawerAttempts += 1;
+          openFrame ??= frame;
+          if (frame - openFrame < 2) return; // visibility:hidden — refused
+        }
+        realFocus.call(this, options);
+      });
+
+    await user.click(getToggle());
+
+    // the click-time request was refused — focus is NOT in the drawer yet
+    expect(drawerAttempts).toBe(1);
+    expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveFocus();
+
+    // …and the deferred request lands once the drawer is visible
+    await waitFor(
+      () => expect(screen.getByRole("link", { name: "Dashboard" })).toHaveFocus(),
+      { timeout: 2000 }
+    );
+    const attemptsAtLanding = drawerAttempts;
+
+    // the request STOPS at the landing (no frame loop left running)
+    await new Promise<void>((resolve) => {
+      let left = 3;
+      const wait = () => (--left > 0 ? requestAnimationFrame(wait) : resolve());
+      requestAnimationFrame(wait);
+    });
+    expect(drawerAttempts).toBe(attemptsAtLanding);
+
+    clockRunning = false;
+    focusSpy.mockRestore();
   });
 
   it("Escape closes the open menu", async () => {

@@ -158,8 +158,10 @@ class TestTheRecoveryCodeUsedAuditP331:
         schema = (
             pathlib.Path(__file__).resolve().parents[2] / "database_schema.sql"
         ).read_text(encoding="utf-8")
-        assert "Version:    1.2.108" in schema
-        assert "LedgerSG v1.2.108 — PostgreSQL 16+ Database Initialization" in schema
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "Version:    1.2.109" in schema
+        # P336 in-step: the v1.2.109 rung re-pin (the header/banner 1.2.109).
+        assert "LedgerSG v1.2.109 — PostgreSQL 16+ Database Initialization" in schema
         assert "RUNG v1.2.107 (2026-12-30, P331" in schema
         head = schema[schema.index("-- v1.2.107 (2026-12-30)") :]
         assert head.startswith(
