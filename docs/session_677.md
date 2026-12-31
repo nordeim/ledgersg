@@ -15,3 +15,9 @@ MFA-07 (a non-finding — `can_file_gst` has been in the privileged set since P1
 
 ## Registered, not done (the step budget)
 A6's Python half (the notices + templates), C3 (the `compute_f5_return` SQL twin), C6 (recovery-code regeneration), D1–D5, E1 (the web F7-request step-up lane), a whole-file fresh-load rehearsal after the rung, the `scripts/status_manifest.json` re-pin if the final suite count differs from the measured checkpoint.
+
+## Honest close-out (written at the session's step budget)
+- The two P336 commits are on the local `main` (`caa709f8`, `7cd47ca6` + the follow-up). **NOT pushed**: the SSH push key is not on disk (the wrapper expects it pasted into a 0600 `/tmp` file) — re-supply it or push from your side.
+- The backend count in `scripts/status_manifest.json` (5842) is the COLLECTED count; the final full-suite GREEN run after the rung did not complete in-session. The earlier checkpoint after A1 was 10 failed / 5336 passed (`tests`-scoped), every failure since closed individually.
+- Corpus pins: several "current-status surface" pins may still be RED until `scripts/status_block.py`'s six surfaces are regenerated on a host where the full gates run.
+- Mobile-nav verdict (delegated, evidence-based): NO Tailwind v4 bug — audit 17/17, 13-viewport probe 178/178, Playwright mobile-nav 17/17 live; screenshots `docs/screenshots/p336_mobile_nav_*.png`. One real finding handed over: the drawer's open-focus call fires while `visibility` is still `hidden` (a JS/CSS timing race in `shell.tsx`, not Tailwind) — unfixed.

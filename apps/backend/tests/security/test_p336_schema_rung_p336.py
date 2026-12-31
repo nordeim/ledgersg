@@ -21,16 +21,18 @@ def _scalar(sql: str) -> object:
 
 
 def test_the_outbox_kind_check_carries_the_factor_added_words() -> None:
-    assert "MFA_ENABLED" in str(_scalar(
-        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'email_outbox_kind_check'"
+    defn = str(_scalar(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conname = 'email_outbox_kind_check'"
     ))
+    assert "MFA_ENABLED" in defn
 
 
 def test_the_audit_default_privileges_grant_select_only() -> None:
     assert _scalar(
         "SELECT count(*) FROM pg_default_acl d, aclexplode(defaclacl) e "
-        "WHERE defaclnamespace = 'audit'::regnamespace AND e.grantee = 'ledgersg_app'::regrole "
-        "AND e.privilege_type = 'INSERT'"
+        "WHERE defaclnamespace = 'audit'::regnamespace "
+        "AND e.grantee = 'ledgersg_app'::regrole AND e.privilege_type = 'INSERT'"
     ) == 0
 
 
