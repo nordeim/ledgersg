@@ -82,6 +82,13 @@ x-backend-env: &backend-env
   # publishes the api to a browser sets LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0
   # and the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair through a compose
   # override file — the gate is then the full Error again.
+  # P337: the orchestrator REFUSES that combination the other way round —
+  # a non-loopback LEDGERSG_DOCKER_API_BIND (0.0.0.0, a LAN address)
+  # while this flag is not EXPLICITLY off (0/false/no/off) stops `up`
+  # (and onboard/reinit/update) with exit 1 before any container starts:
+  # a published api needs the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair
+  # (docs/DEPLOYMENT.md §12.11) AND the flag off. The loopback-only
+  # default is untouched.
   WEBAUTHN_CONTAINED_LOOPBACK: "${LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK:-1}"
 
 # P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the shared BUILD config

@@ -616,8 +616,8 @@ suite, vitest and e2e:full it now runs `tsc --noEmit`, `npm run lint`
 and the Playwright `mobile-nav` project live (17 rows, zero skips — the
 manifest's e2e note carries the 17). The manifest stayed at the P335
 wave through this refresh (the P336 re-pin is its own item): the three
-expect-lines and this row therefore read 5943 / 1518 / 94 while
-the P336 tree already collects more backend rows; the runner reports a
+expect-lines and this row now read 5943 / 1518 / 94 (the P336 re-pin
+has since landed); the runner reports a
 count that differs from the manifest as a NOTE, never as a failure —
 the gate is the suite's exit code. Natively, on the reference sandbox
 this refresh mirrors, the same gates answered: vitest 1518 passed (191

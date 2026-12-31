@@ -218,6 +218,19 @@ class TestTheMfaEnabledNotice:
         ):
             assert code not in body
 
+    def test_the_session_line_names_every_session(self) -> None:
+        """P337 (I2): the arming calls ``blacklist_all_user_tokens`` — the
+        epoch bump and the cutoff kill EVERY session, the one that armed
+        the factor included (its next request answers 401). The notice
+        must not promise the arming session survives ("every OTHER
+        session")."""
+        user = _user("p337-i2-totp-sessions@example.com")
+        mail.outbox.clear()
+        _enabled_device(user)
+        body = mail.outbox[0].body.lower()
+        assert "every other session" not in body
+        assert "every session" in body, "the honest scope: every session, this one included"
+
     def test_a_transport_failure_never_fails_the_arming(self) -> None:
         """The calm doctrine's control row: the transport raising never
         breaks the confirm — the device arms, the codes return, the row
@@ -313,6 +326,26 @@ class TestThePasskeyAddedNotice:
         assert user.email in body
         assert "not you" in body.lower(), "the remedy arm names the intrusion case"
         assert "settings -> security" in body.lower()
+
+    def test_the_body_is_truthful_for_a_totp_holder(self) -> None:
+        """P337 (I1): the passkey is REGISTERED to the account — whether it
+        can SIGN IN depends on the account's factor posture (the P336/A1
+        precedence: a confirmed authenticator routes every sign-in through
+        password + authenticator code first, and a passkey sign-in answers
+        ``mfa_required``). The notice never promises an unconditional
+        passkey sign-in; it names the authenticator caveat. The session
+        line carries the honest scope too (I2: every session)."""
+        user = _user("p337-i1-passkey@example.com")
+        mail.outbox.clear()
+        _register_passkey(user)
+        body = mail.outbox[0].body.lower()
+        assert "can now sign in to your account" not in body, (
+            "no unconditional sign-in promise for a TOTP holder"
+        )
+        assert "authenticator" in body, "the caveat names the authenticator precedence"
+        assert "registered" in body
+        assert "every other session" not in body
+        assert "every session" in body
 
     def test_a_transport_failure_never_fails_the_planting(self) -> None:
         """The calm doctrine: the transport raising never breaks the

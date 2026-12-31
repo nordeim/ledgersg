@@ -271,7 +271,13 @@ height**. The one case: the mobile nav panel's Dashboard CTA (`block mt-3`) — 
 reference's v3 engine overrides the `mt-3` to a 4px space-y gap (405px panel),
 while v4's engine resurrects it into a 12px gap (413px panel). Fix: ship the CTA
 without the `mt-3` (an engine-variance class-form fix, the same precedent as trap 3),
-pinned by the session-9 e2e specs (`tests/e2e/mobile-navigation.spec.ts`).
+pinned by the reference port's session-9 e2e specs (its
+`tests/e2e/mobile-navigation.spec.ts` — a path that does NOT exist in this repo; the
+P235 provenance note above applies). THIS repo's own mobile-navigation contract — the
+drawer's visibility, focus, geometry and transition — is pinned by the
+`apps/web/e2e/mobile-nav.spec.ts` / `apps/web/e2e/mobile-nav-ci.spec.ts` /
+`apps/web/e2e/mobile-nav-geometry-p334.spec.ts` specs (the Playwright `mobile-nav`
+project, `npx playwright test --project=mobile-nav`).
 
 ---
 

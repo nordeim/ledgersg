@@ -9,7 +9,8 @@
 > historical notes below are wave-era records, superseded — at P201:
 > pytest 3504 · vitest 1287 (155 files) · tsc 0 · eslint 0 · ruff ×2 0 ·
 > mypy 0/0 + ≤4314 (tests) · rls_smoke 17/17 · e2e 92 · mobile-nav
-> 17/17 · badge 4877 · schema v1.2.58 · census 42/141). Historical —
+> 17/17 at that wave — 19/19 on the current tree (the Playwright
+> `mobile-nav` project) · badge 4877 · schema v1.2.58 · census 42/141). Historical —
 > the P144 headline — THE READ-ONLY-
 > TRANSACTION DOCTRINE for safe-method requests [audit 1's F-05 deeper
 > half — the register's head, the PDF route's named closure; CODE-ONLY,

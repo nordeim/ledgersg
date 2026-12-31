@@ -24,7 +24,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Shell } from "../shell";
 
@@ -47,8 +47,19 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
 }));
 
-const getToggle = () =>
-  screen.getByRole("button", { name: /open navigation|close navigation/i });
+/**
+ * The HEADER's hamburger toggle (it owns aria-controls="main-navigation").
+ * P337: the open drawer carries its own "Close navigation" button INSIDE
+ * the dialog, so the name is no longer unique while the drawer is open —
+ * the toggle is the one in the header.
+ */
+const getToggle = () => {
+  const header = document.querySelector("header");
+  if (!header) throw new Error("the shell header must be rendered");
+  return within(header).getByRole("button", {
+    name: /open navigation|close navigation/i,
+  });
+};
 
 describe("P335 C3 — the drawer's focus trap and inert backdrop", () => {
   afterEach(() => {

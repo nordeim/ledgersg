@@ -14514,16 +14514,24 @@ CREATE TRIGGER trg_return_snapshot_immutable
     BEFORE UPDATE ON gst."return"
     FOR EACH ROW EXECUTE FUNCTION gst.prevent_snapshot_rewrite();
 
-UPDATE core.schema_rung_history
-   SET applied_by = 'fresh-boot'
- WHERE version IN ('1.2.90', '1.2.91')
-   AND applied_by = 'STANDALONE-UPGRADE';
-
 -- the v1.2.109 fresh-boot seed (the P336 rung — the ledger family's
 -- convention: the file's OWN header rung lands with the sentinel checksum).
 INSERT INTO core.schema_rung_history (version, checksum, applied_by)
 VALUES ('1.2.109', 'FRESH-BOOT', 'fresh-boot')
 ON CONFLICT (version) DO NOTHING;
+
+-- (f) the 1.2.90 / 1.2.91 ledger rows are stamped fresh-boot. This is
+-- the WHOLE-FILE LOAD's own correction and sits BELOW the fresh-boot
+-- seed anchor ON PURPOSE (P337, the P336 review's L5): the standalone
+-- blocks above stamp their seeds STANDALONE-UPGRADE, which is false on
+-- a fresh boot (every block ran) — but TRUE on a held volume upgraded
+-- through them. The rung applier (scripts/apply_p336_rung.py) extracts
+-- marker → seed comment, so a held volume never has its genuine
+-- STANDALONE-UPGRADE provenance rewritten as a fresh boot.
+UPDATE core.schema_rung_history
+   SET applied_by = 'fresh-boot'
+ WHERE version IN ('1.2.90', '1.2.91')
+   AND applied_by = 'STANDALONE-UPGRADE';
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║

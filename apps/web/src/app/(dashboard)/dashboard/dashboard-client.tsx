@@ -156,37 +156,54 @@ export function DashboardClient() {
       </div>
 
       {/* Compliance Alerts */}
+      {/* P337 (verified at 375×667 and 768×1024): the card was one
+          non-wrapping row — icon, a `flex-1` text block (flex-basis 0)
+          and the action. When the action's natural width met the row, the
+          zero-basis text block was squeezed to a 0px box and its words
+          painted one per line UNDER the action (measured live: text box
+          width 0 on every card at 375 and on the GST card at 768). The
+          contract: below sm the card is a COLUMN (the text container,
+          then the action shrink-wrapped under it); from sm up the row
+          returns unchanged on the desktop — and the text container now
+          holds a minimum share of the row (`sm:min-w-48`), so a wide
+          action wraps in ITS column instead of collapsing the text. The
+          icon stays beside the text at every width (inside the text
+          container); `min-w-0` + `wrap-break-word` let a long token wrap
+          rather than overflow. Colours stay on the theme tokens. */}
       {data.compliance_alerts.length > 0 && (
         <div className="space-y-2">
           {data.compliance_alerts.map((alert) => (
             <div
               key={alert.id}
+              data-testid="compliance-alert-card"
               className={cn(
-                "flex items-center gap-3 p-3 rounded-sm border",
+                "flex flex-col gap-3 p-3 rounded-sm border sm:flex-row sm:items-center",
                 alert.severity === "CRITICAL" && "bg-alert/10 border-alert",
                 alert.severity === "HIGH" && "bg-warning/10 border-warning",
                 alert.severity === "MEDIUM" && "bg-accent-secondary/10 border-accent-secondary",
                 alert.severity === "LOW" && "bg-surface border-border"
               )}
             >
-              <AlertTriangle
-                className={cn(
-                  "h-5 w-5 flex-shrink-0",
-                  alert.severity === "CRITICAL" && "text-alert",
-                  alert.severity === "HIGH" && "text-warning",
-                  alert.severity === "MEDIUM" && "text-accent-secondary",
-                  alert.severity === "LOW" && "text-text-muted"
-                )}
-              />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-text-primary">
-                  {alert.title}
-                </p>
-                <p className="text-xs text-text-secondary">{alert.message}</p>
+              <div className="flex min-w-0 flex-1 items-start gap-3 sm:min-w-48 sm:items-center">
+                <AlertTriangle
+                  className={cn(
+                    "h-5 w-5 flex-shrink-0",
+                    alert.severity === "CRITICAL" && "text-alert",
+                    alert.severity === "HIGH" && "text-warning",
+                    alert.severity === "MEDIUM" && "text-accent-secondary",
+                    alert.severity === "LOW" && "text-text-muted"
+                  )}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="wrap-break-word text-sm font-medium text-text-primary">
+                    {alert.title}
+                  </p>
+                  <p className="wrap-break-word text-xs text-text-secondary">{alert.message}</p>
+                </div>
               </div>
               <Link
                 href="/reports"
-                className="px-3 py-1.5 text-xs font-medium rounded-sm border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-carbon transition-colors"
+                className="min-w-0 self-start rounded-sm border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-carbon hover:text-text-primary sm:self-auto"
               >
                 {alert.action_required}
               </Link>

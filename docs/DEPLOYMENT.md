@@ -2906,9 +2906,17 @@ warning instead of refusing the boot (a split pair stays the Error).
 An operator who publishes the api to a browser sets
 `LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0` and the real
 `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGIN` pair (§12.11) through a compose
-override file; the gate is then the full Error again. The declaration is
-the service profile's knob alone — production never binds it, so the
-variable is inert there (`tests/security/test_service_profile_boot_gates_p336.py`).
+override file; the gate is then the full Error again. **P337 — the
+orchestrator refuses that combination the other way round:** a
+non-loopback `LEDGERSG_DOCKER_API_BIND` (e.g. `0.0.0.0`, a LAN address)
+while the flag is not *explicitly* off (`0`/`false`/`no`/`off`; unset or
+blank is the default-on posture) stops `up` — and `onboard`, `reinit`,
+`update` — with exit 1 BEFORE any container starts, naming the §12.11
+pair and the flag. The loopback-only default (`127.0.0.1`, `localhost`,
+`::1`, or an unset bind) is untouched
+(`tests/security/test_docker_published_api_webauthn_p337.py`). The
+declaration is the service profile's knob alone — production never binds
+it, so the variable is inert there (`tests/security/test_service_profile_boot_gates_p336.py`).
 
 **P336/F5 — the contained services run the `config.settings.service`
 profile.** The `x-backend-env` anchor sets
@@ -3047,7 +3055,12 @@ for every backend service:
 ```bash
 # ON THE CLOUD HOST (a fresh VM with docker + a git clone):
 cd apps/backend
-LEDGERSG_DOCKER_API_BIND=0.0.0.0 ./backend_api_service_docker.sh up
+# P337: a published bind MUST carry the passkey flag off — the orchestrator
+# refuses LEDGERSG_DOCKER_API_BIND=0.0.0.0 without it (exit 1, nothing
+# started); the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair (§12.11) rides
+# a compose override file.
+LEDGERSG_DOCKER_API_BIND=0.0.0.0 LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0 \
+    ./backend_api_service_docker.sh up
 ./backend_api_service_docker.sh seed && ./backend_api_service_docker.sh smoke
 # → the api publishes :8000 on every interface; front it with TLS/reverse
 #   proxy per §12.2 — the published port itself is plain HTTP.

@@ -182,11 +182,24 @@ export function Shell({ children }: ShellProps) {
     prevSidebarOpen.current = sidebarOpen;
   }, [sidebarOpen]);
 
+  // P337 (a verified find; WCAG 2.4.8 Location): next.config.ts sets
+  // `trailingSlash: true`, so the address — and usePathname() — reads
+  // "/dashboard/" WITH the slash. The exact comparison against
+  // "/dashboard" therefore never matched: the Dashboard link was never
+  // marked current and the header label fell back to "LedgerSG" (the
+  // other links only worked through startsWith). Normalise once — strip
+  // every trailing slash; the root "/" and a null pathname keep their
+  // own meaning — then compare.
+  const normalisedPathname =
+    pathname === null ? null : pathname.replace(/\/+$/, "") || "/";
+
   const isActiveRoute = (href: string) => {
     if (href === "/dashboard") {
-      return pathname === "/dashboard" || pathname === "/";
+      return (
+        normalisedPathname === "/dashboard" || normalisedPathname === "/"
+      );
     }
-    return pathname?.startsWith(href);
+    return normalisedPathname?.startsWith(href) ?? false;
   };
 
   const handleOrgSwitch = (orgId: string) => {
@@ -336,17 +349,50 @@ export function Shell({ children }: ShellProps) {
       >
         {/* Logo Section */}
         <div className="p-6 border-b border-border">
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-accent-primary flex items-center justify-center rounded-sm">
-              <span className="font-mono font-bold text-void text-lg">L</span>
-            </div>
-            {/* P20/FE-L2: the brand is a paragraph, not a heading — every
-                dashboard page renders the page's own h1; a second h1 in
-                the sidebar logo broke the one-h1-per-page contract. */}
-            <p className="font-display text-xl font-bold tracking-tight">
-              LEDGER<span className="text-accent-primary">SG</span>
-            </p>
-          </Link>
+          {/* P337 (verified in the DOM; a11y): the drawer's only close
+              control was the header's hamburger toggle — AFTER this aside
+              in DOM order, i.e. OUTSIDE the role="dialog" element. A
+              modal-mode screen reader confines its virtual cursor to the
+              dialog, so that toggle (and the page around it) may not be
+              exposed and the drawer had no in-dialog way to dismiss. The
+              open drawer now carries its own "Close navigation" button —
+              the toggle's handler, its ghost-icon styling, a 44px target
+              — rendered ONLY while the drawer is open (never in the DOM
+              while closed, so the closed drawer's tab order is
+              unchanged) and md:hidden (the persistent md+ sidebar is not
+              a drawer). It sits AFTER the logo link: the logo stays the
+              trap's FIRST focusable (the P335 reverse-wrap contract —
+              Shift+Tab from the logo still wraps to Log out) and the
+              button simply joins the trapped set. The negative margins
+              keep the row (and so the drawer below it) at its pre-fix
+              geometry. Focus management is untouched: focus moves in on
+              open, and a close (this button, Escape, the overlay, the
+              toggle) returns focus to the hamburger. */}
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/dashboard" className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-accent-primary flex items-center justify-center rounded-sm">
+                <span className="font-mono font-bold text-void text-lg">L</span>
+              </div>
+              {/* P20/FE-L2: the brand is a paragraph, not a heading — every
+                  dashboard page renders the page's own h1; a second h1 in
+                  the sidebar logo broke the one-h1-per-page contract. */}
+              <p className="font-display text-xl font-bold tracking-tight">
+                LEDGER<span className="text-accent-primary">SG</span>
+              </p>
+            </Link>
+            {sidebarOpen && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-my-1.5 -mr-1.5 h-11 w-11 flex-shrink-0 md:hidden"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close navigation"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
           <p className="text-xs text-text-muted mt-1 font-mono">
             IRAS F5-Ready Accounting
           </p>

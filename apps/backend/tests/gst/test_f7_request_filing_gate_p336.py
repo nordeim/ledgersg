@@ -132,6 +132,16 @@ class TestTheF7RequestCarriesBothHalves:
                 actor_sid="sid-p336",
             )
         assert excinfo.value.code == "filing_mfa_required"
+        # P337 (I2): the refusal copy is operator-facing — it reads as
+        # prose ("before requesting an F7 amendment"), never the P336 typo
+        assert str(excinfo.value) == (
+            "Multi-factor authentication is required before requesting an "
+            "F7 amendment — this deployment refuses a factor-less privileged "
+            "actor (the enrolment grace does not carry a statutory "
+            "submission). Enrol a second factor first (POST /api/v1/auth/mfa/ "
+            "— TOTP or a passkey), verify it, and re-submit with the fresh "
+            "step-up window."
+        )
 
     def test_a_sid_less_actor_still_cannot_open_a_factor_holding_request(
         self, test_organisation: Organisation, test_user: AppUser

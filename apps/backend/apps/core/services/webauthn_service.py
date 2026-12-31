@@ -596,12 +596,29 @@ def finish_registration(
             revived.sign_count = verified.sign_count or 0
             revived.transports = ",".join(transports) or None
             revived.revoked_at = None
+            # P337 (the P336 review's L1): the probe ladder and the
+            # last-use stamp die with the OLD enrolment — the removal
+            # left them on the row (remove_credential stamps revoked_at
+            # only), so a passkey that was probe-locked when it was
+            # removed came back STILL LOCKED and answered webauthn_locked
+            # until the inherited window lapsed. The revival is a FRESH
+            # enrolment: the ``_reset_live_set_ladder`` triple + the
+            # stale last-use stamp reset here (the write stays one
+            # statement with the key/counter replacement).
+            revived.failed_attempts = 0
+            revived.locked_until = None
+            revived.lock_count = 0
+            revived.last_used_at = None
             revived.save(
                 update_fields=[
                     "public_key",
                     "sign_count",
                     "transports",
                     "revoked_at",
+                    "failed_attempts",
+                    "locked_until",
+                    "lock_count",
+                    "last_used_at",
                     "updated_at",
                 ]
             )

@@ -5,7 +5,7 @@
 > **Last Updated**: 2026-12-31
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces.
-> At P335: pytest 5750 · vitest 1506 (189 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 92 · mobile-nav 17/17 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7555 · schema v1.2.109 · census 48/158.
+> At P336: pytest 5943 · vitest 1518 (191 files) · tsc 0 · eslint 0 · npm audit 0 high (the es-toolkit/parse5 triage holds) · ruff ×3 0 · mypy 0/0 + 3428/3428 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 94 · mobile-nav 17/17 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7555 · schema v1.2.109 · census 48/158.
 > (P297 in-step: the badge cell was the P296 re-pin's one miss — the
 > counts flipped, this cell stayed 6565; the p233/g7 pin now rides the
 > manifest, killing the class.)
@@ -956,9 +956,9 @@ pytest --reuse-db --no-migrations
 cd apps/web
 npm test
 
-# Expected Output (post-P334, manifest-pinned — the reload guard's value check + the blank REQUIRE_FILING_MFA production default + the re-auth lockout lane + the mobile drawer geometry + the F7 deadline step-up + the date-expired F7 refusals + the unique coverage order + the same-site auth guard + the decoded-bytes key denylists + the recovery/drill/probe robustness):
-# Test Files: 180 passed (180)
-# Tests: 1506 passed (1506)
+# Expected Output (post-P336, manifest-pinned — the five new independent reports validated + waves A–D + the v1.2.109 schema rung):
+# Test Files: 191 passed (191)
+# Tests: 1518 passed (1518)
 # Duration: ~260s
 ```
 

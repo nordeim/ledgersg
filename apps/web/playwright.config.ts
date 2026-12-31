@@ -21,8 +21,9 @@ import { defineConfig, devices } from "@playwright/test";
  * Selecting a set (P336/E3 — the two suites the owner asked to keep distinct):
  * - No-backend set (the CI fast lane): `npx playwright test` — every project,
  *   and the backend-gated specs skip with a documented reason. One project by
- *   name: `npx playwright test --project=mobile-nav` (10 run, 7 skip without
- *   E2E_API_URL) or `--project=chromium`.
+ *   name: `npx playwright test --project=mobile-nav` (19 tests; without
+ *   E2E_API_URL 11 run and the 8 backend-gated rows of e2e/mobile-nav.spec.ts
+ *   skip — with E2E_API_URL set the project is 19/19) or `--project=chromium`.
  * - Backend-gated set: `npm run test:e2e:full` (mints the per-run credential
  *   pair, seeds the substrate, sets E2E_API_URL) — or directly
  *   `E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=… E2E_DEMO_PASSWORD=… \

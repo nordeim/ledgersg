@@ -31,8 +31,13 @@ async function loginViaUi(page: import("@playwright/test").Page) {
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
 }
 
+// The HEADER's hamburger toggle (the one with aria-controls). P337: the
+// open drawer carries its own "Close navigation" button INSIDE the
+// dialog, so a page-wide name query is ambiguous while it is open.
 const getToggle = (page: import("@playwright/test").Page) =>
-  page.getByRole("button", { name: /open navigation|close navigation/i });
+  page
+    .locator("header")
+    .getByRole("button", { name: /open navigation|close navigation/i });
 
 test.describe("Mobile navigation (P12/A-1 + A-2)", () => {
   test("toggle opens the sidebar overlay and Escape closes it", async ({

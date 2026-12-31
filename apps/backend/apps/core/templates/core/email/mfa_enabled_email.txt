@@ -19,8 +19,9 @@ What to do now:
      one works exactly once when your authenticator is unavailable. They
      are shown only once, at the moment of enabling; they are never in
      this email.
-  2. Every other session was revoked by the enable (the standing
-     doctrine) — you will sign in fresh everywhere.
+  2. Every session was revoked by the enable (the standing doctrine) —
+     this one included: your next request on this device asks you to
+     sign in again with your password and an authenticator code.
   3. Check the authenticator listed under Settings -> Security: a device
      you did not enrol yourself means your password is compromised.
 

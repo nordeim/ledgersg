@@ -18098,3 +18098,6 @@ See `docs/REMEDIATION_PLAN_2026-12-31_P336.md` §2 and `docs/session_677.md`. Hi
 
 ### 2026-12-31 — P336 continuation (session 677)
 Resumed on 91 red tests (the header re-pin in 44 files, the rung's identical-bodies drift, the applier off the family standard, the schema's own changelog row) and closed them. Re-cut `scripts/apply_p336_rung.py` to the family shape and registered it in `THE_CHAIN`. Landed D5 (quarantine cutover), D4 (shared boot gates + the contained stack's declared loopback passkey lane), A6, C6, D1 (incl. the seven `auth.py` envelopes), D2, D3; reviewed the web E1 lane + the drawer focus fix. Re-pinned the corpus to the measured counts; closed the CHANGELOG, the plan's §2 and this log. Pushed `main` through the SSH wrapper.
+
+### 2026-12-31 — P337 (session 679)
+The baseline-truth wave: the P336 residue closed, the P336 code audited fresh (backend 0 Critical/High, 7 Low; web 2 Medium), every validated finding fixed test-first, the mobile navigation verified live with screenshots, the regeneration UI landed. Complete backend run 5960 passed / 2 failed (both then fixed). The manifest re-pin and the version cells are carried to the next wave.

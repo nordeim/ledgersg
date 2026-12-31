@@ -9,6 +9,26 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
+# Version : 2.54.0 (2026-12-31 — P337, the contained stack's WebAuthn
+#            posture, a HARDENING wave [no schema rung; the census
+#            HOLDS 48/158]: the compose anchor defaults
+#            WEBAUTHN_CONTAINED_LOOPBACK to 1 (the loopback-contained
+#            passkey posture), but LEDGERSG_DOCKER_API_BIND=0.0.0.0 can
+#            publish the api beyond the loopback — a browser would then
+#            register and verify passkeys against the dev RP pair, the
+#            exact refusal the flag waves through. The boot path
+#            (`up` — and `onboard`, `reinit`, `update`, the other
+#            `compose_cmd up` call sites) now REFUSES a non-loopback bind
+#            while the flag is not explicitly off (0/false/no/off): exit
+#            1 with the remedy (the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN
+#            pair per docs/DEPLOYMENT.md §12.11 AND the flag off), BEFORE
+#            the daemon probe, before .docker.env is minted, before any
+#            container starts. Loopback binds and an unset bind (the
+#            default) are untouched; no compose contract, env knob name,
+#            port or default changes. Pinned by
+#            tests/security/test_docker_published_api_webauthn_p337.py —
+#            the source pins + the real-script bash rows under a
+#            recording docker fake.)
 # Version : 2.53.0 (2026-12-30 — P335, the P334 follow-through, a
 #            NO-RUNG wave [v1.2.108 holds; the census HOLDS 48/158]):
 #            `seed` STOPS ON SIGTERM. The temp-log trap was
@@ -497,7 +517,7 @@
 #           order; `health` adds the checker's own authenticated Redis
 #           PING and the explicit test-database existence probe. No
 #           command, env knob, port or compose service changes.)
-# Last Updated: 2026-12-30
+# Last Updated: 2026-12-31
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -576,6 +596,63 @@ require_daemon() {
         log_error "docker compose (v2 plugin) is required — install docker-compose-plugin"
         exit 1
     fi
+}
+
+# P337 (the contained stack's WebAuthn posture; hardening): the compose
+# anchor defaults WEBAUTHN_CONTAINED_LOOPBACK to 1 — the loopback-
+# contained posture (the dev RP pair is this stack's truthful posture
+# while NO browser calls it). LEDGERSG_DOCKER_API_BIND=0.0.0.0 publishes
+# the api beyond the loopback, and a browser reaching a loopback-posture
+# api would register and verify passkeys against the dev RP ID/origin —
+# the exact refusal the flag waves through, now on a served surface. The
+# boot path (up / onboard / reinit / update — the `compose_cmd up` call
+# sites) REFUSES the combination BEFORE anything starts: before the
+# daemon probe (a daemonless host gets the refusal, not the SKIP), before
+# .docker.env is minted, and before `update` pulls. A published api needs
+# the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair (docs/DEPLOYMENT.md
+# §12.11) through a compose override file AND the flag explicitly off.
+# Loopback binds (127.0.0.1 / localhost / ::1 — the bracketed IPv6 form
+# included) and an unset/blank bind (the compose default 127.0.0.1) are
+# the loopback-only stack and need none of this. Exit 1 (the contract's
+# "failed"), the same code as every other validation refusal here.
+is_loopback_bind() {
+    local value="${1:-}"
+    value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+    if [[ -z "$value" ]]; then
+        return 0
+    fi
+    case "$value" in
+        127.0.0.1|localhost|::1|\[::1\]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+webauthn_contained_loopback_off() {
+    # True ONLY when the flag is EXPLICITLY falsy: 0 / false / no / off
+    # (case-insensitive, surrounding whitespace ignored). Unset or blank
+    # is the compose default (1, the loopback posture); 1/true/yes/on and
+    # any other value keep it on — none of them is the explicit opt-out.
+    local value="${LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK:-}"
+    value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+    case "$value" in
+        0|false|no|off) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+refuse_published_api_on_loopback_passkeys() {
+    if is_loopback_bind "${LEDGERSG_DOCKER_API_BIND:-}"; then
+        return 0
+    fi
+    if webauthn_contained_loopback_off; then
+        return 0
+    fi
+    log_error "refusing to start: LEDGERSG_DOCKER_API_BIND=${LEDGERSG_DOCKER_API_BIND} publishes the api beyond the loopback,"
+    log_error "                 but the stack keeps the loopback-contained passkey posture (WEBAUTHN_CONTAINED_LOOPBACK defaults on)"
+    log_error "  a published api needs the real WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair (docs/DEPLOYMENT.md §12.11) through a compose"
+    log_error "  override file AND the flag off: export LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0 (0/false/no/off)"
+    log_error "  nothing was started. The loopback-only stack (the default) needs none of this: unset LEDGERSG_DOCKER_API_BIND"
+    exit 1
 }
 
 # P95/A05: the compose carries NO credential literal — every secret is
@@ -661,6 +738,9 @@ print_next_steps() {
 # ============================================================================
 
 stack_up() {
+    # P337: the posture refusal comes FIRST — before the daemon probe,
+    # before .docker.env is minted, before any container starts.
+    refuse_published_api_on_loopback_passkeys
     require_daemon
     log_header "BOOTING THE CONTAINED BACKEND STACK"
     log_info "compose file: $COMPOSE_FILE (env: .docker.env — auto-generated)"
@@ -670,7 +750,9 @@ stack_up() {
     log_info "            db is healthy only once the marker exists, and api/celery/beat start only then — never against a half-provisioned database"
     if ! compose_cmd up -d --wait; then explain_up_wait_failure; exit 1; fi
     log_success "the stack is up and healthy"
-    log_info "API:        ${API_BASE}/api/v1/  (the published bind: ${LEDGERSG_DOCKER_API_BIND:-127.0.0.1} — set LEDGERSG_DOCKER_API_BIND=0.0.0.0 for a cloud host)"
+    # P337: a published bind is refused unless the passkey flag is
+    # explicitly off (the guard above) — the cloud instruction names both.
+    log_info "API:        ${API_BASE}/api/v1/  (the published bind: ${LEDGERSG_DOCKER_API_BIND:-127.0.0.1} — a cloud host sets LEDGERSG_DOCKER_API_BIND=0.0.0.0 TOGETHER WITH LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0 + the real WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN pair, DEPLOYMENT.md §12.11)"
     log_info "Health:     $API_URL"
     log_info "Off-host:   export LEDGERSG_API_URL=http://<host>:8000 — seed/smoke/health drive that endpoint"
     log_info "PostgreSQL: localhost:5432 — the SERVING role is ledgersg_app"
@@ -698,6 +780,8 @@ stack_down() {
 # DELIBERATE — one named command instead of a raw compose invocation an
 # agent must know to type.
 stack_reinit() {
+    # P337: the same posture refusal as `up` — reinit boots the stack too.
+    refuse_published_api_on_loopback_passkeys
     require_daemon
     log_header "RE-PROVISIONING THE CONTAINED BACKEND STACK (down -v + up)"
     log_warning "this DESTROYS the postgres_data/redis_data volumes — the initdb hook re-lands the schema on boot"
@@ -1128,6 +1212,9 @@ stack_query() {
 # change needs the §13 ladder, named by the drift report that
 # follows), then the version probe (the stale-volume detector).
 stack_update() {
+    # P337: the posture refusal BEFORE the pull — a refused combination
+    # must not move the checkout either.
+    refuse_published_api_on_loopback_passkeys
     require_daemon
     log_header "UPDATING THE CONTAINED BACKEND STACK (git pull --ff-only + rebuild + up)"
     log_info "the data volumes are KEPT — a schema-file change rides the §13 ladder (docs/DEPLOYMENT.md), never a silent re-load"
@@ -1213,10 +1300,15 @@ TTY-NOTE (P110): db/manage/shell pass docker exec -it ONLY when a TTY
     exists; piped/agent sessions run cleanly without one.
 
 THE CLOUD DEPLOYMENT (P106 + P119):
-    LEDGERSG_DOCKER_API_BIND=0.0.0.0 $SCRIPT_NAME up
+    LEDGERSG_DOCKER_API_BIND=0.0.0.0 LEDGERSG_DOCKER_WEBAUTHN_CONTAINED_LOOPBACK=0 $SCRIPT_NAME up
     → the api publishes :8000 on every interface (front it with TLS /
       reverse proxy per DEPLOYMENT.md §12.2; the port itself is plain
-      HTTP).
+      HTTP). P337: the passkey flag MUST accompany a published bind — the
+      loopback-contained posture (the flag's default) is refused on a
+      published api. A published api also needs the real
+      WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN pair (DEPLOYMENT.md §12.11)
+      through a compose override file — the orchestrator refuses the
+      combination otherwise (exit 1, nothing started).
     LEDGERSG_DOCKER_DB_BIND=0.0.0.0 LEDGERSG_DOCKER_REDIS_BIND=0.0.0.0
     → P119: the db (5432) and redis (6379) ports publish the same way —
       for a cloud host whose AI agents operate the backend services

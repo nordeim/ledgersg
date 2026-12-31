@@ -263,6 +263,10 @@ def logout_view(request: Request) -> Response:
 
     Token sources (P4/E-1): body `refresh` field or the HttpOnly refresh
     cookie — whichever is present is blacklisted, and the cookie is expired.
+    The presented credential's session lineage is fenced (P251) AND — when
+    the caller's access token names a DIFFERENT lineage — that lineage is
+    fenced too (P337/L4: a logout never leaves the caller's own session
+    alive behind the success body).
 
     P333/C2: a ``Sec-Fetch-Site: cross-site`` request is refused with the
     typed 403 before anything is blacklisted or expired (``_same_site``
@@ -279,6 +283,26 @@ def logout_view(request: Request) -> Response:
         request.data.get("refresh") if body_refresh_channel(request) else None
     ) or get_refresh_cookie(request)
 
+    # P165: the DRF user union narrowed once, up front (the _mfa_caller
+    # doctrine — IsAuthenticated guarantees a real AppUser past the gate;
+    # the two ``revoke_lineage`` writes and the audit row below all take it).
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+
+    # P337 (the P336 review's L4): the caller's OWN lineage — the access
+    # token's sid — is fenced on the credential branch too. The credential
+    # names ITS lineage (``logout_user`` writes that P251 row); a caller
+    # presenting another lineage's refresh token (the shared-browser
+    # shape: one HttpOnly refresh cookie across two logins) must not leave
+    # its own session alive behind "Logged out successfully". The same
+    # ``revoke_lineage`` write the no-credential branch lands; a
+    # same-lineage logout differs on nothing (the (user, sid) unique key
+    # is the idempotency — exactly one fence row).
+    from apps.core.services import mfa_service
+
+    caller_sid = mfa_service.actor_sid(request)
+
     if refresh_token:
         # P295/E1+E2 (the register's standing row): the identity gate —
         # the authenticated caller's id rides the service; a
@@ -287,9 +311,11 @@ def logout_view(request: Request) -> Response:
         # refresh view's own mapping family), never the RLS 500 the
         # pre-gate fence write answered under the caller's GUC.
         try:
-            auth_service.logout_user(refresh_token, caller_id=request.user.pk)
+            fenced_sid = auth_service.logout_user(refresh_token, caller_id=caller.pk)
         except ValidationError as e:
             return _typed_envelope(e, status.HTTP_401_UNAUTHORIZED)
+        if caller_sid != fenced_sid:
+            auth_service.revoke_lineage(caller, sid=caller_sid, reason="LOGOUT")
     else:
         # P336/A3 (the 2026-12-30_4 report's M-02): NO credential
         # presented — the pre-change branch skipped the revocation whole
@@ -299,18 +325,9 @@ def logout_view(request: Request) -> Response:
         # here, and the success below is true. The branch is total —
         # the authentication class refuses a sid-less access token
         # before this view runs.
-        from apps.core.services import mfa_service
-
-        auth_service.revoke_lineage(
-            request.user, sid=mfa_service.actor_sid(request), reason="LOGOUT"
-        )
+        auth_service.revoke_lineage(caller, sid=caller_sid, reason="LOGOUT")
 
     # P11/M-8: the logout event lands in the immutable audit trail.
-    # (P165: the DRF user union narrowed per the _mfa_caller doctrine —
-    # IsAuthenticated guarantees a real AppUser past the gate.)
-    caller = request.user
-    if not isinstance(caller, AppUser):
-        raise ValidationError("Authentication required.", code="not_authenticated")
     _emit_auth_audit(caller, "LOGOUT", request)
 
     response = Response({"message": "Logged out successfully"})

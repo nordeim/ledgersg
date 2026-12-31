@@ -1166,7 +1166,7 @@ def get_user_organisations(
 
 def logout_user(
     refresh_token: str, *, caller_id: object = None
-) -> None:
+) -> str | None:
     """
     Blacklist refresh token on logout (H-05) + scope the lineage's
     access tokens (P251).
@@ -1174,6 +1174,14 @@ def logout_user(
     With the token_blacklist app installed (schema §15b) this now actually
     revokes the token. Failures are logged rather than silently swallowed:
     a logout that does not revoke is a security defect, not a no-op.
+
+    P337 (the P336 review's L4): the seam RETURNS the lineage sid the
+    fence row was written for (``None`` when the presented credential
+    could not form a lawful row) — the view compares it against the
+    CALLER's own access-token lineage and fences that lineage too when
+    the two differ (the shared-browser shape: one refresh cookie, two
+    logins). The pre-P337 shape returned nothing, so the credential
+    branch could never see the mismatch.
 
     P251 (the register's last design row; the five 2026-12-18 reports'
     "access token survives logout" rows — LSG18-M01 et al): the logout
@@ -1211,6 +1219,12 @@ def logout_user(
         caller_id: the authenticated caller's id (the logout view
             passes ``request.user.pk``); None disables the identity
             gate (the standalone-service shape)
+
+    Returns:
+        The lineage ``sid`` the fence row names — the stringified claim
+        the row was keyed on; ``None`` when the credential could not form
+        a lawful row (the blacklist above is then the logout's own
+        guarantee).
     """
     import logging
 
@@ -1295,11 +1309,14 @@ def logout_user(
     ):
         from apps.core.models import SessionRevoke
 
+        fenced_sid = str(sid)
         SessionRevoke.objects.get_or_create(
             user_id=user_id,
-            sid=str(sid),
+            sid=fenced_sid,
             defaults={"reason": "LOGOUT", "revoked_at": timezone.now()},
         )
+        return fenced_sid
+    return None
 
 
 # P288/C (S-L2, the REGISTERED head row): the post-sweep re-check's

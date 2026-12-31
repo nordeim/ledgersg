@@ -44,6 +44,7 @@ from rest_framework.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_403_FORBIDDEN,
+    HTTP_429_TOO_MANY_REQUESTS,
 )
 from rest_framework.test import APIClient
 
@@ -52,6 +53,7 @@ from apps.core.services import mfa_service
 from common.exceptions import MfaStepUpRequired, ValidationError
 
 if TYPE_CHECKING:
+    from pytest_django.fixtures import SettingsWrapper
     from rest_framework.response import Response
 
 pytestmark = pytest.mark.django_db
@@ -405,3 +407,52 @@ class TestTheServiceSeam:
         LOUD programming error for an unregistered scope."""
         assert "recovery_codes" in mfa_service.STEP_UP_SCOPES
         assert "recovery_codes" in mfa_service.STEP_UP_STAMPED_SCOPES
+
+
+# ---------------------------------------------------------------------------
+# 4. the rate limit (P337 / L7c — the row the P336 file lacked)
+# ---------------------------------------------------------------------------
+
+# The test profile disables django-ratelimit outright (``RATELIMIT_ENABLE
+# = False`` — the suite's auth endpoints are hit repeatedly from one IP).
+# This row turns it back on for ONE test and moves the counters onto a
+# process-local cache: the shared Redis test cache is never touched, so a
+# concurrent suite in another process never sees these tallies.
+_RL_CACHE_ALIAS = "p337-ratelimit"
+
+
+class TestTheRateLimit:
+    def test_five_regenerations_a_minute_then_the_typed_429(
+        self, test_user: AppUser, settings: SettingsWrapper
+    ) -> None:
+        """The credential-mutation sibling's budget
+        (MFA_DEACTIVATE_RATELIMIT_USER — 5/minute per user_or_ip): five
+        step-up-gated regenerations land, the sixth answers the typed
+        429 and writes nothing."""
+        settings.RATELIMIT_ENABLE = True
+        settings.RATELIMIT_USE_CACHE = _RL_CACHE_ALIAS
+        settings.CACHES = {
+            **settings.CACHES,
+            _RL_CACHE_ALIAS: {
+                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                "LOCATION": _RL_CACHE_ALIAS,
+            },
+        }
+        secret, _codes = _enabled_device(test_user)
+        client, sid = _client_for(test_user)
+        _open_window(test_user, secret, sid, "recovery_codes")
+        assert str(settings.MFA_DEACTIVATE_RATELIMIT_USER) == "5/minute"
+
+        responses = [client.post(REGENERATE, {}, format="json") for _ in range(6)]
+
+        assert [response.status_code for response in responses] == [HTTP_200_OK] * 5 + [
+            HTTP_429_TOO_MANY_REQUESTS
+        ], [getattr(response, "data", None) for response in responses]
+        refused = responses[-1].data
+        assert refused["error"]["code"] == "rate_limit_exceeded"
+        # the typed envelope carries the retry hint (the rate-limit view's
+        # own details — the sibling credential-mutation seams' shape)
+        assert isinstance(refused["error"]["details"], dict)
+        assert "retry_after" in refused["error"]["details"]
+        assert len(_live_codes(test_user)) == 8, "the refused call minted nothing"
+        assert len(_regeneration_rows(test_user)) == 5, "exactly the five landed regenerations"

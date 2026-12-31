@@ -689,7 +689,7 @@ print(tokens[-1] if tokens else "None")
   fi
   sudo docker exec z_sandbox_web sh -c 'test -s /tmp/backend.log && echo "  backend.log streaming ($(stat -c%s /tmp/backend.log) bytes)"'
 
-  log "e2e — runner from /app (expect 92 passed — manifest-pinned)"
+  log "e2e — runner from /app (expect 94 passed — manifest-pinned)"
   sudo docker exec -w /app \
     -e E2E_API_URL="$BROWSER_API_URL" \
     -e E2E_BACKEND_LOG=/tmp/backend.log \

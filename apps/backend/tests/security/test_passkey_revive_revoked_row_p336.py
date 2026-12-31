@@ -20,6 +20,8 @@ credential that is NOT re-registered keeps its typed
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from django.utils import timezone as dj_tz
 
@@ -86,21 +88,76 @@ class TestReRegisteringARemovedPasskeyRevivesItsRow:
     def test_the_revived_row_carries_the_fresh_attestation(
         self, test_user: AppUser
     ) -> None:
+        """P337 (L7a): NON-VACUOUS — the software authenticator re-attests
+        the SAME key, so a plain before/after comparison could never fail.
+        The removed row carries planted STALE values (a sentinel key, a
+        used counter, an old transport list); the revival must replace
+        each with what the NEW ceremony verified."""
         authenticator = _authenticator(test_user)
         _register(test_user, authenticator)
         before = WebauthnCredential.objects.get(user=test_user)
-        stale_key = before.public_key
         _remove(test_user, authenticator, sid="sid-p336-remove")
+        WebauthnCredential.objects.filter(pk=before.pk).update(
+            public_key="STALE-SENTINEL-KEY-NOT-A-COSE-KEY",
+            sign_count=41,
+            transports="usb",
+        )
 
         _register(test_user, authenticator)
 
         after = WebauthnCredential.objects.get(user=test_user)
         assert after.pk == before.pk, "the same row, revived"
-        assert after.public_key == stale_key, (
+        assert after.public_key != "STALE-SENTINEL-KEY-NOT-A-COSE-KEY", (
+            "the stale planted key is REPLACED by the fresh attestation"
+        )
+        assert after.public_key == before.public_key, (
             "the software authenticator re-attests the same key; the row "
             "stores what the NEW ceremony verified"
         )
-        assert after.sign_count == 0
+        assert after.sign_count == 0, "the used counter is reset by the fresh attestation"
+        assert after.transports is None, (
+            "the stale transport list is replaced by the fresh ceremony's "
+            "(the software authenticator offers none)"
+        )
+
+    def test_a_locked_removed_passkey_comes_back_unlocked(
+        self, test_user: AppUser
+    ) -> None:
+        """P337 (L1): the removal left the probe ladder on the row — a
+        passkey that was probe-locked when it was removed came back
+        STILL LOCKED after re-registration (the pre-P337 revival replaced
+        the key and the counter only), so the freshly enrolled passkey
+        answered ``webauthn_locked`` until the old window lapsed. The
+        revival resets the ladder (``_reset_live_set_ladder``'s triple)
+        and the last-use stamp: the new enrolment starts clean."""
+        authenticator = _authenticator(test_user)
+        _register(test_user, authenticator)
+        WebauthnCredential.objects.filter(user=test_user).update(
+            failed_attempts=5,
+            locked_until=dj_tz.now() + timedelta(hours=1),
+            lock_count=3,
+            last_used_at=dj_tz.now(),
+        )
+        _remove(test_user, authenticator, sid="sid-p337-remove")
+
+        _register(test_user, authenticator)
+
+        row = WebauthnCredential.objects.get(user=test_user)
+        assert row.revoked_at is None
+        assert row.locked_until is None, "the lock the removal left behind is cleared"
+        assert row.lock_count == 0
+        assert row.failed_attempts == 0
+        assert row.last_used_at is None, "the stale last-use stamp dies with the old enrolment"
+
+        begin = webauthn_service.begin_passwordless(test_user.email)
+        challenge = _challenge_of(begin)
+        result = webauthn_service.finish_assertion(
+            authenticator.assertion_response(challenge, sign_count=1)
+        )
+        tokens = result["tokens"]
+        assert isinstance(tokens, dict) and tokens["access"], (
+            "the re-registered passkey signs in IMMEDIATELY — no inherited lock"
+        )
 
     def test_the_revived_passkey_signs_in(self, test_user: AppUser) -> None:
         """The 500 the audit found: ``.get(credential_id=…)`` under two

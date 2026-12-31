@@ -57,8 +57,11 @@ test.describe("Mobile navigation — the CI contract (P59/FE-P59-M1, no backend)
     const overlay = page.locator("div.fixed.inset-0.z-40").first();
     await expect(overlay).toHaveCount(1);
 
-    // the X (close) toggle is the real hit target (P13/M-1)
-    const closeBtn = page.getByRole("button", { name: /close navigation/i });
+    // the X (close) toggle is the real hit target (P13/M-1) — the HEADER's
+    // toggle: the open dialog also carries its own close button (P337)
+    const closeBtn = page
+      .locator("header")
+      .getByRole("button", { name: /close navigation/i });
     const hit = await closeBtn.evaluate((el) => {
       const r = el.getBoundingClientRect();
       const topEl = document.elementFromPoint(

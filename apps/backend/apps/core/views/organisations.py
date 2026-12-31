@@ -865,8 +865,14 @@ class OrganisationPolicyPutView(APIView):
         # the GST classification and the four-eyes knob are all
         # management writes of the same weight, and each was reachable
         # with a stolen session alone.
+        # (P165: the DRF user union narrowed per the _mfa_caller doctrine —
+        # IsAuthenticated guarantees a real AppUser past the gate; the gate
+        # takes its id, never the ``UUID | None`` the union types.)
+        actor = request.user
+        if not isinstance(actor, AppUser):
+            raise ValidationError("Authentication required.", code="not_authenticated")
         mfa_service.require_step_up(
-            request.user.pk, scope="org_policy", sid=mfa_service.actor_sid(request)
+            actor.pk, scope="org_policy", sid=mfa_service.actor_sid(request)
         )
         row, stamped = org_policy_service.set_policy(org, key, request.data)
         return Response(

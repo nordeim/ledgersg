@@ -139,9 +139,10 @@ test("phone portrait: the header never obscures the drawer's first focusable (P3
   expect(g.logoObscured, "the logo link's centre must hit-test to the logo").toBe(false);
   expect(g.aside.top).toBeGreaterThanOrEqual((g.headerBottom ?? 0) - 1);
 
-  // and the close affordance (the header's X) stays clickable above it
+  // and the close affordance (the header's X — the open dialog carries its
+  // own close button too, P337) stays clickable above it
   await expect(
-    page.getByRole("button", { name: /close navigation/i }),
+    page.locator("header").getByRole("button", { name: /close navigation/i }),
   ).toBeVisible();
 });
 
@@ -189,7 +190,10 @@ test("the page behind the open drawer is inert; the close toggle stays live (P33
     return !!top && !(el === top || el.contains(top));
   });
   expect(covered, "an inert link is not the hit target").toBe(true);
-  const closeToggle = page.getByRole("button", { name: /close navigation/i });
+  // the HEADER toggle (the open dialog carries its own close button too — P337)
+  const closeToggle = page
+    .locator("header")
+    .getByRole("button", { name: /close navigation/i });
   await expect(closeToggle).not.toHaveAttribute("inert", "");
 
   await page.keyboard.press("Escape");

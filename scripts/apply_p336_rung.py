@@ -8,7 +8,12 @@ apply_p331/apply_p332 family shape):
    class; a missing marker refuses typed before any database is
    touched). The block's fresh-boot ledger seed is EXCLUDED from the
    applied text: a held volume records the rung through the stamper
-   (``applied_by = apply_p336_rung``), never as a fresh boot.
+   (``applied_by = apply_p336_rung``), never as a fresh boot. The
+   1.2.90/1.2.91 ledger RELABEL (``applied_by = 'fresh-boot'``) is
+   excluded the same way (P337, the P336 review's L5): it sits below
+   the seed anchor in the schema file, because on a held volume those
+   rows genuinely were standalone upgrades — their provenance is never
+   rewritten (``test_p336_schema_rung_p336.py`` pins the exclusion).
 2. the shared ordered-history pre-flight gate runs per database
    (``_rung_pre_flight.pre_flight_gate`` — the P295/F2 convention): an
    already-ahead volume is SKIPPED typed, a refused (damaged) volume is
@@ -17,7 +22,9 @@ apply_p331/apply_p332 family shape):
 
 The rung is census-neutral (48/158): a CHECK widening, an ACL move, two
 function bodies re-applied code-identical to their base definitions (the
-P228 identical-bodies invariant), one new trigger, two ledger labels.
+P228 identical-bodies invariant), one new trigger (the two ledger-label
+moves — the seed and the 1.2.90/1.2.91 relabel — stay the whole-file
+load's own tail, never the applier's).
 
 Environment: PG_BIN (the psql binary or its directory) or PATH;
 PGPASSWORD — REQUIRED; PGHOST (127.0.0.1), PGUSER (ledgersg),

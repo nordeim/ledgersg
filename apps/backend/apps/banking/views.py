@@ -575,10 +575,12 @@ class BankTransactionImportView(APIView):
 
         csv_file = request.FILES.get("file")
         if not csv_file:
-            return Response(
-                {"error": "CSV file is required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            # P337 (the P336 review's I5): the LAST plain-string
+            # ``{"error": "…"}`` body in apps/ — not a two-key literal,
+            # so the P335/P336 typed-envelope pins never saw it. The
+            # house envelope rides the typed exception (``wrap_response``
+            # renders code + message + ``details: {}`` at the 400).
+            raise AppValidationError("CSV file is required.", code="csv_file_required")
 
         result = ReconciliationService.import_csv(
             org_id=UUID(str(org_id)),

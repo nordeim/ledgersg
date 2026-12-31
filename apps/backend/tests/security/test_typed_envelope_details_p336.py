@@ -29,6 +29,11 @@ Not driven here, by design:
 - the pdpa 409's top-level payload rides its own HTTP proof
   (``test_pdpa_erase_payments_gate_p130.py`` — extended with the
   ``details`` assertion).
+
+P337 (I5) adds the one body the P336 sweep never saw — the bank
+transaction import's PLAIN-STRING ``{"error": "CSV file is required."}``
+400 (not a two-key literal, so the AST pin had nothing to flag): it
+rides the typed envelope now, pinned here through HTTP (``d1i``).
 """
 
 from __future__ import annotations
@@ -215,6 +220,40 @@ class TestTheViewLiteralsCarryDetails:
         assert _error(response) == {
             "code": "coverage_invalid_submitted_at",
             "message": "The submitted_at must be an ISO datetime.",
+            "details": {},
+        }
+
+    def test_d1i_the_bank_transaction_import_missing_file_400(
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Any],
+    ) -> None:
+        """banking/views.py — the transactions import's missing-file 400
+        (P337/I5: the LAST plain-string ``{"error": "…"}`` body in
+        ``apps/``): a well-formed request with no ``file`` part answers
+        the house envelope with a stable snake_case code and ``details``."""
+        from apps.core.models import BankAccount
+
+        account = BankAccount.objects.create(
+            org=test_organisation,
+            account_name="P337 Import Bank",
+            account_number="p337-import-1",
+            bank_name="P337 Import Bank",
+            currency="SGD",
+            gl_account=test_accounts["1200"],
+            paynow_type=None,
+            is_active=True,
+        )
+        response = auth_client.post(
+            f"/api/v1/{test_organisation.id}/banking/bank-transactions/import/",
+            {"bank_account_id": str(account.id)},
+            format="json",
+        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
+        assert _error(response) == {
+            "code": "csv_file_required",
+            "message": "CSV file is required.",
             "details": {},
         }
 

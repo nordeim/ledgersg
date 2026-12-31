@@ -4,11 +4,14 @@ A new PASSKEY was just added to your LedgerSG account ({{ email }}) —
 a sign-in credential that lives on one of your devices (its screen lock
 or a security key).
 
-What this means: the device you enrolled can now sign in to your account
-with that passkey. The add itself required your password (and a fresh
-factor check when a factor was already enrolled), so this message is the
-out-of-band confirmation — if you just did this, nothing further is
-needed.
+What this means: the passkey is now REGISTERED to your account. Whether
+it can sign you in depends on how your account is protected: on an
+account with an authenticator app, sign-in asks for your password and an
+authenticator code first (the passkey then serves as the second-step
+check); on a passkey-only account, the enrolled device signs in directly.
+The add itself required your password (and a fresh factor check when a
+factor was already enrolled), so this message is the out-of-band
+confirmation — if you just did this, nothing further is needed.
 
 If this was NOT you: someone has your password. Change your password
 immediately, review your passkeys in Settings -> Security, and remove
@@ -18,8 +21,8 @@ What to do now:
 
   1. Open Settings -> Security and check the passkey list — a device you
      do not recognise means your password is compromised.
-  2. Every other session was revoked by the add (the standing doctrine)
-     — you will sign in fresh everywhere.
+  2. Every session was revoked by the add (the standing doctrine) — this
+     one included; you will sign in fresh everywhere.
   3. Give each passkey a name you will recognise later, and remove the
      ones you no longer use.
 

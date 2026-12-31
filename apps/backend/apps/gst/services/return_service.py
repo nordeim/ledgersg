@@ -14,7 +14,6 @@ import hashlib
 import json
 import logging
 from calendar import monthrange
-from contextlib import suppress
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -110,6 +109,28 @@ F5_DECLARATION_BOX_KEYS = (
     "box20_total_tax",
     "box21_imports_under_scheme",
 )
+
+# P337 (the P336 review's L3): PostgreSQL's unique-violation SQLSTATE —
+# the ONLY integrity failure the pay seam's ledger create may swallow.
+_UNIQUE_VIOLATION_SQLSTATE = "23505"
+
+
+def _is_unique_violation(exc: IntegrityError) -> bool:
+    """P337 (L3): whether an ``IntegrityError`` is the duplicate-key
+    class — the idempotent-skip signal the pay seam's ledger create
+    reads.
+
+    The SQLSTATE rides the CHAINED DB error (Django's wrapper carries
+    neither ``pgcode`` nor ``sqlstate`` itself): psycopg 3 names it
+    ``sqlstate`` on the cause and leaves ``pgcode`` None, older
+    drivers/drivers of another family expose ``pgcode`` — both are
+    read. An error that chains nothing (no DB error behind it) is
+    NEVER the duplicate: fail-closed, the caller re-raises it."""
+    cause = exc.__cause__
+    return (
+        getattr(cause, "sqlstate", None) == _UNIQUE_VIOLATION_SQLSTATE
+        or getattr(cause, "pgcode", None) == _UNIQUE_VIOLATION_SQLSTATE
+    )
 
 
 def _next_month(year: int, month: int) -> tuple[int, int]:
@@ -3824,7 +3845,7 @@ class GSTReturnService:
                 ):
                     raise ValidationError(
                         "Multi-factor authentication is required before "
-                        "request an F7 amendment — this deployment refuses a "
+                        "requesting an F7 amendment — this deployment refuses a "
                         "factor-less privileged actor (the enrolment grace does "
                         "not carry a statutory submission). Enrol a second "
                         "factor first (POST /api/v1/auth/mfa/ — TOTP or a "
@@ -5205,18 +5226,39 @@ class GSTReturnService:
             # PostgreSQL transaction, so without the atomic() every later
             # statement of the request would fail after the "suppressed"
             # error (the pre-P336 shape was never survivable).
-            # (the seam key already carries this)
-            with transaction.atomic(), suppress(IntegrityError):
-                GSTSettlementAllocation.objects.create(
-                    org_id=org_id,
-                    gst_return_id=return_id,
-                    idempotency_key=f"pay-seam:{return_id}",
-                    allocation_type="PAYMENT",
-                    amount=payment_amount,
-                    payment_date=payment_date,
-                    payment_reference=payment_reference,
-                    recorded_by_id=actor_id,
-                )
+            # P337 (the P336 review's L3): the savepoint made the old
+            # blanket ``suppress(IntegrityError)`` EFFECTIVE for the first
+            # time — and it swallowed EVERY integrity error, not only the
+            # duplicate key. The ledger row's table also carries
+            # ``CHECK (amount > 0)`` (and FK targets): a non-duplicate
+            # integrity failure would have committed the one-shot payment
+            # stamps with NO ledger row — the exact divergence the
+            # paragraph above forbids. ONLY SQLSTATE 23505 is the
+            # idempotent skip now; anything else propagates through the
+            # seam's atomic block and the payment stamp rolls back with
+            # it (the typed refusal family is upstream of this create —
+            # an integrity error here is a defect to surface, not to
+            # absorb).
+            with transaction.atomic():
+                try:
+                    GSTSettlementAllocation.objects.create(
+                        org_id=org_id,
+                        gst_return_id=return_id,
+                        idempotency_key=f"pay-seam:{return_id}",
+                        allocation_type="PAYMENT",
+                        amount=payment_amount,
+                        payment_date=payment_date,
+                        payment_reference=payment_reference,
+                        recorded_by_id=actor_id,
+                    )
+                except IntegrityError as exc:
+                    if not _is_unique_violation(exc):
+                        raise
+                    logging.getLogger(__name__).info(
+                        "pay seam: settlement allocation %s already carries "
+                        "the seam key — the standing row is left in place",
+                        f"pay-seam:{return_id}",
+                    )
             gst_return.refresh_from_db()
             return gst_return
 

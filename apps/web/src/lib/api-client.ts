@@ -495,6 +495,10 @@ export const endpoints = {
     mfa: "/api/v1/auth/mfa/",
     mfaConfirm: "/api/v1/auth/mfa/confirm/",
     mfaDeactivate: "/api/v1/auth/mfa/deactivate/",
+    // P336/C6 (the audit reports' L-02): the step-up-gated recovery-code
+    // re-mint — bodyless; revokes every standing code and returns eight
+    // fresh ones ONCE ({"recovery_codes": [...], "remaining": 8}).
+    mfaRegenerateRecoveryCodes: "/api/v1/auth/mfa/regenerate-recovery-codes/",
     // P137/H-02 (the second leg): the per-operation re-verification
     // window's front door — the four seam gates (filing / payments /
     // exports / role grants) read the stamp this POST writes.
