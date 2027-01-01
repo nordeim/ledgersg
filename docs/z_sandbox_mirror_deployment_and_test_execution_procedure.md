@@ -34,6 +34,62 @@
 17. [Quick-reference command card](#17-quick-reference-command-card)
 18. [Recovering from a Docker daemon restart](#18-recovering-from-a-docker-daemon-restart)
 19. [Rapid data recovery — the pg_dumpall snapshot protocol](#19-rapid-data-recovery--the-pg_dumpall-snapshot-protocol)
+0. [The full rebuild cycle at a glance](#0-the-full-rebuild-cycle-at-a-glance)
+
+---
+
+## 0. The full rebuild cycle at a glance
+
+The turnkey sequence for a "new commits landed, rebuild and re-test" round —
+proven five consecutive times (§16's cycle series), first-run green in four
+of five. Each numbered step links to its full section.
+
+1. **Survey** (no state change): `git log <last-tested-HEAD>..HEAD` — the
+   manifest (`scripts/status_manifest.json`: backend/web_unit/e2e/badge)
+   gives the expected counts; check whether `database_schema.sql` moved a
+   rung (that decides whether the old snapshot is replayable — one rung
+   stale = archive-only) and whether apps/web, the Dockerfiles, or compose
+   changed (a comment-only compose change still deserves a live verify).
+2. **Preserve the backup BEFORE purging** (§19): `/backup` dies with
+   `down -v` — verify the container's `latest.sql` md5 against the host
+   mirror, `docker cp` anything not yet mirrored.
+3. **Purge** (§4): `sudo env <the 7 compose vars> docker compose -f
+   docker-compose-z-dev-sandbox.yml down -v` — compose is fail-closed on
+   the required vars; verify containers/volumes/network all gone.
+4. **Rebuild + up** (§5): `build --no-cache` (NOT `up --no-cache` —
+   unsupported) with the env vars exported, then `up -d --wait`. Fresh boot
+   verifies: the schema rung on both DBs, the rung-family probes in the
+   db container's first-boot log, census 48/158.
+5. **§8a repairs** (§8a): R2/K are baked — verify, don't re-apply; **R1
+   forwarder always needs re-applying** (one `docker exec -d` line);
+   restore `/backup`'s runbook from the CANONICAL source
+   `docs/z_sandbox_db_backup_RESTORE_RUNBOOK.md` (`docker cp` it in) — the
+   owner maintains that copy; a stale host-archive copy was shipped into
+   containers for three rounds before the md5 audit caught it
+   (2027-01-01).
+6. **Sanity check** (§11/§18): `python3 docs/z_sandbox_sanity_check.py` —
+   expect **10/10 first-run** (the script self-seeds the demo user with a
+   dynamically-derived Django hash, rides the supplier-address PATCH).
+7. **Backend suite** (§8): the full §8 command — unprivileged
+   `-u 65534:65534`, testing settings, `DB_*` trio, `TEST_PG_HOST=db`,
+   `TEST_REDIS_URL`, `RUFF_CACHE_DIR`, `SECRET_KEY` (T), `GIT_CONFIG`
+   safe.directory (U), `PG_BIN` **binary path** + `PGPASSWORD` (Y). Expect
+   the manifest count / 0 / 0 in ONE run; anything else is a new class —
+   classify before patching (§13/§14's example rows).
+8. **Web suite** (§9): `npx vitest run` from the web container — expect the
+   manifest count / 0.
+9. **Tunnel + browser** (§11/§13): curl the health/root/login trio, then
+   agent-browser login → hydrated dashboard → **reload holds auth**. The
+   "01 Issue" dev badge after a purge is the documented cookie transient
+   (§13); the agent-browser session loss + batch workaround is §18's
+   2027-01-01 addendum.
+10. **Fresh snapshot** (§19): `pg_dumpall` → timestamped file → `cp` over
+    `latest.sql` → prune to two → mirror to the host and verify md5s.
+11. **Verdict + doc**: `python3
+    docs/z_sandbox_pg_complete_database_recovery.py --sanity-only` for the
+    final ALL GREEN, then date-stamp any new findings into §13/§14/§18/§19
+    (this doc) and the recovery SKILL — dated addenda only, never rewrite
+    history rows.
 
 ---
 
@@ -811,6 +867,31 @@ See `config/settings/production.py` for the production profile contract. The mir
 | e2e | not run — structurally invalid against the split-host posture (§10 addendum) |
 | **Backend pytest — image-contract verification (2026-12-25, HEAD `1c66a39b`, repaired image, ZERO manual container repairs)** | **5135 passed / 0 failed / 0 skipped** (13m42s) — the P299 count; only R1 (repo forwarder, one line) + R4 (host shim) + `-u 65534` applied |
 
+### Observed green matrix — the 2026-12-27 → 2027-01-01 cycle series (five consecutive rebuild rounds)
+
+The mirror-rebuild cycle (survey → mirror the backup → `down -v` → `build
+--no-cache` → `up --wait` → verification battery → §8a → sanity → both
+suites → tunnel/browser → fresh snapshot → verdict) ran five consecutive
+times with the §8 command in its current full shape. The standing invocation
+repairs accumulated over those rounds — **S** (period_lock strict-mypy, fixed
+at source), **T** (`SECRET_KEY` strong override), **U** (`GIT_CONFIG
+safe.directory=/repo`), **X** (host `.env` posture), **Y** (`PG_BIN` **binary
+path** + `PGPASSWORD`) — plus **class O retired** (the seam family owns the
+loopback DSNs; fresh volumes pass first-run) — now make the cycle
+**turnkey**: four of the five rounds were fully first-run green.
+
+| Round (HEAD) | Rung | Backend | Web | Notes |
+|---|---|---|---|---|
+| 2026-12-27 (`19488037`) | 1.2.103 | **5293/0/0** | 1395/0 | classes S/T/U fixed this round; sanity script classes V/W fixed |
+| 2026-12-28 (`0b299800`) | 1.2.104 | **5332/0/0** | 1451/0 | first-run green; the "01 Issue" dev-badge transient documented (§13) |
+| 2026-12-29 (`aa4da32f`) | 1.2.106 | **5386/0/0** | 1469/0 | first-run green; compose comment-refresh verified live |
+| 2026-12-30 (`81002a58`) | 1.2.108 | **5750/0/0** (after the class-Y fix; 5743+7S → 3F between wrong shapes first) | 1506/0 | class Y found + documented |
+| 2026-12-31 (`a5056f48`) | 1.2.109 | **6039/0/0** | 1554/0 | first-run green; P339 credential seam green under the standing invocation |
+
+Plus the 2027-01-01 post-restart round: containers healthy after a host-OS
+restart, the last-round snapshot restored through the fail-safe 23-step
+drill (after the org-parity gate fix, §19), sanity 10/10, tunnel green.
+
 ---
 
 ## 17. Quick-reference command card
@@ -1152,6 +1233,43 @@ Both HEAD and the working tree correctly exclude the reverted P298/PR-2 grant li
 
 **2026-12-26 addendum** — exercised live this round (daemon restart + `docker system prune -f`, then a full external-URL sanity pass). The failure surface is exactly ONE repair; everything else self-heals.
 
+**2027-01-01 addendum (the host-OS restart round) — three additions to the restart playbook:**
+
+1. **A daemon CRASH is not a daemon restart.** After a clean restart the
+   `restart: unless-stopped` policy brings the four containers back
+   (the table above); after the host-OS-restart-unstable daemon CRASHED
+   mid-session, the containers sat `Exited` and needed manual
+   `docker start z_sandbox_db z_sandbox_redis z_sandbox_web` (the api had
+   been stopped by the recovery drill). Check `docker ps -a`, not just
+   `docker ps`.
+2. **A daemon crash mid-restore-drill is a safe abort, not an incident.**
+   The recovery script's fail-closed design was proven live: the abort
+   left the LIVE databases untouched, the stale `*_restore` pair
+   self-healed on the re-run (the replay step drops it first), and the
+   api restart the abort issues just needs re-issuing once the daemon
+   returns. See the recovery SKILL §5b.
+3. **agent-browser loses its persistent session after a host restart.**
+   Three-part signature and the workarounds (all hit live this round):
+   - `EPERM: Cannot make binary executable ... agent-browser-linux-x64`
+     → `sudo chmod +x /usr/lib/node_modules/agent-browser/bin/agent-browser-linux-x64`.
+   - Stale browser processes linger and every command warns "did not
+     leave a live, verified profile owner (PID …)" → kill them
+     (`pkill -9 -f "/Home1/brave.com/brave/brave"; pkill -9 -f
+     ".agent-browser/browsers"`), else each `open` spawns an ephemeral
+     browser whose tab registry dies with the command.
+   - The session-loss symptom: `snapshot` answers `about:blank` with no
+     refs while `open` reports success with a fresh targetId, and `tab
+     list` shows a lone blank tab whose targetId CHANGES every call —
+     no shared daemon is persisting. **The workaround: drive the whole
+     verification as ONE `batch` invocation** (open → snapshot → fill →
+     click → evals run in a single browser session). Two batch idioms:
+     refs resolve only against a `snapshot` step INSIDE the same batch;
+     and SPA transitions need a pause — `eval "new Promise(r =>
+     setTimeout(r, 4000))"` between the click and the assertion (the
+     login redirect is async; an immediate eval reads the old path).
+     When the persistent session is healthy again, the normal
+     command-by-command flow works as before.
+
 ### What survives a daemon restart (no action needed)
 
 | Item | Why it survives | Verified |
@@ -1193,6 +1311,14 @@ sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Status}}' 
 curl -s -m 15 -w '\nHTTP %{http_code}\n' https://ledgersg-api.jesspete.shop/api/v1/health/   # 200
 curl -s -m 15 -o /dev/null -D - https://ledgersg.jesspete.shop/ 2>&1 | grep -iE '^HTTP|^location'   # 307 -> /dashboard
 ```
+
+Optional steady-state lane: `python3 apps/backend/tests/check_docker_health.py`
+asserts the schema-rung family on BOTH databases (the P325 RESTRICT five,
+the P332 posture, the P312 pair …). **It SKIPs with exit 2 by design unless
+the invoking Python has the docker SDK** (`pip show docker`) — neither the
+host Python nor the container venv carries it; the compose healthchecks plus
+the first-boot initdb chain already assert the same rung family, so the lane
+is belt-and-braces. Install the SDK only if you want it on this host.
 Then one UI login through the tunnel (demo user) + a Ctrl+R reload-stays-authenticated check — the full drill was executed 2026-12-26 and passed end to end.
 
 ---

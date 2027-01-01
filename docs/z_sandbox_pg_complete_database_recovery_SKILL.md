@@ -7,6 +7,7 @@ read_when:
   - The mirror is up but data is corrupt, half-migrated, or wrong
   - Verifying the mirror's health after a Docker daemon restart or prune
   - Diagnosing FK validation failures during a pg_dumpall replay (the pytest-residue class)
+  - A restore of a snapshot whose live database has legitimately advanced past it (the advisory-parity class)
   - Re-applying the R1 loopback forwarder after any api container stop/restart
 allowed-tools: Bash(python3 docs/z_sandbox_pg_complete_database_recovery.py:*), Bash(sudo docker exec:*), Bash(sudo docker ps:*), Bash(sudo docker start:*), Bash(sudo docker stop:*), Bash(sudo docker restart:*), Bash(sudo docker logs:*), Bash(sudo docker cp:*), Bash(curl:*), Bash(grep:*), Bash(tail:*)
 ---
@@ -14,11 +15,15 @@ allowed-tools: Bash(python3 docs/z_sandbox_pg_complete_database_recovery.py:*), 
 # z_sandbox PG Complete Database Recovery (the disaster recovery automation script)
 
 The automation wraps `docs/z_sandbox_pg_complete_database_recovery.py` — a
-single stdlib-only Python script that performs the full restore drill the
-2026-12-26 round validated live (18/18 steps green, ~1.2 minutes): drop both
-databases → replay the latest snapshot → re-attach the residue FKs → restart
-containers → re-apply the forwarder → verify census/FKs/demo user → sanity
-the external URLs → print the status report. It is grounded in
+single stdlib-only Python script that performs the full fail-safe restore
+drill (23 steps, ALL GREEN live on 2027-01-01, ~1.2 minutes): replay the
+latest snapshot into fresh `*_restore` names → verify against the dump's
+own expectations → quarantine the live pair → cut over by rename → re-attach
+the residue FKs → restart containers → re-apply the forwarder → verify
+census/FKs/demo user → sanity the external URLs → drop the quarantine only
+after health → print the status report. **The LIVE databases are never
+touched until the replacement pair has verified** (the P330 fail-safe
+rewrite; the pre-P330 drop-first shape is retired). It is grounded in
 `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` §18
 (daemon-restart recovery) and §19 (the pg_dumpall protocol) plus the
 in-container `/backup/RESTORE_RUNBOOK.md`.
@@ -58,13 +63,14 @@ report table). The restore log lands at `/tmp/z_sandbox_restore_log.txt`.
 
 | Phase | Steps | What happens |
 |-------|-------|--------------|
-| 1. Preflight | docker access → container health → dump present → dump markers | Non-destructive; **aborts before touching anything** if the snapshot fails the sniff |
-| 2. Restore | stop api → drop both DBs → replay snapshot | The 4 `CREATE ROLE ... already exists` errors are harmless; unexpected errors FAIL the step |
+| 1. Preflight | docker access → container health → stale-quarantine check → dump present → dump markers | Non-destructive; **aborts before touching anything** if the snapshot fails the sniff |
+| 2. Restore (fail-safe) | stop api → rewrite the dump's database names to `*_restore` → drop any stale `*_restore` pair → replay into the FRESH `*_restore` names | The LIVE pair is untouched the whole phase; the 4 `CREATE ROLE ... already exists` errors are harmless; unexpected errors FAIL the step and leave the live pair intact |
+| 2b. Verify + cutover | census 48/158 on BOTH restores → the org-row parity **derived from the dump itself** → quarantine the live pair (`*_quarantine_<ts>`) → rename the restores into the live names | A verify mismatch aborts with the live pair still untouched and the `*_restore` pair left for inspection |
 | 3. FK re-attach | parse the replay log → re-add each failed constraint `NOT VALID` | The pytest-residue lesson (§3 below) |
 | 4. Process recovery | restart db (checkpoint proof) → start api → re-apply the R1 loopback forwarder | The forwarder is a `docker exec -d` daemon — it dies with ANY api stop/restart and is re-applied automatically |
-| 5. DB verification | census 48 objects/158 policies on BOTH DBs → FK counts vs the dump's own expectations (133/135 at v1.2.101) → demo user row | Hard gates — a mismatch aborts with FAIL |
+| 5. DB verification | census 48 objects/158 policies on BOTH DBs → FK counts vs the dump's own per-wave expectations → demo user row | Hard gates — a mismatch aborts with FAIL |
 | 6. External sanity | API health 200 → web root 307→/dashboard → demo login 200 + `refresh_token` + `session_hint Domain=.jesspete.shop` | Through the Cloudflare tunnel; a login 429 (rate limit) is reported as a pass-with-warning |
-| 7. Status report | the step table + verdict + md5 provenance + elapsed | The final output |
+| 7. Cutover completion + report | drop the quarantine pair ONLY after the external sanity passed → the step table + verdict + md5 provenance + elapsed | The quarantine pair is the last-write rollback insurance |
 
 ## 3. The pytest-residue FK lesson (why `NOT VALID` exists in the script)
 
@@ -99,9 +105,18 @@ faithful re-attach.
 
 - **Take a snapshot after every UAT round** and `cp` it over `latest.sql`;
   keep the two latest timestamped files (the retention rule).
-- **Never replay into populated databases without dropping first** — the
-  script always drops; the manual trap is documented in the in-container
-  `RESTORE_RUNBOOK.md`.
+- **The live pair is never dropped first** — the script replays into fresh
+  `*_restore` names and only cuts over after the replacement verified
+  (quarantine → rename → drop-after-health). The old drop-first manual
+  ritual is retired; the in-container `RESTORE_RUNBOOK.md` carries the
+  fail-safe flow.
+- **A live database that advanced past the snapshot is an ADVISORY, never
+  an abort** — the org-parity gate derives its expectation from the dump
+  itself (§7 below); a readable live count that diverges prints
+  "restoring rolls the extra rows back". The pre-2027-01-01 live-parity
+  gate aborted every honest late restore (observed: 18 live rows vs the
+  snapshot's 2 after audit e2e journeys minted scratch orgs between the
+  snapshot and the restore).
 - **`--sanity-only` is the post-incident read-only check** — after a daemon
   restart, a `docker system prune -f`, or any suspicious behavior, it
   verifies containers + the whole external path without touching data.
@@ -114,6 +129,32 @@ faithful re-attach.
 - Cloudflare 403s the `Python-urllib` User-Agent (live-tested) — the script
   sends a curl UA; keep that in mind for any new HTTP probing tooling.
 
+## 5b. Lessons and anti-patterns (the 2027-01-01 recovery round)
+
+- **The daemon can die mid-drill — the fail-closed design earns its keep.**
+  A host-OS-restart-unstable Docker daemon crashed during step 9: the
+  verify aborted with the live pair untouched ("the LIVE databases are
+  untouched" in every abort message is now proven, not just claimed), the
+  api restart the abort issues may itself fail (run `docker start
+  z_sandbox_api` once the daemon returns), and a stale `*_restore` pair
+  self-heals — the replay step drops it before replaying. Just re-run.
+- **Derive restore EXPECTATIONS from the dump, never from the live
+  system.** The dump is the restore's own contract; the live system is a
+  moving target (scratch journeys, UAT writes, anything post-snapshot).
+  The FK counts already carried this doctrine; the org-row gate now does
+  too. Anti-pattern: comparing a replayed snapshot against live state as
+  a GATE — it converts legitimate drift into aborts.
+- **Never overload a counter with a not-found sentinel.** The first-pass
+  org parser initialized `expected_org = -1` as a "section not found"
+  sentinel while ALSO incrementing it per counted row — the sentinel
+  corrupted the count (2 rows → reported 1) and the gate failed on a
+  correct restore. Pattern: a separate boolean `section_seen` flag; the
+  counter stays a pure count.
+- **After a daemon CRASH (not a clean restart) the containers do not
+  necessarily come back** — the policy restarts them on daemon boot, but a
+  crashed daemon left them `Exited` and they needed manual
+  `docker start` (all four). Check `docker ps -a`, not just `docker ps`.
+
 ## 6. Related surfaces
 
 - `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` — §18
@@ -123,3 +164,7 @@ faithful re-attach.
 - The 2026-12-26 live drill — the full restore executed and verified
   end-to-end: census 48/158 both DBs, FKs 133/135, 122-table reconciliation
   zero mismatches, demo login green, reload-stays-authenticated green
+- The 2027-01-01 live drill — the fail-safe 23-step quarantine/cutover
+  pipeline ALL GREEN (1.2 min) on the v1.2.109 baseline, including one
+  daemon-crash mid-drill abort that proved the fail-closed posture and
+  self-healed on the re-run
