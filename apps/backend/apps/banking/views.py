@@ -495,6 +495,7 @@ class PaymentVoidView(APIView):
             payment_id=UUID(str(payment_id)),
             reason=serializer.validated_data["reason"],
             user_id=request.user.id if request.user else None,
+            actor_sid=mfa_service.actor_sid(request),
         )
 
         response_serializer = PaymentSerializer(payment)

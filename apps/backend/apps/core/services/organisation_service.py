@@ -288,8 +288,17 @@ def _seed_tax_codes(org_id: uuid.UUID) -> None:
 def _create_first_fiscal_year(org: Organisation, start_month: int) -> None:
     """
     Create the first fiscal year with periods.
+
+    P340: the year created is the one that CONTAINS today. The pre-fix
+    shape started every non-calendar year in the current calendar year,
+    so a December (or June, April …) start month created on an earlier
+    month seeded a year that lay entirely in the FUTURE — no period
+    covered today and the organisation could not post anything dated
+    today ("No open fiscal period found").
     """
-    current_year = timezone.localdate().year
+    today = timezone.localdate()
+    current_year = today.year
+    start_year = current_year if start_month <= today.month else current_year - 1
 
     # Calculate fiscal year dates
     if start_month == 1:
@@ -299,9 +308,9 @@ def _create_first_fiscal_year(org: Organisation, start_month: int) -> None:
         label = f"FY{current_year}"
     else:
         # Non-calendar year (e.g., Apr-Mar)
-        start_date = date(current_year, start_month, 1)
-        end_date = date(current_year + 1, start_month, 1) - timedelta(days=1)
-        label = f"FY{current_year}-{current_year + 1}"
+        start_date = date(start_year, start_month, 1)
+        end_date = date(start_year + 1, start_month, 1) - timedelta(days=1)
+        label = f"FY{start_year}-{start_year + 1}"
 
     # Create fiscal year
     fiscal_year = FiscalYear.objects.create(

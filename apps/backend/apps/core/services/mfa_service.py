@@ -225,11 +225,18 @@ def _confirmed_device(user: AppUser) -> TotpDevice | None:
     file_return house pattern — the ambient transaction holds the
     lock), so the verify + the accounting at the callers run as one
     serialised unit per device."""
-    return (
-        TotpDevice.objects.select_for_update()
-        .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
-        .first()
-    )
+    # P340 (audit 2026-12-31_2 M-01): the locking read carries its OWN
+    # atomic block. Inside a request (ATOMIC_REQUESTS) it nests as a
+    # savepoint and the request transaction keeps the row lock to the
+    # end — byte-identical to before; a caller OUTSIDE a request (a
+    # management command, a shell) no longer hits Django's
+    # "select_for_update cannot be used outside of a transaction".
+    with transaction.atomic():
+        return (
+            TotpDevice.objects.select_for_update()
+            .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
+            .first()
+        )
 
 
 def _emit_mfa_audit(
@@ -768,11 +775,14 @@ def confirm_enrollment(
     # the row FOR UPDATE — the check-then-set on confirmed_at (two
     # concurrent confirms with the same code both minting 8 recovery
     # codes + two MFA_ENABLED audits) is closed structurally.
-    device = (
-        TotpDevice.objects.select_for_update()
-        .filter(user=user, revoked_at=None)
-        .first()
-    )
+    # P340 (M-01): the same own-block shape as _confirmed_device — the
+    # lock never depends on an ambient transaction (see the helper).
+    with transaction.atomic():
+        device = (
+            TotpDevice.objects.select_for_update()
+            .filter(user=user, revoked_at=None)
+            .first()
+        )
     if device is None:
         raise ValidationError(
             "No pending enrollment — start one first (POST /api/v1/auth/mfa/).",

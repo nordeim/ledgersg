@@ -91,6 +91,9 @@ def _user(email: str) -> AppUser:
         email=email,
         full_name="P89 API User",
         is_active=True,
+        # P340: the invite seam joined the step-up family — the actor carries
+        # the suite's grandfather stamp (the conftest test_user posture).
+        mfa_enrolment_deadline=timezone.now() + timedelta(days=14),
         email_verified_at=timezone.now(),
     )
 

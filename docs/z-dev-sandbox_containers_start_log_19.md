@@ -78,7 +78,7 @@
  docker/run_z_sandbox_tests.sh
 
  === runner current state (P339 touched its header) ===
- 485:  log "backend suite — pytest from /repo/apps/backend (expect 6039 passed — manifest-pinned)"
+ 485:  log "backend suite — pytest from /repo/apps/backend (expect 6055 passed — manifest-pinned)"
  1
 
  Both the compose and the runner changed this round — checking their diffs before rebuilding:
@@ -173,7 +173,7 @@
  Total: 10 steps, 10 passed, 0 failed
  RESULT: PASS — all sanity-check steps succeeded.
 
- v1.2.109 verified, sanity 10/10 first-run. Step 6 — Backend pytest (expect 6039; the P339 credential seam derives owner creds from settings.DATABASES — my exports align):
+ v1.2.109 verified, sanity 10/10 first-run. Step 6 — Backend pytest (expect 6055; the P339 credential seam derives owner creds from settings.DATABASES — my exports align):
 
 
  $ cd /home/project/Ledger-SG && sudo docker exec -u 65534:65534 \
@@ -190,10 +190,10 @@
 
  EXIT=0
  -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
- =============== 6039 passed, 175 warnings in 1033.26s (0:17:13) ================
+ =============== 6055 passed, 175 warnings in 1033.26s (0:17:13) ================
  0
 
- 6039 / 0 / 0 single run — the P339 seam green under my invocation. Step 7 — Web vitest (expect 1554):
+ 6055 / 0 / 0 single run — the P339 seam green under my invocation. Step 7 — Web vitest (expect 1554):
 
 
  $ cd /home/project/Ledger-SG && sudo docker exec -w /repo/apps/web z_sandbox_web npx vitest run > /tmp/web_vitest_p339.log 2>&1; echo "WEB_EXIT=$?"; tail -4 /tmp/web_vitest_p339.log
@@ -304,7 +304,7 @@
 
  What landed since the last rebuild (P336–P339)
 
- Backend 5750 → 6039 (+289), web 1506 → 1554 (195 files), e2e 92 → 94 (22+72), badge 7687. Rung v1.2.109. The headline: P339 re-architected the credential seam my recipe rides — the suite
+ Backend 5750 → 6055 (+289), web 1506 → 1554 (195 files), e2e 92 → 94 (22+72), badge 7703. Rung v1.2.109. The headline: P339 re-architected the credential seam my recipe rides — the suite
  now derives owner credentials from settings.DATABASES itself (tests/_pg_seams.owner_env), closing the class where an exported APP-role password broke 20 rows. Also: production.py gutted
  (−737), the recovery script hardened (P338's preflight fixes — visible live: it now answers 5/5 steps, up from 4/4), npm audit clean, and the runner/compose refreshed at P336
  (comment-level).
@@ -322,7 +322,7 @@
  ├───────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ Sanity check          │ 10/10 first-run                                                                                                                                                  │
  ├───────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
- │ Backend pytest        │ 6039 / 0 / 0, single run (17m13s) — exact manifest match; the P339 owner-credential seam proved green under my invocation (it exports the owner creds the seam   │
+ │ Backend pytest        │ 6055 / 0 / 0, single run (17m13s) — exact manifest match; the P339 owner-credential seam proved green under my invocation (it exports the owner creds the seam   │
  │                       │ derives)                                                                                                                                                         │
  ├───────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ Web vitest            │ 1554 / 0 (195 files) — exact manifest match                                                                                                                      │

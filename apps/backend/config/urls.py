@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib import admin
-from django.db import connection
+from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import include, path
 from rest_framework.decorators import api_view, permission_classes
@@ -84,6 +84,13 @@ def _build_provenance(
         )
 
 
+# P340 (audit 2026-12-31_2 C-02): the per-request ``ATOMIC_REQUESTS``
+# wrapper opens its transaction BEFORE the view, so a dead database failed
+# the wrapper's own SAVEPOINT and the 503 handler below never ran (a 500
+# answered instead). Django's handler honours ``non_atomic_requests`` only
+# on the callable ``as_view()`` returns, so the decorator sits OUTSIDE
+# ``@api_view``. The tenant middleware already exempts this path.
+@transaction.non_atomic_requests
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health_check(request: Request) -> HttpResponse:

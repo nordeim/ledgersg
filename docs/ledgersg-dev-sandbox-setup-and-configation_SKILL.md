@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6039/0F/0S — the P338 count; the corpus re-aims with
+backend pytest (6055/0F/0S — the P338 count; the corpus re-aims with
 every wave), web vitest (1554/1554), the Playwright e2e
 (94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3654,3 +3654,11 @@ own lessons:
 - **The monkeypatch-target re-aim (the shared-gate delegation lesson)**: when an inline gate becomes a delegation to a shared module, the behavioral tests' `monkeypatch.setattr(mod, "subprocess", …)` stops intercepting (the shared module's own subprocess import routes the calls). The re-aim: pre-import the shared module under its CANONICAL sys.modules name, monkeypatch ITS subprocess, and call through the wrapper — the behavior is proven through the same entry point. The STAMPER tests in the same files keep their own `mod` target (the stamper never delegated).
 - **The 65th consecutive mobile-nav proof** (the 11-point probe at 375×812 through the demo login: `transition-[transform,translate,visibility]` in the DOM, rect.x=0 open / -256 closed, the computed `transition-property: transform, translate, visibility`, 9 anchors, body locked, Escape, backdrop, X, link navigation with auto-close — all live through agent-browser). The capture origin doctrine (P291) holds: `http://localhost:3000`, never 127.0.0.1.
 - **The corpus re-pin surface map (this wave's own)**: the status manifest, README (badge, standing gate, the suites intro, the Backend Suite row, the expected-output comment, the npm-test comment), AGENTS/PAD (the header status line — the npm-audit arm joins the line), CLAUDE (the Frontend + Backend rows), ledgersg_SKILL.md's project_state re-head, the poster's 8 surfaces (P298 + 5124/1393/6603 + the plan links), both docker lines (the runner's expect lines + README + the z-summary refresh), DEPLOYMENT §7's expected line + the quick-path re-validation annotation + the make schema-parity step, the API guide's P298 Addendum, CHANGELOG 3.120.0, the dev-sandbox header count. The historical milestone blocks keep their OWN counts.
+
+## P340 addendum (2027-01-01, session 685) — the audit-register closure wave's own notes
+
+- The four install legs again: `docs/setup_pg_z.sh` first (foreground, ~1 min), then `setup_leg_redis.sh`, `setup_leg_venv.sh`, `setup_leg_web.sh` as three PARALLEL background tasks. On this sandbox a leg started with `nohup … &` inside a shell call that returns is reaped with that shell — the logs freeze at their first line and `ps` shows nothing; relaunch through the tool's background mode and poll (`import django`, the `redis-server` binary, `node_modules/.bin/vitest`).
+- The demo substrate reads the email-verification token from `E2E_BACKEND_LOG` (default `/tmp/backend.log`); point it at the runserver's log before running `scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000`.
+- The fixed live-audit harness runs against ANY stack: `LEDGERSG_API_BASE=http://127.0.0.1:8000 python3 -I apps/web/audit_live_api.py`. On a local stack the published-runner-key row is recorded, not asserted; expect the two InvoiceNow coverage rows to FAIL until the cohort evaluator lands (registered).
+- The P150 privileged-enrolment gate means the demo Owner (factor-less, inside its 14-day window) passes every step-up seam — the full e2e suite needs no MFA ceremony. A test that enrols a SECOND factor on the same user fences the first session (the P184 rule) — mint a fresh lineage with `generate_tokens` instead.
+- Django 6.0 detail: `transaction.non_atomic_requests` sets `_non_atomic_requests` (db aliases) on the callable returned by `as_view()`; a structural pin must read that attribute.

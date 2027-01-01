@@ -50,7 +50,7 @@ refresh).** The mirror's gate set now equals the native sandbox's:
 seven rows that skip without `E2E_API_URL` run), then the e2e:full leg
 (`--no-e2e` skips it). The compose, README, this skill and
 `env_settings_explained.md` were reconciled at the same time; the
-manifest pins below now read the P339 wave (its re-pin was a separate
+manifest pins below now read the P340 wave (its re-pin was a separate
 item). The Docker side of this revision was validated statically — see
 `docker/z_sandbox_last_refresh_summary.md` for exactly what was and
 was not executed.
@@ -60,7 +60,7 @@ was not executed.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P339** upstream brief (see the refresh summary) — the wave moves the target to **6039 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
+   the **P340** upstream brief (see the refresh summary) — the wave moves the target to **6055 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless

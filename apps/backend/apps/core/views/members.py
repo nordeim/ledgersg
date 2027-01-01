@@ -123,12 +123,15 @@ class MemberListCreateView(APIView):
         # the P89 dispatch: a registered email takes the P87 membership
         # path; an unregistered email takes the email-token path
         if AppUser.objects.filter(email__iexact=email).exists():
+            from apps.core.services import mfa_service as _mfa
+
             membership = membership_service.invite_member(
                 org=org,
                 invited_by=inviter,
                 email=email,
                 role_id=payload.validated_data["role_id"],
                 actor=actor,
+                actor_sid=_mfa.actor_sid(request),
             )
             return Response(
                 MembershipSerializer(membership).data,
@@ -246,7 +249,11 @@ class MemberDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         actor = UserOrganisation.objects.select_related("role").get(user=actor_user, org=org)
-        membership_service.revoke_membership(org=org, membership=membership, actor=actor)
+        from apps.core.services import mfa_service as _mfa
+
+        membership_service.revoke_membership(
+            org=org, membership=membership, actor=actor, actor_sid=_mfa.actor_sid(request)
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

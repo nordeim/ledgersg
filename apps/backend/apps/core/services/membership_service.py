@@ -199,6 +199,7 @@ def invite_member(
     email: str,
     role_id: UUID,
     actor: UserOrganisation | None = None,
+    actor_sid: str | None = None,
 ) -> UserOrganisation:
     """Create a PENDING membership (accepted_at NULL) for an existing user.
 
@@ -209,6 +210,14 @@ def invite_member(
             may not assign that role (P96/A09 — only an Owner assigns
             the Owner role; nobody assigns above their own rank).
     """
+    # P340 (audit auth review MFA-02): the role-grants step-up gate —
+    # the SAME contract ``change_member_role`` rides (a membership IS
+    # a grant). A factor-holding actor needs the fresh session-bound
+    # window; a factor-less actor is untouched (the opt-in tier).
+    if actor is not None:
+        from apps.core.services import mfa_service
+
+        mfa_service.require_step_up(actor.user_id, scope="role_grants", sid=actor_sid)
     try:
         user = AppUser.objects.get(email__iexact=email)
     except AppUser.DoesNotExist as exc:
@@ -329,6 +338,7 @@ def revoke_membership(
     org: Organisation,
     membership: UserOrganisation,
     actor: UserOrganisation | None = None,
+    actor_sid: str | None = None,
 ) -> None:
     """Revoke a membership (or withdraw a pending invitation).
 
@@ -342,6 +352,14 @@ def revoke_membership(
             them; only an Owner revokes an Owner).
         ResourceNotFound: the membership does not belong to this org.
     """
+    # P340 (audit auth review MFA-02): the role-grants step-up gate —
+    # the SAME contract ``change_member_role`` rides (a membership IS
+    # a grant). A factor-holding actor needs the fresh session-bound
+    # window; a factor-less actor is untouched (the opt-in tier).
+    if actor is not None:
+        from apps.core.services import mfa_service
+
+        mfa_service.require_step_up(actor.user_id, scope="role_grants", sid=actor_sid)
     membership = _load_membership(membership.id, org)
 
     # P96/A09: the actor-hierarchy guard.

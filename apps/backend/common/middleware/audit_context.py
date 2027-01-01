@@ -13,6 +13,10 @@ from django.http import HttpRequest, HttpResponse
 
 logger = logging.getLogger(__name__)
 
+#: API paths that carry no audit context and must run with NO transaction
+#: opened by this middleware (the health probe's DB-down 503 path — P340).
+_CONTEXT_FREE_PREFIX = "/api/v1/health/"
+
 
 class AuditContextMiddleware:
     """
@@ -29,6 +33,18 @@ class AuditContextMiddleware:
         # Only capture for API requests
         if not request.path.startswith("/api/"):
             resp: HttpResponse = self.get_response(request)
+            return resp
+
+        # P340 (audit 2026-12-31_2 C-02): the health probe writes no audit
+        # rows, so it needs no audit context — and it MUST NOT open a
+        # transaction here. This ``atomic()`` is the first database touch
+        # on the request; with the database down its enter fails and the
+        # typed 503 body (the ``audit_emit`` block the operator alarms on)
+        # can never be produced. The view carries Django's own
+        # ``non_atomic_requests`` for the handler wrapper; this is the
+        # middleware half of the same exemption.
+        if request.path.startswith(_CONTEXT_FREE_PREFIX):
+            resp = self.get_response(request)
             return resp
 
         # Extract request metadata

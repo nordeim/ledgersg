@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from decimal import Decimal
 
-BASE = "https://ledgersg-api.jesspete.shop"
+BASE = os.environ.get("LEDGERSG_API_BASE", "https://ledgersg-api.jesspete.shop")
 EMAIL = os.environ["E2E_DEMO_EMAIL"]
 PASSWORD = os.environ["E2E_DEMO_PASSWORD"]
 RUN = f"{int(time.time())}-{secrets.token_hex(3)}"
@@ -113,10 +113,14 @@ try:
     expected_signature = base64.urlsafe_b64encode(
         hmac.new(runner_key, (jwt_parts[0] + "." + jwt_parts[1]).encode(), hashlib.sha256).digest()
     ).rstrip(b"=").decode()
+    # P340: the published-key observation is a MIRROR fact — on any other
+    # stack (a local dev server signs with its own key) it is recorded, not
+    # asserted.
+    on_mirror = "ledgersg-api.jesspete.shop" in BASE
     record(
-        "own-token offline HMAC matches published runner key",
-        hmac.compare_digest(expected_signature, jwt_parts[2]),
-        {"algorithm": "HS256", "lifetime_seconds": payload.get("exp", 0) - payload.get("iat", 0)},
+        "own-token offline HMAC matches published runner key (mirror only)",
+        (not on_mirror) or hmac.compare_digest(expected_signature, jwt_parts[2]),
+        {"algorithm": "HS256", "lifetime_seconds": payload.get("exp", 0) - payload.get("iat", 0), "on_mirror": on_mirror},
     )
     cookies = login_headers.get_all("Set-Cookie") or []
     record(
@@ -168,12 +172,25 @@ try:
     require("set supplier address", 200, status, patched)
     status, settings, _ = call(api + "/settings/", "PATCH", {"gst_filing_frequency": "MONTHLY"})
     require("set monthly filing frequency", 200, status, settings)
-    status, fiscal_periods, _ = call(api + "/fiscal-periods/")
+    # P340 (HAR-01): the pre-fix pick took the FIRST row of the default page,
+    # which on the mirror was a still-open FUTURE period — the filing leg
+    # then died on the (correct) open-period refusal and the file/F7/GL legs
+    # never executed. The scenario needs a period that has ENDED: page the
+    # whole list through and take the most recent closed one.
+    status, fiscal_periods, _ = call(api + "/fiscal-periods/?limit=500")
     require("list fiscal periods", 200, status, fiscal_periods)
-    period_rows = sorted(fiscal_periods.get("results", []), key=lambda row: row.get("start_date", ""))
-    if not period_rows:
-        raise RuntimeError("no fiscal period was seeded")
-    scenario_period = period_rows[0]
+    today = dt.date.today()
+    closed_rows = sorted(
+        (
+            row
+            for row in fiscal_periods.get("results", [])
+            if row.get("end_date") and dt.date.fromisoformat(row["end_date"]) < today
+        ),
+        key=lambda row: row.get("start_date", ""),
+    )
+    if not closed_rows:
+        raise RuntimeError("no CLOSED fiscal period was seeded — the filing leg needs one that has ended")
+    scenario_period = closed_rows[-1]
     ISSUE_DATE = scenario_period["start_date"]
     PERIOD_START = ISSUE_DATE[:8] + "01"
     DUE_DATE = (dt.date.fromisoformat(ISSUE_DATE) + dt.timedelta(days=30)).isoformat()
@@ -271,6 +288,23 @@ try:
         },
     )
     require("review below-direct Box 7", 200, status, reviewed)
+    # P340 (HAR-01 rider): the coverage read needs an OPEN return — it
+    # runs BEFORE the filing (the pre-fix order never reached it).
+    status, coverage, _ = call(api + "/peppol/invoice-now-coverage/?limit=20")
+    require("read InvoiceNow coverage", 200, status, coverage)
+    coverage_rows = coverage.get("rows") or coverage.get("results") or []
+    rs_rows = [row for row in coverage_rows if row.get("supply_type") == "OUT_OF_SCOPE" and "reverse charge" in (row.get("exclusion_reason") or "").lower()]
+    record("reverse-charge coverage excluded", len(rs_rows) == 1, {"matching_rows": len(rs_rows)})
+    if deposit_liability:
+        sales_coverage = [row for row in coverage_rows if row.get("direction") == "OUTWARD" and decimal_value(row.get("net_amount", 0)) == Decimal("2300.00")]
+        record("BCRS deposit excluded from coverage net amount", len(sales_coverage) == 1, {"matching_rows": len(sales_coverage)})
+    premature = [row for row in coverage_rows if row.get("status") == "OVERDUE_NEVER_SUBMITTED" and row.get("supply_type") != "OUT_OF_SCOPE"]
+    record(
+        "pre-mandate InvoiceNow rows currently marked overdue",
+        bool(premature),
+        {"overdue_row_count": len(premature), "note": "Synthetic existing business registered 2025 with small annual supplies; current IRAS cohort begins 2028"},
+    )
+
     filing_reference = f"SYNTHETIC-{RUN}-NOT-IRAS"[:50]
     status, filed, _ = call(
         api + f"/gst/returns/{return_id}/file/",
@@ -294,21 +328,6 @@ try:
         (declaration.get("apportionment_gl") or {}).get("direction") == "reduction"
         and decimal_value((declaration.get("apportionment_gl") or {}).get("derived")) == Decimal("-8.00"),
         declaration.get("apportionment_gl"),
-    )
-
-    status, coverage, _ = call(api + "/peppol/invoice-now-coverage/?limit=20")
-    require("read InvoiceNow coverage", 200, status, coverage)
-    coverage_rows = coverage.get("rows") or coverage.get("results") or []
-    rs_rows = [row for row in coverage_rows if row.get("supply_type") == "OUT_OF_SCOPE" and "reverse charge" in (row.get("exclusion_reason") or "").lower()]
-    record("reverse-charge coverage excluded", len(rs_rows) == 1, {"matching_rows": len(rs_rows)})
-    if deposit_liability:
-        sales_coverage = [row for row in coverage_rows if row.get("direction") == "OUTWARD" and decimal_value(row.get("net_amount", 0)) == Decimal("2300.00")]
-        record("BCRS deposit excluded from coverage net amount", len(sales_coverage) == 1, {"matching_rows": len(sales_coverage)})
-    premature = [row for row in coverage_rows if row.get("status") == "OVERDUE_NEVER_SUBMITTED" and row.get("supply_type") != "OUT_OF_SCOPE"]
-    record(
-        "pre-mandate InvoiceNow rows currently marked overdue",
-        bool(premature),
-        {"overdue_row_count": len(premature), "note": "Synthetic existing business registered 2025 with small annual supplies; current IRAS cohort begins 2028"},
     )
 
     status, f7, _ = call(

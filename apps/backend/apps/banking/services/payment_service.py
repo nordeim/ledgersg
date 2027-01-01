@@ -151,6 +151,7 @@ class PaymentService:
         org_id: UUID,
         data: dict[str, Any],
         user_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> Payment:
         """
         Create a received payment from a customer.
@@ -166,6 +167,14 @@ class PaymentService:
         Raises:
             ValidationError: If validation fails
         """
+        # P340 (audit auth review MFA-04): the payments step-up gate — the
+        # contract ``allocate`` already rides. A factor-holding actor
+        # needs the fresh session-bound window BEFORE any write; a
+        # factor-less actor (or a caller with no user_id) is untouched.
+        if user_id is not None:
+            from apps.core.services import mfa_service
+
+            mfa_service.require_step_up(user_id, scope="payments", sid=actor_sid)
         contact = Contact.objects.get(id=data["contact_id"], org_id=org_id)
         bank_account = BankAccount.objects.get(id=data["bank_account_id"], org_id=org_id)
 
@@ -233,6 +242,7 @@ class PaymentService:
         org_id: UUID,
         data: dict[str, Any],
         user_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> Payment:
         """
         Create a payment made to a supplier.
@@ -245,6 +255,14 @@ class PaymentService:
         Returns:
             Created Payment instance
         """
+        # P340 (audit auth review MFA-04): the payments step-up gate — the
+        # contract ``allocate`` already rides. A factor-holding actor
+        # needs the fresh session-bound window BEFORE any write; a
+        # factor-less actor (or a caller with no user_id) is untouched.
+        if user_id is not None:
+            from apps.core.services import mfa_service
+
+            mfa_service.require_step_up(user_id, scope="payments", sid=actor_sid)
         contact = Contact.objects.get(id=data["contact_id"], org_id=org_id)
         bank_account = BankAccount.objects.get(id=data["bank_account_id"], org_id=org_id)
 
@@ -429,6 +447,7 @@ class PaymentService:
         payment_id: UUID,
         reason: str,
         user_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> Payment:
         """
         Void a payment.
@@ -453,6 +472,14 @@ class PaymentService:
             payment = Payment.objects.select_for_update().get(id=payment_id, org_id=org_id)
         except Payment.DoesNotExist as exc:
             raise ResourceNotFound(f"Payment {payment_id} not found") from exc
+        # P340 (audit auth review MFA-04): the payments step-up gate — the
+        # contract ``allocate`` already rides. A factor-holding actor
+        # needs the fresh session-bound window BEFORE any write; a
+        # factor-less actor (or a caller with no user_id) is untouched.
+        if user_id is not None:
+            from apps.core.services import mfa_service
+
+            mfa_service.require_step_up(user_id, scope="payments", sid=actor_sid)
 
         if payment.is_voided:
             raise ValidationError("Payment is already voided.")
@@ -1007,7 +1034,9 @@ class PaymentService:
         outstanding) left an orphaned payment behind a 400 response.
         Inner @atomic blocks become savepoints; the outer block is the
         single commit boundary."""
-        payment = PaymentService.create_received(org_id=org_id, data=data, user_id=user_id)
+        payment = PaymentService.create_received(
+            org_id=org_id, data=data, user_id=user_id, actor_sid=actor_sid
+        )
         if data.get("allocations"):
             # P48/BE-P48-M1: initial=True — these allocations' AR leg is
             # posted by the creation entry (the allocation-aware posting);
@@ -1041,7 +1070,9 @@ class PaymentService:
         actor_sid: str | None = None,
     ) -> Payment:
         """P16/BE-M4: the make-payment twin of create_received_with_allocations."""
-        payment = PaymentService.create_made(org_id=org_id, data=data, user_id=user_id)
+        payment = PaymentService.create_made(
+            org_id=org_id, data=data, user_id=user_id, actor_sid=actor_sid
+        )
         if data.get("allocations"):
             # P48/BE-P48-M1: initial=True — the MADE twin (see the
             # receive path's note). P134 (F-01 option (2)): the MADE
