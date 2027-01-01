@@ -130,7 +130,7 @@ test.describe("F5 apportionment (P109 — the standard method, the stored workin
         {
           headers: auth,
           data: {
-            name: `P109 ${type} ${Date.now()}`,
+            name: `E2E P109 ${type} ${Date.now()}`,
             contact_type: type,
             is_customer: type === "CUSTOMER",
             is_supplier: type === "SUPPLIER",
@@ -179,7 +179,7 @@ test.describe("F5 apportionment (P109 — the standard method, the stored workin
     await make("SALES_INVOICE", "E2E-P109-SR", [
       {
         account_id: revenue.id,
-        description: "P109 live gate — standard-rated supply",
+        description: "e2e P109 live gate — standard-rated supply",
         quantity: "1.0000",
         unit_price: "1000.0000",
         tax_code_id: sr.id,
@@ -188,7 +188,7 @@ test.describe("F5 apportionment (P109 — the standard method, the stored workin
     await make("SALES_INVOICE", "E2E-P109-ES", [
       {
         account_id: revenue.id,
-        description: "P109 live gate — exempt supply",
+        description: "e2e P109 live gate — exempt supply",
         quantity: "1.0000",
         unit_price: "650.0000",
         tax_code_id: es.id,
@@ -199,7 +199,7 @@ test.describe("F5 apportionment (P109 — the standard method, the stored workin
     await make("PURCHASE_INVOICE", "E2E-P109-TXRE", [
       {
         account_id: expense.id,
-        description: "P109 live gate — residual (mixed-use) expense",
+        description: "e2e P109 live gate — residual (mixed-use) expense",
         quantity: "1.0000",
         unit_price: "100.0000",
         tax_code_id: txre.id,

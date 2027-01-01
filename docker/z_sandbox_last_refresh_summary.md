@@ -1,4 +1,4 @@
-Wave label: P341 — the z-sandbox family's upstream re-validation (2027-01-01; the P341 re-pin; session_687; previously 2026-12-31; P339/C5 corrected the runner header's figures; remediation wave P336 item F6). Manifest coupling at this revision: scripts/status_manifest.json reads wave P339 and session log session_683 (the P338 manifest re-pin — item F3 — has landed) — the docker/ family's count pins moved with it; the four surfaces that moved WITH it are listed under "Pending co-moving pins" below.
+Wave label: P342 — the z-sandbox family's upstream re-validation (2027-01-01; the P342 re-pin; session_689; previously 2026-12-31; P339/C5 corrected the runner header's figures; remediation wave P336 item F6). Manifest coupling at this revision: scripts/status_manifest.json reads wave P339 and session log session_683 (the P338 manifest re-pin — item F3 — has landed) — the docker/ family's count pins moved with it; the four surfaces that moved WITH it are listed under "Pending co-moving pins" below.
 Objective
 - Bring the docker/ z-dev-sandbox family up to date so it mirrors the working FOUR-service development sandbox (PostgreSQL 17 + Redis 7 + the backend API on the development settings with runserver + the web app on the Next dev server) and is internally consistent across its six documents: docker-compose-z-dev-sandbox.yml, README.md, z-sandbox-tests-execution_SKILL.md, run_z_sandbox_tests.sh, env_settings_explained.md and this summary.
 - Keep the mirror what it INTENTIONALLY is: a testing/development/demo environment. DEBUG stays on, both dev servers stay, the demo settings and credentials stay. https://ledgersg.jesspete.shop / https://ledgersg-api.jesspete.shop are its public mirror behind a Cloudflare Tunnel (docker/readme_cloudflare_tunnel_config.md) and the exposure contract is unchanged. No dev env setting's semantics moved.
@@ -40,7 +40,7 @@ Pending co-moving pins (for the F3 manifest re-pin)
 
 # P335 record (2026-12-30) — retained verbatim as the dated history of the previous refresh
 
-Wave label: P341 (the manifest wave row reads P341; the latest numbered session log is session_687).
+Wave label: P342 (the manifest wave row reads P342; the latest numbered session log is session_689).
 Objective
 - Keep the z-dev-sandbox Docker mirror (docker/docker-compose-z-dev-sandbox.yml) current with the codebase, rebuild/test/external-verify it, and keep docker/README.md, docker/run_z_sandbox_tests.sh, docker/z-sandbox-tests-execution_SKILL.md, docker/env_settings_explained.md, and docker/readme_cloudflare_tunnel_config.md matching execution reality.
 - Publish the mirror externally via Cloudflare Tunnel (https://ledgersg.jesspete.shop/ → web :3000, https://ledgersg-api.jesspete.shop/ → api :8000) and sanity-check/harden it per the P193 tunnel checklist.
@@ -254,6 +254,10 @@ P264 (upstream, 2026-12-19): the PR1 + PR-2/PR3 validated merge (docs/REMEDIATIO
 
 - P255 (upstream, 2026-12-19): the VALIDATION wave (docs/REMEDIATION_PLAN_2026-12-19_P255.md) — the owner's 7a1223e2 (the P254 mirror refresh + its in-step source fixes) reviewed and confirmed at the tree, executed, and pinned: (1) the coverage_service is_configured @property fix — the genuine runtime bug my P249 shipped (the parens call raised TypeError for every org holding a Peppol settings row); validated LIVE (the property shape confirmed, the pre-fix call shape raises the exact reported error) and pinned by tests/peppol/test_coverage_property_regression_p255.py (3 rows — the RED claim proven live via a scratch revert of the one-line fix); (2) the auth_service cast('Token', …) pair, the mfa_service exclude_pk: uuid.UUID annotation, the production E100 _rows narrowing — all verified (the families 84/84, the module 10/10); (3) the runner's P244 psql shim + ledger-stamp arming + the census gate 48/157 — examined, consistent with the tree; (4) the P249 TYPING TAIL the mirror's cold-cache product ratchet exposed — the three untyped defs in apps/peppol/views.py (get_permissions restored to the file's own Sequence[_SupportsHasPermission] house shape, _get_org → Organisation, _get_return → GSTReturn): the product ratchet 3 > 0 → 0/0, zero behavior change (the peppol family 91/91). Backend **4431 → 4489** (+3 the regression pin); web holds **1343**; e2e holds 86; the badge **5860 → 5918**; the runner expect-lines read 4489/1343/86. The register: the P254 z-mirror refresh VALIDATED (the cycle's row CLOSED); the NEXT refresh (the P255+ tree) stays REGISTERED as standing posture; the dev/demo-posture family stays IGNORED per the owner's standing instruction.
 
-- P341 (upstream, 2027-01-01, session_687): no mirror refresh this wave (the rebuild is handled independently, by
+- P341 (upstream, 2027-01-01, session_689): no mirror refresh this wave (the rebuild is handled independently, by
   instruction). The upstream register was re-validated at source (`docs/REMEDIATION_PLAN_2027-01-01_P341.md`);
   the seed script's standing-identity fix and the e2e org-selection fix land on the next refresh.
+
+- P342 (upstream, 2027-01-01, session_689): no mirror refresh this wave (the rebuild is handled independently, by
+  instruction). The upstream register was re-validated at source (`docs/REMEDIATION_PLAN_2027-01-01_P342.md`); the
+  reset-path fixes (the org-resolution filter, the GST-return collection) land on the next refresh.

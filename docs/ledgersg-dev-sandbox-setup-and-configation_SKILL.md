@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6057/0F/0S — the P338 count; the corpus re-aims with
+backend pytest (6066/0F/0S — the P338 count; the corpus re-aims with
 every wave), web vitest (1554/1554), the Playwright e2e
 (94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3670,3 +3670,11 @@ own lessons:
 - **A freshly seeded book in its first year has no ended November and (in January) no ended month**, so `f5-statutory-notes.spec.ts` and the P150 payment-evidence row of `reports.spec.ts` skip with an explicit reason; from February (the reports row) and once a prior fiscal year exists (the F5 row) they run.
 - `pickDemoOrg(orgs, token)` (`apps/web/e2e/creds.ts`) selects the token's `default_org_id` — never `results[0]`, which can be a deactivated synthetic org from an earlier run (`403 organisation_inactive`).
 - The mypy tests ratchet is shrink-only at 3425: a new helper with a `-> None`-less signature costs two errors. Annotate context-manager helpers as `-> AbstractContextManager[None]` (the name imported under `TYPE_CHECKING`), and inner generators as `-> Iterator[None]`.
+
+## P342 addendum (2027-01-01, session 689) — the reset-path closure wave's own notes
+
+- **The reset is a venv-python command**: `apps/backend/.venv/bin/python scripts/reset_substrate.py --full` — the GC leg imports Django through `sys.executable`, so the system python dies at `ModuleNotFoundError: No module named 'django'`.
+- **The demo-org resolution skips soft-deleted orgs** (the compactor's `resolve_org` and the reset's VERIFY): a demo account whose DEFAULT membership points at a deactivated probe org (pre-P341 harness-cleanup damage) used to make the whole reset compact a dead book. Heal the damage once with `set-default-org` on a live org (or the ORM flip), then the reset holds.
+- **The compactor collects GST returns** — everything but the canonical bootstrap F5 (the fixed `2026-01-01` MONTHLY row). Without it, every run's quiet-month returns accumulate and the next run's `POST /gst/returns/` answers the calm no-op `Created 0 return periods`.
+- **e2e fodder must carry the `e2e`/`E2E` prefix** (line descriptions `e2e …`, contacts `E2E …`) or the compactor's signature net cannot collect it — the P108/P109/PDPA specs joined the convention in P342. The anonymisation journey's `Anonymised …` output is caught by the net directly (a service-minted name no spec can prefix).
+- **The e2e suite needs `E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` on EVERY direct `npx playwright test` invocation** — the hardcoded fallback was retired in P99/L-04; a run without them fails every authenticated row with a fast creds.ts throw.

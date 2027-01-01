@@ -62,7 +62,7 @@ async function createThrowawayContact(
     {
       headers: { Authorization: `Bearer ${token}` },
       data: {
-        name: `PDPA Probe ${Date.now()}`,
+        name: `E2E PDPA Probe ${Date.now()}`,
         contact_type: "CUSTOMER",
         is_customer: true,
         email,

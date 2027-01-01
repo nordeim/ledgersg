@@ -40,6 +40,7 @@ import argparse
 import os
 import subprocess
 import sys
+from datetime import date
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GC = os.path.join(REPO, "scripts", "gc_probe_orgs.py")
@@ -50,6 +51,9 @@ DEMO_EMAIL = os.environ.get("E2E_DEMO_EMAIL", "demo@ledgersg.sg")
 PROBE_EMAIL_SUFFIX = "@ledgersg.example.sg"
 
 CANONICAL_NUMBERS = ["CN-00001"] + [f"INV-{i:05d}" for i in range(1, 12)]
+# P342: the bootstrap's step-5 F5 — the fixed MONTHLY 2026-01 row is the
+# demo book's canonical (and only) GST return.
+CANONICAL_F5_START = date(2026, 1, 1)
 CANONICAL_RAW = 1635.00
 CANONICAL_CN = 218.00
 CANONICAL_NETTED = CANONICAL_RAW - CANONICAL_CN  # 1417.00
@@ -136,10 +140,11 @@ def main() -> int:
     else:
         # P58/BE-P58-M3: the SAME org-resolution convention as the compactor
         # (default-membership-first, matching the API's my_organisations
-        # ordering) + the None-guard — a demo user with no membership is a
-        # VERIFY FAIL, not an AttributeError traceback.
+        # ordering; P342 — soft-deleted orgs are skipped exactly like the
+        # member list has done since P263) + the None-guard — a demo user
+        # with no LIVE membership is a VERIFY FAIL, not an AttributeError.
         membership = (
-            UserOrganisation.objects.filter(user=demo)
+            UserOrganisation.objects.filter(user=demo, org__is_active=True)
             .select_related("org")
             .order_by("-is_default", "org__name")
             .first()
@@ -459,11 +464,32 @@ def main() -> int:
     )
     # P78: the audit-orphan segment — 0 on the canonical world (the GC's
     # P78 sweep; the gate asserts it above)
+    # P342 — the CANONICAL GST-RETURN assertion: the demo book's
+    # return set is exactly the bootstrap's step-5 F5 (the fixed
+    # 2026-01-01 MONTHLY row). Every e2e run mints quiet-month
+    # returns and the pre-P342 gate never looked at gst.return —
+    # the reset printed RESET OK while 2027-09/10/11 COMPUTED rows
+    # survived, and the NEXT run's create for those months answered
+    # the calm no-op ("Created 0 return periods"), failing the
+    # f5-apportionment spec on the second run against a book (the
+    # compactor's P342 collection removes the strays).
+    from apps.core.models import GSTReturn as _GSTReturn
+
+    demo_returns = _GSTReturn.objects.filter(org=org)
+    if demo_returns.count() != 1 or demo_returns.first().period_start != CANONICAL_F5_START:
+        problems.append(
+            f"the canonical GST-return world is wrong: "
+            f"{demo_returns.count()} return(s) "
+            f"{[str(r.period_start) for r in demo_returns.order_by('period_start')]} "
+            f"(canonical: exactly 1, the bootstrap's step-5 F5 for {CANONICAL_F5_START})"
+        )
+
     print(
         f"RESET OK — canonical {docs_count} documents · 0 payments · "
         f"{bank_txns_count} bank transactions · "
         f"{bank_accounts_count} bank account(s) · "
         f"{contacts_count} contact(s) · "
+        f"{demo_returns.count()} GST return(s) · "
         f"probe set {probe_users.count()} users / {len(probe_orgs)} orgs · "
         f"audit orphan(s) {audit_orphans_count} · "
         f"aged {CANONICAL_NETTED:.2f}"

@@ -68,6 +68,25 @@ interface F5Detail {
   boxes: Record<string, string>;
 }
 
+// P342: the aged-book premise, shared by both tests — the latest
+// fiscal year whose November has ENDED (a book seeded in its first
+// year has none, so both rows skip honestly instead of the second
+// failing on the first's absent provisioning).
+async function endedNovemberYear(
+  page: import("@playwright/test").Page,
+  orgId: string,
+  auth: { Authorization: string },
+): Promise<string | undefined> {
+  const fiscalYears = (await (
+    await page.request.get(`${apiUrl}/api/v1/${orgId}/fiscal-years/`, { headers: auth })
+  ).json()) as { results: Array<{ start_date: string }> };
+  return fiscalYears.results
+    .map((fy) => fy.start_date.slice(0, 4))
+    .filter((y) => new Date(`${y}-11-15`) < new Date())
+    .sort()
+    .reverse()[0];
+}
+
 test.describe("F5 statutory notes (P108 — the apportionment warning + de-minimis)", () => {
   test("the computed F5 detail carries the warning + the de-minimis flag, and the review gate bites", async ({
     page,
@@ -83,14 +102,7 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
     // November are still open and the gate filing is correctly refused
     // ("period still open") — pick the latest fiscal year whose quiet
     // month has already ended, and skip honestly when none has.
-    const fiscalYears = (await (
-      await page.request.get(`${apiUrl}/api/v1/${orgId}/fiscal-years/`, { headers: auth })
-    ).json()) as { results: Array<{ start_date: string }> };
-    const fyYear = fiscalYears.results
-      .map((fy) => fy.start_date.slice(0, 4))
-      .filter((y) => new Date(`${y}-11-15`) < new Date())
-      .sort()
-      .reverse()[0];
+    const fyYear = await endedNovemberYear(page, orgId, auth);
     test.skip(
       !fyYear,
       "P341: no fiscal year of this book has an ENDED November yet (a freshly seeded world in its first year) — the quiet-month premise needs an aged book"
@@ -133,7 +145,7 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
         {
           headers: auth,
           data: {
-            name: `P108 ${type} ${Date.now()}`,
+            name: `E2E P108 ${type} ${Date.now()}`,
             contact_type: type,
             is_customer: type === "CUSTOMER",
             is_supplier: type === "SUPPLIER",
@@ -176,7 +188,7 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
     await make("SALES_INVOICE", "E2E-P108-ES", [
       {
         account_id: revenue.id,
-        description: "P108 live gate — exempt supply",
+        description: "e2e P108 live gate — exempt supply",
         quantity: "1.0000",
         unit_price: "100.0000",
         tax_code_id: es.id,
@@ -188,7 +200,7 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
     await make("PURCHASE_INVOICE", "E2E-P108-RS", [
       {
         account_id: expense.id,
-        description: "P108 live gate — reverse-charged service",
+        description: "e2e P108 live gate — reverse-charged service",
         quantity: "1.0000",
         unit_price: "50.0000",
         tax_code_id: rs.id,
@@ -304,6 +316,16 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
     const token = await apiLoginToken(page);
     const orgId = await defaultOrgId(page, token);
     const auth = { Authorization: `Bearer ${token}` };
+
+    // P342: the provisioning rides test 1's quiet month — on a
+    // first-year book test 1 skips and nothing is provisioned, so this
+    // walk skips with the same premise instead of failing on a null
+    // target.
+    const fyYear = await endedNovemberYear(page, orgId, auth);
+    test.skip(
+      !fyYear,
+      "P342: test 1's quiet-month provisioning never ran (no fiscal year with an ENDED November — a freshly seeded world in its first year)"
+    );
 
     const returns = (await (
       await page.request.get(`${apiUrl}/api/v1/${orgId}/gst/returns/`, { headers: auth })

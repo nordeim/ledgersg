@@ -60,7 +60,7 @@ was not executed.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P341** upstream brief (see the refresh summary) — the wave moves the target to **6057 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
+   the **P342** upstream brief (see the refresh summary) — the wave moves the target to **6066 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless
@@ -1331,3 +1331,10 @@ the P336 wave (re-pinned).
   `organisations.results[0]` — on a long-lived database the first row can be a deactivated synthetic org.
 - Two filing specs (`f5-statutory-notes`, the P150 payment-evidence row) need an ENDED period; on a book
   seeded in its first year they skip with an explicit reason — three skips is the honest January figure.
+
+## P342 addendum (2027-01-01, session 689)
+
+- The in-container reset is a venv-python command: `docker exec ledgersg_api python scripts/reset_substrate.py
+  --full` (the image's python carries Django; on a host sandbox use `apps/backend/.venv/bin/python`).
+- The compactor collects GST returns now — a long-lived demo book no longer accumulates quiet-month COMPUTED rows
+  that make the next e2e run's `POST /gst/returns/` answer the calm no-op.

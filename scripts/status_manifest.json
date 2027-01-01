@@ -1,13 +1,13 @@
 {
-  "backend": 6057,
+  "backend": 6066,
   "web_unit": 1554,
   "e2e": 94,
   "e2e_always": 22,
   "e2e_gated": 72,
-  "badge_total": 7705,
+  "badge_total": 7714,
   "generated_at": "2027-01-01",
-  "note": "P341 (session 687 — the date-rollover wave): backend 6055 -> 6057 (+2: the substrate bootstrap's standing-identity idempotence x2), web_unit 1554 -> 1554 (+0; 195 files), e2e 94 -> 94 (+0, 22 always + 72 gated; 91 pass / 3 skip on a freshly seeded book), badge 7703 -> 7705; schema v1.2.109 holds (no rung); census 48/158.",
+  "note": "P342 (session 689 — the reset-path closure wave): backend 6057 -> 6066 (+9: the compactor's org-resolution is_active filter x4, the compactor's GST-return collection + the reset's canonical-return gate x2, the recovery-artefact doctrine rows x2), web_unit 1554 -> 1554 (+0; 195 files), e2e 94 -> 94 (+0), badge 7705 -> 7713; schema v1.2.109 holds (no rung); census 48/158.",
   "mypy_tests": 3425,
-  "wave": "P341",
-  "session_log": "session_687"
+  "wave": "P342",
+  "session_log": "session_689"
 }

@@ -554,6 +554,17 @@ def restore_phase() -> None:
                     f"({restore_count}); restoring rolls the extra rows back",
                     flush=True,
                 )
+            elif live_rc != 0 or not live_count.isdigit():
+                # P342: the module docstring's P333 promise, restored —
+                # a live side that cannot be read (the disaster this tool
+                # exists for) is SKIPPED with an explicit line, never an
+                # abort; the dump-derived count carries the verification.
+                parity_note = (
+                    f"live parity SKIPPED — the live {DEV_DB} cannot be read "
+                    f"(rc {live_rc}); the dump-derived count carries the "
+                    "verification"
+                )
+                print(f"       ! {parity_note}", flush=True)
         else:
             parity_note = (
                 f"parity SKIPPED — the dump's organisation section cannot be "

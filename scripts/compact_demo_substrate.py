@@ -57,6 +57,7 @@ import logging
 import os
 import re
 import sys
+from datetime import date
 from typing import NamedTuple
 
 # ---- the Django bootstrap (the dev settings + the dev DB defaults) ----
@@ -79,6 +80,7 @@ from apps.core.models import (  # noqa: E402
     AppUser,
     BankTransaction,
     Contact,
+    GSTReturn,
     InvoiceDocument,
     JournalEntry,
     Payment,
@@ -92,12 +94,17 @@ def resolve_org(email: str):
     """P58/BE-P58-M3: ONE org-resolution convention, shared with
     reset_substrate.py — default-membership-first, matching the API's
     my_organisations ordering, so the compactor and the reset gate can
-    never disagree about which org is 'the demo org'."""
+    never disagree about which org is 'the demo org'.
+    P342: the member list has kept deactivated orgs OFF itself since
+    P263 — the resolution now filters ``is_active`` too, so a demo
+    user whose DEFAULT membership points at a soft-deleted probe org
+    (the pre-P341 harness-cleanup damage) still resolves the live book
+    instead of compacting a dead one."""
     user = AppUser.objects.filter(email=email).first()
     if not user:
         raise SystemExit(f"no user for {email}")
     membership = (
-        UserOrganisation.objects.filter(user=user)
+        UserOrganisation.objects.filter(user=user, org__is_active=True)
         .select_related("org")
         .order_by("-is_default", "org__name")
         .first()
@@ -174,6 +181,16 @@ def collect_fodder(org):
     stray_contacts = Contact.objects.filter(org=org, name__istartswith="E2E").exclude(
         id__in=canonical_contacts.values("id")
     )
+    # P342: the anonymisation journey's OUTPUT. The PDPA spec's probe
+    # contacts are E2E-prefixed (collected above), but the erasure
+    # journey renames its subject to "Anonymised <hash>" — an
+    # irreversible, service-minted name no spec can prefix. In the
+    # DEMO book an Anonymised row can only be that journey's residue
+    # (a production book is not this tool's concern), so the net
+    # catches it here.
+    stray_contacts = stray_contacts | Contact.objects.filter(
+        org=org, name__istartswith="Anonymised"
+    )
     je_ids = set()
     for p in payments:
         if p.journal_entry_id:
@@ -201,6 +218,16 @@ def collect_fodder(org):
             break
         je_ids.update(new)
         frontier = new
+    # P342: the GST-return residue. Every e2e run mints returns (the
+    # P108/P109 quiet months, the P150 throwaway, the harness legs) and
+    # the next run's create for the same month answers the calm no-op
+    # ("Created 0 return periods") — the residue class that made the
+    # SECOND run against a book fail while the first passed. The
+    # canonical set is exactly the bootstrap's step-5 F5: the fixed
+    # 2026-01-01 MONTHLY row (bootstrap_demo_substrate_session40.sh).
+    stray_returns = GSTReturn.objects.filter(org=org).exclude(
+        period_start=date(2026, 1, 1)
+    )
     return (
         docs,
         payments,
@@ -208,6 +235,7 @@ def collect_fodder(org):
         stray_bank_accounts,
         stray_contacts,
         JournalEntry.objects.filter(org=org, id__in=je_ids),
+        stray_returns,
     )
 
 
@@ -231,7 +259,9 @@ def models_q_for_partners(ids):
 
 
 def compact(org, dry_run: bool) -> int:
-    docs, payments, bank_txns, stray_bank_accounts, stray_contacts, entries = collect_fodder(org)
+    docs, payments, bank_txns, stray_bank_accounts, stray_contacts, entries, stray_returns = (
+        collect_fodder(org)
+    )
     allocations = PaymentAllocation.objects.filter(payment__in=payments)
     lines = sum(d.lines.count() for d in docs)
     print(
@@ -240,7 +270,8 @@ def compact(org, dry_run: bool) -> int:
         f"{bank_txns.count()} bank transactions · "
         f"{stray_bank_accounts.count()} stray bank accounts · "
         f"{stray_contacts.count()} stray contacts · "
-        f"{entries.count()} journal entries"
+        f"{entries.count()} journal entries · "
+        f"{stray_returns.count()} stray GST returns"
     )
     for d in docs.order_by("document_number"):
         line = d.lines.first()
@@ -427,6 +458,26 @@ def compact(org, dry_run: bool) -> int:
                     'ALTER TABLE "journal"."entry" ENABLE TRIGGER trg_journal_entry_no_delete'
                 )
 
+        # (4) the stray GST returns (P342) — their PROTECT dependents
+        #     FIRST (the GC's own lesson: InvoiceNowCoverageDocument and
+        #     GSTSettlementAllocation both PROTECT their return), then
+        #     the returns themselves. The canonical 2026-01 F5 is
+        #     excluded by the collection, so the bootstrap's step 5
+        #     keeps its row and the next run's quiet-month creates
+        #     answer freshly again.
+        from apps.core.models import GSTSettlementAllocation
+
+        try:
+            from apps.peppol.models import InvoiceNowCoverageDocument
+        except LookupError:  # pragma: no cover — the app is always installed
+            InvoiceNowCoverageDocument = None  # type: ignore[assignment, misc]
+        if InvoiceNowCoverageDocument is not None:
+            InvoiceNowCoverageDocument.objects.filter(
+                gst_return__in=stray_returns
+            ).delete()
+        GSTSettlementAllocation.objects.filter(gst_return__in=stray_returns).delete()
+        deleted_returns, _ = stray_returns.delete()
+
     # the ORM deletes bypass the API-layer cache invalidation — reset the
     # dashboard's mirror the same way the API mutations do (the P41
     # dashboard-mirror contract: the metrics must reflect the compacted
@@ -476,6 +527,7 @@ def compact(org, dry_run: bool) -> int:
         deleted_stray_accounts,
         deleted_stray_contacts,
         deleted_entries,
+        deleted_returns,
     )
     return 0
 
@@ -656,6 +708,7 @@ def _final_report(
     deleted_stray_accounts,
     deleted_stray_contacts,
     deleted_entries,
+    deleted_returns,
 ) -> None:
     """The after-state report (the canonical contract) — kept as its own
     helper so compact() reads as: collect -> delete -> recompute -> sweep
@@ -678,7 +731,8 @@ def _final_report(
         f"{deleted_bank_txns} bank transactions, "
         f"{deleted_stray_accounts} stray bank accounts, "
         f"{deleted_stray_contacts} stray contacts, "
-        f"{deleted_entries} journal entries (+lines)"
+        f"{deleted_entries} journal entries (+lines), "
+        f"{deleted_returns} stray GST returns"
     )
     print(
         f"[compactor] canonical state: {len(remaining)} documents "
@@ -686,7 +740,8 @@ def _final_report(
         f"· {remaining_bank_txns} bank transactions "
         f"· {remaining_bank_accounts} bank account(s) "
         f"· {remaining_contacts} contact(s) "
-        f"· {remaining_jes} journal entries"
+        f"· {remaining_jes} journal entries "
+        f"· {GSTReturn.objects.filter(org=org).count()} GST return(s)"
     )
 
 

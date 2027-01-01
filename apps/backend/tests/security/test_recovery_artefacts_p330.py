@@ -66,6 +66,24 @@ def _load() -> ModuleType:
     return module
 
 
+# P342: the verify step reads the REWRITTEN dump back (`cat` of
+# RESTORE_DUMP_PATH) to derive the organisation-row expectation from the
+# dump's own COPY section (the P338 doctrine). The fake's default answers
+# that read with a ten-row section under the dev-restore connect — every
+# default-constructed fake now exercises the real derivation path, and a
+# test can hand ``dump_text=""`` to pin the section-unreadable skip.
+DEFAULT_DUMP_TEXT = (
+    "--\n-- the rewritten dump the verify step reads back\n--\n"
+    "\\connect ledgersg_dev_restore\n"
+    "CREATE TABLE core.organisation (id uuid, name text);\n"
+    "COPY core.organisation (id, name) FROM stdin;\n"
+    + "1\torg\n" * 10
+    + "\\.\n"
+    "\\connect test_ledgersg_dev_restore\n"
+    "CREATE TABLE core.organisation (id uuid, name text);\n"
+)
+
+
 class _FakeDocker:
     """A scripted ``docker`` stand-in: records every call, answers by
     the shape of the command (the census, the replay, the cutover)."""
@@ -77,7 +95,8 @@ class _FakeDocker:
                  pg_database_count: str = "0\n", preflight: bool = False,
                  raise_on: str | None = None,
                  exc: Exception | None = None,
-                 pg_database_quarantine: str = "", quarantine_rc: int = 0) -> None:
+                 pg_database_quarantine: str = "", quarantine_rc: int = 0,
+                 dump_text: str | None = None) -> None:
         self.calls: list[tuple[str, ...]] = []
         self.replay_out = replay_out
         self.restore_rows = restore_rows
@@ -97,6 +116,10 @@ class _FakeDocker:
         # the datname rows the LIKE query answers ("" = a clean slate)
         # and the read's own rc (0 unless the discovery itself fails).
         self.pg_database_quarantine = pg_database_quarantine
+        # P342: the P338 dump-derived expectation — the verify step's
+        # `cat` of the rewritten dump answers this ("" pins the
+        # section-unreadable skip; the default carries ten org rows).
+        self.dump_text = DEFAULT_DUMP_TEXT if dump_text is None else dump_text
         self.quarantine_rc = quarantine_rc
 
     def __call__(self, *args: str, timeout: int = 300) -> tuple[int, str]:
@@ -135,6 +158,11 @@ class _FakeDocker:
         # is what the F3 rows pin, against the real engine)
         if "SELECT datname FROM pg_database" in joined:
             return self.quarantine_rc, self.pg_database_quarantine
+        # P342: the verify step's dump read — `docker exec … cat
+        # RESTORE_DUMP_PATH`. rc 0 with whatever text the knob carries
+        # ("" is the section-unreadable skip the script logs).
+        if "cat" in args:
+            return 0, self.dump_text
         return 0, ""
 
 
@@ -238,7 +266,11 @@ class TestThePhaseOrderP330:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The replacement that does not verify (a census or row-parity
-        mismatch) stops BEFORE the cutover — the live pair stays."""
+        mismatch) stops BEFORE the cutover — the live pair stays.
+        P342: the row-parity mismatch is now RESTORE-vs-THE-DUMP's-own-
+        section (the P338 doctrine — the expectation derives from the
+        dump, never from the live side, whose divergence is advisory);
+        the fake's restore answers 9 against the dump's ten rows."""
         mod = _load()
         fake = _FakeDocker(restore_rows="9", live_rows="10")
         monkeypatch.setattr(mod, "docker", fake)
@@ -295,7 +327,11 @@ class TestTheRobustnessWaveP333:
         with "the fresh restores did not verify" — the tool refused to
         recover from the very loss it exists for. The parity read is
         SKIPPED with an explicit logged line; the census + policy checks
-        on both restores carry the verification; the cutover proceeds."""
+        on both restores carry the verification; the cutover proceeds.
+        P342: the expectation derives from the DUMP's own section (the
+        P338 doctrine) and the skip that fires is the LIVE side's — the
+        module docstring's promised explicit line (P333) must reach the
+        detail and the transcript."""
         mod = _load()
         fake = _FakeDocker(live_rc=1, live_out=self._LIVE_GONE)
         _patch(mod, monkeypatch, fake)
@@ -345,6 +381,54 @@ class TestTheRobustnessWaveP333:
         assert "did not verify" in str(exc.value)
         assert not _live_drops(mod, fake)
         assert not any("RENAME TO" in " ".join(c) for c in fake.calls)
+
+    def test_p342_a_live_database_that_advanced_past_the_snapshot_is_advisory(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The P338 observed-live case: the LIVE dev database minted
+        organisation rows AFTER the snapshot (scratch journeys) — 18
+        against the dump's ten. The pre-P338 live-parity gate aborted
+        every honest late restore; now the divergence is an ADVISORY
+        line on the transcript and the verification still passes (the
+        expectation derives from the dump, not from the live side)."""
+        mod = _load()
+        fake = _FakeDocker(live_rows="18")
+        _patch(mod, monkeypatch, fake)
+        mod.STEPS.clear()
+        mod.restore_phase()  # no Abort — the divergence is advisory
+        verify = mod.STEPS[3]
+        assert verify.status == "PASS", verify.detail
+        assert "== the dump's own count" in verify.detail, verify.detail
+        transcript = capsys.readouterr().out
+        assert "advanced past the snapshot" in transcript, (
+            "the advisory line must reach the operator's transcript"
+        )
+        assert not _live_drops(mod, fake)
+
+    def test_p342_an_unreadable_dump_section_skips_parity_and_verifies(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The dump-section skip (the P338 seam the default fake now
+        exercises): the rewritten dump's organisation COPY section
+        cannot be read (rc 0, no section). The skip is logged in the
+        step's detail; the census + policy checks on BOTH restores
+        carry the verification; the cutover proceeds."""
+        mod = _load()
+        fake = _FakeDocker(dump_text="")
+        _patch(mod, monkeypatch, fake)
+        mod.STEPS.clear()
+        mod.restore_phase()  # no Abort
+        verify = mod.STEPS[3]
+        assert verify.status == "PASS", verify.detail
+        assert "the dump's organisation section cannot be read" in verify.detail
+        assert "census" in verify.detail
+        census = [c for c in fake.calls if "information_schema.tables" in " ".join(c)]
+        policies = [c for c in fake.calls if "pg_policies" in " ".join(c)]
+        assert len(census) == 2 and len(policies) == 2, (
+            "the skip removes ONE check — the census + policy reads of "
+            "both restores still run"
+        )
+        assert not _live_drops(mod, fake)
 
     def test_g1b_a_runner_timeout_is_a_fail_record_and_an_abort(
         self, monkeypatch: pytest.MonkeyPatch

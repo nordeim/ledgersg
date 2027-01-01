@@ -1,3 +1,19 @@
+## Session 689 — 2027-01-01 (P342: the reset-path closure wave — the two registered tooling rows closed test-first: the recovery-artefact doctrine ruled with the script's missing live-skip line restored, and the reset path's root cause fixed (the demo-org resolution now skips soft-deleted orgs; the compactor collects GST-return residue — the class that made the SECOND e2e run against a book fail); the P340/P341 changes audited fresh; the e2e loop proven on the canonical book — full run, then reset, back to canonical)
+
+**Scope.** `git pull` to `cfae8248` (the owner's session_688 + z-mirror notes; no code change, no new report — the register holds at 99). The two P341-registered tooling rows ruled on and closed RED-first; the recent waves' changes audited at source (no new product defect — one Low registered: the `actor=None` step-up shim). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P342.md`.
+
+**Closed.**
+- The recovery-artefact doctrine: the P338 dump-derived doctrine stands; the fake answers the dump read; g1a exposed the missing live-skip line (the docstring's P333 promise) — restored in the script; two new rows pin the advisory and the dump-skip.
+- The reset path: `resolve_org` + the reset's VERIFY filter `org__is_active=True` (4 rows); the specs' fodder joins the e2e convention; the compactor catches the anonymisation journey's `Anonymised …` output; a one-time repair cleared this sandbox's accumulated residue.
+- The GST-return residue class (NEW): the net collects every return but the canonical 2026-01 F5 (PROTECT dependents first); the reset's VERIFY gains the canonical-return gate (2 rows). `reset_substrate.py --full` green end-to-end for the first time; the loop closes (e2e → reset → canonical).
+- The e2e dependency: f5-statutory-notes' second row skips with the first's aged-book premise (a shared helper).
+
+**Validation.** e2e on the canonical book 90/4/0 of 94 (the fixed row re-run to a skip); zero-filing 20/20; live-API 42/44 (the registered coverage rows); mobile nav works, no Tailwind v4 bug (11 screenshots `docs/screenshots/p342_*`); ruff ×2, mypy 0/0 + 3425/3425, atomic lint, env sweep, tsc/eslint, Docker statics — green.
+
+**Corpus.** Manifest P342/session_689 — 6066 (+9)/1554 (+0)/94 (+0)/7714; schema v1.2.109 HOLDS; CHANGELOG 3.163.0; AGENTS/PAD 3.163.0; ledgersg_SKILL 2.113.0; CLAUDE 2.224.0; API guide 3.128.0; AUDIT_INDEX 99 re-pinned to P342.
+
+**Open.** The InvoiceNow cohort ruling; the v1.2.110 rung family; the owner rulings; the `actor=None` shim (Low); the z-mirror demo lock (operator-side, possibly resolved by the rebuild — unverifiable here); the z-mirror rebuild and Django 6.1 by instruction.
+
 ## Session 687 — 2027-01-01 (P341: the date-rollover wave — six backend test files that silently depended on the run date made clock-relative; the e2e suite proven from a freshly seeded book — 91 passed / 3 skipped / 0 failed, with 24 org-selection sites fixed (`pickDemoOrg`) and two filing specs made to pick an ENDED period; the substrate bootstrap made idempotent for the standing identity (RED first); both audit harnesses validated locally; the mobile navigation re-proven — no Tailwind v4 bug)
 
 **Scope and method.** The P340 register re-validated at source on the unchanged code tree (`docs/REMEDIATION_PLAN_2027-01-01_P341.md`); the remediated estate then proven from a clean state on the first day of a new year, which surfaced the estate's own date dependence. Every fix RED first.
