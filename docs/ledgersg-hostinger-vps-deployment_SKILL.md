@@ -1275,6 +1275,45 @@ symptom, skip straight to the fix.
     P306 drop order) ran as ONE pass — institutionalize
     that script shape. Census holds: 48/158 dev, 50/158
     test.
+39. **The P345 instance: the instability day + the noexec-tmp
+    and dead-loopback test classes.** (a) **Cage instability
+    is an operational variable, not a code signal.** Three PG
+    deaths before the battery plus a fourth mid-run aborted
+    run 2 wholesale (`connection refused … .s.PGSQL.5432`
+    everywhere — 72F/1240P/4835E, all host noise); the
+    watchdog+guard pair died in a mass-kill and was
+    relaunched cleanly. THE RITUAL: before launching the
+    suite on a flaky day, probe PG stability three times
+    (`pg_isready`); treat any run whose failures are all
+    connection-refused-to-socket as aborted-by-host, never
+    code evidence; re-run after reconvergence. (b) **`/tmp`
+    is noexec on this cage** — pytest's tmp_path lives under
+    `/tmp/pytest-*`, so any test that installs an executable
+    shim there (the p337 recording `docker` fake) cannot exec
+    it (rc=126) and its control arms fail with zero recorded
+    calls. ENV COMPLETION: `export TMPDIR=$HOME/tmp-exec`
+    (exec-allowed, 700) makes pytest stage its tmp there —
+    subset 10/10 with zero code changes. Grep for
+    `tmp_path`-installed executables each wave. (c)
+    **Loopback-dead hosts break in-process stub tests**: the
+    p341 stub binds `127.0.0.1` and the script curls that
+    base — curl rc=7 to a live listener is the cage's
+    signature; PLUS the test pins `PATH=/usr/bin:/bin` where
+    no system python3 exists (only `~/bin`). Test-file-only
+    fixes left applied and documented (venv bin prepended
+    via `sys.executable`, stub rebound `0.0.0.0` + the
+    public-IP hairpin base, the repo's own S104 noqa) —
+    shipped code untouched; upstream candidates: a hairpin
+    knob for stub fixtures and `sys.executable`-resolved
+    PATH. (d) **Your own patch can trip the bare-lint gate**
+    — the first noqa-less bind failed
+    `TestTheBareLintGateIsCleanP160` inside the suite (1
+    row); run `ruff check` on any test edit BEFORE the
+    battery, not after. (e) The FIX-6 credentials residue
+    (Addendum 18) is FIXED upstream — the compactor's sweep
+    deleted 103 keys at the configured universe this wave;
+    only the inert dead-loopback companion remains as
+    designed. Census holds: 48/158 dev, 50/158 test.
 
 ---
 

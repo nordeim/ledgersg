@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-30 (P335-era wipe-and-redeploy, Addenda 9–18)
-- **Current status:** see the latest Addendum (Addendum 18 — the P335-era wipe-and-redeploy at `cda8ce52`) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2027-01-01 (P345-era wipe-and-redeploy, Addenda 9–19)
+- **Current status:** see the latest Addendum (Addendum 19 — the P345-era wipe-and-redeploy at `fd32dd9b`) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`) — **a P205-era header record**: the live commit at any moment is the Addendum chain's latest entry (Addendum 15 = the P255 wipe at `d7f7a25d`); read the addendum chain, never this header line, for the current deployed commit
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -1332,4 +1332,107 @@ acceptance). Open upstream items: the compactor sweep's
 credentials residue (new, minor); CR-5 and the p295
 isolation defect are CLOSED by the PR-4 merge; the
 census/policy counts hold 48/158.
+
+---
+
+## Addendum 19 (2027-01-01) — P345-era wipe-and-redeploy executed (fresh v1.2.109 load); battery 6073/6073 after a three-class environment triage; cage instability day
+
+**Scope.** VPS pulled to `fd32dd9b` (P345 + session-log
+commits; local HEAD identical). Delta from the P335
+`cda8ce52` = the full class: schema v1.2.108 →
+**v1.2.109**, 18 `apps/web/src` files (9 test files among
+them), **package-lock.json** (npm install; pyproject
+unchanged — venv skippable). Manifest targets: pytest
+**6073**, vitest **1554 (195 files)**, e2e **94 (22 always
++ 72 gated)**, badge **7721**, census 48/158 (holds).
+
+**Wipe + load.** Purged the accepted P335 rollback;
+fresh pair `~/backups/pre-wipe-20270101T111911/` (TOC
+1150/1150) retained until acceptance. Anchored stop with
+PG left up; fresh v1.2.109 load rc=0, zero errors, census
+48/158 both; migrate both; placement fix ONE idempotent
+pass (dev 48/158 pair moved public FK re-added, test
+50/158 pair kept FK re-added); stamp v1.2.109 both;
+npm install (4 packages); web rebuild standalone ready.
+Watchdog converged 7/7; flush after convergence; guard
+up; pidfile == actual. Bootstrap minted org
+`fa6323f8-2014-4907-8008-9c1f5e11e377`; **RESET OK —
+canonical 12 · aged 1417.00 — bare** (the PR-4
+contract held; the compactor's configured-universe sweep
+now DELETES 103 keys at `194.164.64.163:16379` db 1 —
+the FIX-6 credentials residue from Addendum 18 was fixed
+upstream; only the inert dead-loopback companion
+remains, as designed).
+
+**Battery — the instability day.** Cage instability: three
+PG deaths before the battery (04:37, 11:11, 12:12 in the
+watchdog log) plus a fourth mid-run that aborted run 2
+(72F/1240P/4835E — all connection-refused noise, PG
+down); the watchdog+guard pair itself died in a mass-kill
+and was relaunched cleanly (7/7 reconverged, pidfile ==
+actual). THE LESSON: on an unstable day, verify PG
+stability (three `pg_isready` probes) BEFORE launching
+the suite, and treat a run whose failure signature is
+`connection refused … .s.PGSQL.5432` as aborted-by-host,
+never as code evidence.
+
+**Run 1: 6068/5 — three classes, all environment.** (1)
+3× `test_docker_published_api_webauthn_p337.py`
+behaviour rows: the recording `docker` shim lives under
+pytest's tmp_path (`/tmp/pytest-*`) and **`/tmp` is
+noexec on this cage** (rc=126 Permission denied) —
+the shim cannot exec, `docker info` records zero calls,
+the control arms fail `calls == ["info"]`. FIXED BY ENV
+COMPLETION ONLY: `export TMPDIR=$HOME/tmp-exec` (an
+exec-allowed dir) — subset 10/10, zero code changes.
+The upstream fix class: shims under tmp_path must live in
+an exec-allowed dir (TMPDIR-honouring or `~/`), or the
+gate should tolerate the noexec host. (2) 2×
+`test_substrate_bootstrap_idempotent_p341.py`: the stub
+binds `127.0.0.1` (dead loopback here) so the script's
+curl rc=7 to its own listener — structurally unrunnable
+on this host class; PLUS the test pins
+`PATH=/usr/bin:/bin` where no system python3 exists
+(the cage's python3 lives only in `~/bin`). FIXED
+test-file-only (left applied, documented, shipped code
+untouched): venv bin prepended to the pinned PATH via
+`sys.executable`, stub rebound `0.0.0.0` with the
+public-IP hairpin base + the repo's own
+`# noqa: S104 — a test value, not a bind` (the first
+try without noqa tripped the bare-lint gate itself —
+`TestTheBareLintGateIsCleanP160` failed 1 row on my own
+patch, caught and fixed before acceptance). Subset 2/2,
+then 16/16 with the lint gate + p337. Full clean
+re-run: **6073 passed / 0 failed / 0 skipped** (508s).
+The upstream fix class: stub fixtures on loopback-dead
+hosts need the hairpin form (or the test should honour
+an env knob); the hermetic PATH must resolve python3 via
+`sys.executable`'s venv.
+
+**Rest of battery.** ruff ×3 clean (with the noqa),
+tsc 0, eslint 0; rls_smoke **17/17** (run before the
+instability window); vitest **1554/1554 (195 files)**
+(run before the instability window). e2e: the
+mobile-nav-ci isolated-file probe remains 0/4
+launch-dead (the P335 refactor's semantics; unchanged).
+Do not attempt the full always-set in the cage.
+
+**External sweep (all green).** `/` → 307;
+`/login/?redirect=%2Fdashboard%2F` → **200**; health
+200; unauth 401; demo login 200; org list = the one new
+org `fa6323f8…`; settings 200; break-glass `NONE`;
+uen-claim `PENDING`; GST returns 200;
+`x-ledgerproxy: php-unix-socket`. Poller healthy on
+manual poll; the workstation cron daemon remains absent
+(Addendum 17's note stands).
+
+**Current state:** VPS at `fd32dd9b` (P345-era), **7/7
+UP**, tree clean except the one documented test-only
+fix (`test_substrate_bootstrap_idempotent_p341.py`, two
+host-portability edits + noqa). Retained rollback
+`~/backups/pre-wipe-20270101T111911/` (purgeable on
+acceptance). Open upstream items: the p337 noexec-shim
+class and the p341 loopback-stub/hermetic-PATH class
+(new, both test-portability); census holds 48/158.
+
 

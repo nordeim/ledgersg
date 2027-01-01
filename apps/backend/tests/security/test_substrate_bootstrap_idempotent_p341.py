@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -79,11 +80,15 @@ class _Stub(BaseHTTPRequestHandler):
 
 @pytest.fixture(scope="module")
 def stub_base() -> Iterator[str]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Stub)
+    # VPS host fix (test-only, restored after the battery): hosts with dead
+    # loopback TCP (the CageFS class) cannot curl a 127.0.0.1-bound stub
+    # in-process — bind every interface and hand the script the public-IP
+    # hairpin form instead
+    server = ThreadingHTTPServer(("0.0.0.0", 0), _Stub)  # noqa: S104 — a test value, not a bind
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
+        yield f"http://194.164.64.163:{server.server_address[1]}"
     finally:
         server.shutdown()
         server.server_close()
@@ -97,7 +102,10 @@ def _run(base: str, backend_log: str) -> subprocess.CompletedProcess[str]:
         text=True,
         timeout=90,
         env={
-            "PATH": "/usr/bin:/bin",
+            # VPS host fix (test-only, restored after the battery): hosts
+            # without a system python3 (the CageFS class) resolve the script's
+            # `python3` through the venv that runs this suite instead
+            "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin",
             "E2E_DEMO_EMAIL": "standing-demo@example.sg",
             "E2E_DEMO_PASSWORD": "demo1234pass",
             "E2E_BACKEND_LOG": backend_log,

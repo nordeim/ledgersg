@@ -5,15 +5,15 @@
 > canonical records — when a command or figure here disagrees with them, fix this
 > file from them, not the reverse.
 >
-> **State as of 2026-12-30:** VPS at `cda8ce52` (P335 + z-sandbox mirror
-> + session-log commits; local HEAD identical), deployed and verified
-> this wave (status Addendum 18). The delta from the P306-era deployment
-> was the full class: schema v1.2.101 → **v1.2.108**, web `src/` changed
-> (57 files — rebuild mandatory), **pyproject.toml changed** (venv
-> reinstall; package-lock unchanged — npm skippable). **PR-4 is merged
-> upstream — the §6 hand-patch ritual is RETIRED; this wave ran with
-> zero patches.** Census holds 48/158. See §11 for the walk's remaining
-> doc-drift notes.
+> **State as of 2027-01-01:** VPS at `fd32dd9b` (P345 + session-log
+> commits; local HEAD identical), deployed and verified this wave
+> (status Addendum 19). The delta from the P335 deployment was the full
+> class: schema v1.2.108 → **v1.2.109**, web `src/` changed (18 files —
+> rebuild mandatory), **package-lock.json changed** (npm install;
+> pyproject unchanged — venv skippable). The §6 ritual stays retired;
+> this wave needed **two env completions + one test-only host fix**
+> (the noexec-tmp shim class, the dead-loopback stub class) — see §5
+> env block. Census holds 48/158.
 >
 > **Canonical sources**
 > - `docs/ledgersg-hostinger-vps-deployment_SKILL.md` — full install/operations
@@ -41,13 +41,13 @@ come from the schema header plus the load-time probes). Read it first on every r
 python3 -c "import json;d=json.load(open('scripts/status_manifest.json'));print(d)"
 ```
 
-| Figure | P306-era (prior deploy) | P335-era (current, `cda8ce52`) |
+| Figure | P335-era (prior deploy) | P345-era (current, `fd32dd9b`) |
 |---|---|---|
-| Backend pytest | 5184 | **5750** |
-| Frontend vitest | 1394 (169 files) | **1506 (189 files)** |
-| e2e | 86 (15 always + 71 gated) | **92 (21 always + 71 gated)** |
-| Badge total | 6664 | **7348** |
-| Schema version | v1.2.101 | **v1.2.108** |
+| Backend pytest | 5750 | **6073** |
+| Frontend vitest | 1506 (189 files) | **1554 (195 files)** |
+| e2e | 92 (21 always + 71 gated) | **94 (22 always + 72 gated)** |
+| Badge total | 7348 | **7721** |
+| Schema version | v1.2.108 | **v1.2.109** |
 | Census — dev | 48 objects / 158 policies | 48 / 158 |
 | Census — test | 50 / 158 (+2 framework) | 50 / 158 |
 
@@ -174,10 +174,10 @@ git diff --name-only HEAD..origin/main | sed -n '1,120p'
 | `database_schema.sql` changed | schema work mandatory — full wipe is the operator doctrine since P235 |
 | `pyproject.toml` / `package-lock.json` changed | reinstall venv/npm deps before restart |
 
-**Current P306→P335 delta (executed):** schema + web `src/` (57 files) +
-`pyproject.toml` — full wipe with web rebuild + venv reinstall; package-lock
-unchanged so npm was skipped (provable from the delta grep). The
-classification rule stands for the next wave: check those three answers
+**Current P335→P345 delta (executed):** schema + web `src/` (18 files) +
+`package-lock.json` — full wipe with web rebuild + npm install; pyproject
+unchanged so the venv reinstall was skipped (provable from the delta grep).
+The classification rule stands for the next wave: check those three answers
 first.
 
 ---
@@ -428,7 +428,16 @@ orgs with the same "Ledger Demo Pte Ltd" name).
 
 ### Step 13 — Battery
 
-See §5. Host patches must be applied **whole, in one pass** before pytest (§6).
+See §5. Host patches must be applied **whole, in one pass** before pytest (§6)
+— RETIRED at PR-4; today the env block above is the whole preparation.
+
+**Instability ritual (P345 lesson, 2027-01-01):** on a flaky day (repeated
+`pg start` lines in `~/logs/watchdog.log`, or a run aborted with
+`connection refused … .s.PGSQL.5432` everywhere), probe PG stability three
+times (`pg_isready`) BEFORE launching the suite; treat a run whose failures
+are ALL connection-refused-to-socket as aborted-by-host, never as code
+evidence; reconverge 7/7 first (the watchdog+guard pair itself can die in
+a mass-kill — relaunch watchdog, wait for 7/7, then guard), then re-run.
 
 ### Step 14 — External sweep
 
@@ -464,7 +473,7 @@ localhost/IP forms — the SameSite refresh cookie breaks and you get phantom 40
 ## 5. Test battery (order matters, everything `taskset -c 0,1`)
 
 Expected counts come from the manifest at the deployed commit (§0). P335-era
-targets: pytest **5750**, vitest **1506 (189 files)**, rls_smoke **17/17**.
+targets: pytest **6073**, vitest **1554 (195 files)**, rls_smoke **17/17**.
 
 ```bash
 $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 lives ONLY in ~/bin
@@ -479,6 +488,7 @@ $SSH 'export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"   # python3 liv
   export PGHOST="$HOME/pgrun"   # rung-apply scripts probe PGHOST (default 127.0.0.1 is dead here)
   export PG_BIN="$HOME/pgsql/usr/pgsql-17/bin/psql"   # the BINARY path — a DIRECTORY shape makes the live-psql families PermissionError (the zero-skip recipe)
   export PGPASSWORD=ledgersg_secret_to_change   # without PG_BIN (binary) + PGPASSWORD: 7 rows self-skip (5743+7S)
+  export TMPDIR="$HOME/tmp-exec"   # /tmp is NOEXEC here — pytest tmp_path shims (the p337 recording docker fake) cannot exec under /tmp/pytest-* (rc=126); mkdir -p ~/tmp-exec && chmod 700 ~/tmp-exec before the battery
 
   # 1) lint / type gates
   cd ~/ledgersg/apps/backend
