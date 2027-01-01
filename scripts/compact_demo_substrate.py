@@ -460,6 +460,9 @@ def compact(org, dry_run: bool) -> int:
 
         # (4) the stray GST returns (P342) — their PROTECT dependents
         #     FIRST (the GC's own lesson), then the returns themselves.
+        # P344: this phase owns its own import — the journal phase's
+        # local (line ~413) happened to be in scope until now, a
+        # coupling nobody could see from either phase alone.
         #     P343's census: THREE PROTECT FKs into core.GSTReturn —
         #     InvoiceNowCoverageDocument, GSTSettlementAllocation and
         #     RetainedAsset (the F8 rows — the P342 block missed it).
@@ -474,6 +477,7 @@ def compact(org, dry_run: bool) -> int:
         #     bootstrap's step 5 keeps its row and the next run's
         #     quiet-month creates answer freshly again.
         from apps.core.models import GSTSettlementAllocation, RetainedAsset
+        from django.db import connection
 
         try:
             from apps.peppol.models import InvoiceNowCoverageDocument

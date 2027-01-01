@@ -18,8 +18,14 @@ page.on('console', (message) => {
 });
 page.on('response', (response) => {
   const url = new URL(response.url());
+  // P344: the loopback names are the same stack — the local web app
+  // calls localhost:8000 while a runner may pass 127.0.0.1.
   const apiHost = (process.env.LEDGERSG_API_HOST || 'ledgersg-api.jesspete.shop').replace(/^https?:\/\//, '');
-  if (url.hostname === apiHost) {
+  const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const apiMatch =
+    url.hostname === apiHost ||
+    (loopback.has(apiHost) && loopback.has(url.hostname));
+  if (apiMatch && url.pathname.startsWith('/api/')) {
     responses.push({ method: response.request().method(), path: url.pathname, status: response.status() });
   }
 });

@@ -1070,3 +1070,10 @@ with payment evidence clears through the compactor's hardened deletion phase (th
 PROTECT dependent — plus the append-only settlement ledger and the FILED-return statutory guard, each surgically
 disabled inside the transaction and re-armed before commit). The loop holds: e2e run → reset → canonical. Static
 checks + the health checker's self-test PASS this wave; no Docker daemon on the sandbox for a live boot.
+
+## P344 note (2027-01-01, session 693) — the harness trio is complete
+
+The browser probe joins the two Python harnesses as a validated, target-configurable script: against a local
+stack it answers 8/8 checks with zero page errors and captures the journey's API calls (the loopback names are
+equivalent; only `/api/` paths are captured). Static checks + the health checker's self-test PASS this wave; no
+Docker daemon on the sandbox for a live boot.

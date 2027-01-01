@@ -1,3 +1,17 @@
+## Session 693 — 2027-01-01 (P344: the probe-completion and hardening wave — the harness trio completed: the browser probe executed for the first time, 8/8 with zero page errors, its API-capture gap fixed (loopback equivalence + the /api/ path filter, 36 clean captures); the P343 changes audited fresh (the seam blast radius verified view-only; the compactor's phase-4 import coupling removed); the standing loop re-proven — e2e 90/4/0, RESET OK, zero-filing 20/20, live-API 42/44)
+
+**Scope.** `git pull` to `833a5bed` (the owner's session_692 log; no code change, no new report — the register holds at 99). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P344.md`.
+
+**Closed.**
+- The audit: the membership seams' blast radius verified view-only; the compactor's phase-4 block owns its `connection` import (the journal phase's local was an invisible cross-phase coupling).
+- The browser probe: executed, 8/8 with zero page errors; its API-capture window fixed (the loopback names are the same stack; only `/api/` paths captured — 36 clean captures, the four `auth/me/` 401s the expected session probes).
+
+**Validation.** pytest 6073 — 6069 pass at run time (the three expected poster pins + the scripts-lint gate catching this wave's own mid-wave import placement — fixed in-commit; the families re-ran 246 and 40 green). e2e 90/4/0 of 94; the reset closed the loop (RESET OK back to canonical). Zero-filing 20/20; live-API 42/44 (the registered coverage rows). Mobile nav works, no Tailwind v4 bug (11 screenshots `docs/screenshots/p344_*`). ruff ×2, mypy 0/0 + 3425/3425, atomic lint, env sweep, tsc, Docker statics — green.
+
+**Corpus.** Manifest P344/session_693 — the counts HOLD (6073 / 1554 / 94 / 7721; no new test rows); CHANGELOG 3.165.0; AGENTS/PAD 3.165.0; ledgersg_SKILL 2.115.0; CLAUDE 2.226.0; API guide 3.130.0; AUDIT_INDEX 99 re-pinned to P344.
+
+**Open.** The InvoiceNow cohort ruling; the v1.2.110 rung family; the owner rulings; the z-mirror demo lock (operator-side, no new feedback); a live Docker boot; the z-mirror rebuild and Django 6.1 by instruction.
+
 ## Session 691 — 2027-01-01 (P343: the actor-seam and dependents wave — the P342-registered `actor=None` shim closed test-first (keyword-only required actor on all three membership seams, 23 call sites made explicit), and the fresh audit of the P342 return-deletion code found it unexercised against its real inputs: a third PROTECT dependent (the F8 retained-asset rows) plus two DB guards (the append-only settlement ledger, the FILED-return statutory immutability) — all closed inside the compactor's own surgical trigger-disable doctrine, with a census pin; the e2e loop proven live against FILED residue)
 
 **Scope.** `git pull` to `dcccead5` (the owner's session_690 log; no code change, no new report — the register holds at 99). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P343.md`.

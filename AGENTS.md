@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.164.0
+> **Version**: 3.165.0
 > **Last Updated**: 2026-12-31
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P343: pytest 6073 · vitest 1554 (195 files) · tsc 0 · eslint 0 · npm audit 0 (the P339 dev-chain advisory closure: js-yaml + minimatch updated through the package manager) · ruff ×3 0 · mypy 0/0 + 3425/3425 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 94 · mobile-nav 19/19 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7721 · schema v1.2.109 · census 48/158.
+> the live truth). At P344: pytest 6073 · vitest 1554 (195 files) · tsc 0 · eslint 0 · npm audit 0 (the P339 dev-chain advisory closure: js-yaml + minimatch updated through the package manager) · ruff ×3 0 · mypy 0/0 + 3425/3425 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 94 · mobile-nav 19/19 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7721 · schema v1.2.109 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation

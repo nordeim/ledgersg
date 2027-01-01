@@ -969,6 +969,8 @@ after the clone.
 
 > **P343 re-walk (2027-01-01, session 691):** the reset loop is now exercised against FILED residue — the e2e run's filed return with payment evidence clears through the compactor's hardened deletion phase (the F8 retained-asset rows, the append-only settlement ledger and the FILED-return statutory guard, each surgically disabled inside the transaction and re-armed before commit). The loop holds: full e2e run → `reset_substrate.py --full` → `RESET OK` back to canonical.
 
+> **P344 re-walk (2027-01-01, session 693):** the harness trio is complete — the browser probe joins the two Python harnesses as a validated, target-configurable script (`LEDGERSG_WEB_BASE=http://localhost:3000 LEDGERSG_API_HOST=127.0.0.1 E2E_DEMO_EMAIL=… E2E_DEMO_PASSWORD=… node apps/web/audit-browser-probe.mjs`; the loopback names are equivalent and the capture filters to `/api/` paths — the four `auth/me/` 401s on a clean journey are the expected session probes).
+
 The condensed block above is the same path; this is the annotated
 version a new operator follows top to bottom on a bare Ubuntu 24.04 /
 Debian 12 host with `sudo`. The port numbers are the documented
