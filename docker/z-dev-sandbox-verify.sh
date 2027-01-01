@@ -32,6 +32,7 @@ DBS="ledgersg_dev test_ledgersg_dev"
 PRIMARY_DB=ledgersg_dev
 SCHEMAS="core,coa,gst,journal,invoicing,banking,audit"
 EXPECT_RUNG=1.2.109
+EXPECT_OLDEST_RUNG=1.2.83     # rung-history ledger starts where the P263 stamp began (empty = skip)
 BOOT_GREP="done — both dev"
 R2_FORBIDDEN_PATH=/usr/bin/psql
 CLASS_K_PSQL=/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql
@@ -89,6 +90,45 @@ for db in $DBS; do
     fail "$db: schema rung is '$rung_trim', expected '$EXPECT_RUNG'"
   fi
 done
+
+# ---- 1b. rung ladder integrity ---------------------------------------------
+section "1b. rung ladder integrity (core.schema_rung_history, $PRIMARY_DB)"
+# NOTE: `max(version)` on a text column is LEXICOGRAPHIC ('1.2.99' > '1.2.109').
+#       latest rung is taken by applied_at, and the numeric head via int[] sort.
+ladder_sql="SELECT count(*) || '|' || count(DISTINCT version) || '|' ||
+  (SELECT version FROM core.schema_rung_history ORDER BY applied_at DESC LIMIT 1) || '|' ||
+  (SELECT version FROM core.schema_rung_history
+     ORDER BY string_to_array(version,'.')::int[] DESC LIMIT 1) || '|' ||
+  (SELECT version FROM core.schema_rung_history
+     ORDER BY string_to_array(version,'.')::int[] ASC LIMIT 1)
+FROM core.schema_rung_history"
+ladder="$(psql_db "$PRIMARY_DB" "$ladder_sql" 2>&1)"
+rc=$?
+ladder_trim="$(printf '%s' "$ladder" | tr -d '[:space:]')"
+if (( rc != 0 )); then
+  fail "rung ladder query failed (psql exit $rc): $ladder"
+elif [[ "$ladder_trim" == *"error"* || "$ladder_trim" == *"ERROR"* ]]; then
+  fail "rung ladder query: $ladder"
+else
+  IFS='|' read -r n_rows n_uniq latest_by_time latest_num oldest_num <<<"$ladder_trim"
+  info "rows=$n_rows distinct=$n_uniq newest(applied_at)=$latest_by_time newest(numeric)=$latest_num oldest(numeric)=$oldest_num"
+  [[ "$n_rows" == "$n_uniq" ]] \
+    && pass "no duplicate rungs ($n_rows rows, $n_uniq distinct versions)" \
+    || fail "duplicate rungs: $n_rows rows but only $n_uniq distinct versions"
+  [[ "$latest_by_time" == "$EXPECT_RUNG" ]] \
+    && pass "latest rung by applied_at = $latest_by_time" \
+    || fail "latest rung by applied_at is '$latest_by_time', expected '$EXPECT_RUNG'"
+  if [[ -n "$EXPECT_OLDEST_RUNG" ]]; then
+    [[ "$oldest_num" == "$EXPECT_OLDEST_RUNG" ]] \
+      && pass "oldest rung (numeric) = $oldest_num" \
+      || fail "oldest rung (numeric) is '$oldest_num', expected '$EXPECT_OLDEST_RUNG'"
+  fi
+
+  # head of the ladder (3 oldest rows) — informational
+  head3="$(psql_db "$PRIMARY_DB" \
+    "SELECT version || ' @ ' || applied_at FROM core.schema_rung_history ORDER BY applied_at LIMIT 3" 2>&1)"
+  while IFS= read -r line; do [[ -n "$line" ]] && info "head: $line"; done <<<"$head3"
+fi
 
 # ---- 2. first-boot chain ---------------------------------------------------
 section "2. first-boot chain (log line '$BOOT_GREP')"
