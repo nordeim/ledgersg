@@ -63,6 +63,24 @@ long `sudo env VAR=... \` chain that a stray space can break.
 3. Anything after `\` (spaces!) turns the continuation into an escaped space —
    the bug from the previous message. The script has no continuations at all.
 
+## Post-boot verification: `z-dev-sandbox-verify.sh`
+
+`z-dev-sandbox-verify.sh` + `z-dev-sandbox-verify.env` replace the long
+`echo "=== … ===" && sudo docker exec … && …` chain (schema rung, first-boot
+log line, census, §8a R2/class K, loopback forwarder, /backup runbook,
+sanity check).
+
+```bash
+cd /home/project/Ledger-SG/docker
+./z-dev-sandbox-verify.sh              # run all 7 checks
+./z-dev-sandbox-verify.sh --no-start   # probe the forwarder, don't start it
+```
+
+Each check prints PASS/FAIL, the script keeps going after a failure, and it
+exits non-zero if anything failed (the `&&` chain plus `| tail` always exited
+0). All the knobs — container names, `DB_USER`, `DBS`, `EXPECT_RUNG`,
+paths, `REDIS_PASSWORD`, `SANITY_EXPECT` — live in `z-dev-sandbox-verify.env`.
+
 ## Notes
 
 - `z-dev-sandbox.env` is a plain `KEY=VALUE` file, sourced with `set -a`, so
