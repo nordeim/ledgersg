@@ -1255,6 +1255,9 @@ done
 
 Live-tested dead ends (do NOT retry): `session_replication_role = replica` does **NOT** skip `ADD CONSTRAINT` validation; and the failed constraints cannot be added plain while the residue rows exist. `NOT VALID` is the only faithful re-attach.
 
+### The org-parity gate's live-database class (2027-01-01, fixed in the recovery script)
+A restore run of a point-in-time snapshot against a live database that has legitimately ADVANCED past it (scratch journeys minting rows after the snapshot) hit the verify step's live-parity gate: "dev organisation rows: got 2, expected 18" — the restore was correct (2 = the snapshot's own content) but the gate compared it against the LIVE count (18, the audit e2e journeys' post-snapshot mints) and aborted every honest late restore. The fix in `docs/z_sandbox_pg_complete_database_recovery.py`: the expectation now derives from the DUMP ITSELF (the same P338 doctrine the FK counts already carry) — the org-row count is parsed from the rewritten dump's `COPY core.organisation` section per `\connect` database, the restore is gated against THAT, and a readable live count that diverges is an ADVISORY line ("restoring rolls the extra rows back"), never an abort. The live-unreadable skip (the P333 posture) is preserved. Verified live: the full 23-step drill — preflight, replay, dump-derived verify (2 == 2, advisory noted), quarantine/cutover, 18 FK `NOT VALID`, restarts, forwarder, census/FK/demo, external sanity — **ALL GREEN in 1.2 min**. One incidental of this round: a Docker daemon crash mid-drill (the host's unstable post-OS-restart daemon) aborted a run at step 9 harmlessly — the fail-closed design left the live DBs untouched and the `*_restore` pair self-healed on the re-run (the replay step drops stale pairs first).
+
 ### Post-restore verification (the 2026-12-26 drill's full gate)
 
 ```bash

@@ -509,6 +509,32 @@ def restore_phase() -> None:
         restore_rc, restore_out = psql(f"{DEV_DB}{RESTORE_SUFFIX}", rows_sql)
         live_rc, live_out = psql(DEV_DB, rows_sql)
         restore_count, live_count = restore_out.strip(), live_out.strip()
+        # The expectation derives from the DUMP ITSELF (the P338 doctrine
+        # the FK counts already carry). A live database that has
+        # legitimately advanced past the point-in-time snapshot — scratch
+        # journeys mint rows after any dump — is an ADVISORY divergence,
+        # never an abort: the live-parity gate aborted every honest late
+        # restore (observed live: 18 rows vs the snapshot's 2 after the
+        # audit e2e journeys ran between the snapshot and the restore).
+        cat_rc, dump_text = docker(
+            "exec", DB_CONTAINER, "cat", RESTORE_DUMP_PATH, timeout=60)
+        expected_org, org_section_seen = 0, False
+        if cat_rc == 0:
+            current, in_org_copy = "?", False
+            want_db = f"{DEV_DB}{RESTORE_SUFFIX}"
+            for line in dump_text.splitlines():
+                m = re.match(r'\\connect "?([a-z_0-9]+)"?', line)
+                if m:
+                    current = m.group(1)
+                if re.match(r"COPY core\.organisation ", line):
+                    in_org_copy = True
+                    org_section_seen = org_section_seen or current == want_db
+                    continue
+                if in_org_copy:
+                    if line.startswith("\\."):
+                        in_org_copy = False
+                    elif line.strip() and current == want_db:
+                        expected_org += 1
         parity_note = ""
         if restore_rc != 0 or not restore_count.isdigit():
             checks.append((
@@ -516,20 +542,30 @@ def restore_phase() -> None:
                 f"rc {restore_rc}: {restore_count[:160] or '(no output)'}",
                 "a readable count",
             ))
-        elif live_rc == 0 and live_count.isdigit():
-            checks.append(("dev organisation rows", restore_count, live_count))
+        elif org_section_seen:
+            checks.append((
+                "dev organisation rows (vs the dump)",
+                restore_count, str(expected_org),
+            ))
+            if live_rc == 0 and live_count.isdigit() and live_count != restore_count:
+                print(
+                    f"       ! advisory: the live {DEV_DB} carries {live_count} "
+                    f"organisation rows — it advanced past the snapshot "
+                    f"({restore_count}); restoring rolls the extra rows back",
+                    flush=True,
+                )
         else:
             parity_note = (
-                f"parity SKIPPED — the live {DEV_DB} organisation count cannot be "
-                f"read (rc {live_rc}: {live_count[:160] or '(no output)'}); the "
-                "census + policy checks carry the verification"
+                f"parity SKIPPED — the dump's organisation section cannot be "
+                f"read (rc {cat_rc}); the census + policy checks carry the "
+                "verification"
             )
             print(f"       ! {parity_note}", flush=True)
         failed = [f"{name}: got {got}, expected {want}" for name, got, want in checks if got != want]
         if failed:
             return False, "; ".join(failed)
         rows = (f"dev rows {restore_count}; {parity_note}" if parity_note
-                else f"dev rows {restore_count} == live")
+                else f"dev rows {restore_count} == the dump's own count")
         return True, (f"census {EXPECTED_OBJECTS}/{EXPECTED_POLICIES} on both restores; "
                       f"{rows}")
 
