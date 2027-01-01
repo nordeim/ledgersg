@@ -604,7 +604,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **6066 passed** · web **1554 passed (195 files)** · e2e **94 passed** — the counts track
+Expected suite totals: backend **6073 passed** · web **1554 passed (195 files)** · e2e **94 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
@@ -616,7 +616,7 @@ suite, vitest and e2e:full it now runs `tsc --noEmit`, `npm run lint`
 and the Playwright `mobile-nav` project live (17 rows, zero skips — the
 manifest's e2e note carries the 17). The manifest stayed at the P335
 wave through this refresh (the P336 re-pin is its own item): the three
-expect-lines and this row now read 6066 / 1554 / 94 (the P338 re-pin
+expect-lines and this row now read 6073 / 1554 / 94 (the P338 re-pin
 has since landed); the runner reports a
 count that differs from the manifest as a NOTE, never as a failure —
 the gate is the suite's exit code. Natively, on the reference sandbox
@@ -1062,3 +1062,11 @@ compactor now collects GST-return residue (everything but the canonical 2026-01 
 payment / contact / journal nets. The demo-org resolution also skips soft-deleted organisations — the member list's
 own P263 convention. Static checks + the health checker's self-test PASS this wave; no Docker daemon on the sandbox
 for a live boot.
+
+## P343 note (2027-01-01, session 691) — the reset loop proven against FILED residue
+
+The compose stack's reset path is now exercised against the hardest residue class: a full e2e run's FILED return
+with payment evidence clears through the compactor's hardened deletion phase (the F8 retained-asset rows — a third
+PROTECT dependent — plus the append-only settlement ledger and the FILED-return statutory guard, each surgically
+disabled inside the transaction and re-armed before commit). The loop holds: e2e run → reset → canonical. Static
+checks + the health checker's self-test PASS this wave; no Docker daemon on the sandbox for a live boot.

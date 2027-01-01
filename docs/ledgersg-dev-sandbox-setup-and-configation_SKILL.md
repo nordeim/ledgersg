@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6066/0F/0S — the P338 count; the corpus re-aims with
+backend pytest (6073/0F/0S — the P338 count; the corpus re-aims with
 every wave), web vitest (1554/1554), the Playwright e2e
 (94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3678,3 +3678,9 @@ own lessons:
 - **The compactor collects GST returns** — everything but the canonical bootstrap F5 (the fixed `2026-01-01` MONTHLY row). Without it, every run's quiet-month returns accumulate and the next run's `POST /gst/returns/` answers the calm no-op `Created 0 return periods`.
 - **e2e fodder must carry the `e2e`/`E2E` prefix** (line descriptions `e2e …`, contacts `E2E …`) or the compactor's signature net cannot collect it — the P108/P109/PDPA specs joined the convention in P342. The anonymisation journey's `Anonymised …` output is caught by the net directly (a service-minted name no spec can prefix).
 - **The e2e suite needs `E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` on EVERY direct `npx playwright test` invocation** — the hardcoded fallback was retired in P99/L-04; a run without them fails every authenticated row with a fast creds.ts throw.
+
+## P343 addendum (2027-01-01, session 691) — the actor-seam and dependents wave's own notes
+
+- **The membership services' `actor` is keyword-only and required** — any script or shell that calls `invite_member` / `revoke_membership` / `change_member_role` must pass `actor=` explicitly (`actor=None` for the system-action shape). Omission is a `TypeError` by design.
+- **The compactor's stray-return deletion handles FILED residue**: the F8 retained-asset rows (a third PROTECT dependent), the append-only settlement ledger and the FILED-return statutory guard are each cleared inside surgical in-transaction trigger disables — the census row in `tests/scripts/test_compactor_protect_dependents_p343.py` fails if a fourth PROTECT FK into `core.GSTReturn` ever appears without a clearing line, so a new rung that adds one fails loudly at test time, not as a mid-reset `ProtectedError`.
+- **Adding a PROTECT FK to a demo-book model?** Add its clearing line to the compactor's phase (4) in the same commit — the census row will remind you.

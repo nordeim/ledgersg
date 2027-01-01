@@ -1,0 +1,28 @@
+{
+ "shots": [
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_login_desktop_1280x800.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_dashboard_desktop_1280x800.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_invoices_desktop.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_banking_desktop.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_settings_desktop.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_reports_desktop.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_dashboard_mobile_390x844_nav_closed.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_dashboard_mobile_390x844_nav_open.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_dashboard_mobile_390x844_nav_after_escape.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_invoices_mobile_390x844.png",
+  "/home/z/my-project/ledgersg/docs/screenshots/p343_settings_mobile_390x844.png"
+ ],
+ "page_errors": [],
+ "mobile_nav": {
+  "trigger_found": true,
+  "body_scroll_locked": "hidden",
+  "open_transition": {
+   "transition": "transform, translate, visibility 0.3s",
+   "transform": "none",
+   "translate": "0px",
+   "visibility": "visible"
+  },
+  "escape_closes": true
+ },
+ "captured_at": "2027-01-01T09:20:51Z"
+}

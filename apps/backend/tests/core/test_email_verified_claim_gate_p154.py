@@ -247,7 +247,8 @@ class TestTheRoleGrantGate:
 
         with pytest.raises(ValidationError) as exc:
             membership_service.change_member_role(
-                org=org, membership=member, new_role_id=filer_role.id
+                org=org, membership=member, new_role_id=filer_role.id,
+            actor=None,
             )
         assert exc.value.code == "email_not_verified", (
             "the typed refusal for the unverified filing-capable grant"
@@ -267,7 +268,8 @@ class TestTheRoleGrantGate:
         accountant = self._role(org, "P154 Accountant P")
 
         updated = membership_service.change_member_role(
-            org=org, membership=member, new_role_id=accountant.id
+            org=org, membership=member, new_role_id=accountant.id,
+        actor=None,
         )
         assert updated.role_id == accountant.id
 
@@ -280,7 +282,8 @@ class TestTheRoleGrantGate:
         member = self._accepted_member(org, member_user, staff, test_user)
 
         updated = membership_service.change_member_role(
-            org=org, membership=member, new_role_id=filer_role.id
+            org=org, membership=member, new_role_id=filer_role.id,
+        actor=None,
         )
         assert updated.role_id == filer_role.id
 

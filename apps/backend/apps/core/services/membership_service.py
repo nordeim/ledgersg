@@ -198,10 +198,16 @@ def invite_member(
     invited_by: AppUser,
     email: str,
     role_id: UUID,
-    actor: UserOrganisation | None = None,
+    *,
+    actor: UserOrganisation | None,
     actor_sid: str | None = None,
 ) -> UserOrganisation:
     """Create a PENDING membership (accepted_at NULL) for an existing user.
+
+    P343: ``actor`` is KEYWORD-ONLY and REQUIRED on all three member
+    seams — omitting it is a ``TypeError``, never a silent skip of the
+    step-up gate and the P96 hierarchy guard (the P342-registered
+    shim). An explicit ``actor=None`` keeps the system-action shape.
 
     Raises:
         ResourceNotFound: no user with that email (typed ``user_not_found``).
@@ -337,7 +343,8 @@ def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrgani
 def revoke_membership(
     org: Organisation,
     membership: UserOrganisation,
-    actor: UserOrganisation | None = None,
+    *,
+    actor: UserOrganisation | None,
     actor_sid: str | None = None,
 ) -> None:
     """Revoke a membership (or withdraw a pending invitation).
@@ -396,7 +403,8 @@ def change_member_role(
     org: Organisation,
     membership: UserOrganisation,
     new_role_id: UUID,
-    actor: UserOrganisation | None = None,
+    *,
+    actor: UserOrganisation | None,
     actor_sid: str | None = None,
 ) -> UserOrganisation:
     """Change a member's role (carries the invalidation seam).

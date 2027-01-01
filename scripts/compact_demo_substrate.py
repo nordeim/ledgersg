@@ -459,13 +459,21 @@ def compact(org, dry_run: bool) -> int:
                 )
 
         # (4) the stray GST returns (P342) — their PROTECT dependents
-        #     FIRST (the GC's own lesson: InvoiceNowCoverageDocument and
-        #     GSTSettlementAllocation both PROTECT their return), then
-        #     the returns themselves. The canonical 2026-01 F5 is
-        #     excluded by the collection, so the bootstrap's step 5
-        #     keeps its row and the next run's quiet-month creates
-        #     answer freshly again.
-        from apps.core.models import GSTSettlementAllocation
+        #     FIRST (the GC's own lesson), then the returns themselves.
+        #     P343's census: THREE PROTECT FKs into core.GSTReturn —
+        #     InvoiceNowCoverageDocument, GSTSettlementAllocation and
+        #     RetainedAsset (the F8 rows — the P342 block missed it).
+        #     The settlement ledger is also append-only by a DB trigger
+        #     (trg_settlement_allocation_append_only, P239 — DELETE
+        #     always refuses), so its clearing rides the SAME surgical
+        #     in-transaction disable the journal phase uses: this tool
+        #     resets a DEMO substrate, not a statutory ledger, and the
+        #     re-arm rides the same transactional block (a failure
+        #     anywhere rolls the guard back to armed). The canonical
+        #     2026-01 F5 is excluded by the collection, so the
+        #     bootstrap's step 5 keeps its row and the next run's
+        #     quiet-month creates answer freshly again.
+        from apps.core.models import GSTSettlementAllocation, RetainedAsset
 
         try:
             from apps.peppol.models import InvoiceNowCoverageDocument
@@ -475,8 +483,39 @@ def compact(org, dry_run: bool) -> int:
             InvoiceNowCoverageDocument.objects.filter(
                 gst_return__in=stray_returns
             ).delete()
-        GSTSettlementAllocation.objects.filter(gst_return__in=stray_returns).delete()
-        deleted_returns, _ = stray_returns.delete()
+        RetainedAsset.objects.filter(return_obj__in=stray_returns).delete()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "ALTER TABLE gst.settlement_allocation DISABLE TRIGGER "
+                "trg_settlement_allocation_append_only"
+            )
+        try:
+            GSTSettlementAllocation.objects.filter(
+                gst_return__in=stray_returns
+            ).delete()
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "ALTER TABLE gst.settlement_allocation ENABLE TRIGGER "
+                    "trg_settlement_allocation_append_only"
+                )
+        # P343: a FILED stray return is itself guarded — the statutory
+        # immutability trigger refuses its DELETE (real e2e residue IS
+        # filed). The same demo-substrate doctrine: disable surgically
+        # inside the transaction, re-arm before commit.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "ALTER TABLE gst.return DISABLE TRIGGER "
+                "trg_gst_return_statutory_immutable"
+            )
+        try:
+            deleted_returns, _ = stray_returns.delete()
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "ALTER TABLE gst.return ENABLE TRIGGER "
+                    "trg_gst_return_statutory_immutable"
+                )
 
     # the ORM deletes bypass the API-layer cache invalidation — reset the
     # dashboard's mirror the same way the API mutations do (the P41

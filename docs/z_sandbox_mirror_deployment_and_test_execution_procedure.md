@@ -895,7 +895,7 @@ loopback DSNs; fresh volumes pass first-run) — now make the cycle
 | 2026-12-28 (`0b299800`) | 1.2.104 | **5332/0/0** | 1451/0 | first-run green; the "01 Issue" dev-badge transient documented (§13) |
 | 2026-12-29 (`aa4da32f`) | 1.2.106 | **5386/0/0** | 1469/0 | first-run green; compose comment-refresh verified live |
 | 2026-12-30 (`81002a58`) | 1.2.108 | **5750/0/0** (after the class-Y fix; 5743+7S → 3F between wrong shapes first) | 1506/0 | class Y found + documented |
-| 2026-12-31 (`a5056f48`) | 1.2.109 | **6066/0/0** | 1554/0 | first-run green; P339 credential seam green under the standing invocation |
+| 2026-12-31 (`a5056f48`) | 1.2.109 | **6073/0/0** | 1554/0 | first-run green; P339 credential seam green under the standing invocation |
 
 Plus the 2027-01-01 post-restart round: containers healthy after a host-OS
 restart, the last-round snapshot restored through the fail-safe 23-step

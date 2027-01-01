@@ -132,6 +132,7 @@ class TestInviteMember:
             invited_by=test_user,
             email="P87-Invitee@example.com",  # case-insensitive lookup
             role_id=member_role.id,
+        actor=None,
         )
 
         assert membership.user_id == invitee.id
@@ -152,6 +153,7 @@ class TestInviteMember:
                 invited_by=test_user,
                 email="ghost@example.com",
                 role_id=member_role.id,
+            actor=None,
             )
         assert "user_not_found" in str(exc_info.value.code) or exc_info.value.code
 
@@ -173,6 +175,7 @@ class TestInviteMember:
                 invited_by=test_user,
                 email="p87-invitee@example.com",
                 role_id=member_role.id,
+            actor=None,
             )
 
     def test_invite_pending_duplicate_is_409(self, org, test_user, invitee, member_role):
@@ -193,6 +196,7 @@ class TestInviteMember:
                 invited_by=test_user,
                 email="p87-invitee@example.com",
                 role_id=member_role.id,
+            actor=None,
             )
 
     def test_invite_foreign_org_role_is_400(self, org, test_user, invitee, member_role):
@@ -206,6 +210,7 @@ class TestInviteMember:
                 invited_by=test_user,
                 email="p87-invitee@example.com",
                 role_id=other_org_role.id,
+            actor=None,
             )
 
     def test_invite_carries_the_invalidation_seam(self, org, test_user, invitee, member_role):
@@ -216,6 +221,7 @@ class TestInviteMember:
             invited_by=test_user,
             email="p87-invitee@example.com",
             role_id=member_role.id,
+        actor=None,
         )
         # a grant also invalidates (the P85 org-creation precedent —
         # belt-and-braces; no cache entry for a pending member can exist)
@@ -317,7 +323,7 @@ class TestRevokeMembership:
         member = self._accepted_member(org, invitee, member_role, test_user)
         assert verify_membership(invitee.id, org.id) is True  # now cached True
 
-        membership_service.revoke_membership(org=org, membership=member)
+        membership_service.revoke_membership(org=org, membership=member, actor=None)
 
         # the cached-True-survives-delete window is CLOSED: the next
         # lookup is a DB re-read that returns False
@@ -335,7 +341,7 @@ class TestRevokeMembership:
             invited_at=dj_timezone.now(),
             accepted_at=None,
         )
-        membership_service.revoke_membership(org=org, membership=pending)
+        membership_service.revoke_membership(org=org, membership=pending, actor=None)
 
         assert not UserOrganisation.objects.filter(id=pending.id).exists()
 
@@ -346,7 +352,7 @@ class TestRevokeMembership:
 
         owner_membership = UserOrganisation.objects.get(user=test_user, org=org)
         with pytest.raises(ValidationError):
-            membership_service.revoke_membership(org=org, membership=owner_membership)
+            membership_service.revoke_membership(org=org, membership=owner_membership, actor=None)
 
     def test_revoke_owner_when_another_owner_remains(self, org, test_user, invitee):
         from apps.core.models import Role, UserOrganisation
@@ -361,7 +367,7 @@ class TestRevokeMembership:
             accepted_at=dj_timezone.now(),
         )
         # test_user (an Owner) revokes invitee (the OTHER Owner) — allowed
-        membership_service.revoke_membership(org=org, membership=second_owner)
+        membership_service.revoke_membership(org=org, membership=second_owner, actor=None)
         assert not UserOrganisation.objects.filter(id=second_owner.id).exists()
 
 
@@ -391,7 +397,9 @@ class TestChangeMemberRole:
         assert verify_membership(invitee.id, org.id) is True  # cached
 
         new_role = _member_role(org, name="Treasurer")
-        membership_service.change_member_role(org=org, membership=member, new_role_id=new_role.id)
+        membership_service.change_member_role(
+            org=org, membership=member, new_role_id=new_role.id, actor=None
+        )
         member.refresh_from_db()
         assert member.role_id == new_role.id
         assert verify_membership(invitee.id, org.id) is True  # still a member
@@ -404,7 +412,8 @@ class TestChangeMemberRole:
         owner_membership = UserOrganisation.objects.get(user=test_user, org=org)
         with pytest.raises(ValidationError):
             membership_service.change_member_role(
-                org=org, membership=owner_membership, new_role_id=member_role.id
+                org=org, membership=owner_membership, new_role_id=member_role.id,
+                actor=None,
             )
 
     def test_role_change_to_foreign_org_role_is_400(self, org, test_user, invitee, member_role):
@@ -415,7 +424,8 @@ class TestChangeMemberRole:
         foreign = _member_role(_second_org(), name="ForeignRole2")
         with pytest.raises(ValidationError):
             membership_service.change_member_role(
-                org=org, membership=member, new_role_id=foreign.id
+                org=org, membership=member, new_role_id=foreign.id,
+                actor=None,
             )
 
 

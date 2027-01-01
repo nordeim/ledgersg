@@ -1,13 +1,13 @@
 {
-  "backend": 6066,
+  "backend": 6073,
   "web_unit": 1554,
   "e2e": 94,
   "e2e_always": 22,
   "e2e_gated": 72,
-  "badge_total": 7714,
+  "badge_total": 7721,
   "generated_at": "2027-01-01",
-  "note": "P342 (session 689 — the reset-path closure wave): backend 6057 -> 6066 (+9: the compactor's org-resolution is_active filter x4, the compactor's GST-return collection + the reset's canonical-return gate x2, the recovery-artefact doctrine rows x2), web_unit 1554 -> 1554 (+0; 195 files), e2e 94 -> 94 (+0), badge 7705 -> 7713; schema v1.2.109 holds (no rung); census 48/158.",
+  "note": "P343 (session 691 — the actor-seam and dependents wave): backend 6066 -> 6073 (+7: the membership actor seam keyword-only x5, the compactor's PROTECT-dependents deletion proof + census pin x2), web_unit 1554 -> 1554 (+0; 195 files), e2e 94 -> 94 (+0), badge 7714 -> 7721; schema v1.2.109 holds (no rung); census 48/158.",
   "mypy_tests": 3425,
-  "wave": "P342",
-  "session_log": "session_689"
+  "wave": "P343",
+  "session_log": "session_691"
 }

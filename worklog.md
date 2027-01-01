@@ -1,3 +1,17 @@
+## Session 691 — 2027-01-01 (P343: the actor-seam and dependents wave — the P342-registered `actor=None` shim closed test-first (keyword-only required actor on all three membership seams, 23 call sites made explicit), and the fresh audit of the P342 return-deletion code found it unexercised against its real inputs: a third PROTECT dependent (the F8 retained-asset rows) plus two DB guards (the append-only settlement ledger, the FILED-return statutory immutability) — all closed inside the compactor's own surgical trigger-disable doctrine, with a census pin; the e2e loop proven live against FILED residue)
+
+**Scope.** `git pull` to `dcccead5` (the owner's session_690 log; no code change, no new report — the register holds at 99). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P343.md`.
+
+**Closed.**
+- The actor seam: keyword-only required `actor` on invite/revoke/change-role — omission is a TypeError, never a silent skip of the step-up gate and the P96 hierarchy guard (5 rows; the view unchanged).
+- The return-deletion phase: RetainedAsset cleared (the missed third PROTECT FK); the settlement ledger and the FILED-return guard each surgically disabled inside the transaction and re-armed before commit (2 rows — the behavioral proof + the census pin).
+
+**Validation.** pytest 6073 — 6070 pass, 3 expected corpus pins at run time (green after the re-pin; the family re-ran 246 green). The e2e loop: 90/4/0 of 94, the run minting a FILED return with payment evidence; the reset cleared it through the hardened path live — RESET OK back to canonical. Zero-filing 20/20; live-API 42/44 (the registered coverage rows). Mobile nav works, no Tailwind v4 bug (11 screenshots `docs/screenshots/p343_*`). ruff ×2, mypy 0/0 + 3425/3425, atomic lint, env sweep, tsc/eslint, Docker statics — green.
+
+**Corpus.** Manifest P343/session_691 — 6073 (+7)/1554 (+0)/94 (+0)/7721; schema v1.2.109 HOLDS; CHANGELOG 3.164.0; AGENTS/PAD 3.164.0; ledgersg_SKILL 2.114.0; CLAUDE 2.225.0; API guide 3.129.0; AUDIT_INDEX 99 re-pinned to P343.
+
+**Open.** The InvoiceNow cohort ruling; the v1.2.110 rung family; the owner rulings; the z-mirror demo lock (operator-side, no new feedback); a live Docker boot; the z-mirror rebuild and Django 6.1 by instruction.
+
 ## Session 689 — 2027-01-01 (P342: the reset-path closure wave — the two registered tooling rows closed test-first: the recovery-artefact doctrine ruled with the script's missing live-skip line restored, and the reset path's root cause fixed (the demo-org resolution now skips soft-deleted orgs; the compactor collects GST-return residue — the class that made the SECOND e2e run against a book fail); the P340/P341 changes audited fresh; the e2e loop proven on the canonical book — full run, then reset, back to canonical)
 
 **Scope.** `git pull` to `cfae8248` (the owner's session_688 + z-mirror notes; no code change, no new report — the register holds at 99). The two P341-registered tooling rows ruled on and closed RED-first; the recent waves' changes audited at source (no new product defect — one Low registered: the `actor=None` step-up shim). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P342.md`.

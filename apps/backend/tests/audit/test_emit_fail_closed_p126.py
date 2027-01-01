@@ -152,6 +152,7 @@ class TestTheMembershipAtomicRollback:
                 org=test_organisation,
                 membership=membership,
                 new_role_id=admin.id,
+            actor=None,
             )
 
         # the emission was requested FAIL-CLOSED (the M-03 contract)
@@ -203,6 +204,7 @@ class TestTheMembershipAtomicRollback:
             org=test_organisation,
             membership=membership,
             new_role_id=admin.id,
+        actor=None,
         )
         assert changed.role_id == admin.id
         assert AuditEventLog.objects.filter(

@@ -118,6 +118,7 @@ def test_revoke_membership_refuses_a_factor_holding_actor_without_the_window(
         invited_by=test_user,
         email=_invitee().email,
         role_id=uuid.UUID(_invite_payload(test_organisation, _invitee())["role_id"]),
+    actor=None,
     )
 
     response = client.delete(

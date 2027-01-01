@@ -486,3 +486,8 @@ No env knob ships with this wave. The `Z_SANDBOX_*` family is unchanged and the 
 credentials, published runner key) remains deliberate. A reminder that survived the wave: the e2e suite and both
 audit harnesses need `E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` on every direct invocation — the hardcoded fallback was
 retired in P99/L-04.
+
+## P343 note (2027-01-01)
+
+No env knob ships with this wave. The `Z_SANDBOX_*` family is unchanged and the dev-mirror posture (DEBUG on,
+demo credentials, published runner key) remains deliberate.

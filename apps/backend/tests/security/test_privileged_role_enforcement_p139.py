@@ -219,7 +219,8 @@ class TestTheGate:
         approver = _role(org, "P139 Approver", can_approve_invoices=True)
         with pytest.raises(ValidationError) as exc:
             membership_service.change_member_role(
-                org=org, membership=member, new_role_id=approver.id
+                org=org, membership=member, new_role_id=approver.id,
+            actor=None,
             )
         assert exc.value.code == "privileged_mfa_required", (
             "the typed refusal for the MFA-less privileged target"
@@ -234,7 +235,8 @@ class TestTheGate:
         member = _accepted_member(org, member_user, _role(org, "P139 Staff T"), test_user)
         approver = _role(org, "P139 Approver T", can_approve_invoices=True)
         updated = membership_service.change_member_role(
-            org=org, membership=member, new_role_id=approver.id
+            org=org, membership=member, new_role_id=approver.id,
+        actor=None,
         )
         assert updated.role_id == approver.id
 
@@ -246,7 +248,8 @@ class TestTheGate:
         member = _accepted_member(org, member_user, _role(org, "P139 Staff W"), test_user)
         admin = _role(org, "P139 Admin W", can_manage_users=True)
         updated = membership_service.change_member_role(
-            org=org, membership=member, new_role_id=admin.id
+            org=org, membership=member, new_role_id=admin.id,
+        actor=None,
         )
         assert updated.role_id == admin.id
 
@@ -259,7 +262,8 @@ class TestTheGate:
         member = _accepted_member(org, member_user, _role(org, "P139 Staff P"), test_user)
         accountant = _role(org, "P139 Accountant P")
         updated = membership_service.change_member_role(
-            org=org, membership=member, new_role_id=accountant.id
+            org=org, membership=member, new_role_id=accountant.id,
+        actor=None,
         )
         assert updated.role_id == accountant.id
 
