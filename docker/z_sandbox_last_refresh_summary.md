@@ -1,4 +1,4 @@
-Wave label: P344 — the z-sandbox family's upstream re-validation (2027-01-01; the P344 re-pin; session_693; previously 2026-12-31; P339/C5 corrected the runner header's figures; remediation wave P336 item F6). Manifest coupling at this revision: scripts/status_manifest.json reads wave P339 and session log session_683 (the P338 manifest re-pin — item F3 — has landed) — the docker/ family's count pins moved with it; the four surfaces that moved WITH it are listed under "Pending co-moving pins" below.
+Wave label: P345 — the z-sandbox family's upstream re-validation (2027-01-01; the P345 re-pin; session_695; previously 2026-12-31; P339/C5 corrected the runner header's figures; remediation wave P336 item F6). Manifest coupling at this revision: scripts/status_manifest.json reads wave P339 and session log session_683 (the P338 manifest re-pin — item F3 — has landed) — the docker/ family's count pins moved with it; the four surfaces that moved WITH it are listed under "Pending co-moving pins" below.
 Objective
 - Bring the docker/ z-dev-sandbox family up to date so it mirrors the working FOUR-service development sandbox (PostgreSQL 17 + Redis 7 + the backend API on the development settings with runserver + the web app on the Next dev server) and is internally consistent across its six documents: docker-compose-z-dev-sandbox.yml, README.md, z-sandbox-tests-execution_SKILL.md, run_z_sandbox_tests.sh, env_settings_explained.md and this summary.
 - Keep the mirror what it INTENTIONALLY is: a testing/development/demo environment. DEBUG stays on, both dev servers stay, the demo settings and credentials stay. https://ledgersg.jesspete.shop / https://ledgersg-api.jesspete.shop are its public mirror behind a Cloudflare Tunnel (docker/readme_cloudflare_tunnel_config.md) and the exposure contract is unchanged. No dev env setting's semantics moved.
@@ -40,7 +40,7 @@ Pending co-moving pins (for the F3 manifest re-pin)
 
 # P335 record (2026-12-30) — retained verbatim as the dated history of the previous refresh
 
-Wave label: P344 (the manifest wave row reads P344; the latest numbered session log is session_693).
+Wave label: P345 (the manifest wave row reads P345; the latest numbered session log is session_695).
 Objective
 - Keep the z-dev-sandbox Docker mirror (docker/docker-compose-z-dev-sandbox.yml) current with the codebase, rebuild/test/external-verify it, and keep docker/README.md, docker/run_z_sandbox_tests.sh, docker/z-sandbox-tests-execution_SKILL.md, docker/env_settings_explained.md, and docker/readme_cloudflare_tunnel_config.md matching execution reality.
 - Publish the mirror externally via Cloudflare Tunnel (https://ledgersg.jesspete.shop/ → web :3000, https://ledgersg-api.jesspete.shop/ → api :8000) and sanity-check/harden it per the P193 tunnel checklist.
@@ -269,3 +269,7 @@ P264 (upstream, 2026-12-19): the PR1 + PR-2/PR3 validated merge (docs/REMEDIATIO
 - P344 (upstream, 2027-01-01, session_693): no mirror refresh this wave (the rebuild is handled independently, by
   instruction). The upstream register was re-validated at source (`docs/REMEDIATION_PLAN_2027-01-01_P344.md`); the
   browser-probe capture fix lands on the next refresh.
+
+- P345 (upstream, 2027-01-01, session_695): no mirror refresh this wave (the rebuild is handled independently, by
+  instruction). The upstream register was re-validated at source (`docs/REMEDIATION_PLAN_2027-01-01_P345.md`) and
+  the complete verification matrix executed in one session — the baseline the registered rulings stand on.

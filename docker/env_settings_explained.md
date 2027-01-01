@@ -497,3 +497,8 @@ demo credentials, published runner key) remains deliberate.
 No env knob ships with this wave. The `Z_SANDBOX_*` family is unchanged and the dev-mirror posture (DEBUG on,
 demo credentials, published runner key) remains deliberate. The browser probe's knobs (`LEDGERSG_WEB_BASE`,
 `LEDGERSG_API_HOST`) treat the loopback names as the same stack.
+
+## P345 note (2027-01-01)
+
+No env knob ships with this wave. The `Z_SANDBOX_*` family is unchanged and the dev-mirror posture (DEBUG on,
+demo credentials, published runner key) remains deliberate.

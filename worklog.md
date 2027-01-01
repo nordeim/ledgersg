@@ -1,3 +1,15 @@
+## Session 695 — 2027-01-01 (P345: the full-matrix verification wave — the vitest gap closed: 195 files / 1554 rows executed live for the first time in several waves, the corpus figure holds; every suite in the corpus verified in one session: pytest 6073, vitest 1554, e2e 90/4/0 with the reset loop closing, zero-filing 20/20, live-API 42/44, the browser probe 8/8)
+
+**Scope.** `git pull` to `1a545c22` (the owner's session_694 log; no code change, no new report — the register holds at 99). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P345.md`.
+
+**The matrix.** pytest 6073 — 6070 pass at run time (the three expected poster pins, green after the re-pin; the family re-ran 246 green) · vitest 195 files / 1554 tests all passed (313s; `--reporter=basic` is retired — the default reporter) · e2e 90/4/0 of 94 (exit 0), the reset closing the loop (RESET OK back to canonical) · zero-filing 20/20 · live-API 42/44 (the registered coverage rows) · the browser probe 8/8, zero page errors, 36 clean captures.
+
+**Mobile nav.** Works, no Tailwind v4 bug (11 screenshots `docs/screenshots/p345_*`). ruff ×2, mypy 0/0 + 3425/3425, atomic lint, env sweep, tsc, eslint, Docker statics — green.
+
+**Corpus.** Manifest P345/session_695 — the counts HOLD (6073 / 1554 / 94 / 7721); CHANGELOG 3.166.0; AGENTS/PAD 3.166.0; ledgersg_SKILL 2.116.0; CLAUDE 2.227.0; API guide 3.131.0; AUDIT_INDEX 99 re-pinned to P345.
+
+**Open.** The InvoiceNow cohort ruling; the v1.2.110 rung family; the owner rulings; the z-mirror demo lock (operator-side, no new feedback); a live Docker boot; the z-mirror rebuild and Django 6.1 by instruction.
+
 ## Session 693 — 2027-01-01 (P344: the probe-completion and hardening wave — the harness trio completed: the browser probe executed for the first time, 8/8 with zero page errors, its API-capture gap fixed (loopback equivalence + the /api/ path filter, 36 clean captures); the P343 changes audited fresh (the seam blast radius verified view-only; the compactor's phase-4 import coupling removed); the standing loop re-proven — e2e 90/4/0, RESET OK, zero-filing 20/20, live-API 42/44)
 
 **Scope.** `git pull` to `833a5bed` (the owner's session_692 log; no code change, no new report — the register holds at 99). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P344.md`.

@@ -971,6 +971,8 @@ after the clone.
 
 > **P344 re-walk (2027-01-01, session 693):** the harness trio is complete — the browser probe joins the two Python harnesses as a validated, target-configurable script (`LEDGERSG_WEB_BASE=http://localhost:3000 LEDGERSG_API_HOST=127.0.0.1 E2E_DEMO_EMAIL=… E2E_DEMO_PASSWORD=… node apps/web/audit-browser-probe.mjs`; the loopback names are equivalent and the capture filters to `/api/` paths — the four `auth/me/` 401s on a clean journey are the expected session probes).
 
+> **P345 re-walk (2027-01-01, session 695):** the complete verification matrix executed in one session on this path — pytest 6073, vitest 195 files / 1554 rows (`npx vitest run` from `apps/web`; the current major retired `--reporter=basic`), the e2e loop (run + reset back to canonical), both Python harnesses and the browser probe. Every figure the corpus pins is live-verified on the current tree.
+
 The condensed block above is the same path; this is the annotated
 version a new operator follows top to bottom on a bare Ubuntu 24.04 /
 Debian 12 host with `sudo`. The port numbers are the documented

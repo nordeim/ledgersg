@@ -1077,3 +1077,10 @@ The browser probe joins the two Python harnesses as a validated, target-configur
 stack it answers 8/8 checks with zero page errors and captures the journey's API calls (the loopback names are
 equivalent; only `/api/` paths are captured). Static checks + the health checker's self-test PASS this wave; no
 Docker daemon on the sandbox for a live boot.
+
+## P345 note (2027-01-01, session 695) — the full-matrix verification wave
+
+Every suite in the corpus executed live in one session on the current tree (pytest 6073, vitest 195 files / 1554
+rows, the e2e loop with the reset back to canonical, both Python harnesses, the browser probe). The in-container
+equivalent is one `bash docker/run_z_sandbox_tests.sh` on a Docker host. Static checks + the health checker's
+self-test PASS this wave; no daemon on the sandbox for a live boot.

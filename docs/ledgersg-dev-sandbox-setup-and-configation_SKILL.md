@@ -3689,3 +3689,12 @@ own lessons:
 
 - **The browser probe runs against the local stack** (the third of the owner's three test scripts): `LEDGERSG_WEB_BASE=http://localhost:3000 LEDGERSG_API_HOST=127.0.0.1 E2E_DEMO_EMAIL=… E2E_DEMO_PASSWORD=… node apps/web/audit-browser-probe.mjs` — 8/8 checks, zero page errors; its `responses` array carries the journey's API calls (the loopback names are the same stack; only `/api/` paths are captured). The four `auth/me/` 401s are the expected pre-login/post-logout session probes — NOT failures.
 - **The scripts-tree lint gate (`make lint-scripts`) runs against your mid-wave edits too** — an import placed mid-comment-block inside `scripts/compact_demo_substrate.py` was caught by it in-suite this wave. Run `ruff check scripts/` before the suite if you touch that tree.
+
+## P345 addendum (2027-01-01, session 695) — the full-matrix verification wave's own notes
+
+- **Run the vitest suite directly with `npx vitest run` from `apps/web`** — the current major has RETIRED the
+  `--reporter=basic` flag (it answers "Failed to load custom Reporter from basic"); the default reporter is the
+  correct invocation. 195 files / 1554 rows, ~5 minutes.
+- **The full matrix on one session:** pytest (the backend venv, the PG binaries on PATH) · vitest · the e2e loop
+  (run, then `reset_substrate.py --full`) · both Python harnesses (no concurrent e2e) · the browser probe. The
+  corpus pins every figure — running them all live is the baseline the registered rulings stand on.

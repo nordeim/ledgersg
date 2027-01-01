@@ -60,7 +60,7 @@ was not executed.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P344** upstream brief (see the refresh summary) — the wave moves the target to **6073 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
+   the **P345** upstream brief (see the refresh summary) — the wave moves the target to **6073 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless
@@ -1349,3 +1349,8 @@ the P336 wave (re-pinned).
 - The in-container browser probe: `LEDGERSG_WEB_BASE=http://localhost:3000 LEDGERSG_API_HOST=<the api host>
   E2E_DEMO_EMAIL=… E2E_DEMO_PASSWORD=… node apps/web/audit-browser-probe.mjs` — 8/8 on a healthy stack; the
   four `auth/me/` 401s in its capture are the expected pre-login/post-logout session probes, not failures.
+
+## P345 addendum (2027-01-01, session 695)
+
+- The vitest leg inside the container: `npx vitest run` from `/app` — the current major has retired the
+  `--reporter=basic` flag; the default reporter is the correct invocation (195 files / 1554 rows, ~5 minutes).
