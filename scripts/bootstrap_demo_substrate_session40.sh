@@ -57,7 +57,20 @@ confirm_with_token() {
     -d "{\"token\":\"$1\"}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("error" not in d and bool(d.get("verified", d.get("email_verified", True))))' 2>/dev/null || echo False
 }
 CONFIRM_OK=False
-if [ -n "$TOKEN" ] && [ "$TOKEN" != "None" ]; then
+# P341: the STANDING, already-verified identity (a re-run against a live
+# stack). The register is calm (P196 — no token for an existing address)
+# and the resend for a verified address is silent BY DESIGN, so the
+# ceremony below can never mint a token for it; a spent token still in
+# the log is replayed and refused twice. A successful login is the proof
+# the ceremony exists to produce — reuse the identity and skip it.
+login_body=$(curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" || true)
+STANDING_TOKEN=$(jsonget "$login_body" 'd.get("tokens",{}).get("access","")')
+if [ -n "$STANDING_TOKEN" ] && [ "$STANDING_TOKEN" != "None" ]; then
+  CONFIRM_OK=True
+fi
+if [ "$CONFIRM_OK" != "True" ] && [ -n "$TOKEN" ] && [ "$TOKEN" != "None" ]; then
   CONFIRM_OK=$(confirm_with_token "$TOKEN")
 fi
 if [ "$CONFIRM_OK" != "True" ]; then

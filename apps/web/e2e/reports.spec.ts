@@ -99,11 +99,22 @@ test("the filed return's payment evidence records through the reports UI (P150/L
   const auth = { Authorization: `Bearer ${token}` };
 
   // the throwaway FILED fixture — the UI's GST tab filters by the
-  // as-at year (2026), so the fixture rides a free month of THAT year
-  // (the first month the book has no return period for)
-  const months = ["02", "03", "04", "05", "06"];
+  // as-at year, so the fixture rides a free month of THAT year (the
+  // first month the book has no return period for). P341 (the
+  // 2027-01-01 rollover class): the year is the RUN year in Singapore
+  // time — a literal 2026 left every run after New Year 2027 refused —
+  // and the candidate months are the ENDED months of that year (a
+  // still-open or future month is correctly refused at file time; the
+  // literal 02-06 list only worked from July onward).
+  const nowInSg = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Asia/Singapore" })
+  );
+  const year = String(nowInSg.getFullYear());
+  const endedMonths = Array.from({ length: nowInSg.getMonth() }, (_, i) =>
+    String(i + 1).padStart(2, "0")
+  );
   const list = await page.request.get(
-    `${apiUrl}/api/v1/${orgId}/gst/returns/?year=2026`,
+    `${apiUrl}/api/v1/${orgId}/gst/returns/?year=${year}`,
     { headers: auth }
   );
   const listBody = (await list.json()) as {
@@ -112,14 +123,18 @@ test("the filed return's payment evidence records through the reports UI (P150/L
   const taken = new Set(
     (listBody.results ?? []).map((r) => (r.period_end ?? "").slice(5, 7))
   );
-  const month = months.find((m) => !taken.has(m)) ?? "07";
+  const month = endedMonths.find((m) => !taken.has(m));
+  test.skip(
+    !month,
+    "P341: no ENDED month of the run year is free yet (a January run, or a book whose ended months all carry returns) — the filing premise needs a closed period"
+  );
   const create = await page.request.post(
     `${apiUrl}/api/v1/${orgId}/gst/returns/`,
     {
       headers: auth,
       data: {
         filing_frequency: "MONTHLY",
-        start_date: `2026-${month}-01`,
+        start_date: `${year}-${month}-01`,
         periods: 1,
       },
     }

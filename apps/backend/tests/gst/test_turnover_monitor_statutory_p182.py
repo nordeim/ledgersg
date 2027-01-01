@@ -43,6 +43,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import (
     Account,
@@ -53,6 +54,9 @@ from apps.core.models import (
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from contextlib import AbstractContextManager
+
     from rest_framework.test import APIClient
 
     from apps.core.models import Organisation, TaxCode
@@ -63,6 +67,30 @@ THRESHOLD = Decimal("1000000")
 
 AS_OF = date(2026, 12, 9)          # the pinned evaluation date
 BASIS_YEAR = 2025                    # the completed calendar year
+
+
+def _clock_at(as_of: date) -> AbstractContextManager[None]:
+    """P341 (the 2027-01-01 rollover class): the status VIEWS evaluate
+    at the real clock while these fixtures are pinned to ``AS_OF`` —
+    freeze the clock at the pin so the view reads the fixture's window
+    on any future run date."""
+    from contextlib import contextmanager
+    from datetime import UTC, datetime
+    from datetime import time as dt_time
+    from unittest.mock import patch
+
+    frozen = datetime.combine(as_of, dt_time(12, 0), tzinfo=UTC)
+
+    @contextmanager
+    def _frozen() -> Iterator[None]:
+        with (
+            patch.object(timezone, "localdate", return_value=as_of),
+            patch.object(timezone, "now", return_value=frozen),
+        ):
+            yield
+
+    return _frozen()
+
 
 
 def _hex() -> str:
@@ -606,9 +634,10 @@ class TestTheViewP182:
             org, contact, test_tax_codes["SR"], test_accounts["4000"],
             Decimal("1000000.01"), Decimal("90000.00"), on=date(2025, 6, 15),
         )
-        response = auth_client.get(
-            f"/api/v1/{org.id}/gst/turnover-status/"
-        )
+        with _clock_at(AS_OF):
+            response = auth_client.get(
+                f"/api/v1/{org.id}/gst/turnover-status/"
+            )
         assert response.status_code == 200, response.content
         body = response.json()
         assert body["basis_year"] == BASIS_YEAR

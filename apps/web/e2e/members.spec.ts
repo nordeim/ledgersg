@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import * as fs from "fs";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * LEDGERSG MEMBERS-MANAGEMENT TESTS (P88)
@@ -50,8 +50,8 @@ async function defaultOrgId(page: import("@playwright/test").Page, token: string
   const orgs = (await response.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-  test.expect(orgs.results[0]?.org.id).toBeTruthy();
-  return orgs.results[0].org.id;
+  test.expect(pickDemoOrg(orgs, token)).toBeTruthy();
+  return pickDemoOrg(orgs, token);
 }
 
 /** P155 (the register's item 8): the emailed verification link's token,

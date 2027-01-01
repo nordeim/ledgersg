@@ -1,6 +1,8 @@
 import { chromium } from 'playwright';
 
-const base = 'https://ledgersg.jesspete.shop';
+// P341: any deploy (the Cloudflare mirror by default; the Hostinger demo,
+// a local dev server) — `LEDGERSG_WEB_BASE=http://localhost:3000`.
+const base = process.env.LEDGERSG_WEB_BASE || 'https://ledgersg.jesspete.shop';
 const email = process.env.E2E_DEMO_EMAIL;
 const password = process.env.E2E_DEMO_PASSWORD;
 if (!email || !password) throw new Error('E2E_DEMO_EMAIL and E2E_DEMO_PASSWORD are required');
@@ -16,7 +18,8 @@ page.on('console', (message) => {
 });
 page.on('response', (response) => {
   const url = new URL(response.url());
-  if (url.hostname === 'ledgersg-api.jesspete.shop') {
+  const apiHost = (process.env.LEDGERSG_API_HOST || 'ledgersg-api.jesspete.shop').replace(/^https?:\/\//, '');
+  if (url.hostname === apiHost) {
     responses.push({ method: response.request().method(), path: url.pathname, status: response.status() });
   }
 });

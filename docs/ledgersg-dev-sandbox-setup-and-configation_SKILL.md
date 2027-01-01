@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6055/0F/0S — the P338 count; the corpus re-aims with
+backend pytest (6057/0F/0S — the P338 count; the corpus re-aims with
 every wave), web vitest (1554/1554), the Playwright e2e
 (94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3662,3 +3662,11 @@ own lessons:
 - The fixed live-audit harness runs against ANY stack: `LEDGERSG_API_BASE=http://127.0.0.1:8000 python3 -I apps/web/audit_live_api.py`. On a local stack the published-runner-key row is recorded, not asserted; expect the two InvoiceNow coverage rows to FAIL until the cohort evaluator lands (registered).
 - The P150 privileged-enrolment gate means the demo Owner (factor-less, inside its 14-day window) passes every step-up seam — the full e2e suite needs no MFA ceremony. A test that enrols a SECOND factor on the same user fences the first session (the P184 rule) — mint a fresh lineage with `generate_tokens` instead.
 - Django 6.0 detail: `transaction.non_atomic_requests` sets `_non_atomic_requests` (db aliases) on the callable returned by `as_view()`; a structural pin must read that attribute.
+
+## P341 addendum (2027-01-01, session 687) — the date-rollover wave's own notes
+
+- **The run date is now a test concern.** Six backend test files were pinned to a 2026 `AS_OF` while the code read the real clock; they freeze the clock at the pin (`patch.object(timezone, "localdate"/"now", …)`) so they hold on any future run date. Any new date-sensitive test should pin the clock the same way rather than relying on the fixture dating.
+- **Seed a second canonical book with a fresh identity.** The bootstrap's token step needs a registration email; the standing identity is handled by the login-first path, but a fresh identity is the way to get a clean world for a full e2e run without resetting the database: `E2E_DEMO_EMAIL=demo.<wave>@ledgersg.sg E2E_DEMO_PASSWORD=… E2E_DEMO_UEN=<free UEN> E2E_BACKEND_LOG=<runserver log> bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000`, then pass the same `E2E_DEMO_*` values to `npx playwright test` and to the two audit harnesses.
+- **A freshly seeded book in its first year has no ended November and (in January) no ended month**, so `f5-statutory-notes.spec.ts` and the P150 payment-evidence row of `reports.spec.ts` skip with an explicit reason; from February (the reports row) and once a prior fiscal year exists (the F5 row) they run.
+- `pickDemoOrg(orgs, token)` (`apps/web/e2e/creds.ts`) selects the token's `default_org_id` — never `results[0]`, which can be a deactivated synthetic org from an earlier run (`403 organisation_inactive`).
+- The mypy tests ratchet is shrink-only at 3425: a new helper with a `-> None`-less signature costs two errors. Annotate context-manager helpers as `-> AbstractContextManager[None]` (the name imported under `TYPE_CHECKING`), and inner generators as `-> Iterator[None]`.

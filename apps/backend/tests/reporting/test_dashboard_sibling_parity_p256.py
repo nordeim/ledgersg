@@ -25,10 +25,16 @@ The plan: ``docs/REMEDIATION_PLAN_2026-12-19_P256.md`` §1 Wave D.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from contextlib import AbstractContextManager
+
 from django.utils import timezone
 
 from apps.core.models import FiscalYear, InvoiceDocument, Organisation
@@ -74,8 +80,30 @@ def _invoice(
 
 
 def _today() -> date:
+    # P341 (the 2027-01-01 rollover class): the 15th of the run month, so the
+    # "-N days" fixtures stay inside the month-to-date window on the first
+    # days of a month; the dashboard services read the REAL clock, so every
+    # service call in this module runs under _clock_at(_today()).
+    return timezone.localdate().replace(day=15)
 
-    return timezone.localdate()
+
+def _clock_at(as_of: date) -> AbstractContextManager[None]:
+    from contextlib import contextmanager
+    from datetime import datetime
+    from datetime import time as dt_time
+    from unittest.mock import patch
+
+    frozen = datetime.combine(as_of, dt_time(12, 0), tzinfo=UTC)
+
+    @contextmanager
+    def _frozen() -> Iterator[None]:
+        with (
+            patch.object(timezone, "localdate", return_value=as_of),
+            patch.object(timezone, "now", return_value=frozen),
+        ):
+            yield
+
+    return _frozen()
 
 
 def _fy(org: Organisation) -> FiscalYear:
@@ -110,7 +138,8 @@ class TestDashboardSiblingParityP256:
             net="100.00",
             when=_today() - timedelta(days=2),
         )
-        mtd = DashboardService().query_revenue_mtd(str(test_organisation.id), _today())
+        with _clock_at(_today()):
+            mtd = DashboardService().query_revenue_mtd(str(test_organisation.id), _today())
         assert mtd == Decimal("0.00"), (
             f"P256 d1 RED: revenue_mtd must net the credit note "
             f"(100 - 100 = 0); got {mtd} — the gross shape"
@@ -122,7 +151,8 @@ class TestDashboardSiblingParityP256:
             net="100.00",
             when=_today() - timedelta(days=3),
         )
-        mtd2 = DashboardService().query_revenue_mtd(str(test_organisation.id), _today())
+        with _clock_at(_today()):
+            mtd2 = DashboardService().query_revenue_mtd(str(test_organisation.id), _today())
         assert mtd2 == Decimal("100.00"), (
             f"P256 d1 RED: revenue_mtd must count the OVERDUE invoice "
             f"(0 + 100 = 100); got {mtd2} — the dropped-status shape"
@@ -153,7 +183,8 @@ class TestDashboardSiblingParityP256:
             net="200.00",
             when=_today() - timedelta(days=30),
         )
-        position = DashboardService().query_gst_threshold_status(str(test_organisation.id))
+        with _clock_at(_today()):
+            position = DashboardService().query_gst_threshold_status(str(test_organisation.id))
         assert position["amount"] == Decimal("200.00"), (
             f"P256 d2 RED: current_turnover must net the credit note "
             f"and count the OVERDUE invoice (100+200-100 = 200); got "
@@ -179,7 +210,8 @@ class TestDashboardSiblingParityP256:
             when=_today() - timedelta(days=2),
         )
         ytd = DashboardService().query_revenue_ytd(str(test_organisation.id), str(fy.id))
-        mtd = DashboardService().query_revenue_mtd(str(test_organisation.id), _today())
+        with _clock_at(_today()):
+            mtd = DashboardService().query_revenue_mtd(str(test_organisation.id), _today())
         threshold = DashboardService().query_gst_threshold_status(str(test_organisation.id))
         assert ytd == Decimal("0.00")
         assert mtd == Decimal("0.00")

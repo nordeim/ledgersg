@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * LEDGERSG F5 STATUTORY-NOTES TESTS (P108 — audits' M-04/M-03/R2-H-01c)
@@ -49,8 +49,8 @@ async function defaultOrgId(page: import("@playwright/test").Page, token: string
   const orgs = (await response.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-  test.expect(orgs.results[0]?.org.id).toBeTruthy();
-  return orgs.results[0].org.id;
+  test.expect(pickDemoOrg(orgs, token)).toBeTruthy();
+  return pickDemoOrg(orgs, token);
 }
 
 async function loginViaUi(page: import("@playwright/test").Page) {
@@ -77,13 +77,24 @@ test.describe("F5 statutory notes (P108 — the apportionment warning + de-minim
     const auth = { Authorization: `Bearer ${token}` };
 
     // the fiscal year's own year (the runner org is a calendar-year
-    // seed; month 11 is the quiet month — see the header doctrine)
+    // seed; month 11 is the quiet month — see the header doctrine).
+    // P341 (the 2027-01-01 rollover class): the FIRST fiscal year of a
+    // freshly seeded world starts in the run year, so its October and
+    // November are still open and the gate filing is correctly refused
+    // ("period still open") — pick the latest fiscal year whose quiet
+    // month has already ended, and skip honestly when none has.
     const fiscalYears = (await (
       await page.request.get(`${apiUrl}/api/v1/${orgId}/fiscal-years/`, { headers: auth })
     ).json()) as { results: Array<{ start_date: string }> };
-    const fyStart = fiscalYears.results[0]?.start_date;
-    test.expect(fyStart).toBeTruthy();
-    const fyYear = fyStart!.slice(0, 4);
+    const fyYear = fiscalYears.results
+      .map((fy) => fy.start_date.slice(0, 4))
+      .filter((y) => new Date(`${y}-11-15`) < new Date())
+      .sort()
+      .reverse()[0];
+    test.skip(
+      !fyYear,
+      "P341: no fiscal year of this book has an ENDED November yet (a freshly seeded world in its first year) — the quiet-month premise needs an aged book"
+    );
     const quietMonth = `${fyYear}-11`;
     const issueDate = `${quietMonth}-15`;
 

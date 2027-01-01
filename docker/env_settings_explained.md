@@ -472,3 +472,10 @@ wipe the volumes. Expected suite totals are never typed into these
 notes — read `scripts/status_manifest.json` at run time. No new env
 knob ships with this note; the `Z_SANDBOX_*` family is unchanged and
 the dev-mirror posture (DEBUG on, demo credentials) is deliberate.
+
+## P341 note (2027-01-01)
+
+No env knob ships with this wave. The `Z_SANDBOX_*` family is unchanged and the dev-mirror posture (DEBUG
+on, demo credentials, published runner key) remains deliberate. The e2e credential knobs the harnesses
+share with the suite — `E2E_DEMO_EMAIL`, `E2E_DEMO_PASSWORD`, `LEDGERSG_API_BASE` — now also drive
+`apps/web/audit_live_api.py` and `apps/web/audit_zero_filing.py` unchanged in name.

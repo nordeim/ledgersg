@@ -85,6 +85,16 @@ SCHEMA_FILE = BACKEND_ROOT / "database_schema.sql"
 # ---------------------------------------------------------------------------
 
 
+def _tomorrow() -> date:
+    """P341: the future-date rule is tested against the RUN date — a
+    literal 'future' date (2027-01-01) is in the past on any later run."""
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
+
+    return dj_tz.localdate() + timedelta(days=1)
+
+
 class TestNegativeJournalAmountsP223:
     def test_a1_balanced_negative_pair_is_the_typed_400(
         self,
@@ -126,17 +136,11 @@ class TestNegativeJournalAmountsP223:
             format="json",
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            f"the negative pair must be the typed 400, got "
-            f"{response.status_code}: {response.data}"
+            f"the negative pair must be the typed 400, got {response.status_code}: {response.data}"
         )
-        body = (
-            response.json()
-            if hasattr(response, "json")
-            else dict(response.data)
-        )
+        body = response.json() if hasattr(response, "json") else dict(response.data)
         assert body.get("error", {}).get("code") != "internal_error", (
-            "the 500-class internal_error shape must never answer a "
-            "client-input error"
+            "the 500-class internal_error shape must never answer a client-input error"
         )
 
     def test_a2_single_negative_debit_alone_is_the_typed_400(
@@ -181,7 +185,6 @@ class TestNegativeJournalAmountsP223:
 
 def _p223_user() -> AppUser:
     from datetime import timedelta
-
 
     return AppUser.objects.create(
         id=uuid.uuid4(),
@@ -271,7 +274,7 @@ class TestIGDSEvidenceOnlyWritesP223:
         client, org = _p223_client_and_org(igds=True)
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
-            {"igds_approval_date": "2027-01-01"},
+            {"igds_approval_date": _tomorrow().isoformat()},
             format="json",
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
@@ -332,8 +335,7 @@ class TestTheTruthfulIGDSLabelP223:
         response = client.get(f"/api/v1/{org.id}/settings/")
         assert response.status_code == status.HTTP_200_OK, response.data
         assert response.data.get("igds_verification") == "none", (
-            f"an unapproved org must read 'none' — got "
-            f"{response.data.get('igds_verification')!r}"
+            f"an unapproved org must read 'none' — got {response.data.get('igds_verification')!r}"
         )
 
     def test_c2_withdrawn_org_reads_none_on_both_surfaces(self) -> None:
@@ -353,12 +355,10 @@ class TestTheTruthfulIGDSLabelP223:
         settings_body = client.get(f"/api/v1/{org.id}/settings/").data
         org_body = client.get(f"/api/v1/{org.id}/").json()
         assert settings_body.get("igds_verification") == "none", (
-            f"settings GET after withdrawal: "
-            f"{settings_body.get('igds_verification')!r}"
+            f"settings GET after withdrawal: {settings_body.get('igds_verification')!r}"
         )
         assert org_body.get("igds_verification") == "none", (
-            f"org payload after withdrawal: "
-            f"{org_body.get('igds_verification')!r}"
+            f"org payload after withdrawal: {org_body.get('igds_verification')!r}"
         )
 
 
@@ -381,8 +381,7 @@ class TestSettingsKeyTruthP223:
             format="json",
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            f"the unknown key must be the typed 400 — got "
-            f"{response.status_code}: {response.data}"
+            f"the unknown key must be the typed 400 — got {response.status_code}: {response.data}"
         )
 
     def test_d2_dereg_before_reg_is_refused(self) -> None:
@@ -462,9 +461,9 @@ class TestEmitSavepointP223:
                 is_active=True,
             )
         # the block committed: the contact row is visible OUTSIDE it
-        assert Contact.objects.filter(
-            name__startswith="p223-savepoint-"
-        ).exists(), "the follow-up write committed — the transaction survived"
+        assert Contact.objects.filter(name__startswith="p223-savepoint-").exists(), (
+            "the follow-up write committed — the transaction survived"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -557,9 +556,7 @@ class TestAppendEventOrgExistenceP223:
         from django.db import connection as _conn
 
         with _conn.cursor() as cur:
-            cur.execute(
-                "SELECT org_id FROM audit.event_log WHERE id = %s", [row_id]
-            )
+            cur.execute("SELECT org_id FROM audit.event_log WHERE id = %s", [row_id])
             landed = cur.fetchone()[0]
         assert str(landed) == str(test_organisation.id), (
             "the org anchor derives from the LIVE organisation row"
@@ -595,6 +592,5 @@ class TestTheSerializerBoundP223:
         for field_name in ("debit", "credit"):
             field = JournalLineCreateSerializer().fields[field_name]
             assert getattr(field, "min_value", None) == Decimal("0"), (
-                f"{field_name} must carry min_value=0 — got "
-                f"{getattr(field, 'min_value', None)!r}"
+                f"{field_name} must carry min_value=0 — got {getattr(field, 'min_value', None)!r}"
             )

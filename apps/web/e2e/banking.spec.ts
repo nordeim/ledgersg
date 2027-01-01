@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * LEDGERSG BANKING TESTS (P9/B-1..B-6)
@@ -75,7 +75,7 @@ async function ensureOutstandingInvoice(
       headers: auth,
     })
   ).json()) as { results: Array<{ org: { id: string } }> };
-  const orgId = orgs.results[0].org.id;
+  const orgId = pickDemoOrg(orgs, token);
 
   // P20/X-H1: this helper must be SELF-SUFFICIENT for the contact too —
   // it runs in the SECOND spec file (alphabetical order), and on a fresh
@@ -320,12 +320,15 @@ test("statement import sends real multipart and matches reconcile (P9/B-1, B-2, 
   // succeed: JSON.stringify(FormData) sent "{}" with a JSON content-type).
   // Run-unique description/reference: re-runs accumulate rows against the
   // live dev DB and must resolve only their own.
+  const statementDate = new Date().toISOString().slice(0, 10);
   await overlay.locator("#csv-file").setInputFiles({
     name: "statement.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
       "transaction_date,amount,description,reference\n" +
-        `2026-11-15,${amount},Payment received - E2E Statement ${runId},E2E-REF-${runId}\n`,
+        // P341: the statement date is the run date — a 2026 literal falls
+        // outside the demo book's current fiscal year after New Year 2027.
+        `${statementDate},${amount},Payment received - E2E Statement ${runId},E2E-REF-${runId}\n`,
       "utf8"
     ),
   });

@@ -60,7 +60,7 @@ was not executed.
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
    the corpus gate. Latest mirror-verified run (2026-12-21, P284 at
    `68cd9402` + fix `d3312859`, fresh volumes at schema v1.2.96): **4807 / 1381 / 86**;
-   the **P340** upstream brief (see the refresh summary) — the wave moves the target to **6055 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
+   the **P341** upstream brief (see the refresh summary) — the wave moves the target to **6057 / 1554 / 94** at **v1.2.109** (v1.2.109 — the P336 five-reports rung, census-blind, 48/158; the P332 posture rung:
    chk_igds_evidence VALIDATED + the dead audit.event_log INSERT grant revoked —
    census-blind, 48/158; the schema file's populated-database guard: a
    bare reload over a populated database REFUSES unless
@@ -1321,3 +1321,13 @@ The native reference sandbox answered the same gates green: vitest
 17 passed. A Docker host re-validates the in-container legs with one
 `bash docker/run_z_sandbox_tests.sh`. The manifest pins in §0.1 stay at
 the P336 wave (re-pinned).
+
+## P341 addendum (2027-01-01, session 687)
+
+- The seed step (`stack_seed` → `bootstrap_demo_substrate_session40.sh`) no longer needs a fresh registration
+  email on a re-run: a verified demo identity is detected by a successful login and the token ceremony is
+  skipped. Only a brand-new identity reads the verification token from `E2E_BACKEND_LOG`.
+- The e2e suite now selects the run's organisation from the token's `default_org_id` (`pickDemoOrg`), never
+  `organisations.results[0]` — on a long-lived database the first row can be a deactivated synthetic org.
+- Two filing specs (`f5-statutory-notes`, the P150 payment-evidence row) need an ENDED period; on a book
+  seeded in its first year they skip with an explicit reason — three skips is the honest January figure.

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import * as fs from "node:fs";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * P10 REMEDIATION SPECS (session 20)
@@ -73,8 +73,8 @@ async function defaultOrgId(page: import("@playwright/test").Page, token: string
   const orgs = (await response.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-  test.expect(orgs.results[0]?.org.id).toBeTruthy();
-  return orgs.results[0].org.id;
+  test.expect(pickDemoOrg(orgs, token)).toBeTruthy();
+  return pickDemoOrg(orgs, token);
 }
 
 /** Idempotent: ensure a known customer row exists for the picker test. */

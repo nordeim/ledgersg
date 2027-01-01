@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * LEDGERSG CREDIT-NOTES JOURNEY TESTS (P40)
@@ -69,7 +69,7 @@ async function resolveJourneyCreditNote(page: import("@playwright/test").Page) {
       headers: auth,
     })
   ).json()) as { results: Array<{ org: { id: string } }> };
-  const orgId = orgs.results[0]?.org.id;
+  const orgId = pickDemoOrg(orgs, token);
   test.expect(orgId).toBeTruthy();
 
   // the find: a standing DRAFT credit note carrying its original (the
@@ -335,7 +335,7 @@ async function resolveMarkerOriginal(page: import("@playwright/test").Page) {
       headers: auth,
     })
   ).json()) as { results: Array<{ org: { id: string } }> };
-  const orgId = orgs.results[0]?.org.id;
+  const orgId = pickDemoOrg(orgs, token);
   test.expect(orgId).toBeTruthy();
 
   // P46/FE-P46-M1: the marker-reuse contract, keyed on fields the

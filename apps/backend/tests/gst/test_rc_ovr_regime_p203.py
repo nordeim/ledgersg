@@ -54,6 +54,9 @@ from apps.gst.services.regime_monitor_service import (
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from contextlib import AbstractContextManager
+
     from rest_framework.test import APIClient
 
     from apps.core.models import Account, AppUser, Contact, TaxCode
@@ -67,6 +70,30 @@ OVR_GLOBAL_THRESHOLD = Decimal("1000000")
 
 AS_OF = date(2026, 12, 13)          # the pinned evaluation date (this cycle)
 BASIS_YEAR = 2025                    # the completed calendar year
+
+
+def _clock_at(as_of: date) -> AbstractContextManager[None]:
+    """P341 (the 2027-01-01 rollover class): the status VIEWS evaluate
+    at the real clock while these fixtures are pinned to ``AS_OF`` —
+    freeze the clock at the pin so the view reads the fixture's window
+    on any future run date."""
+    from contextlib import contextmanager
+    from datetime import UTC, datetime
+    from datetime import time as dt_time
+    from unittest.mock import patch
+
+    frozen = datetime.combine(as_of, dt_time(12, 0), tzinfo=UTC)
+
+    @contextmanager
+    def _frozen() -> Iterator[None]:
+        with (
+            patch.object(timezone, "localdate", return_value=as_of),
+            patch.object(timezone, "now", return_value=frozen),
+        ):
+            yield
+
+    return _frozen()
+
 
 
 def _hex() -> str:
@@ -644,9 +671,10 @@ class TestTheRegimeDispatchP203:
         """GET /gst/turnover-status/ answers the regime-aware body (the
         3.99.10 additive contract: the NONE org keeps today's keys +
         the regime word; an RC org answers the RC class body)."""
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/gst/turnover-status/"
-        )
+        with _clock_at(AS_OF):
+            response = auth_client.get(
+                f"/api/v1/{test_organisation.id}/gst/turnover-status/"
+            )
         assert response.status_code == 200, response.content
         body = response.json()
         assert body["registration_regime"] == "NONE", (
@@ -663,7 +691,8 @@ class TestTheRegimeDispatchP203:
             org, supplier, test_tax_codes["TX"], test_accounts["6100"],
             RC_THRESHOLD * 2,
         )
-        response = auth_client.get(f"/api/v1/{org.id}/gst/turnover-status/")
+        with _clock_at(AS_OF):
+            response = auth_client.get(f"/api/v1/{org.id}/gst/turnover-status/")
         assert response.status_code == 200, response.content
         body = response.json()
         assert body["registration_regime"] == "RC"

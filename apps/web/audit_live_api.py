@@ -137,7 +137,20 @@ try:
     )
     status, organisations, _ = call("/api/v1/auth/organisations/")
     require("list original organisations", 200, status, organisations)
-    original_default = organisations["results"][0]["org"]["id"] if organisations.get("results") else None
+    # P341: the restore target is the session's ACTUAL default organisation —
+    # the access token's ``default_org_id`` claim — never "the first listed
+    # org": DELETE is a soft delete, deactivated rows stay listed, and
+    # set-default-org answers 403 organisation_inactive for them.
+    def _original_default(tokens: dict, organisations: dict) -> str | None:
+        part = tokens["access"].split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        claimed = claims.get("default_org_id")
+        if isinstance(claimed, str) and claimed:
+            return claimed
+        active = [r for r in organisations.get("results", []) if r.get("org", {}).get("id")]
+        return active[0]["org"]["id"] if active else None
+
+    original_default = _original_default(login["tokens"], organisations)
 
     uen = f"2026{secrets.randbelow(90000) + 10000}D"
     status, org, _ = call(

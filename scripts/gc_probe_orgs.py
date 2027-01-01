@@ -312,6 +312,25 @@ def main() -> int:
             BankAccount.objects.filter(org__in=orgs).delete()
             UserOrganisation.objects.filter(org__in=orgs).delete()
             Role.objects.filter(org__in=orgs).delete()
+            # P341: the statutory-evidence org FKs are PROTECT/RESTRICT (the
+            # P325 classification), so a probe org's OWN evidence rows must
+            # fall first or the org delete raises ProtectedError — hit live
+            # on a reset after the UEN-claim e2e journey (PENDING UENClaim
+            # rows). Synthetic probe rows only: the org is being deleted.
+            from django.apps import apps as django_apps
+
+            for model_name in (
+                "ReminderDelivery",
+                "FilingBreakGlass",
+                "PDPABreachLog",
+                "ConsentRecord",
+                "UENClaim",
+            ):
+                try:
+                    model = django_apps.get_model("core", model_name)
+                except LookupError:
+                    continue
+                model.objects.filter(org__in=orgs).delete()
             deleted_org_rows, _ = orgs.delete()
             deleted_user_rows, _ = AppUser.objects.filter(
                 id__in=[u.id for u in users]

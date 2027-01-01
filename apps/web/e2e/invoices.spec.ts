@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * LEDGERSG INVOICE FORM TESTS (P3/D-5 + D-1/D-3 evidence)
@@ -51,7 +51,7 @@ async function ensureRevenueAccount(page: import("@playwright/test").Page, token
   const orgs = (await orgsResponse.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-  const orgId = orgs.results[0]?.org.id;
+  const orgId = pickDemoOrg(orgs, token);
   test.expect(orgId).toBeTruthy();
 
   const list = await page.request.get(
@@ -211,7 +211,7 @@ test.describe("Invoice detail page (P6/C-5 — real data)", () => {
   const orgs = (await orgsResponse.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-    const orgId = orgs.results[0]?.org.id;
+    const orgId = pickDemoOrg(orgs, token);
     test.expect(orgId).toBeTruthy();
 
     const listResponse = await page.request.get(
@@ -272,7 +272,7 @@ test.describe("Invoice detail — void flow (P7/F-1)", () => {
   const orgs = (await orgsResponse.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-    const orgId = orgs.results[0]?.org.id;
+    const orgId = pickDemoOrg(orgs, token);
     test.expect(orgId).toBeTruthy();
 
     const listResponse = await page.request.get(
@@ -369,7 +369,7 @@ test.describe("Invoices list pagination (P26/FE-P1 — the server-side pages)", 
     const orgs = (await orgsResponse.json()) as {
       results: Array<{ org: { id: string } }>;
     };
-    const orgId = orgs.results[0]?.org.id;
+    const orgId = pickDemoOrg(orgs, token);
     test.expect(orgId).toBeTruthy();
 
     // The line needs a REVENUE account and the SR tax code (P14/M-4).

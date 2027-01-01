@@ -78,3 +78,28 @@ export function forcedResetPassword(env: NodeJS.ProcessEnv = process.env): strin
   }
   return password;
 }
+
+// P341 (the shared-org selection): a long-lived demo stack accumulates
+// DEACTIVATED synthetic organisations (the API's DELETE is a soft delete and
+// the roster still lists them) — `results[0]` can be one of them, and every
+// org-scoped call below it answers 403 organisation_inactive. The session's
+// own default (the access token's `default_org_id` claim) wins; then the
+// canonical demo organisation; then the first row (the pre-fix behaviour).
+export function decodeJwtPayload(accessToken: string): Record<string, unknown> {
+  const part = accessToken.split(".")[1] ?? "";
+  return JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as Record<string, unknown>;
+}
+
+export function pickDemoOrg<T extends { org: { id: string; name?: string } }>(
+  orgs: { results?: T[] },
+  accessToken?: string,
+): string {
+  const rows = orgs.results ?? [];
+  if (accessToken) {
+    const claimed = decodeJwtPayload(accessToken)["default_org_id"];
+    if (typeof claimed === "string" && claimed) return claimed;
+  }
+  const canonical = rows.find((r) => r?.org?.name === "Demo Organisation");
+  if (canonical) return canonical.org.id;
+  return (rows[0] as T).org.id;
+}

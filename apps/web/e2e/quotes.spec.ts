@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { runEmail, runPassword } from "./creds";
+import { runEmail, runPassword, pickDemoOrg } from './creds';
 
 /**
  * LEDGERSG QUOTES TESTS (P8/Q-4)
@@ -86,7 +86,7 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
   const orgs = (await orgsResponse.json()) as {
     results: Array<{ org: { id: string } }>;
   };
-  const orgId = orgs.results[0]?.org.id;
+  const orgId = pickDemoOrg(orgs, token);
   test.expect(orgId).toBeTruthy();
 
   // P46/FE-P46-M1: the marker-reuse contract, keyed on fields the

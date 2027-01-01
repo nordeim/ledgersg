@@ -33,7 +33,7 @@ Rows (RED-first):
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -69,6 +69,40 @@ def _declaration(return_row: GSTReturn) -> dict[str, Any]:
     return decl
 
 
+def _open_period_for(org: Organisation, day: date) -> None:
+    """An OPEN fiscal period covering ``day`` (the P324 idiom,
+    date-parameterised: P341 — on the 1st of a month YESTERDAY lies in
+    a period the today-only helper never opens)."""
+    from apps.core.models import FiscalPeriod, FiscalYear
+
+    fy, _ = FiscalYear.objects.get_or_create(
+        org=org,
+        label=f"FY{day.year}",
+        defaults={
+            "start_date": date(day.year, 1, 1),
+            "end_date": date(day.year, 12, 31),
+            "is_closed": False,
+        },
+    )
+    FiscalPeriod.objects.get_or_create(
+        org=org,
+        label=f"{day.year}-{day.month:02d}",
+        defaults={
+            "fiscal_year": fy,
+            "period_number": day.month,
+            "start_date": date(day.year, day.month, 1),
+            "end_date": date(
+                day.year,
+                day.month,
+                (date(day.year, day.month + 1, 1) - date(day.year, day.month, 1)).days
+                if day.month < 12
+                else 31,
+            ),
+            "is_open": True,
+        },
+    )
+
+
 class TestTheEarlyFilingLane:
     def test_b1_early_filing_posts_dated_period_end(
         self,
@@ -84,7 +118,8 @@ class TestTheEarlyFilingLane:
         from django.utils import timezone
 
         org = test_organisation
-        _current_period(org)
+        _open_period_for(org, timezone.localdate())
+        _open_period_for(org, timezone.localdate() - timedelta(days=1))
         sale, exempt, p_tx, p_txre = _fixture(org, test_accounts)
         _post_all(org, (sale, exempt, p_tx, p_txre), test_user.id)
 
@@ -131,7 +166,8 @@ class TestTheEarlyFilingLane:
             entries = cursor.fetchall()
         assert len(entries) == 1, (
             "the early-filing lane must still post (RED at HEAD: the "
-            "self-lock refused and the swallow hid it)"
+            "self-lock refused and the swallow hid it) — declaration: "
+            f"{_declaration(filed).get('apportionment_gl')!r}"
         )
         assert entries[0][0] == row.period_end, (
             "the self-lock lane posts dated the period end (the "
