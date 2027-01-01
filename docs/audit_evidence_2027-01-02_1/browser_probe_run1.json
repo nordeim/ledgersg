@@ -1,0 +1,280 @@
+{
+  "checks": [
+    {
+      "name": "login document renders",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "path": "/login/"
+      }
+    },
+    {
+      "name": "credential submission outcome",
+      "passed": true,
+      "detail": {
+        "path": "/dashboard/",
+        "body": "Dashboard Command Center Real-time compliance and financial overview Refresh New Invoice Overdue Invoices 1 sales invoice(s) are overdue for payment. Review and follow up on overdue invoices. GST Payable Current period liability (Box 8) Box 8 SGD 0.00 SGD GST F5 Breakdown File F5 Show Data Table Box 8 S$0 S$1 S$2 S$3 S$4 GST F5: Box 8 Net GST Payable S$0.0000. The per-box breakdown (Boxes 1-14) is available in Reports, GST F5. Outstanding Receivables SGD 117.00 0 pending 1 invoices overdue Cash on Hand SGD 1,300.00 Revenue (MTD) SGD 0.00 Rolling 12-month sales 0% SAFE SGD 1,300.00 / SGD 1,000,000.00 A non-statutory rolling sales view — IRAS uses the calendar-year taxable-turnover test for th"
+      }
+    },
+    {
+      "name": "reload preserves session",
+      "passed": true,
+      "detail": {
+        "path": "/dashboard/"
+      }
+    },
+    {
+      "name": "reports route renders",
+      "passed": true,
+      "detail": {
+        "heading": "Reports"
+      }
+    },
+    {
+      "name": "invoices route renders",
+      "passed": true,
+      "detail": {
+        "rows": 1
+      }
+    },
+    {
+      "name": "logout returns to login",
+      "passed": true,
+      "detail": {
+        "path": "/login/"
+      }
+    },
+    {
+      "name": "logged-out session does not resurrect on reload",
+      "passed": true,
+      "detail": {
+        "path": "/login/"
+      }
+    },
+    {
+      "name": "no uncaught page errors",
+      "passed": true,
+      "detail": []
+    }
+  ],
+  "events": [
+    {
+      "type": "console",
+      "message": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-eval' 'unsafe-inline'\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is "
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 401 ()"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 401 ()"
+    },
+    {
+      "type": "console",
+      "message": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-eval' 'unsafe-inline'\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is "
+    },
+    {
+      "type": "console",
+      "message": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-eval' 'unsafe-inline'\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is "
+    },
+    {
+      "type": "console",
+      "message": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-eval' 'unsafe-inline'\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is "
+    },
+    {
+      "type": "console",
+      "message": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-eval' 'unsafe-inline'\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is "
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 401 ()"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 401 ()"
+    }
+  ],
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 401
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/dashboard/metrics/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/invitations/",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/dashboard/metrics/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/invitations/",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/banking/payments/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/financial/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/aged/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/gst/returns/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/financial/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/financial/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/reports/aged/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/gst/returns/deadlines/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/gst/turnover-status/",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/organisations/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6/invoicing/documents/",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 401
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 401
+    }
+  ]
+}

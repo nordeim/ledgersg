@@ -102,7 +102,7 @@ def test_the_last_repin_line_carries_the_current_wave() -> None:
     it (the P159 'headers current, bodies stale' drift class, on the
     register's own surface)."""
     text = INDEX.read_text(encoding="utf-8")
-    assert "**99 reports** · last re-pinned 2027-01-01 (P345)." in text, (
+    assert "**100 reports** · last re-pinned 2027-01-02 (P346)." in text, (
         "the AUDIT_INDEX re-pin line does not carry the P327 "
         "regeneration — the index and its provenance line drifted apart"
     )

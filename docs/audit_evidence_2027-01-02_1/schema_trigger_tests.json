@@ -1,0 +1,103 @@
+{
+  "audit_rows_no_guc": [
+    "SET"
+  ],
+  "tests": [
+    {
+      "test": "T1 sanctioned FILED->AMENDED (status + notes grow + declaration append)",
+      "expected": "ACCEPT",
+      "observed": "ACCEPT",
+      "ok": true,
+      "detail": "UPDATE 1",
+      "note": "the exact shape return_service.py:3304-3324 writes"
+    },
+    {
+      "test": "T2 FILED->AMENDED with declaration REWRITE (not containment)",
+      "expected": "REFUSE",
+      "observed": "REFUSE",
+      "ok": true,
+      "detail": "ERROR:  A AMENDED gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.",
+      "note": "GST-02: the statutory declaration must not be rewritable across the transition"
+    },
+    {
+      "test": "T3 FILED->AMENDED ALSO changing a non-sanctioned column (revision_no)",
+      "expected": "REFUSE",
+      "observed": "REFUSE",
+      "ok": true,
+      "detail": "ERROR:  A AMENDED gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.",
+      "note": ""
+    },
+    {
+      "test": "T4 FILED->AMENDED with notes SHRUNK/rewritten",
+      "expected": "REFUSE",
+      "observed": "REFUSE",
+      "ok": true,
+      "detail": "ERROR:  A AMENDED gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.",
+      "note": ""
+    },
+    {
+      "test": "T5 FILED->AMENDED with declaration NULL->value introduction",
+      "expected": "REFUSE",
+      "observed": "ACCEPT",
+      "ok": false,
+      "detail": "UPDATE 0",
+      "note": "no matching row would be a vacuous pass; checked via row count below"
+    },
+    {
+      "test": "T6 DRAFT snapshot change WITHOUT computed_at re-stamp",
+      "expected": "REFUSE",
+      "observed": "REFUSE",
+      "ok": true,
+      "detail": "ERROR:  gst.return.computed_boxes_snapshot is the compute-time evidence (P324) and may change only in the statement that re-stamps computed_at (P336).",
+      "note": "GST-08: the compute-time snapshot may change only with computed_at"
+    },
+    {
+      "test": "T7 DRAFT snapshot change WITH computed_at re-stamp",
+      "expected": "ACCEPT",
+      "observed": "ACCEPT",
+      "ok": true,
+      "detail": "UPDATE 1",
+      "note": "the compute's own write shape"
+    },
+    {
+      "test": "T8 FILED row: legal_hold toggle (retention metadata arm)",
+      "expected": "ACCEPT",
+      "observed": "ACCEPT",
+      "ok": true,
+      "detail": "UPDATE 1",
+      "note": ""
+    },
+    {
+      "test": "T9 FILED row: box rewrite refused",
+      "expected": "REFUSE",
+      "observed": "REFUSE",
+      "ok": true,
+      "detail": "ERROR:  A AMENDED gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail), the one-shot payment recording, or the append-only AMENDED-row evidence (P232) may touch it.",
+      "note": ""
+    },
+    {
+      "test": "T10 FILED row: DELETE refused",
+      "expected": "REFUSE",
+      "observed": "REFUSE",
+      "ok": true,
+      "detail": "ERROR:  A AMENDED gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow; the sole exception is the authorised post-floor purge \u2014 P282).",
+      "note": ""
+    }
+  ],
+  "audit_rows_owner_view": [],
+  "audit_columns": "id,org_id,user_id,session_id,action,entity_schema,entity_table,entity_id,old_data,new_data,changed_fields,ip_address,user_agent,request_path,created_at",
+  "audit_policies": [
+    "rls_delete_event_log DELETE false / with_check=",
+    "rls_select_event_log SELECT ((org_id = core.current_org_id()) OR ((org_id IS NULL) AND (core.current_org_id() IS NULL))) / with_check=",
+    "rls_update_event_log UPDATE false / with_check="
+  ],
+  "fixture": [
+    "00000000-0000-4000-8000-0000000000a1 FILED",
+    "00000000-0000-4000-8000-0000000000d1 DRAFT"
+  ],
+  "filed_row_status_after_tests": "AMENDED",
+  "summary": {
+    "total": 10,
+    "ok": 9
+  }
+}

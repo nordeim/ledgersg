@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import secrets
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -253,19 +254,31 @@ try:
     if deposit_liability:
         sales_lines.append(line(deposit_liability["id"], "Refundable BCRS deposit", "10.00", tax["NA"]["id"], True))
     create_document(org_id, "SALES_INVOICE", contacts["CUSTOMER"], f"AUDIT-{RUN}-SALES", sales_lines)
+    # P346 (the 2027-01-02_1 independent report, Section 4): the reverse-
+    # charge line rides its OWN purchase. A document that mixes taxed lines
+    # with an RC line reads MIXED_REVIEW_REQUIRED on the coverage ledger (the
+    # P330 doctrine); only a PURE reverse-charge document carries the
+    # statutory OUT_OF_SCOPE exclusion. The F5 boxes are line-based, so
+    # splitting the document leaves every expected figure unchanged.
     purchase_lines = [
         line(expense["id"], "Directly attributable taxable purchase", "200.00", tax["TX"]["id"]),
         line(expense["id"], "Residual mixed-use purchase", "100.00", tax["TX-RE"]["id"]),
-        line(expense["id"], "Reverse-charge imported service", "400.00", tax["RS"]["id"]),
     ]
     create_document(org_id, "PURCHASE_INVOICE", contacts["SUPPLIER"], f"AUDIT-{RUN}-PURCHASE", purchase_lines)
+    create_document(
+        org_id,
+        "PURCHASE_INVOICE",
+        contacts["SUPPLIER"],
+        f"AUDIT-{RUN}-RC",
+        [line(expense["id"], "Reverse-charge imported service", "400.00", tax["RS"]["id"])],
+    )
 
     status, periods, _ = call(
         api + "/gst/returns/",
         "POST",
         {"filing_frequency": "MONTHLY", "start_date": PERIOD_START, "periods": 1},
     )
-    require("create January F5 period", 201, status, periods)
+    require("create the scenario F5 period", 201, status, periods)
     return_id = periods["results"][0]["id"]
     status, computed, _ = call(api + f"/gst/returns/{return_id}/?force=true", "POST", {})
     require("compute mixed F5", 200, status, computed)
@@ -306,16 +319,48 @@ try:
     status, coverage, _ = call(api + "/peppol/invoice-now-coverage/?limit=20")
     require("read InvoiceNow coverage", 200, status, coverage)
     coverage_rows = coverage.get("rows") or coverage.get("results") or []
+    # P346: the row's status key is the serializer's own — ``submission_status``
+    # (the ledger's shape since P249); ``status`` was never a row key.
+    statuses = {row.get("document_ref"): row.get("submission_status") for row in coverage_rows}
+    supply_types = {row.get("document_ref"): row.get("supply_type") for row in coverage_rows}
     rs_rows = [row for row in coverage_rows if row.get("supply_type") == "OUT_OF_SCOPE" and "reverse charge" in (row.get("exclusion_reason") or "").lower()]
-    record("reverse-charge coverage excluded", len(rs_rows) == 1, {"matching_rows": len(rs_rows)})
+    record("reverse-charge coverage excluded", len(rs_rows) == 1, {"matching_rows": len(rs_rows), "supply_types": supply_types})
     if deposit_liability:
         sales_coverage = [row for row in coverage_rows if row.get("direction") == "OUTWARD" and decimal_value(row.get("net_amount", 0)) == Decimal("2300.00")]
         record("BCRS deposit excluded from coverage net amount", len(sales_coverage) == 1, {"matching_rows": len(sales_coverage)})
-    premature = [row for row in coverage_rows if row.get("status") == "OVERDUE_NEVER_SUBMITTED" and row.get("supply_type") != "OUT_OF_SCOPE"]
+    else:
+        # Self-diagnosing failure: the unfiltered read distinguishes "never
+        # seeded for this org" (same count without the filter) from "seeded
+        # but inactive" (a larger unfiltered count). The schema function
+        # core.seed_default_chart_of_accounts seeds 102 active accounts incl.
+        # 2510 on a fresh local load — a mirror that answers 65 is a
+        # mirror-side difference the operator must resolve (the 2027-01-02_1
+        # report's F-05).
+        status, all_accounts, _ = call(api + "/accounts/?limit=500")
+        unfiltered_count = all_accounts.get("count") if isinstance(all_accounts, dict) else None
+        has_2510_any_state = any(row.get("code") == "2510" for row in (all_accounts.get("results") or [])) if isinstance(all_accounts, dict) else None
+        record(
+            "BCRS deposit account 2510 present in the fresh chart of accounts",
+            False,
+            {
+                "active_account_count": accounts.get("count"),
+                "unfiltered_account_count": unfiltered_count,
+                "has_2510_in_any_state": has_2510_any_state,
+                "note": "the BCRS coverage leg did not run: no active account 2510 on this organisation (the 2027-01-02_1 report's F-05)",
+            },
+        )
+    # P346: the honest-read contract — a document that was never transmitted
+    # must never be presented as submitted. The ledger's deadline is the F5
+    # filing due date (the IRAS earlier-of rule), so a freshly issued document
+    # is PENDING, not overdue; mixed-tax documents park in REVIEW_REQUIRED (the
+    # P280 doctrine) and stay outside the overdue totals by design — the
+    # 2027-01-02_1 report's F-04 / GSTA-04 / GSTA-05 register that doctrine
+    # and the missing cohort engine for an owner ruling.
+    reported_submitted = [ref for ref, value in statuses.items() if value in ("SUBMITTED", "LATE_SUBMITTED", "DECLARED")]
     record(
-        "pre-mandate InvoiceNow rows currently marked overdue",
-        bool(premature),
-        {"overdue_row_count": len(premature), "note": "Synthetic existing business registered 2025 with small annual supplies; current IRAS cohort begins 2028"},
+        "never-submitted InvoiceNow rows are not reported as submitted",
+        len(statuses) >= 2 and not reported_submitted and coverage.get("totals", {}).get("submitted", 0) == 0,
+        {"row_statuses": statuses, "reported_submitted": reported_submitted},
     )
 
     filing_reference = f"SYNTHETIC-{RUN}-NOT-IRAS"[:50]
@@ -412,3 +457,6 @@ finally:
     record("cleanup finished", all(item.get("deleted") for item in cleanup["organisations"]) and cleanup["logout"] is True, cleanup)
 
 print("SUMMARY " + json.dumps({"passed": sum(1 for item in results if item["passed"]), "failed": sum(1 for item in results if not item["passed"]), "total": len(results)}), flush=True)
+# P346: a harness that fails rows must fail its caller too — the exit code is
+# the gate a CI lane or the z-sandbox runner watches.
+sys.exit(1 if any(not item["passed"] for item in results) else 0)

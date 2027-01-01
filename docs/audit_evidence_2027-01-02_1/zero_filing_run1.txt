@@ -1,0 +1,22 @@
+### RUN 1: audit_zero_filing.py  2027-01-01T22:08:26Z
+PASS demo login for closed-period lifecycle {"status": 200}
+PASS capture original default organisation {"status": 200}
+PASS create zero-activity synthetic organisation {"status": 201}
+PASS set monthly filing frequency {"status": 200}
+PASS create closed December 2026 F5 period {"status": 201}
+PASS compute zero-activity F5 {"status": 200}
+PASS zero-activity F5 boxes are exactly zero {"box4_total_supplies": "0", "box6_output_tax": "0", "box7_input_tax_claimable": "0", "box8_net_gst": "0"}
+PASS review zero-activity F5 {"status": 200}
+PASS file zero-activity F5 locally {"status": 200}
+PASS zero F5 declaration uses durable compute snapshot {"snapshot_source": "computed_boxes_snapshot", "filing_reference": "ZERO-1798841306-bb5a41-NOT-IRAS"}
+PASS FILED F5 force-recompute refused immutably {"code": "return_filed_immutable", "message": "Cannot recalculate F5 for status 'FILED': the filed return is the statutory record and is immutable. Use the amendment flow to correct it.", "details": {}}
+PASS request zero-value F7 {"status": 201}
+PASS compute zero-value F7 {"status": 200}
+PASS review zero-value F7 {"status": 200}
+PASS file zero-value F7 locally {"status": 200}
+PASS fresh source-return read {"status": 200}
+PASS F7 supersedes source F5 as AMENDED {"status": "AMENDED"}
+PASS fresh F7 read {"status": 200}
+PASS F7 declaration and supersession evidence survive fresh read {"posted": false, "skip_reason": "no_entry_to_reverse"}
+PASS zero-activity cleanup {"organisation_deleted": true, "default_restored": true, "logout": true}
+SUMMARY {"passed": 20, "failed": 0, "total": 20}

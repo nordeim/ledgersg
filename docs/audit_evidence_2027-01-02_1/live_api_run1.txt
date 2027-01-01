@@ -1,0 +1,46 @@
+### RUN 1: audit_live_api.py  2027-01-01T22:07:48Z
+PASS demo login {"status": 200}
+PASS own-token offline HMAC matches published runner key (mirror only) {"algorithm": "HS256", "lifetime_seconds": 3600, "on_mirror": true}
+PASS login cookie transport posture {"cookie_names": ["refresh_token", "session_hint"], "all_lack_secure": true}
+PASS read shared-account MFA status {"status": 200}
+PASS shared Owner MFA state captured {"enabled": false, "pending": false, "recovery_codes_remaining": 0}
+PASS list original organisations {"status": 200}
+PASS create isolated synthetic organisation {"status": 201}
+PASS set supplier address {"status": 200}
+PASS set monthly filing frequency {"status": 200}
+PASS list fiscal periods {"status": 200}
+PASS scenario fiscal calendar derived {"period_start": "2026-12-01", "issue_date": "2026-12-01"}
+PASS create synthetic customer {"status": 201}
+PASS create synthetic supplier {"status": 201}
+PASS list chart of accounts {"status": 200}
+PASS list effective tax codes {"status": 200}
+PASS create AUDIT-1798841268-b516cd-SALES {"status": 201}
+PASS approve AUDIT-1798841268-b516cd-SALES {"status": 200}
+PASS create AUDIT-1798841268-b516cd-PURCHASE {"status": 201}
+PASS approve AUDIT-1798841268-b516cd-PURCHASE {"status": 200}
+PASS create January F5 period {"status": 201}
+PASS compute mixed F5 {"status": 200}
+PASS independent mixed-F5 box arithmetic {"expected": {"box1_std_rated_supplies": "1900.00", "box2_zero_rated_supplies": "500.00", "box3_exempt_supplies": "300.00", "box4_total_supplies": "2700.00", "box5_total_taxable_purchases": "700.00", "box6_output_tax": "171.00", "box7_input_tax_claimable": "57.15", "box8_net_gst": "113.85", "box13_total_revenue": "2300.00"}, "observed": {"box1_std_rated_supplies": "1900.00", "box2_zero_rated_supplies": "500.00", "box3_exempt_supplies": "300.00", "box4_total_supplies": "2700.00", "box5_total_taxable_purchases": "700.00", "box6_output_tax": "171.00", "box7_input_tax_claimable": "57.15", "box8_net_gst": "113.85", "box13_total_revenue": "2300.00"}}
+PASS independent 87% standard-method apportionment {"residual_input_tax": "45.00", "taxable_supplies": "2000.00", "total_supplies": "2300.00", "numerator_used": "2000.00", "denominator_used": "2300.00", "exempt_reg33_supplies": "0.00", "exempt_non_reg33_supplies": "300.00", "exempt_incidental_supplies": "0.00", "reg35_test_satisfied": false, "provisional": true, "org_classification": "standard", "reg34_caveat": "The regulation-33 numerator applies only to non-regulation 34 businesses (IRAS guide para 5.1 \u2014 banks, insurers, pawnbrokers, debt factors and the like). A regulation 34 business overrides Box 7 through the REVIEWED box-override path instead.", "recovery_rate": 87, "apportioned_input_tax": "39.15", "de_minimis_satisfied": false, "legacy_fallback_rows": 0, "box13_document_basis": "2300.00", "box13_out_of_scope": "0.00", "box13_gl_variance": "0.00"}
+PASS review below-direct Box 7 {"status": 200}
+PASS read InvoiceNow coverage {"status": 200}
+FAIL reverse-charge coverage excluded {"matching_rows": 0}
+FAIL pre-mandate InvoiceNow rows currently marked overdue {"overdue_row_count": 0, "note": "Synthetic existing business registered 2025 with small annual supplies; current IRAS cohort begins 2028"}
+PASS file synthetic F5 locally {"status": 200}
+PASS F5 filing preserves computed and review evidence {"snapshot_source": "computed_boxes_snapshot", "override_count": 1}
+PASS read trial balance {"status": 200}
+PASS F5 filed Box 7 equals GL 1600 {"gl_1600": "10.0000"}
+PASS F5 controlled below-direct reduction posted {"posted": true, "entry_date": "2027-01-02", "entry_id": "367a7e84-d139-4b0f-a706-0fb9035ae2db", "direction": "reduction", "derived": "-8.00", "at": "2027-01-01T22:07:53.705741+00:00"}
+PASS request synthetic F7 {"status": 201}
+PASS compute synthetic F7 {"status": 200}
+PASS review synthetic F7 {"status": 200}
+PASS file synthetic F7 locally {"status": 200}
+PASS read trial balance {"status": 200}
+PASS F7 filed Box 7 equals GL 1600 {"gl_1600": "12.0000"}
+PASS F7 supersession evidence survives fresh read {"posted": true, "entry_id": "1e238f99-10b1-4793-8242-f8f6744aacdd", "entry_date": "2027-01-02"}
+PASS fresh F7 read {"status": 200}
+PASS F7 fresh-read declaration retained null
+PASS FILED source return cannot be recomputed {"status": {"code": "return_filed_immutable", "message": "Cannot recalculate F5 for status 'AMENDED': the filed return is the statutory record and is immutable. Use the amendment flow to correct it.", "details": {}}, "http": true}
+PASS immutability refusal has typed details {"code": "return_filed_immutable", "message": "Cannot recalculate F5 for status 'AMENDED': the filed return is the statutory record and is immutable. Use the amendment flow to correct it.", "details": {}}
+PASS cleanup finished {"organisations": [{"deleted": true, "status": 204}], "default_restored": true, "logout": true}
+SUMMARY {"passed": 42, "failed": 2, "total": 44}

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6073/0F/0S — the P338 count; the corpus re-aims with
+backend pytest (6084/0F/0S — the P346 count; the corpus re-aims with
 every wave), web vitest (1554/1554), the Playwright e2e
 (94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3698,3 +3698,11 @@ own lessons:
 - **The full matrix on one session:** pytest (the backend venv, the PG binaries on PATH) · vitest · the e2e loop
   (run, then `reset_substrate.py --full`) · both Python harnesses (no concurrent e2e) · the browser probe. The
   corpus pins every figure — running them all live is the baseline the registered rulings stand on.
+
+## P346 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 697)
+
+- **PostgreSQL:** `PG_BASE=/tmp/pg17 bash docs/setup_pg_z.sh` provisions 17.12 rootless; the pip wheel `pgserver` bundles PostgreSQL 16 WITHOUT `pg_trgm`, which the schema needs (`CREATE EXTENSION pg_trgm`, line 120) — use the script, not the wheel.
+- **The app role needs LOGIN:** the schema provisions `ledgersg_app` as NOLOGIN. Besides the dev-parity password, run `ALTER ROLE ledgersg_app LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';` as `postgres` — otherwise the 19 real-PostgreSQL drill families (p64/p65/p134/p160/p174/p177) fail with `role "ledgersg_app" is not permitted to log in`.
+- **The gate knobs that make the suite zero-skip here:** export `SECRET_KEY` (any non-published value), `DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change DB_HOST=127.0.0.1 DJANGO_SETTINGS_MODULE=config.settings.testing`, `PG_BIN=<prefix>/root/usr/lib/postgresql/17/bin/psql`, `PGPASSWORD=ledgersg_secret_to_change`, `REDIS_URL` and `TEST_REDIS_URL=redis://localhost:6379/1`. `redis-cli` is not built by `setup_leg_redis.sh` (only `redis-server`); the suite does not need it.
+- **A lone-surrogate test body:** DRF's in-process JSON renderer cannot encode a lone UTF-16 surrogate (`ensure_ascii=False`); a test that must send one pre-encodes the body with `json.dumps` (the `\ud800` escape a real client sends) and posts it with `content_type="application/json"` — `tests/security/test_lone_surrogate_totp_p346.py` is the pattern.
+- **The corpus re-pin walk:** bump `scripts/status_manifest.json`, then let the gates name every surface (`test_no_status_corpus_drift_p84`, `test_corpus_pins_p233/p234/p235`, `test_z_sandbox_count_parity_p178`, `test_unpinned_surface_truth_p213`, `test_pad_metric_truth_p159`, `test_audit_index_truth_p327`) — this wave they reached the Hostinger skill's `+ this 1 =` arithmetic row, the dev-sandbox skill header, the API guide's matrix line, AGENTS.md's badge cell and the poster's six figures.

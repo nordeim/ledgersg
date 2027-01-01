@@ -8292,4 +8292,13 @@ No endpoint, envelope or status code changed in this wave. The notes:
 
 No endpoint, envelope or status code changed in this wave. The note:
 
-- The complete verification matrix was executed in one session on the current tree: the backend suite (6073 rows), the web unit suite (195 files / 1554 rows — executed live for the first time in several waves; the corpus figure holds), the e2e suite (94 rows), both Python audit harnesses and the browser probe. No consumer-visible behaviour changed; the matrix is the baseline the registered rulings stand on.
+- The complete verification matrix was executed in one session on the current tree: the backend suite (6084 rows), the web unit suite (195 files / 1554 rows — executed live for the first time in several waves; the corpus figure holds), the e2e suite (94 rows), both Python audit harnesses and the browser probe. No consumer-visible behaviour changed; the matrix is the baseline the registered rulings stand on.
+
+## P346 Addendum — the tax-code statutory flags (2027-01-02, session 697)
+
+`GET /api/v1/{org_id}/gst/tax-codes/` rows and `GET /api/v1/{org_id}/gst/tax-codes/{tax_code_id}/` now carry two additive boolean fields that the F5 engine and the InvoiceNow coverage ledger already dispatch on:
+
+- `is_reverse_charge` — TRUE for the `RS` / `RS-AT` family (reverse charge on imported services); a reverse-charge line is a statutory InvoiceNow exclusion and is excluded from the apportionment numerator/denominator.
+- `is_residual_input_tax` — TRUE for `TX-RE` and the non-claimable `RS` rows (the residual input-tax pool that rides the apportionment recovery rate).
+
+Every existing key is unchanged. The live-audit harness `apps/web/audit_live_api.py` now reads the coverage row status under its real key `submission_status` and exits 1 when any row fails, so a CI lane or the z-sandbox runner can gate on its exit code.

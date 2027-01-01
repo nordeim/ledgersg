@@ -320,8 +320,14 @@ def _matched_counter(secret: str, code: str) -> int | None:
         # crashed the request into a 500 and skipped the device
         # failure accounting. The bytes form never raises; a non-ASCII
         # code simply never matches (the typed invalid_totp path).
+        # P346 (the 2027-01-02_1 report's MFAA-03): the STRICT default codec
+        # still raises UnicodeEncodeError on a LONE surrogate (it has no
+        # UTF-8 form) — a JSON body can carry one ("\ud80023456"), and the
+        # 500 skipped the device failure accounting. surrogatepass encodes
+        # it as bytes that can never equal the ASCII digits, so the
+        # comparator holds its never-raise contract for every str input.
         expected = _totp(secret).at(candidate * TOTP_STEP)
-        if hmac.compare_digest(expected.encode(), code.encode()):
+        if hmac.compare_digest(expected.encode(), code.encode("utf-8", "surrogatepass")):
             return candidate
     return None
 

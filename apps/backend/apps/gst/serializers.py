@@ -61,6 +61,12 @@ class TaxCodeListSerializer(serializers.ModelSerializer[TaxCode]):
             "f5_supply_box",
             "f5_purchase_box",
             "f5_tax_box",
+            # P346 (the 2027-01-02_1 report's GSTA-09): the two statutory
+            # flags the F5 engine and the InvoiceNow coverage ledger already
+            # dispatch on — additive, so a client can identify a reverse-
+            # charge / residual-input-tax code from the API itself.
+            "is_reverse_charge",
+            "is_residual_input_tax",
             "effective_from",
             # P196: the window's other bound + the row's own truth
             "effective_to",
@@ -115,6 +121,9 @@ class TaxCodeDetailSerializer(serializers.ModelSerializer[TaxCode]):
             "f5_supply_box",
             "f5_purchase_box",
             "f5_tax_box",
+            # P346 (GSTA-09): mirror the list serializer's additive flags
+            "is_reverse_charge",
+            "is_residual_input_tax",
             "effective_from",
             "effective_to",
             "created_at",

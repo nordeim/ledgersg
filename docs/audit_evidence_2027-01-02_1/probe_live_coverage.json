@@ -1,0 +1,683 @@
+{
+  "run": "1798841316-af46ff",
+  "started_utc": "2027-01-01T22:08:36.886600+00:00",
+  "org_list_count": 6,
+  "org_list_sample": [
+    {
+      "id": "3c2468d7-b1ef-4554-b43e-9a7dc12e8ed6",
+      "name": "Demo Organisation",
+      "role": {
+        "id": "3f1c3929-8972-4a10-8dcd-102475b1542c",
+        "name": "Owner",
+        "can_manage_org": true,
+        "can_manage_users": true,
+        "can_manage_coa": true,
+        "can_create_invoices": true,
+        "can_approve_invoices": true,
+        "can_void_invoices": true,
+        "can_create_journals": true,
+        "can_manage_banking": true,
+        "can_file_gst": true,
+        "can_view_reports": true,
+        "can_export_data": true,
+        "can_view_contact_pii": true
+      }
+    },
+    {
+      "id": "35574893-86bb-4d25-aaa9-e7f25a9a369d",
+      "name": "Demo Tenant Two",
+      "role": {
+        "id": "a5b35d5b-d8ab-4c71-889b-4da0083dcd1a",
+        "name": "Owner",
+        "can_manage_org": true,
+        "can_manage_users": true,
+        "can_manage_coa": true,
+        "can_create_invoices": true,
+        "can_approve_invoices": true,
+        "can_void_invoices": true,
+        "can_create_journals": true,
+        "can_manage_banking": true,
+        "can_file_gst": true,
+        "can_view_reports": true,
+        "can_export_data": true,
+        "can_view_contact_pii": true
+      }
+    },
+    {
+      "id": "8b407e35-ea73-47d3-a49f-ca6a1ef0bd9f",
+      "name": "ZZ-AUDIT-1798839691-6c73da-NOT-IRAS",
+      "role": {
+        "id": "c9b173ce-1818-4f13-af9b-2c612170c5de",
+        "name": "Owner",
+        "can_manage_org": true,
+        "can_manage_users": true,
+        "can_manage_coa": true,
+        "can_create_invoices": true,
+        "can_approve_invoices": true,
+        "can_void_invoices": true,
+        "can_create_journals": true,
+        "can_manage_banking": true,
+        "can_file_gst": true,
+        "can_view_reports": true,
+        "can_export_data": true,
+        "can_view_contact_pii": true
+      }
+    },
+    {
+      "id": "88d2e05d-6ea3-4a6c-9228-cf4ab363d928",
+      "name": "ZZ-AUDIT-1798841268-b516cd-NOT-IRAS",
+      "role": {
+        "id": "7a8edf73-584f-4eaa-925d-fd9012a7a70f",
+        "name": "Owner",
+        "can_manage_org": true,
+        "can_manage_users": true,
+        "can_manage_coa": true,
+        "can_create_invoices": true,
+        "can_approve_invoices": true,
+        "can_void_invoices": true,
+        "can_create_journals": true,
+        "can_manage_banking": true,
+        "can_file_gst": true,
+        "can_view_reports": true,
+        "can_export_data": true,
+        "can_view_contact_pii": true
+      }
+    },
+    {
+      "id": "3a1f334c-37de-4993-af3a-c49b98e53325",
+      "name": "ZZ-AUDIT-ZERO-1798839819-5ff71a-NOT-IRAS",
+      "role": {
+        "id": "7f62608b-62a1-42b4-b9f5-eab31e1a0f50",
+        "name": "Owner",
+        "can_manage_org": true,
+        "can_manage_users": true,
+        "can_manage_coa": true,
+        "can_create_invoices": true,
+        "can_approve_invoices": true,
+        "can_void_invoices": true,
+        "can_create_journals": true,
+        "can_manage_banking": true,
+        "can_file_gst": true,
+        "can_view_reports": true,
+        "can_export_data": true,
+        "can_view_contact_pii": true
+      }
+    },
+    {
+      "id": "73d33799-1839-4b8c-bbc4-9f02ec8d3839",
+      "name": "ZZ-AUDIT-ZERO-1798841306-bb5a41-NOT-IRAS",
+      "role": {
+        "id": "e226ff16-1f38-4f78-a8cc-062e01167362",
+        "name": "Owner",
+        "can_manage_org": true,
+        "can_manage_users": true,
+        "can_manage_coa": true,
+        "can_create_invoices": true,
+        "can_approve_invoices": true,
+        "can_void_invoices": true,
+        "can_create_journals": true,
+        "can_manage_banking": true,
+        "can_file_gst": true,
+        "can_view_reports": true,
+        "can_export_data": true,
+        "can_view_contact_pii": true
+      }
+    }
+  ],
+  "fiscal_period_count": 12,
+  "fiscal_periods": [
+    [
+      "2027-11-01",
+      "2027-11-30",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-10-01",
+      "2027-10-31",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-09-01",
+      "2027-09-30",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-08-01",
+      "2027-08-31",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-07-01",
+      "2027-07-31",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-06-01",
+      "2027-06-30",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-05-01",
+      "2027-05-31",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-04-01",
+      "2027-04-30",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-03-01",
+      "2027-03-31",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-02-01",
+      "2027-02-28",
+      null,
+      "OPEN"
+    ],
+    [
+      "2027-01-01",
+      "2027-01-31",
+      null,
+      "OPEN"
+    ],
+    [
+      "2026-12-01",
+      "2026-12-31",
+      null,
+      "OPEN"
+    ]
+  ],
+  "scenario_period": {
+    "start": "2026-12-01",
+    "end": "2026-12-31",
+    "is_open": null
+  },
+  "returns_before_create": {
+    "http": 200,
+    "count": 0,
+    "rows": []
+  },
+  "accounts_count": 65,
+  "account_codes": [
+    "1000",
+    "1500",
+    "2000",
+    "2700",
+    "3000",
+    "3100",
+    "3200",
+    "3300",
+    "3400",
+    "3500",
+    "4000",
+    "4100",
+    "4200",
+    "4300",
+    "5000",
+    "5100",
+    "5200",
+    "5300",
+    "5400",
+    "6000",
+    "6010",
+    "6020",
+    "6030",
+    "6040",
+    "6050",
+    "6060",
+    "6070",
+    "6100",
+    "6110",
+    "6120",
+    "6200",
+    "6210",
+    "6220",
+    "6300",
+    "6310",
+    "6400",
+    "6500",
+    "6510",
+    "6520",
+    "6530",
+    "6600",
+    "6610",
+    "6620",
+    "6630",
+    "6700",
+    "6710",
+    "6720",
+    "6800",
+    "6810",
+    "6900",
+    "6910",
+    "6950",
+    "6980",
+    "6990",
+    "7000",
+    "7100",
+    "7200",
+    "7300",
+    "7400",
+    "7500",
+    "7600",
+    "8000",
+    "8100",
+    "8200",
+    "8300"
+  ],
+  "deposit_liability_2510_present": false,
+  "liability_accounts_2xxx": [
+    "2000",
+    "2700"
+  ],
+  "tax_codes": [
+    {
+      "code": "BL",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "DS",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": 1,
+      "f5_tax_box": 6
+    },
+    {
+      "code": "EP",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "ES",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": 3,
+      "f5_tax_box": null
+    },
+    {
+      "code": "ES33",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": 3,
+      "f5_tax_box": null
+    },
+    {
+      "code": "ESN33",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": 3,
+      "f5_tax_box": null
+    },
+    {
+      "code": "IM",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": 7
+    },
+    {
+      "code": "ME",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "NA",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "OP",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "OS",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "RS",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": 7
+    },
+    {
+      "code": "RS-AT",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": 7
+    },
+    {
+      "code": "SR",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": 1,
+      "f5_tax_box": 6
+    },
+    {
+      "code": "TX",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": 7
+    },
+    {
+      "code": "TX-E",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "TX-RE",
+      "rate": "0.0900",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": 7
+    },
+    {
+      "code": "ZP",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": null,
+      "f5_tax_box": null
+    },
+    {
+      "code": "ZR",
+      "rate": "0.0000",
+      "is_reverse_charge": null,
+      "f5_supply_box": 2,
+      "f5_tax_box": null
+    }
+  ],
+  "computed_boxes": {
+    "box1_std_rated_supplies": "1900.00",
+    "box2_zero_rated_supplies": "500.00",
+    "box3_exempt_supplies": "300.00",
+    "box4_total_supplies": "2700.00",
+    "box5_total_taxable_purchases": "700.00",
+    "box6_output_tax": "171.00",
+    "box7_input_tax_claimable": "57.15",
+    "box8_net_gst": "113.85",
+    "box9_imports_under_schemes": "0",
+    "box10_tourist_refund": "0",
+    "box11_bad_debt_relief": "0",
+    "box12_pre_reg_input_tax": "0",
+    "box13_total_revenue": "2300.00",
+    "box14_reverse_charge_supplies": "400.00",
+    "box15_electronic_marketplace": "0",
+    "box16_lvg_marketplace": "0",
+    "box17_lvg_own_supply": "0",
+    "box18_net_gst_copy": "0",
+    "box19_deferred_import_gst": "0",
+    "box20_total_tax": "0",
+    "box21_imports_under_scheme": "0",
+    "igds_section": "not_applicable"
+  },
+  "computed_apportionment": {
+    "residual_input_tax": "45.00",
+    "taxable_supplies": "2000.00",
+    "total_supplies": "2300.00",
+    "numerator_used": "2000.00",
+    "denominator_used": "2300.00",
+    "exempt_reg33_supplies": "0.00",
+    "exempt_non_reg33_supplies": "300.00",
+    "exempt_incidental_supplies": "0.00",
+    "reg35_test_satisfied": false,
+    "provisional": true,
+    "org_classification": "standard",
+    "reg34_caveat": "The regulation-33 numerator applies only to non-regulation 34 businesses (IRAS guide para 5.1 \u2014 banks, insurers, pawnbrokers, debt factors and the like). A regulation 34 business overrides Box 7 through the REVIEWED box-override path instead.",
+    "recovery_rate": 87,
+    "apportioned_input_tax": "39.15",
+    "de_minimis_satisfied": false,
+    "legacy_fallback_rows": 0,
+    "box13_document_basis": "2300.00",
+    "box13_out_of_scope": "0.00",
+    "box13_gl_variance": "0.00"
+  },
+  "returns_after_compute": [
+    {
+      "id": "4680a248-93ba-4385-8025-08e1d5c4fb47",
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "status": "COMPUTED",
+      "type": "F5",
+      "due": "2027-01-31"
+    }
+  ],
+  "harness_return_id": "4680a248-93ba-4385-8025-08e1d5c4fb47",
+  "coverage_A_no_return_id": {
+    "http": 200,
+    "return": {
+      "id": "4680a248-93ba-4385-8025-08e1d5c4fb47",
+      "status": "COMPUTED",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "filing_due_date": "2027-01-31"
+    },
+    "row_count": 2,
+    "windowed": true,
+    "totals": {
+      "submitted": 0,
+      "declared": 0,
+      "pending": 0,
+      "overdue": 0,
+      "excluded": 0,
+      "never_submitted": 0,
+      "late_submitted": 0,
+      "timing_unknown": 0,
+      "review_required": 2
+    },
+    "activation": {
+      "ap_configured": false,
+      "c5_activation_verified": false,
+      "note": "is_configured reports the access-point presence only; C5/IRAS activation and SG Peppol Directory onboarding are the organisation's own setup and are not verified here."
+    },
+    "missing_source_rows": 0,
+    "rows": [
+      {
+        "id": "ea855757-12c1-48ee-bfef-0017d4db9d28",
+        "direction": "INWARD",
+        "channel": "NON_PEPPOL",
+        "document_type": "INVOICE",
+        "document_ref": "BILL-00001",
+        "document_date": "2026-12-01",
+        "counterparty_name": "Synthetic Supplier 1798841316-af46ff NOT-IRAS",
+        "counterparty_uen": "",
+        "supply_type": "MIXED_REVIEW_REQUIRED",
+        "components": [
+          {
+            "family": "SR",
+            "net": "300.0000",
+            "gst": "27.0000"
+          }
+        ],
+        "net_amount": "700.0000",
+        "gst_amount": "63.0000",
+        "deadline": "2027-01-31",
+        "effective_deadline": "2027-01-31",
+        "submitted_at": null,
+        "evidence_ref": null,
+        "exclusion_reason": null,
+        "submission_status": "REVIEW_REQUIRED"
+      },
+      {
+        "id": "92876167-bfa3-48a7-b780-ffc22c30eeaf",
+        "direction": "OUTWARD",
+        "channel": "NON_PEPPOL",
+        "document_type": "INVOICE",
+        "document_ref": "INV-00001",
+        "document_date": "2026-12-01",
+        "counterparty_name": "Synthetic Customer 1798841316-af46ff NOT-IRAS",
+        "counterparty_uen": "",
+        "supply_type": "MIXED_REVIEW_REQUIRED",
+        "components": [
+          {
+            "family": "SR",
+            "net": "1500.0000",
+            "gst": "135.0000"
+          },
+          {
+            "family": "ZR",
+            "net": "500.0000",
+            "gst": "0.0000"
+          },
+          {
+            "family": "ES",
+            "net": "300.0000",
+            "gst": "0.0000"
+          }
+        ],
+        "net_amount": "2300.0000",
+        "gst_amount": "135.0000",
+        "deadline": "2027-01-31",
+        "effective_deadline": "2027-01-31",
+        "submitted_at": null,
+        "evidence_ref": null,
+        "exclusion_reason": null,
+        "submission_status": "REVIEW_REQUIRED"
+      }
+    ]
+  },
+  "coverage_A_row_keys": [
+    "channel",
+    "components",
+    "counterparty_name",
+    "counterparty_uen",
+    "deadline",
+    "direction",
+    "document_date",
+    "document_ref",
+    "document_type",
+    "effective_deadline",
+    "evidence_ref",
+    "exclusion_reason",
+    "gst_amount",
+    "id",
+    "net_amount",
+    "submission_status",
+    "submitted_at",
+    "supply_type"
+  ],
+  "harness_filter_with_real_key": {
+    "overdue_non_oos_via_submission_status": [],
+    "rc_rows_via_supply_type": [],
+    "any_row_with_status_key": false,
+    "supply_types": {
+      "BILL-00001": "MIXED_REVIEW_REQUIRED",
+      "INV-00001": "MIXED_REVIEW_REQUIRED"
+    },
+    "submission_statuses": {
+      "BILL-00001": "REVIEW_REQUIRED",
+      "INV-00001": "REVIEW_REQUIRED"
+    }
+  },
+  "coverage_B_explicit_return_id": {
+    "http": 200,
+    "return": {
+      "id": "4680a248-93ba-4385-8025-08e1d5c4fb47",
+      "status": "COMPUTED",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "filing_due_date": "2027-01-31"
+    },
+    "rows": [
+      {
+        "id": "ea855757-12c1-48ee-bfef-0017d4db9d28",
+        "direction": "INWARD",
+        "channel": "NON_PEPPOL",
+        "document_type": "INVOICE",
+        "document_ref": "BILL-00001",
+        "document_date": "2026-12-01",
+        "counterparty_name": "Synthetic Supplier 1798841316-af46ff NOT-IRAS",
+        "counterparty_uen": "",
+        "supply_type": "MIXED_REVIEW_REQUIRED",
+        "components": [
+          {
+            "family": "SR",
+            "net": "300.0000",
+            "gst": "27.0000"
+          }
+        ],
+        "net_amount": "700.0000",
+        "gst_amount": "63.0000",
+        "deadline": "2027-01-31",
+        "effective_deadline": "2027-01-31",
+        "submitted_at": null,
+        "evidence_ref": null,
+        "exclusion_reason": null,
+        "submission_status": "REVIEW_REQUIRED"
+      },
+      {
+        "id": "92876167-bfa3-48a7-b780-ffc22c30eeaf",
+        "direction": "OUTWARD",
+        "channel": "NON_PEPPOL",
+        "document_type": "INVOICE",
+        "document_ref": "INV-00001",
+        "document_date": "2026-12-01",
+        "counterparty_name": "Synthetic Customer 1798841316-af46ff NOT-IRAS",
+        "counterparty_uen": "",
+        "supply_type": "MIXED_REVIEW_REQUIRED",
+        "components": [
+          {
+            "family": "SR",
+            "net": "1500.0000",
+            "gst": "135.0000"
+          },
+          {
+            "family": "ZR",
+            "net": "500.0000",
+            "gst": "0.0000"
+          },
+          {
+            "family": "ES",
+            "net": "300.0000",
+            "gst": "0.0000"
+          }
+        ],
+        "net_amount": "2300.0000",
+        "gst_amount": "135.0000",
+        "deadline": "2027-01-31",
+        "effective_deadline": "2027-01-31",
+        "submitted_at": null,
+        "evidence_ref": null,
+        "exclusion_reason": null,
+        "submission_status": "REVIEW_REQUIRED"
+      }
+    ]
+  },
+  "A_and_B_same_return": true,
+  "cleanup": {
+    "ddfbece2-ce2f-4094-918d-c91c607b94f2": 204,
+    "default_restored": true,
+    "logout": true
+  },
+  "finished_utc": "2027-01-01T22:08:40.643986+00:00"
+}

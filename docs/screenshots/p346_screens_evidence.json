@@ -1,0 +1,92 @@
+{
+  "base": "https://ledgersg.jesspete.shop",
+  "viewport_mobile": "390x844",
+  "viewport_desktop": "1280x800",
+  "checks": [
+    {
+      "name": "login page renders",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "login lands on dashboard",
+      "passed": true,
+      "detail": {
+        "path": "/dashboard/"
+      }
+    },
+    {
+      "name": "mobile trigger visible at 390px",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "menu dialog renders as a visible overlay",
+      "passed": true,
+      "detail": {
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "zIndex": "50",
+        "width": 256,
+        "height": 780,
+        "viewportW": 390,
+        "viewportH": 844
+      }
+    },
+    {
+      "name": "body scroll is locked while open",
+      "passed": true,
+      "detail": {
+        "overflow": "hidden"
+      }
+    },
+    {
+      "name": "trigger label flips to Close navigation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Escape closes the menu",
+      "passed": true,
+      "detail": {
+        "before": "absent",
+        "after": {
+          "unmounted": true
+        }
+      }
+    },
+    {
+      "name": "focus returns to the trigger",
+      "passed": true,
+      "detail": {
+        "activeElement": "Open navigation"
+      }
+    },
+    {
+      "name": "body scroll restored after close",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "reports route renders",
+      "passed": true,
+      "detail": {
+        "heading": "Reports"
+      }
+    },
+    {
+      "name": "mobile trigger hidden at 1280px",
+      "passed": true,
+      "detail": {
+        "triggerDisplay": "absent"
+      }
+    },
+    {
+      "name": "no uncaught page errors",
+      "passed": true,
+      "detail": []
+    }
+  ],
+  "events": []
+}

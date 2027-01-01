@@ -1,3 +1,7 @@
+## Session 697 — 2027-01-02 (P346: the harness-truth and audit-consumption wave — the 2027-01-02_1 independent report landed and indexed; the live harness's two chronic failures closed test-first and proven on the mirror (46/1/47, exit 1 — the one failure the F-05 mirror-side row); the TOTP surrogate seam and the tax-code statutory flags closed test-first (the CORS netloc row dispositioned by design — P335 parity); the statutory rows registered; the mobile nav re-proven 12/12; the corpus re-pinned 6084 / 1554 / 94 / 7732; CHANGELOG 3.167.0; schema v1.2.109 holds)
+
+**Scope.** `git pull` to `0cc26c03` (current). Plan `docs/REMEDIATION_PLAN_2027-01-02_P346.md`; session log `docs/session_697.md`. Waves A–D executed; the owner-ruling rows (GSTA-01/02/03/06/07, F-04/GSTA-04/05/08, the MFA Low rows, the deployment posture) and the mirror-side F-05 row registered. The Docker families and `.env.example` unchanged (stated in the plan's ToDo).
+
 ## Session 695 — 2027-01-01 (P345: the full-matrix verification wave — the vitest gap closed: 195 files / 1554 rows executed live for the first time in several waves, the corpus figure holds; every suite in the corpus verified in one session: pytest 6073, vitest 1554, e2e 90/4/0 with the reset loop closing, zero-filing 20/20, live-API 42/44, the browser probe 8/8)
 
 **Scope.** `git pull` to `1a545c22` (the owner's session_694 log; no code change, no new report — the register holds at 99). Plan: `docs/REMEDIATION_PLAN_2027-01-01_P345.md`.
