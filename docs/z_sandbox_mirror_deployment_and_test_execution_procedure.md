@@ -76,8 +76,17 @@ of five. Each numbered step links to its full section.
    safe.directory (U), `PG_BIN` **binary path** + `PGPASSWORD` (Y). Expect
    the manifest count / 0 / 0 in ONE run; anything else is a new class —
    classify before patching (§13/§14's example rows).
-8. **Web suite** (§9): `npx vitest run` from the web container — expect the
-   manifest count / 0.
+8. **Web suite** (§9): symlink the repo-relative fixture tree first —
+   `docker exec z_sandbox_web ln -sfn /repo/docs /docs` (the P152 parity
+   batch `gst-parity.p152.test.ts` reads
+   `docs/parity_fixtures/gst_parity_p152.json` via a `__dirname`-relative
+   path that escapes `/app` in the container; the compose comment + the
+   runner both document the symlink as the designed seam) — then `npx
+   vitest run` from the web container. WITHOUT the symlink the run answers
+   **1540 collected / 1 file ENOENT-failed** (the 14 fixture-driven rows
+   uncounted) against the manifest's 1554 — a false-negative class, NOT a
+   code failure (live-proven 2027-01-01: symlink applied → 1554/0). Expect
+   the manifest count / 0.
 9. **Tunnel + browser** (§11/§13): curl the health/root/login trio, then
    agent-browser login → hydrated dashboard → **reload holds auth**. The
    "01 Issue" dev badge after a purge is the documented cookie transient
@@ -1235,6 +1244,8 @@ Both HEAD and the working tree correctly exclude the reverted P298/PR-2 grant li
 
 **2027-01-01 addendum (the host-OS restart round) — three additions to the restart playbook:**
 
+**2027-01-01 second addendum (the OS-crash mid-round round) — the graceful-restart case:** this time the four containers came back **automatically** (`Up (healthy)` — the `restart: unless-stopped` policy on a clean daemon boot, unlike the CRASH case above which needed manual starts). Everything in the writable layers survived: `/backup`, the runbook, the web container's `/docs` fixture symlink, and the demo substrate. Only the R1 forwarder needed re-applying — and the OS reboot reverted the agent-browser chmod (see item 3 above). Interrupted suite runs die with the host — just re-launch them; the test DB on the volume survives the restart untouched.
+
 1. **A daemon CRASH is not a daemon restart.** After a clean restart the
    `restart: unless-stopped` policy brings the four containers back
    (the table above); after the host-OS-restart-unstable daemon CRASHED
@@ -1251,7 +1262,13 @@ Both HEAD and the working tree correctly exclude the reverted P298/PR-2 grant li
 3. **agent-browser loses its persistent session after a host restart.**
    Three-part signature and the workarounds (all hit live this round):
    - `EPERM: Cannot make binary executable ... agent-browser-linux-x64`
-     → `sudo chmod +x /usr/lib/node_modules/agent-browser/bin/agent-browser-linux-x64`.
+     → `sudo chmod +x /usr/lib/node_modules/agent-browser/bin/agent-browser-linux-x64`
+     (all four platform binaries lose their execute bit). **The chmod does
+     NOT survive an OS restart** — proven twice (2027-01-01: the bit was
+     back to `rw-r--r--` after the host reboot, and the batch `open`
+     answered the profile-owner error until re-applied; the Brave binary
+     itself launches fine — the failing piece is agent-browser's own
+     wrapper). Re-check the bit after EVERY host reboot.
    - Stale browser processes linger and every command warns "did not
      leave a live, verified profile owner (PID …)" → kill them
      (`pkill -9 -f "/Home1/brave.com/brave/brave"; pkill -9 -f
