@@ -73,19 +73,22 @@ info()    { printf '  ----  %s\n' "$*"; }
 psql_db() { docker exec "$C_DB" psql -U "$DB_USER" -d "$1" -tAc "$2"; }
 schema_sql="'$(printf '%s' "$SCHEMAS" | sed "s/,/','/g")'"
 
-# ---- 1. schema rung --------------------------------------------------------
+# ---- 1. schema rung (every DB, not just the primary) -----------------------
 section "1. schema rung (expect $EXPECT_RUNG)"
-rung="$(psql_db "$PRIMARY_DB" \
-  "SELECT version FROM core.schema_rung_history ORDER BY applied_at DESC LIMIT 1" 2>&1)"
-rc=$?
-rung_trim="$(printf '%s' "$rung" | tr -d '[:space:]')"
-if (( rc != 0 )); then
-  fail "schema rung query failed (psql exit $rc): $rung"
-elif [[ "$rung_trim" == "$EXPECT_RUNG" ]]; then
-  pass "core.schema_rung_history = $rung_trim"
-else
-  fail "schema rung is '$rung_trim', expected '$EXPECT_RUNG'"
-fi
+for db in $DBS; do
+  # shellcheck disable=SC2086
+  rung="$(psql_db "$db" \
+    "SELECT version FROM core.schema_rung_history ORDER BY applied_at DESC LIMIT 1" 2>&1)"
+  rc=$?
+  rung_trim="$(printf '%s' "$rung" | tr -d '[:space:]')"
+  if (( rc != 0 )); then
+    fail "$db: schema rung query failed (psql exit $rc): $rung"
+  elif [[ "$rung_trim" == "$EXPECT_RUNG" ]]; then
+    pass "$db: core.schema_rung_history = $rung_trim"
+  else
+    fail "$db: schema rung is '$rung_trim', expected '$EXPECT_RUNG'"
+  fi
+done
 
 # ---- 2. first-boot chain ---------------------------------------------------
 section "2. first-boot chain (log line '$BOOT_GREP')"
