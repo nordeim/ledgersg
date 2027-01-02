@@ -1,13 +1,13 @@
 {
-  "backend": 6124,
+  "backend": 6127,
   "web_unit": 1565,
   "e2e": 96,
   "e2e_always": 22,
   "e2e_gated": 74,
-  "badge_total": 7785,
+  "badge_total": 7788,
   "generated_at": "2027-01-02",
-  "note": "P351 (session 707 — the contained-stack MFA enrolment wave): backend 6116 -> 6124 (+8: the enrolment-truth gate — the contained backend stack's MFA enrolment was fail-closed by construction (no MFA_ENCRYPTION_KEY: begin_enrollment died at seal(); and since P350's serving-posture mint gate no MFA_RECOVERY_PEPPER: the confirm refused) — closed with the orchestrator's mint + idempotent append, the two REQUIRED compose rows, and the boot-chain pins (compose/E098/E100), plus MFAA-09's docstring truth fix (TOTP and a passkey CAN coexist; the behaviour never depended on the dead single-factor justification)); web 1565 and e2e 96 hold; badge 7777 -> 7785. Schema v1.2.109 holds; census 48/158. The z-sandbox env's two missing MFA keys are REGISTERED mirror-side (the F-06 family — the owner's rebuild checklist).",
+  "note": "P352 (session 709 — the GSTA-02 ruling-baseline wave): backend 6124 -> 6127 (+3: the pending-ruling freeze gate — the register's one remaining High without a baseline, GSTA-02, gets the P348/P349 facts-for-ruling treatment: the characterization pins freeze the P156 disclosure-only doctrine (generate_f5 never reads the classification; the LPA annual branch mirrors the reg33 split; the disclosure contract) so the tax owner's ruling is a deliberate in-step change, never drift); the baseline itself landed — docs/GSTA02_REG34_NUMERATOR_BASELINE_P352.md: the verified mechanics, the concrete fixture delta (97% vs 88% recovery on the same figures — a 9-point over-claim for a regulation-34 business), the six-item blast radius, the three options with tradeoffs, recommendation (b) the 7.1(d)(ii) branch; the ruling stays the tax owner's. Web 1565 and e2e 96 hold; badge 7785 -> 7788. Schema v1.2.109 holds; census 48/158.",
   "mypy_tests": 3425,
-  "wave": "P351",
-  "session_log": "session_707"
+  "wave": "P352",
+  "session_log": "session_709"
 }

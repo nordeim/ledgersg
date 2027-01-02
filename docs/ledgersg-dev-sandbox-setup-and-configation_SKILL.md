@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6124/0F/0S — the P351 count; the corpus re-aims with
+backend pytest (6127/0F/0S — the P352 count; the corpus re-aims with
 every wave), web vitest (1565/1565), the Playwright e2e
 (94 specs: 22 always + 74 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3749,3 +3749,9 @@ own lessons:
 - **Pin the recipe AS WRITTEN, quotes included** — a source-pin regex for `echo "VAR=$(…)"` must include the double quote (`echo "{var}=`); the unquoted form never matches the shell file. And extract + EXECUTE the recipe from the file (never a re-typed copy) for behavioural rows.
 - **A correction note must not re-quote the dead claim** — a docstring fixed to say "the earlier single-factor justification was wrong" trips a source gate pinning the claim's ABSENCE if the note quotes it verbatim. State the correction, don't repeat the falsehood.
 - **Test-file path constants**: `parents[2]` from `apps/backend/tests/security/` lands on `apps/backend` (`parents[3]` is `apps`). Verify with the failure message before assuming — a wrong path fails as FileNotFoundError, which reads like a RED defect but is a harness bug.
+
+## P352 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 709)
+
+- **Characterization (freeze) pins are GREEN-on-arrival by design** — the Mode-D contract: a pending-ruling freeze gate pins the CURRENT state (with the failure message naming the deliberate flip the ruling would make), so the ruling wave's first act is re-aiming the pin, never accidental drift. Distinguish it from a defect gate in the plan (write "characterization pins — GREEN on arrival is the intended shape").
+- **The repo root from a tests/security file's BACKEND constant** (`parents[2]` = `apps/backend`) is `BACKEND.parents[1]` — `BACKEND.parent` is `apps/`, and a `docs/` path built off it fails as a missing file (reads like a RED defect, is a harness bug). The p84 gate's own derivation is `parents[4]` from the test file.
+- **A fix note in a delegated audit names the SITE IT READ — walk the class before writing the blast radius**: GSTA-02's fix note named the compute branch; a grep for the same split found the LPA annual branch (`return_service.py:4300`) — the second site an option-(b) change must move in-step. The baseline names both.
