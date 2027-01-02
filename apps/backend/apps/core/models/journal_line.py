@@ -30,7 +30,13 @@ class JournalLine(models.Model):
     # P318/P324 convention governs: PROTECT.
     org = models.ForeignKey("Organisation", on_delete=models.PROTECT, db_column="org_id")
     line_number = models.SmallIntegerField(db_column="line_number")
-    account = models.ForeignKey("Account", on_delete=models.CASCADE, db_column="account_id")
+    # P347 (12-31_2 M-05): the DDL declares a bare REFERENCES — NO ACTION
+    # (database_schema.sql:1223); the pre-P347 ORM-level CASCADE declared
+    # a deletion path the DDL never sanctioned (a Django collector
+    # would plan journal-line deletions the schema refuses).
+    account = models.ForeignKey(
+        "Account", on_delete=models.DO_NOTHING, db_column="account_id"
+    )
     description = models.CharField(max_length=500, blank=True, db_column="description")
 
     debit = models.DecimalField(max_digits=19, decimal_places=4, default=0, db_column="debit")

@@ -1,13 +1,13 @@
 {
-  "backend": 6084,
-  "web_unit": 1554,
-  "e2e": 94,
+  "backend": 6102,
+  "web_unit": 1565,
+  "e2e": 96,
   "e2e_always": 22,
-  "e2e_gated": 72,
-  "badge_total": 7732,
+  "e2e_gated": 74,
+  "badge_total": 7763,
   "generated_at": "2027-01-02",
-  "note": "P346 (session 697 \u2014 the harness-truth and audit-consumption wave): backend 6073 -> 6084 (+11: the live-harness contract gate 5, the lone-surrogate TOTP seam 4, the tax-code flag exposure 2); web 1554 and e2e 94 hold; badge 7721 -> 7732. Schema v1.2.109 holds; census 48/158. The 2027-01-02_1 independent report is consumed by docs/REMEDIATION_PLAN_2027-01-02_P346.md.",
+  "note": "P347 (session 699 \u2014 the orphan-closure and suite-addition wave): backend 6084 -> 6102 (+18: the exception-reporter mask 4, the FK-action parity gate 8, the recovery tolerance scope 3, the zero-filing harness contract 3); web 1554 -> 1565 (+11: the statutory-flag hint rows 5, the tax-code mapping rows 2, the contact-mutation coverage rows 4 \u2014 the hooks tier's latent red ratchet closed); e2e 94 -> 96 (+2 backend-gated: the tax-code-flags spec). Badge 7732 -> 7763. Schema v1.2.109 holds; census 48/158. The five prior-report orphans are consumed by docs/REMEDIATION_PLAN_2027-01-02_P347.md.",
   "mypy_tests": 3425,
-  "wave": "P346",
-  "session_log": "session_697"
+  "wave": "P347",
+  "session_log": "session_699"
 }

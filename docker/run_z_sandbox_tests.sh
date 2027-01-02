@@ -55,7 +55,7 @@
 #   parity gate tests/security/test_z_sandbox_count_parity_p178.py pins
 #   the three "expect N passed" lines below and the README's totals row
 #   to the manifest — move them together with a manifest re-pin):
-#   backend pytest 6084 passed · vitest 1554 passed · e2e 94 passed
+#   backend pytest 6102 passed · vitest 1565 passed · e2e 96 passed
 #   (manifest wave P338 at this revision — P339/C5 corrected the three
 #   figures this header still carried from P336; a count that differs from
 #   the manifest is reported as a NOTE, never a failure: the gate is the
@@ -482,7 +482,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 6084 passed — manifest-pinned)"
+  log "backend suite — pytest from /repo/apps/backend (expect 6102 passed — manifest-pinned)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -524,7 +524,7 @@ if [ "$RUN_WEB" = 1 ]; then
   sudo docker exec z_sandbox_web sh -c \
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
 
-  log "web suite — vitest from /app (expect 1554 passed — manifest-pinned)"
+  log "web suite — vitest from /app (expect 1565 passed — manifest-pinned)"
   sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 \
     | tee "$LOG_DIR/web-vitest.log" | tail -8
   rcs=("${PIPESTATUS[@]}"); RC=${rcs[0]}; TEE_RC=${rcs[1]:-0}
@@ -689,7 +689,7 @@ print(tokens[-1] if tokens else "None")
   fi
   sudo docker exec z_sandbox_web sh -c 'test -s /tmp/backend.log && echo "  backend.log streaming ($(stat -c%s /tmp/backend.log) bytes)"'
 
-  log "e2e — runner from /app (expect 94 passed — manifest-pinned)"
+  log "e2e — runner from /app (expect 96 passed — manifest-pinned)"
   sudo docker exec -w /app \
     -e E2E_API_URL="$BROWSER_API_URL" \
     -e E2E_BACKEND_LOG=/tmp/backend.log \

@@ -460,11 +460,19 @@ def restore_phase() -> None:
         with open(RESTORE_LOG, "w", encoding="utf-8", errors="replace") as fh:
             fh.write(out)
         # the tolerated classes: roles pre-exist (cluster-global), a
-        # database OUTSIDE the renamed pair pre-exists (the dump
-        # recreates nothing there — a cluster carrying a third database),
-        # and the test database's known pytest-residue FK validation lane
+        # RENAMED-PAIR member pre-exists (a stale pair the dropdb above
+        # could not clear — connections held), and the test database's
+        # known pytest-residue FK validation lane. P347 (2027-01-01_1
+        # N-02): a database OUTSIDE the renamed pair is NOT tolerated —
+        # the rewritten dump creates only the pair (the _rewrite step's
+        # own 2-marker assertion), so any other name means the wrong
+        # dump or the wrong cluster and must fail the phase loudly.
+        pair_names = (re.escape(f"{TEST_DB}{RESTORE_SUFFIX}"), re.escape(f"{DEV_DB}{RESTORE_SUFFIX}"))
         n_role = len(re.findall(r"ERROR:.*role .* already exists", out))
-        n_db = len(re.findall(r'ERROR:\s+database ".*" already exists', out))
+        n_db = sum(
+            len(re.findall(rf'ERROR:\s+database "{name}" already exists', out))
+            for name in pair_names
+        )
         n_fk = len(re.findall(r"violates foreign key constraint", out))
         n_other = len(re.findall(r"ERROR:", out)) - n_role - n_db - n_fk
         ok = n_other == 0

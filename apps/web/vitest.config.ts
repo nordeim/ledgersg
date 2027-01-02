@@ -65,10 +65,14 @@ export default defineConfig({
         // bumps is a rubber stamp; P64/CFG-M1: raised again at the
         // session-148-measured floor 74.22/63.57/71.99/74.87 — the
         // same convention, floor(measured), never lowered)
-        lines: 74,
-        functions: 63,
-        branches: 71,
-        statements: 74,
+        // P347/CFG: raised at the wave-measured floor (the P347 run:
+        // 84.31 lines / 75.94 functions / 76.8 branches / 83.33
+        // statements — the tax-code flag rows + the contact-mutation
+        // coverage rows lifted the suite; floor(measured), never lowered)
+        lines: 84,
+        functions: 75,
+        branches: 76,
+        statements: 83,
         // the lib tier floor (P13/M-4 measured 71.23/74.8/52.32/73.2;
         // P29/CFG-M2 raised at the measured floor 73.80/54.65/78.29/75.80
         // statements/functions/branches/lines — the P28 follow-up: the
@@ -78,10 +82,12 @@ export default defineConfig({
           // actuals: lines 77.35 / functions 57.14 / branches 80.11 /
           // statements 75.6 — the json-based aggregation follow-up the
           // P64 register carried; floor(measured), never lowered)
-          lines: 77,
-          functions: 57,
-          branches: 80,
-          statements: 75,
+          // P347/CFG: raised at the wave-measured floor (89.05 / 77.54 /
+          // 94.27 / 88.89)
+          lines: 89,
+          functions: 77,
+          branches: 94,
+          statements: 88,
         },
         // P18/CFG-L2: the hooks tier floor (P18-measured 52.81/47.34/
         // 36.15; P29/CFG-M2 raised at the measured floor 55.89/47.34/
@@ -95,14 +101,21 @@ export default defineConfig({
           // their first modules (both at 100/100 statements/branches —
           // toast at 90 branches), the use-reports additions lifted it
           // to 78.94; floor(measured), never lowered)
-          lines: 79,
-          functions: 79,
-          branches: 66,
-          statements: 79,
+          // P347/CFG: raised at the wave-measured floor (81.49 / 80.64 /
+          // 68.84 / 80.98 — the contact-mutation coverage rows; the tier
+          // had ALSO slipped below the 79 floor at HEAD unseen, a latent
+          // red ratchet this wave's run caught: the P347 rows lift it
+          // honestly, the floor never lowered)
+          lines: 81,
+          functions: 80,
+          branches: 68,
+          statements: 80,
         },
         // P20/FE-M5: the app tier floor (P20-measured 74/65/72/74;
         // P29/CFG-M2 raised at the measured floor 75.51/65.67/73.21/76.30)
         "src/app/**": {
+          // P347/CFG: raised at the wave-measured floor (82.76 / 71.34 /
+          // 76.83 / 81.62)
           // P65/CFG-M1: raised at the engine-measured floor (77.1/66.66/
           // 74.7/76.14 — the probe-run actuals)
           // P68/CFG-M1: re-measured at the SHRUNKEN surface — the dead
@@ -113,26 +126,30 @@ export default defineConfig({
           // (the same engine-measured-floor convention — the tier's
           // files went from N to N−1, this is not a weakening against a
           // live surface); branches/functions unchanged (passing).
-          lines: 76,
-          functions: 66,
-          branches: 74,
-          statements: 75,
+          lines: 82,
+          functions: 71,
+          branches: 76,
+          statements: 81,
         },
         // P20/FE-M5: the components tier floor (P20-measured 83/75/69/84;
         // P29/CFG-M2 raised at the measured floor 83.28/76.24/69.27/84.34)
         "src/components/**": {
-          lines: 84,
-          functions: 76,
-          branches: 69,
-          statements: 83,
+          // P347/CFG: raised at the wave-measured floor (89.27 / 80.54 /
+          // 72.57 / 87.64 — the statutory-hint rows)
+          lines: 89,
+          functions: 80,
+          branches: 72,
+          statements: 87,
         },
         // P20/FE-M5: the providers tier floor (P20-measured 62/62/59/61;
         // P29/CFG-M2 raised at the measured floor 63.11/63.64/58.54/62.11)
         "src/providers/**": {
-          lines: 62,
-          functions: 63,
-          branches: 58,
-          statements: 63,
+          // P347/CFG: raised at the wave-measured floor (96.81 / 100 /
+          // 75 / 96.12)
+          lines: 96,
+          functions: 100,
+          branches: 75,
+          statements: 96,
         },
         // P29/CFG-M2: the shared tier — NEW. The P20 tier set covered
         // lib/hooks/app/components/providers and missed src/shared (the
@@ -140,10 +157,12 @@ export default defineConfig({
         // the shared money-formatting/date primitives sat gated only by
         // the whole-suite floor. Measured 73.39/62.50/76.47/73.00.
         "src/shared/**": {
-          lines: 73,
-          functions: 62,
-          branches: 76,
-          statements: 73,
+          // P347/CFG: raised at the wave-measured floor (90.36 / 95.24 /
+          // 82.98 / 89.13)
+          lines: 90,
+          functions: 95,
+          branches: 82,
+          statements: 89,
         },
       },
       include: ["src/**/*.{ts,tsx}"],

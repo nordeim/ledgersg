@@ -7,7 +7,7 @@
  * mirrors the sibling dialogs' own contract tests.
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { F7RequestDialog } from "../f7-request-dialog";
 import { F7DeadlineDialog } from "../f7-deadline-dialog";
@@ -253,7 +253,12 @@ describe("RetainedAssetsDialog (P319/D — the F8 schedule's own surface)", () =
 });
 
 describe("DeclareFinalDialog (P319/D — the three explicit declarations)", () => {
-  it("pre-fills from the stored declaration echo when present", () => {
+  // P347 (12-29_2 L-03b's live half): the test is async + ends with the
+  // p333 settle-flush — react-hook-form's zodResolver validates at mount
+  // and flips isValid in a microtask AFTER a sync test body returns (the
+  // escaped update was the file's one act() warning; the p328/p329 half
+  // of the finding was already closed by P330/Wave E3).
+  it("pre-fills from the stored declaration echo when present", async () => {
     render(
       <DeclareFinalDialog
         open={true}
@@ -276,6 +281,11 @@ describe("DeclareFinalDialog (P319/D — the three explicit declarations)", () =
     expect(
       (screen.getByTestId("declare-none") as HTMLInputElement).checked
     ).toBe(false);
+    // P347: let the mount-time isValid flip land inside act (the p333
+    // amend-refusal-feedback settle idiom).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
   });
 
   it("submits the three declarations in the declare-final API's own shape", async () => {

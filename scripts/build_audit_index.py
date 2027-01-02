@@ -35,6 +35,26 @@ PLAN_MAP: dict[str, str] = {
     # consumed the standing mandate — no report files landed that day,
     # so no PLAN_MAP entry is needed for it.
     "2027-01-02": "P346 (docs/REMEDIATION_PLAN_2027-01-02_P346.md)",
+    # P347 (the orphan-closure wave): the three date families whose rows
+    # carried EMPTY "Consumed by" cells — P336/P340 had consumed most of
+    # their rows, but no PLAN_MAP entry existed for the dates; P347
+    # closes the five remaining orphans (M-05, C-01b, N-02, M-01b, L-03b)
+    # and the map finally records the consumption.
+    "2026-12-30": (
+        "P336 (docs/REMEDIATION_PLAN_2026-12-31_P336.md — the four reports' "
+        "validated register) + P347 (docs/REMEDIATION_PLAN_2027-01-02_P347.md "
+        "— the orphan closure: L-03b the CORS netloc, by design)"
+    ),
+    "2026-12-31": (
+        "P340 (docs/REMEDIATION_PLAN_2027-01-01_P340.md — the disposition "
+        "record) + P347 (docs/REMEDIATION_PLAN_2027-01-02_P347.md — the "
+        "orphan closure: M-05 the FK-action parity, C-01b the reporter mask)"
+    ),
+    "2027-01-01": (
+        "P340 (docs/REMEDIATION_PLAN_2027-01-01_P340.md — the disposition "
+        "record) + P347 (docs/REMEDIATION_PLAN_2027-01-02_P347.md — the "
+        "orphan closure: N-02 the recovery tolerance scope)"
+    ),
     "2026-12-23": "P294–P297 (docs/REMEDIATION_PLAN_2026-12-23_P294.md family)",
     "2026-12-26": "P306–P310 (docs/REMEDIATION_PLAN_2026-12-26_P306.md family)",
     "2026-12-27": "P311–P318 (docs/REMEDIATION_PLAN_2026-12-27_P311.md … _P318.md)",
@@ -46,7 +66,9 @@ PLAN_MAP: dict[str, str] = {
         "P330 (docs/REMEDIATION_PLAN_2026-12-30_P330.md — the five reports' "
         "validated register: H-02 below-direct GL, InvoiceNow RS/BCRS/bounded, "
         "the drill fail-closed, the MFA lanes, the decimal gate, the ORM "
-        "child-FK parity, the recovery artefacts)"
+        "child-FK parity, the recovery artefacts) + P347 "
+        "(docs/REMEDIATION_PLAN_2027-01-02_P347.md — the 12-29_2 orphans: "
+        "M-01b registered owner-side, L-03b the act() warnings closed)"
     ),
 }
 
@@ -109,7 +131,7 @@ def main() -> None:
         # P327: the re-pin line carries the regenerating wave — the
         # index-truth gate (tests/security/test_audit_index_truth_p327.py)
         # pins both sides of the pair (the count and this line).
-        f"**{len(rows)} reports** · last re-pinned 2027-01-02 (P346).",
+        f"**{len(rows)} reports** · last re-pinned 2027-01-02 (P347).",
         "",
         "| Date | Seq | Focus (the report's own line) | Consumed by |",
         "|---|---|---|---|",

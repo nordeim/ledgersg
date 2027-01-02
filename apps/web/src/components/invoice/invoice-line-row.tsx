@@ -63,7 +63,10 @@ export function InvoiceLineRow({
   // Resolve the effective rate for the selected tax code from the server
   // rows (fallback: undefined -> static GST_RATES map inside the engine).
   const selectedTaxCode = line?.tax_code as InvoiceLine["tax_code"] | undefined;
-  const serverRate = taxCodes?.find((tc) => tc.code === selectedTaxCode)?.rate;
+  // P347: the selected code's own resolved row — the rate AND the two
+  // statutory flags (P346's API surface) ride the same lookup now.
+  const selectedResolved = taxCodes?.find((tc) => tc.code === selectedTaxCode);
+  const serverRate = selectedResolved?.rate;
 
   // Calculate GST in real-time (memoized; field-level deps — the watched
   // line object has unstable identity, memoizing on it would recompute
@@ -112,6 +115,10 @@ export function InvoiceLineRow({
           code,
           name: TAX_CODE_DESCRIPTIONS[code] ?? code,
           rate: "0", // static fallback has no per-date rate; engine map applies
+          // P347: the truthful static flags (the use-tax-codes fallback's
+          // own values — RS is the reverse-charge sales code).
+          is_reverse_charge: code === "RS",
+          is_residual_input_tax: false,
         }));
 
   return (
@@ -231,6 +238,13 @@ export function InvoiceLineRow({
               "focus-visible:ring-accent-primary/50"
             )}
             aria-label={`Line ${index + 1} tax code`}
+            aria-describedby={
+              selectedResolved?.is_reverse_charge
+                ? `line-${index + 1}-rc-hint`
+                : selectedResolved?.is_residual_input_tax
+                  ? `line-${index + 1}-residual-hint`
+                  : undefined
+            }
           >
             <SelectValue placeholder="Tax" />
           </SelectTrigger>
@@ -244,6 +258,28 @@ export function InvoiceLineRow({
             ))}
           </SelectContent>
         </Select>
+        {/* P347 (P346's API flags, surfaced): the statutory nature of the
+            selected code, visible at the line — the P86 BCRS hint's shape.
+            No engine change: the preview keeps using the resolved rate; the
+            hint tells the operator what the code MEANS (a reverse-charge
+            line is self-assessed by the recipient; a residual line rides
+            the apportionment recovery). */}
+        {selectedResolved?.is_reverse_charge && (
+          <p
+            id={`line-${index + 1}-rc-hint`}
+            className="text-[10px] leading-tight text-text-muted mt-1"
+          >
+            Reverse charge — the recipient self-assesses GST
+          </p>
+        )}
+        {selectedResolved?.is_residual_input_tax && (
+          <p
+            id={`line-${index + 1}-residual-hint`}
+            className="text-[10px] leading-tight text-text-muted mt-1"
+          >
+            Residual input tax — rides the apportionment recovery
+          </p>
+        )}
         {/* P86/F-12: the per-line BCRS deposit toggle — the missing UI
             affordance for the fully-supported API-side flag. Checking it
             marks the line as a construction-security deposit: the GST

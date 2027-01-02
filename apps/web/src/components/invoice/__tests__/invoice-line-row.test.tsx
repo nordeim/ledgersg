@@ -16,7 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { useForm, FormProvider } from "react-hook-form";
 import { InvoiceLineRow } from "../invoice-line-row";
 import { createEmptyInvoice, type InvoiceInput } from "@/shared/schemas/invoice";
-import type { ResolvedTaxCode } from "@/hooks/use-tax-codes";
+import { FALLBACK_TAX_CODES, type ResolvedTaxCode } from "@/hooks/use-tax-codes";
 
 function TestFormProvider({ children }: { children: React.ReactNode }) {
   const methods = useForm<InvoiceInput>({
@@ -32,8 +32,8 @@ const accounts = [
 ];
 
 const serverTaxCodes: ResolvedTaxCode[] = [
-  { id: "sr-row", code: "SR", name: "Standard-Rated Supply", rate: "0.0800" },
-  { id: "zr-row", code: "ZR", name: "Zero-Rated Supply", rate: "0.0000" },
+  { id: "sr-row", code: "SR", name: "Standard-Rated Supply", rate: "0.0800", is_reverse_charge: false, is_residual_input_tax: false },
+  { id: "zr-row", code: "ZR", name: "Zero-Rated Supply", rate: "0.0000", is_reverse_charge: false, is_residual_input_tax: false },
 ];
 
 function renderLineRow(props: Partial<Parameters<typeof InvoiceLineRow>[0]> = {}) {
@@ -185,5 +185,64 @@ describe("InvoiceLineRow — BCRS deposit toggle (P86/F-12)", () => {
     renderLineRow();
     const checkbox = screen.getByRole("checkbox", { name: /BCRS deposit/i });
     expect(checkbox).toHaveAccessibleDescription(/GST-exempt/i);
+  });
+});
+
+// ── P347: the tax-code statutory flags (P346's API surface, consumed) ────────
+// The API has carried is_reverse_charge / is_residual_input_tax since P346;
+// the web type now mirrors them and the line row renders the statutory
+// hints (the P86 BCRS pattern — the hint tells the operator what the
+// selected code MEANS; the preview keeps using the resolved rate).
+describe("InvoiceLineRow — the statutory flag hints (P347)", () => {
+  const flaggedTaxCodes: ResolvedTaxCode[] = [
+    { id: "sr-row", code: "SR", name: "Standard-Rated Supply", rate: "0.0900", is_reverse_charge: false, is_residual_input_tax: false },
+    { id: "rs-row", code: "RS", name: "Reverse Charge", rate: "0.0900", is_reverse_charge: true, is_residual_input_tax: false },
+    // the live list can shadow rows beyond the sales union (the historical
+    // cast in use-tax-codes acknowledges this) — a residual row must hint.
+    { id: "txre-row", code: "TX-RE" as ResolvedTaxCode["code"], name: "Residual Input Tax", rate: "0.0900", is_reverse_charge: false, is_residual_input_tax: true },
+  ];
+
+  async function selectTaxCode(option: RegExp) {
+    const taxSelect = screen.getByRole("combobox", { name: "Line 1 tax code" });
+    const user = userEvent.setup();
+    await user.click(taxSelect);
+    await user.click(await screen.findByRole("option", { name: option }));
+    return taxSelect;
+  }
+
+  it("renders the reverse-charge hint when an RC code is selected", async () => {
+    renderLineRow({ taxCodes: flaggedTaxCodes });
+    await selectTaxCode(/RS · 9%/);
+    expect(await screen.findByText(/Reverse charge — the recipient self-assesses GST/i)).toBeInTheDocument();
+  });
+
+  it("renders no reverse-charge hint for a standard code", async () => {
+    renderLineRow({ taxCodes: flaggedTaxCodes });
+    // the empty line defaults to SR — no hint without a selection change
+    expect(screen.queryByText(/Reverse charge/i)).not.toBeInTheDocument();
+  });
+
+  it("renders the residual input-tax hint for a residual code", async () => {
+    renderLineRow({ taxCodes: flaggedTaxCodes });
+    await selectTaxCode(/TX-RE · 9%/);
+    expect(await screen.findByText(/Residual input tax — rides the apportionment recovery/i)).toBeInTheDocument();
+  });
+
+  it("the fallback list flags RS as reverse charge and nothing else", () => {
+    const rs = FALLBACK_TAX_CODES.find((tc) => tc.code === "RS");
+    expect(rs?.is_reverse_charge).toBe(true);
+    expect(rs?.is_residual_input_tax).toBe(false);
+    const sr = FALLBACK_TAX_CODES.find((tc) => tc.code === "SR");
+    expect(sr?.is_reverse_charge).toBe(false);
+    expect(FALLBACK_TAX_CODES.every((tc) => tc.is_residual_input_tax === false)).toBe(true);
+  });
+
+  it("wires the hint into the select's accessible description", async () => {
+    renderLineRow({ taxCodes: flaggedTaxCodes });
+    const taxSelect = await selectTaxCode(/RS · 9%/);
+    await waitFor(() =>
+      expect(taxSelect.getAttribute("aria-describedby")).toContain("line-1-rc-hint")
+    );
+    expect(document.getElementById("line-1-rc-hint")).not.toBeNull();
   });
 });

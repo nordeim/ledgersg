@@ -2,12 +2,26 @@ import base64
 import json
 import os
 import secrets
+import sys
 import time
 import urllib.error
 import urllib.request
 
 # P341: any stack — `LEDGERSG_API_BASE=http://127.0.0.1:8000` for a local dev server.
 BASE = os.environ.get("LEDGERSG_API_BASE", "https://ledgersg-api.jesspete.shop")
+
+# P347 (the P346 harness-truth lesson, propagated): a run without the
+# demo credentials fails TYPED (exit 2 naming the pair), never a raw
+# KeyError; and any failed row exits 1 so a CI lane can gate on the
+# exit code.
+DEMO_EMAIL = os.environ.get("E2E_DEMO_EMAIL")
+DEMO_PASSWORD = os.environ.get("E2E_DEMO_PASSWORD")
+if not DEMO_EMAIL or not DEMO_PASSWORD:
+    print(
+        "ERROR: set E2E_DEMO_EMAIL and E2E_DEMO_PASSWORD (the demo credential pair)",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 RUN = f"{int(time.time())}-{secrets.token_hex(3)}"
 token = None
 org_id = None
@@ -48,7 +62,7 @@ try:
     status, login = call(
         "/api/v1/auth/login/",
         "POST",
-        {"email": os.environ["E2E_DEMO_EMAIL"], "password": os.environ["E2E_DEMO_PASSWORD"]},
+        {"email": DEMO_EMAIL, "password": DEMO_PASSWORD},
     )
     require("demo login for closed-period lifecycle", 200, status, login)
     token = login["tokens"]["access"]
@@ -172,3 +186,5 @@ finally:
     record("zero-activity cleanup", all(cleanup.values()) and len(cleanup) == 3, cleanup)
 
 print("SUMMARY " + json.dumps({"passed": sum(1 for item in results if item["passed"]), "failed": sum(1 for item in results if not item["passed"]), "total": len(results)}), flush=True)
+
+sys.exit(1 if any(not item["passed"] for item in results) else 0)

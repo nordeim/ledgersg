@@ -22,6 +22,16 @@ export interface ResolvedTaxCode {
   code: TaxCode;
   name: string;
   rate: string;
+  /**
+   * P347 (surfacing P346's API flags): the statutory nature of the code.
+   * A reverse-charge line is a statutory InvoiceNow exclusion and is
+   * excluded from the apportionment numerator/denominator; a residual
+   * code rides the apportionment recovery rate. The API has carried
+   * both since P346 — the web type now mirrors them so the line row
+   * can render the statutory hints (the P86 BCRS pattern).
+   */
+  is_reverse_charge: boolean;
+  is_residual_input_tax: boolean;
 }
 
 /** Static fallback mirroring the schema's TAX_CODES with today's rates. */
@@ -33,6 +43,10 @@ export const FALLBACK_TAX_CODES: ResolvedTaxCode[] = TAX_CODES.map((code) => ({
     code === "SR" || code === "TX" || code === "BL" || code === "RS"
       ? "0.09"
       : "0",
+  // P347: the truthful static flags — RS is the reverse-charge sales
+  // code; the static list carries no residual (purchase-side) code.
+  is_reverse_charge: code === "RS",
+  is_residual_input_tax: false,
 }));
 
 export function useTaxCodes(orgId: string | null, effectiveOn?: string) {
@@ -47,10 +61,25 @@ export function useTaxCodes(orgId: string | null, effectiveOn?: string) {
           code: string;
           name: string;
           rate: string;
+          is_reverse_charge: boolean;
+          is_residual_input_tax: boolean;
         }>;
         count: number;
       }>(url);
-      return response.results as ResolvedTaxCode[];
+      // P347: map the statutory flags explicitly (the pre-P347 bare cast
+      // dropped them on the floor); the code keeps the historical cast —
+      // a live org list can shadow system rows beyond the sales union.
+      return response.results.map(
+        (row) =>
+          ({
+            id: row.id,
+            code: row.code as TaxCode,
+            name: row.name,
+            rate: row.rate,
+            is_reverse_charge: Boolean(row.is_reverse_charge),
+            is_residual_input_tax: Boolean(row.is_residual_input_tax),
+          }) as ResolvedTaxCode
+      );
     },
     enabled: !!orgId,
     // Rate history is small and date-keyed; a stale list would show the

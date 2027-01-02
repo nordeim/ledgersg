@@ -18,9 +18,9 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6084/0F/0S — the P346 count; the corpus re-aims with
-every wave), web vitest (1554/1554), the Playwright e2e
-(94 specs: 22 always + 72 backend-gated), the probes, and the screenshot
+backend pytest (6102/0F/0S — the P347 count; the corpus re-aims with
+every wave), web vitest (1565/1565), the Playwright e2e
+(94 specs: 22 always + 74 backend-gated), the probes, and the screenshot
 captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -3694,7 +3694,7 @@ own lessons:
 
 - **Run the vitest suite directly with `npx vitest run` from `apps/web`** — the current major has RETIRED the
   `--reporter=basic` flag (it answers "Failed to load custom Reporter from basic"); the default reporter is the
-  correct invocation. 195 files / 1554 rows, ~5 minutes.
+  correct invocation. 195 files / 1565 rows, ~5 minutes.
 - **The full matrix on one session:** pytest (the backend venv, the PG binaries on PATH) · vitest · the e2e loop
   (run, then `reset_substrate.py --full`) · both Python harnesses (no concurrent e2e) · the browser probe. The
   corpus pins every figure — running them all live is the baseline the registered rulings stand on.
@@ -3706,3 +3706,13 @@ own lessons:
 - **The gate knobs that make the suite zero-skip here:** export `SECRET_KEY` (any non-published value), `DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change DB_HOST=127.0.0.1 DJANGO_SETTINGS_MODULE=config.settings.testing`, `PG_BIN=<prefix>/root/usr/lib/postgresql/17/bin/psql`, `PGPASSWORD=ledgersg_secret_to_change`, `REDIS_URL` and `TEST_REDIS_URL=redis://localhost:6379/1`. `redis-cli` is not built by `setup_leg_redis.sh` (only `redis-server`); the suite does not need it.
 - **A lone-surrogate test body:** DRF's in-process JSON renderer cannot encode a lone UTF-16 surrogate (`ensure_ascii=False`); a test that must send one pre-encodes the body with `json.dumps` (the `\ud800` escape a real client sends) and posts it with `content_type="application/json"` — `tests/security/test_lone_surrogate_totp_p346.py` is the pattern.
 - **The corpus re-pin walk:** bump `scripts/status_manifest.json`, then let the gates name every surface (`test_no_status_corpus_drift_p84`, `test_corpus_pins_p233/p234/p235`, `test_z_sandbox_count_parity_p178`, `test_unpinned_surface_truth_p213`, `test_pad_metric_truth_p159`, `test_audit_index_truth_p327`) — this wave they reached the Hostinger skill's `+ this 1 =` arithmetic row, the dev-sandbox skill header, the API guide's matrix line, AGENTS.md's badge cell and the poster's six figures.
+
+## P347 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 699)
+
+- **A backgrounded `nohup … &` from the tool shell dies with the shell** — the full-suite run must use the runner's own backgrounding (the first P347 attempt wrote a 0-byte log and vanished; the proper background task ran 734 s to completion).
+- **The vitest coverage ratchet must be RUN to be honest**: the hooks tier had slipped below its pinned 79 floor at HEAD (78.36 statements) — unobserved because no wave had executed `vitest run --coverage` since the tier slipped. Run it every wave that touches `src/`.
+- **Vitest hides console output of passing tests**: to see `act()` warnings or stderr, run `node_modules/.bin/vitest run <path> --disable-console-intercept` — the flag must come AFTER the path filter or it swallows the path and runs the whole suite.
+- **`tests/security/test_csp_enforced_p97.py` purges every `config.settings*` module from `sys.modules`** (its boot-gate mechanism) — any test that imports a settings-sibling module at module level binds the evicted object; resolve such classes at CALL time (the P347 reporter gate's `_masking_filter()` helper is the pattern).
+- **The register→verify flow for a local scratch user**: register via `POST /api/v1/auth/register/` (needs `full_name`), then grep the daemonized backend log (`/tmp/backend.log`) for `verify-email?token=([A-Za-z0-9_-]{20,})` — the log body is quoted-printable (decode `=3D`), the endpoint is `POST /api/v1/auth/verify-email/confirm/` with `{email, token}` (the bare `/verify-email/` is the RESEND endpoint). A fresh org is created via `POST /api/v1/organisations/` after login; the invoice form's tax select stays disabled until the org is GST-registered (`PATCH /api/v1/{org}/settings/` with `gst_registered: true` + `gst_reg_number` + `gst_reg_date`).
+- **The local build's mobile-nav dialog carries `aria-label="Navigation"`** while the deployed mirror's build says "Main navigation" — a label drift between the mirror's deployed build and HEAD; match either in probes (`/navigation/i`).
+- **The corpus re-pin at P347 moved 18 surfaces** — the count sweep (6084→6102, 1554→1565, 94→96, 7732→7763 in both plain and comma forms), the README badge's PERCENT-ENCODED form (`e2e%2094`), the Hostinger skill's `+ this 1 =` summand (6083→6101), the z-sandbox skill's §0.1 target sentence, the web `.env.example` e2e header, and the README's E2E table row + exec-block line. Let the corpus gates enumerate: they named every one.

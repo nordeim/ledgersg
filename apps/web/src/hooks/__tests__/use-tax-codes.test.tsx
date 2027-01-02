@@ -80,6 +80,44 @@ describe("useTaxCodes", () => {
     expect(mockedGet).toHaveBeenCalledWith("/api/v1/org-1/gst/tax-codes/");
   });
 
+  it("maps the statutory flags from the API row (P347 — P346's API surface)", async () => {
+    mockedGet.mockResolvedValueOnce({
+      results: [
+        { id: "sr-row", code: "SR", name: "Standard-Rated Supply", rate: "0.0900", is_reverse_charge: false, is_residual_input_tax: false },
+        { id: "rs-row", code: "RS", name: "Reverse Charge", rate: "0.0900", is_reverse_charge: true, is_residual_input_tax: false },
+        { id: "txre-row", code: "TX-RE", name: "Residual Input Tax", rate: "0.0900", is_reverse_charge: false, is_residual_input_tax: true },
+      ],
+      count: 3,
+    });
+
+    const { result } = renderHook(() => useTaxCodes("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    const byCode: Record<string, { is_reverse_charge: boolean; is_residual_input_tax: boolean }> =
+      Object.fromEntries((result.current.data ?? []).map((tc) => [tc.code, tc]));
+    expect(byCode.RS.is_reverse_charge).toBe(true);
+    expect(byCode.SR.is_reverse_charge).toBe(false);
+    expect(byCode["TX-RE"].is_residual_input_tax).toBe(true);
+    expect(byCode.RS.is_residual_input_tax).toBe(false);
+  });
+
+  it("defaults absent flags to false (a pre-P346 API shape cannot poison the hints)", async () => {
+    mockedGet.mockResolvedValueOnce({
+      results: [{ id: "rs-row", code: "RS", name: "Reverse Charge", rate: "0.0900" }],
+      count: 1,
+    });
+
+    const { result } = renderHook(() => useTaxCodes("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.data?.[0].is_reverse_charge).toBe(false);
+    expect(result.current.data?.[0].is_residual_input_tax).toBe(false);
+  });
+
   it("is disabled without an org id (no fetch)", async () => {
     renderHook(() => useTaxCodes(null), { wrapper: createWrapper() });
 

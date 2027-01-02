@@ -404,6 +404,15 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
 }
 
+# P347 (12-31_2 C-01b's code-level half): the DEBUG technical-500 settings
+# frame masks the Redis/Celery/DSN credential URLs — the default filter's
+# key classes let CELERY_BROKER_URL, CELERY_RESULT_BACKEND and the CACHES
+# LOCATION render verbatim (embedded Redis password included). Every
+# settings tier inherits this default. See config/settings/reporter_filter.py.
+DEFAULT_EXCEPTION_REPORTER_FILTER = (
+    "config.settings.reporter_filter.MaskingReporterFilter"
+)
+
 # =============================================================================
 # JWT CONFIGURATION
 # =============================================================================

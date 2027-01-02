@@ -8292,7 +8292,7 @@ No endpoint, envelope or status code changed in this wave. The notes:
 
 No endpoint, envelope or status code changed in this wave. The note:
 
-- The complete verification matrix was executed in one session on the current tree: the backend suite (6084 rows), the web unit suite (195 files / 1554 rows — executed live for the first time in several waves; the corpus figure holds), the e2e suite (94 rows), both Python audit harnesses and the browser probe. No consumer-visible behaviour changed; the matrix is the baseline the registered rulings stand on.
+- The complete verification matrix was executed in one session on the current tree: the backend suite (6102 rows), the web unit suite (195 files / 1565 rows — executed live for the first time in several waves; the corpus figure holds), the e2e suite (94 rows), both Python audit harnesses and the browser probe. No consumer-visible behaviour changed; the matrix is the baseline the registered rulings stand on.
 
 ## P346 Addendum — the tax-code statutory flags (2027-01-02, session 697)
 
@@ -8302,3 +8302,9 @@ No endpoint, envelope or status code changed in this wave. The note:
 - `is_residual_input_tax` — TRUE for `TX-RE` and the non-claimable `RS` rows (the residual input-tax pool that rides the apportionment recovery rate).
 
 Every existing key is unchanged. The live-audit harness `apps/web/audit_live_api.py` now reads the coverage row status under its real key `submission_status` and exits 1 when any row fails, so a CI lane or the z-sandbox runner can gate on its exit code.
+
+## P347 Addendum — the statutory flags' first frontend consumer + the harness exit contracts (2027-01-02, session 699)
+
+The two additive tax-code flags P346 exposed now have their first frontend consumer: the invoice form's line row renders the statutory nature of the selected code — an `RS` line shows "Reverse charge — the recipient self-assesses GST" and a residual code (the `TX-RE` family) shows "Residual input tax — rides the apportionment recovery", each wired to the tax select through `aria-describedby` (the P86 BCRS hint's pattern). The preview arithmetic is unchanged (the resolved rate still drives it); the hints are observability. No endpoint, envelope or status code changed this wave.
+
+Both standalone audit harnesses now gate on their exit codes: `apps/web/audit_live_api.py` (since P346) and `apps/web/audit_zero_filing.py` (P347) exit 1 when any row fails and exit 2 with a typed message when the `E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` pair is absent — a CI lane can gate on either.

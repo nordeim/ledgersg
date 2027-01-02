@@ -38,11 +38,16 @@ class JournalEntry(models.Model):
     reference = models.CharField(max_length=100, blank=True, db_column="reference")
     narration = models.TextField(db_column="narration")
 
+    # P347 (12-31_2 M-05): the DDL declares a bare REFERENCES — NO ACTION
+    # (database_schema.sql:1183/:1184 — the fiscal pair). The pre-P347
+    # ORM-level CASCADE declared a deletion path the DDL never
+    # sanctioned (a Django collector would plan journal-entry deletions
+    # the schema's NO ACTION web refuses).
     fiscal_year = models.ForeignKey(
-        "FiscalYear", on_delete=models.CASCADE, db_column="fiscal_year_id"
+        "FiscalYear", on_delete=models.DO_NOTHING, db_column="fiscal_year_id"
     )
     fiscal_period = models.ForeignKey(
-        "FiscalPeriod", on_delete=models.CASCADE, db_column="fiscal_period_id"
+        "FiscalPeriod", on_delete=models.DO_NOTHING, db_column="fiscal_period_id"
     )
 
     is_reversed = models.BooleanField(default=False, db_column="is_reversed")
@@ -64,7 +69,12 @@ class JournalEntry(models.Model):
     )
 
     posted_at = models.DateTimeField(db_column="posted_at")
-    posted_by = models.ForeignKey("AppUser", on_delete=models.CASCADE, db_column="posted_by")
+    # P347 (12-31_2 M-05): the DDL declares a bare REFERENCES — NO ACTION
+    # (database_schema.sql:1193) — the poster mirror: the trail survives
+    # the user, exactly as the DDL refuses.
+    posted_by = models.ForeignKey(
+        "AppUser", on_delete=models.DO_NOTHING, db_column="posted_by"
+    )
 
     created_at = models.DateTimeField(auto_now_add=True, db_column="created_at")
 

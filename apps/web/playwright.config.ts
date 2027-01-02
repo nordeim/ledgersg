@@ -36,6 +36,11 @@ import { defineConfig, devices } from "@playwright/test";
  * sets E2E_API_URL=http://127.0.0.1:8000 and requires the Django backend +
  * Redis to be running.
  *
+ * P347: e2e/tax-code-flags.spec.ts joins the backend-gated set (2 rows —
+ * the reverse-charge hint on the invoice form's line, P346's API flags
+ * consumed). It follows the invoices.spec.ts journey idiom (UI login →
+ * client-side navigation; no submission — no financial rows are written).
+ *
  * See https://playwright.dev/docs/test-configuration
  */
 

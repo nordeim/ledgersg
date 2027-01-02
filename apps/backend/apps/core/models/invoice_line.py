@@ -24,7 +24,13 @@ class InvoiceLine(BaseModel):
     org = models.ForeignKey("Organisation", on_delete=models.PROTECT, db_column="org_id")
     line_number = models.SmallIntegerField(db_column="line_number")
     description = models.CharField(max_length=500, db_column="description")
-    account = models.ForeignKey("Account", on_delete=models.CASCADE, db_column="account_id")
+    # P347 (12-31_2 M-05): the DDL declares a bare REFERENCES — NO ACTION
+    # (database_schema.sql:1527); the pre-P347 ORM-level CASCADE declared
+    # a deletion path the DDL never sanctioned — a Django collector
+    # would plan document-line deletions the schema refuses.
+    account = models.ForeignKey(
+        "Account", on_delete=models.DO_NOTHING, db_column="account_id"
+    )
 
     quantity = models.DecimalField(max_digits=19, decimal_places=4, default=1, db_column="quantity")
     unit_price = models.DecimalField(max_digits=19, decimal_places=4, db_column="unit_price")
@@ -35,7 +41,12 @@ class InvoiceLine(BaseModel):
         max_digits=19, decimal_places=4, default=0, db_column="discount_amount"
     )
 
-    tax_code = models.ForeignKey("TaxCode", on_delete=models.CASCADE, db_column="tax_code_id")
+    # P347 (12-31_2 M-05): the DDL declares a bare REFERENCES — NO ACTION
+    # (database_schema.sql:1540) — the tax-code mirror of the account
+    # comment above.
+    tax_code = models.ForeignKey(
+        "TaxCode", on_delete=models.DO_NOTHING, db_column="tax_code_id"
+    )
     tax_rate = models.DecimalField(max_digits=5, decimal_places=4, db_column="tax_rate")
     is_tax_inclusive = models.BooleanField(default=False, db_column="is_tax_inclusive")
 
