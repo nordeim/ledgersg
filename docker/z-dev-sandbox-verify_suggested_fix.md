@@ -206,3 +206,50 @@ Run these checks in order after applying the fix:
     "UPDATE core.app_user SET failed_login_attempts = 0, locked_until = NULL WHERE email = 'demo@ledgersg.sg';"
   ```
 - **Runbook source (step 6):** Step 6 currently passes using `/home/pete/backups/z_sandbox_archive/RESTORE_RUNBOOK.md`. Note that §0 step 5 of `docs/z_sandbox_mirror_deployment_and_test_execution_procedure.md` recommends keeping `RUNBOOK_SRC` pointed at the repo's canonical `docs/z_sandbox_db_backup_RESTORE_RUNBOOK.md` so an archived host copy does not drift out of date.
+
+---
+
+ Fix Applied — Delivery Report
+
+ Changes (exactly the validated fix, byte-for-byte; 2 files, +36/−8)
+
+ docker/z-dev-sandbox-verify.sh — both hunks:
+ 1. Defaults block (L45–55): new comment + SANITY_WORKDIR=/repo, SANITY_PYTHON=/opt/venv/bin/python, SANITY_API=http://127.0.0.1:8000, SANITY_DB_HOST=db, SANITY_DB_PORT=5432, and
+    SANITY_EXPECT changed "10/10" → "Total: 10 steps, 10 passed, 0 failed".
+ 2. Step 7 (L224–255): replaced host-side cd "$REPO_DIR" && python3 with a docker exec -w /repo z_sandbox_api /opt/venv/bin/python array carrying --api http://127.0.0.1:8000 --db-host db
+    --db-port 5432 --db-name ledgersg_dev --db-user ledgersg; the DB password falls back to POSTGRES_PASSWORD read live from $C_DB (safe under set -uo pipefail; empty → script default); the
+    success grep moved to a herestring.
+
+ docker/z-dev-sandbox-verify.env — sanity section updated in lockstep (sourced after script defaults), plus the optional-DB_PASSWORD comment.
+
+ Verification performed (static — this sandbox has no Docker daemon/venv)
+
+ ┌─────────────────────────────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────┐
+ │ Check                                                                                               │ Result                                                                             │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ bash -n on the modified script                                                                      │ ✅ SYNTAX OK                                                                       │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ Env file parses; all new keys resolve                                                               │ ✅ SANITY_EXPECT=[Total: 10 steps, 10 passed, 0 failed],                           │
+ │                                                                                                     │ SANITY_PYTHON=/opt/venv/bin/python, SANITY_DB_HOST=db                              │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ SANITY_EXPECT byte-matches the sanity script's actual emission (print(f"Total: {len} steps,         │ ✅ exact                                                                           │
+ │ {passed} passed, {failed} failed"), L675)                                                           │                                                                                    │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ Grep predicate both directions                                                                      │ ✅ matches simulated passing output; correctly rejects 9 passed, 1 failed          │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ Standing gate test_z_sandbox_verify_rung_parity_p348.py (logic replicated exactly — it's a pure     │ ✅ EXPECT_RUNG=1.2.109 == schema header; EXPECT_OLDEST_RUNG=1.2.83 shaped          │
+ │ file check)                                                                                         │                                                                                    │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ No other test pins the sanity section (searched tests/security/, workflows, Makefile)               │ ✅ only the rung-parity gate touches this env file, and only                       │
+ │                                                                                                     │ EXPECT_RUNG/EXPECT_OLDEST_RUNG                                                     │
+ ├─────────────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
+ │ git diff --stat — collateral review                                                                 │ ✅ only the two intended files                                                     │
+ └─────────────────────────────────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────┘
+
+ Notes
+
+ - REPO_DIR is retained in both files per the validated fix doc (script/env parity), though step 7 no longer consumes it — deliberate, documented, harmless.
+ - Live-host steps remaining (this authoring sandbox can't run them — no Docker daemon): the fix doc's verification-plan items 2–4 on the machine with the z_sandbox stack: container import
+   probe (psycopg 3.3.3 requests 2.34.2), the direct in-container sanity run, then z-dev-sandbox-verify.sh in both modes expecting ALL CHECKS PASSED (13).
+ - Watch-outs stand as validated: reset failed_login_attempts/locked_until for demo@ledgersg.sg if it ever locks (Category W), and consider repointing RUNBOOK_SRC at the canonical
+   docs/z_sandbox_db_backup_RESTORE_RUNBOOK.md per §0 step 5 (currently the archived copy — both are in sync at 14,633 bytes today).

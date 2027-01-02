@@ -42,10 +42,16 @@ FORWARDER_PORT=6379
 FORWARDER_WAIT_SECONDS=10
 RUNBOOK_SRC=/home/pete/backups/z_sandbox_archive/RESTORE_RUNBOOK.md
 RUNBOOK_DST=/backup/RESTORE_RUNBOOK.md
+# final sanity check (runs inside $C_API using the image's /opt/venv)
 REPO_DIR=/home/project/Ledger-SG
+SANITY_WORKDIR=/repo
+SANITY_PYTHON=/opt/venv/bin/python
+SANITY_API=http://127.0.0.1:8000
+SANITY_DB_HOST=db
+SANITY_DB_PORT=5432
 SANITY_SCRIPT=docs/z_sandbox_sanity_check.py
 SANITY_TAIL_LINES=5
-SANITY_EXPECT="10/10"
+SANITY_EXPECT="Total: 10 steps, 10 passed, 0 failed"
 START_FORWARDER=1
 
 [[ "${1:-}" == "--no-start" ]] && START_FORWARDER=0
@@ -217,14 +223,30 @@ fi
 
 # ---- 7. sanity check ---------------------------------------------------------
 section "7. sanity check (expect $SANITY_EXPECT)"
-if [[ ! -f "$REPO_DIR/$SANITY_SCRIPT" ]]; then
-  fail "sanity script not found: $REPO_DIR/$SANITY_SCRIPT"
+if ! docker exec "$C_API" test -f "$SANITY_WORKDIR/$SANITY_SCRIPT"; then
+  fail "sanity script not found in $C_API: $SANITY_WORKDIR/$SANITY_SCRIPT"
 else
-  sanity_out="$(cd "$REPO_DIR" && python3 "$SANITY_SCRIPT" 2>&1)"
+  sanity_cmd=(
+    docker exec -w "$SANITY_WORKDIR" "$C_API" "$SANITY_PYTHON"
+    "$SANITY_SCRIPT"
+    --api "$SANITY_API"
+    --db-host "$SANITY_DB_HOST"
+    --db-port "$SANITY_DB_PORT"
+    --db-name "$PRIMARY_DB"
+    --db-user "$DB_USER"
+  )
+  # If DB_PASSWORD isn't explicitly set in the env file, read POSTGRES_PASSWORD
+  # from $C_DB so non-default Z_SANDBOX_DB_PASSWORD deployments still work.
+  sanity_db_pw="${DB_PASSWORD:-$(docker exec "$C_DB" sh -c 'printf %s "${POSTGRES_PASSWORD:-}"' 2>/dev/null || true)}"
+  if [[ -n "$sanity_db_pw" ]]; then
+    sanity_cmd+=(--db-password "$sanity_db_pw")
+  fi
+
+  sanity_out="$("${sanity_cmd[@]}" 2>&1)"
   sanity_rc=$?
   printf '%s\n' "$sanity_out" | tail -n "$SANITY_TAIL_LINES"
-  if (( sanity_rc == 0 )) && printf '%s\n' "$sanity_out" | grep -qF -- "$SANITY_EXPECT"; then
-    pass "sanity check exit 0 and reported $SANITY_EXPECT"
+  if (( sanity_rc == 0 )) && grep -qF -- "$SANITY_EXPECT" <<<"$sanity_out"; then
+    pass "sanity check exit 0 and reported '$SANITY_EXPECT'"
   elif (( sanity_rc == 0 )); then
     fail "sanity check exit 0 but no '$SANITY_EXPECT' in its output"
   else
