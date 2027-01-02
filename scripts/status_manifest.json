@@ -1,13 +1,13 @@
 {
-  "backend": 6106,
+  "backend": 6110,
   "web_unit": 1565,
   "e2e": 96,
   "e2e_always": 22,
   "e2e_gated": 74,
-  "badge_total": 7767,
+  "badge_total": 7771,
   "generated_at": "2027-01-02",
-  "note": "P348 (session 701 \u2014 the self-audit and register-baseline wave): backend 6102 -> 6106 (+4: the whole-tree FK-action parity gate 2 [the two sites the report's named-eight missed \u2014 AccountSubType.account_type + BankTransaction.bank_account \u2014 closed with the P347 DO_NOTHING doctrine], the z-sandbox verify-rung parity gate 2); web 1565 and e2e 96 hold; badge 7763 -> 7767. Schema v1.2.109 holds; census 48/158. The MFAA-05 triage baseline landed (docs/MFAA05_ENROLMENT_WINDOW_TRIAGE_P348.md); the P347 label-drift claim withdrawn; F-10 verified fixed at HEAD.",
+  "note": "P349 (session 703 \u2014 the register-advance wave): backend 6106 -> 6110 (+4: the inactive-user sessions gate \u2014 MFAA-06 closed: the refresh rotation and the passkey login finish now refuse a deactivated user, the forced-reset arm's own shape, the step-up arm deliberately ungated per the P197 doctrine); web 1565 and e2e 96 hold; badge 7767 -> 7771. Schema v1.2.109 holds; census 48/158. GSTA-01's statutory fact landed (docs/GSTA01_BOX_LABEL_FACTS_P349.md \u2014 the box renumbering rode the 30 Sep 2022 e-Tax Guide edition, effective the 1 Jan 2023 filing periods; the current form is 15 main boxes + sub-letters); MFAA-05's and GSTA-01's baselines both stand for their rulings.",
   "mypy_tests": 3425,
-  "wave": "P348",
-  "session_log": "session_701"
+  "wave": "P349",
+  "session_log": "session_703"
 }

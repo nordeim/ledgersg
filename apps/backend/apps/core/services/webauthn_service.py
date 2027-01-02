@@ -1117,6 +1117,17 @@ def finish_assertion(
             )
 
     if challenge_row.kind in ("login", "passwordless"):
+        # P349 (the register's MFAA-06): the deactivation re-check — the
+        # BEGIN refused it (:739) but the 120s challenge window is the
+        # finish's own span; an operator deactivating the account between
+        # the two requests must not see a mint. The assertion proof
+        # identified the caller, so the plain refusal copy is no oracle
+        # (the login seam's own text). The step-up arm stays ungated —
+        # the P197 doctrine: its callers hold an authenticated session
+        # bounded by the <=15-min access TTL, and the rotation's own new
+        # guard kills the lineage at its next refresh.
+        if not user.is_active:
+            raise ValidationError("Account is disabled.", code="account_inactive")
         # P336/A1: the assertion proved the passkey — the caller is
         # identified, so the TOTP-precedence refusal is no enumeration
         # oracle here; it fires BEFORE the breach rider and the mint.

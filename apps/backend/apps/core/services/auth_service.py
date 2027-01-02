@@ -654,6 +654,38 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
 
     user_row = AppUser.objects.filter(pk=refresh["user_id"]).first()
     if user_row is not None:
+        # P349 (the register's MFAA-06): the deactivation re-check — the
+        # same "revoke rather than rotate" doctrine as the forced-reset
+        # arm below. The password login and the passkey BEGIN refuse a
+        # deactivated user, but nothing killed the PRE-deactivation
+        # session: the rotation kept minting successors indefinitely
+        # (the six epoch-firing events do not include deactivation — the
+        # operator's is_active=False is not one of them). The guard
+        # blacklists the presented token and answers the typed refusal.
+        if not user_row.is_active:
+            try:
+                refresh.blacklist()
+            except AttributeError:
+                # the P134 precedent: a structurally missing blacklist
+                # app never un-refuses the rotation — fail-closed
+                logger.warning(
+                    "inactive-user refresh refusal could not blacklist "
+                    "(revocation store unavailable) — rotation refused"
+                )
+            except TokenError:
+                logger.warning(
+                    "inactive-user refresh refusal: token already "
+                    "blacklisted — rotation refused"
+                )
+            logger.warning(
+                "refresh refused (inactive user=%s) — token revoked",
+                user_row.pk,
+            )
+            raise ValidationError(
+                "Account is disabled.",
+                code="account_inactive",
+            )
+
         org_policy_service.gate_login_enrolment(user_row)
 
         # P194 (audit 2's M-05): the forced-reset re-check at refresh.

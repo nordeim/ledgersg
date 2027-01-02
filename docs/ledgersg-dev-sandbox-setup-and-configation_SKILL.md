@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6106/0F/0S — the P348 count; the corpus re-aims with
+backend pytest (6110/0F/0S — the P349 count; the corpus re-aims with
 every wave), web vitest (1565/1565), the Playwright e2e
 (94 specs: 22 always + 74 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3715,7 +3715,7 @@ own lessons:
 - **`tests/security/test_csp_enforced_p97.py` purges every `config.settings*` module from `sys.modules`** (its boot-gate mechanism) — any test that imports a settings-sibling module at module level binds the evicted object; resolve such classes at CALL time (the P347 reporter gate's `_masking_filter()` helper is the pattern).
 - **The register→verify flow for a local scratch user**: register via `POST /api/v1/auth/register/` (needs `full_name`), then grep the daemonized backend log (`/tmp/backend.log`) for `verify-email?token=([A-Za-z0-9_-]{20,})` — the log body is quoted-printable (decode `=3D`), the endpoint is `POST /api/v1/auth/verify-email/confirm/` with `{email, token}` (the bare `/verify-email/` is the RESEND endpoint). A fresh org is created via `POST /api/v1/organisations/` after login; the invoice form's tax select stays disabled until the org is GST-registered (`PATCH /api/v1/{org}/settings/` with `gst_registered: true` + `gst_reg_number` + `gst_reg_date`).
 - **The local build's mobile-nav dialog carries `aria-label="Navigation"`** while the deployed mirror's build says "Main navigation" — a label drift between the mirror's deployed build and HEAD; match either in probes (`/navigation/i`).
-- **The corpus re-pin at P347 moved 18 surfaces** — the count sweep (6084→6106, 1554→1565, 94→96, 7732→7767 in both plain and comma forms), the README badge's PERCENT-ENCODED form (`e2e%2094`), the Hostinger skill's `+ this 1 =` summand (6083→6101), the z-sandbox skill's §0.1 target sentence, the web `.env.example` e2e header, and the README's E2E table row + exec-block line. Let the corpus gates enumerate: they named every one.
+- **The corpus re-pin at P347 moved 18 surfaces** — the count sweep (6084→6110, 1554→1565, 94→96, 7732→7771 in both plain and comma forms), the README badge's PERCENT-ENCODED form (`e2e%2094`), the Hostinger skill's `+ this 1 =` summand (6083→6101), the z-sandbox skill's §0.1 target sentence, the web `.env.example` e2e header, and the README's E2E table row + exec-block line. Let the corpus gates enumerate: they named every one.
 
 ## P348 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 701)
 
@@ -3724,3 +3724,10 @@ own lessons:
 - **The org-scoped composite FK family**: later rungs DROP base single-column FKs and replace them with `(org_id, <col>)` composites (e.g. `settlement_allocation`'s linked_* at `database_schema.sql:10353-10365`). A column can therefore be composite-ONLY — any constraint walker must split base (conkey=1) from composite (conkey>1), or it will report false "no constraint" findings.
 - **The mirror's web tier throttles browser logins after heavy probe days** — the API answers 200 via curl while UI journeys time out at /login. Space the browser probes across the day, or verify API-side when only the data matters.
 - **`docker/z-dev-sandbox-verify.env`'s `EXPECT_RUNG` is now pinned to the schema header** (`tests/security/test_z_sandbox_verify_rung_parity_p348.py`) — the next rung landing must move that env file with it (the corpus-truth doctrine, extended to the owner's verify family).
+
+## P349 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 703)
+
+- **PG can die between waves on a surviving sandbox** — the first test run answers `connection refused`; the data dir survives, so `pg_ctl -D /tmp/pg17/data start` recovers it in place (verify the census — `SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')` = 50 — before running anything).
+- **The IRAS e-Tax Guide PDFs render as images for the vision-less reader** — download and extract the text layer (`pypdf`) instead of fetching the page; the revision history at the PDF's tail is the authoritative effective-date source (the F5 box renumbering: the 30 Sep 2022 edition's item (xvii), effective the 1 Jan 2023 filing periods).
+- **The forced-reset arm is the template for any "revoke rather than rotate" guard** (`auth_service.py`'s rotation): check the already-fetched user row, `refresh.blacklist()` with the AttributeError/TokenError guards, `logger.warning`, the typed refusal — the P349 `account_inactive` arm is a copy of it.
+- **`SoftwareAuthenticator` + `begin_login`/`finish_assertion` + `_challenge_of`** (the `test_passkey_totp_precedence_p336.py` harness) is the house driver for any passkey-finish-lane test — a registered passkey, a begun login, `assertion_response(challenge, sign_count=1)`.
