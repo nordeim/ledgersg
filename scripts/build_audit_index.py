@@ -34,7 +34,13 @@ PLAN_MAP: dict[str, str] = {
     # worklog's own consumption records. The 2026-12-25 plans (P298–P305)
     # consumed the standing mandate — no report files landed that day,
     # so no PLAN_MAP entry is needed for it.
-    "2027-01-02": "P346 (docs/REMEDIATION_PLAN_2027-01-02_P346.md)",
+    "2027-01-02": (
+        "P346 (docs/REMEDIATION_PLAN_2027-01-02_P346.md) + P347 "
+        "(docs/REMEDIATION_PLAN_2027-01-02_P347.md — the orphan closure) + "
+        "P348 (docs/REMEDIATION_PLAN_2027-01-02_P348.md — the self-audit: "
+        "M-05's class completion, the MFAA-05 triage baseline, F-10 verified "
+        "fixed at HEAD)"
+    ),
     # P347 (the orphan-closure wave): the three date families whose rows
     # carried EMPTY "Consumed by" cells — P336/P340 had consumed most of
     # their rows, but no PLAN_MAP entry existed for the dates; P347
@@ -131,7 +137,7 @@ def main() -> None:
         # P327: the re-pin line carries the regenerating wave — the
         # index-truth gate (tests/security/test_audit_index_truth_p327.py)
         # pins both sides of the pair (the count and this line).
-        f"**{len(rows)} reports** · last re-pinned 2027-01-02 (P347).",
+        f"**{len(rows)} reports** · last re-pinned 2027-01-02 (P348).",
         "",
         "| Date | Seq | Focus (the report's own line) | Consumed by |",
         "|---|---|---|---|",

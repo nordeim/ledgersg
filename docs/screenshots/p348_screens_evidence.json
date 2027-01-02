@@ -1,0 +1,42 @@
+{
+  "wave": "P348",
+  "base": "http://localhost:3000",
+  "checks": [
+    {
+      "name": "login lands on the dashboard",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "desktop band: the mobile trigger is hidden at 1280",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "reports route renders",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "the reverse-charge hint renders on an RS line (P348)",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "the hint clears for a standard code",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "the mobile nav opens as a dialog at 390px",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no uncaught page errors",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "events": []
+}

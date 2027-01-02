@@ -35,9 +35,14 @@ class BankTransaction(TenantModel):
         ("API", "Bank API"),
     ]
 
+    # P348 (12-31_2 M-05's class completion — the whole-tree sweep's
+    # second find): the DDL declares a bare REFERENCES — NO ACTION — the
+    # pre-P348 ORM-level CASCADE declared a deletion path the schema
+    # never sanctioned (the P347 doctrine, applied to the two sites the
+    # report's named-eight missed).
     bank_account = models.ForeignKey(
         "BankAccount",
-        on_delete=models.CASCADE,
+        on_delete=models.DO_NOTHING,
         db_column="bank_account_id",
         related_name="transactions",
     )

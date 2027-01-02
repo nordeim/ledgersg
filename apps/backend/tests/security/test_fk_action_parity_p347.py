@@ -35,7 +35,11 @@ from apps.core.models import (
 ACTION_TO_ON_DELETE: dict[str, Any] = {
     "a": dj.DO_NOTHING,
     "c": dj.CASCADE,
-    "r": dj.PROTECT,
+    # P348/B3: confdeltype 'r' is SQL RESTRICT (Django RESTRICT) — the
+    # pre-P348 'r' → PROTECT was a latent bug none of this file's eight
+    # rows ever exercised (none carries an 'r'); corrected in step with
+    # the P348 whole-tree gate (tests/security/test_fk_action_tree_parity_p348.py).
+    "r": dj.RESTRICT,
     "n": dj.SET_NULL,
     "d": dj.SET_DEFAULT,
 }
