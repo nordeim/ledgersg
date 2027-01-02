@@ -1,13 +1,13 @@
 {
-  "backend": 6110,
+  "backend": 6116,
   "web_unit": 1565,
   "e2e": 96,
   "e2e_always": 22,
   "e2e_gated": 74,
-  "badge_total": 7771,
+  "badge_total": 7777,
   "generated_at": "2027-01-02",
-  "note": "P349 (session 703 \u2014 the register-advance wave): backend 6106 -> 6110 (+4: the inactive-user sessions gate \u2014 MFAA-06 closed: the refresh rotation and the passkey login finish now refuse a deactivated user, the forced-reset arm's own shape, the step-up arm deliberately ungated per the P197 doctrine); web 1565 and e2e 96 hold; badge 7767 -> 7771. Schema v1.2.109 holds; census 48/158. GSTA-01's statutory fact landed (docs/GSTA01_BOX_LABEL_FACTS_P349.md \u2014 the box renumbering rode the 30 Sep 2022 e-Tax Guide edition, effective the 1 Jan 2023 filing periods; the current form is 15 main boxes + sub-letters); MFAA-05's and GSTA-01's baselines both stand for their rulings.",
+  "note": "P350 (session 705 — the MFA register's close-out wave): backend 6110 -> 6116 (+6: the confirm-rowcount gate — MFAA-04 closed, confirm_enrollment now honours the _record_success conditional pin's False with the typed invalid_totp refusal, the login arm's own P146 treatment — and the recovery-mint pepper gate — MFAA-01 closed at the mint, the serving postures (production/service) refuse an un-peppered recovery-code mint at runtime via MFA_RECOVERY_PEPPER_REQUIRED, the dev/testing posture keeps the throwaway default); web 1565 and e2e 96 hold; badge 7771 -> 7777. Schema v1.2.109 holds; census 48/158. MFAA-02 dispositioned BY DESIGN (the synthesized-options tier-parity); MFAA-07's CHECK-rung proposal annexed for the v1.2.110 family (docs/MFAA07_MFA_CHECK_RUNG_PROPOSAL_P350.md — the owner's release decision unchanged).",
   "mypy_tests": 3425,
-  "wave": "P349",
-  "session_log": "session_703"
+  "wave": "P350",
+  "session_log": "session_705"
 }

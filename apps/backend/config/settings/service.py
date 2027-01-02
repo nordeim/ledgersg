@@ -35,6 +35,12 @@ from .base import SECRET_KEY, _config_bool
 # recovery-pepper and schema-presence checks for this profile too.
 from .boot_gates import *  # noqa: F401,F403 — the shared boot gates (P336/D4)
 
+# P350 (MFAA-01): the serving-posture mint gate — the recovery-code
+# mint refuses an un-peppered set at RUNTIME (the E100 boot gate's
+# rows-present-only window closed at the source). The profile literal;
+# never env-driven.
+MFA_RECOVERY_PEPPER_REQUIRED = True
+
 # =============================================================================
 # DEBUG SETTINGS
 # =============================================================================

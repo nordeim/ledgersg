@@ -314,6 +314,12 @@ ENABLE_ADMIN = config("ENABLE_ADMIN", default=False, cast=bool)
 # SYSTEM CHECKS
 # =============================================================================
 
+# P350 (MFAA-01): the serving-posture mint gate — the recovery-code
+# mint refuses an un-peppered set at RUNTIME (the E100 boot gate's
+# rows-present-only window closed at the source). The profile literal;
+# never env-driven.
+MFA_RECOVERY_PEPPER_REQUIRED = True
+
 # P336/D4: the eight production boot gates — E095 the runtime DB role, E096
 # the known-password refusal, W097 the breach-corpus knobs, E097 the AP
 # encryption key, E098 the MFA encryption key, E099 the WebAuthn RP pair,

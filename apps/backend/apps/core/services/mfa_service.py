@@ -113,6 +113,37 @@ def _recovery_digest(raw: str) -> str:
         ).hexdigest()
     return hashlib.sha256(raw.encode("ascii")).hexdigest()
 
+def _gate_mint_pepper() -> None:
+    """P350 (the register's MFAA-01): the serving postures refuse an
+    un-peppered recovery-code mint AT THE MINT.
+
+    The E100 boot gate refuses only *rows-present + no-pepper* at the
+    next ``check --database`` — the FIRST mint in an un-peppered serving
+    deployment was the window (no rows → a clean boot → un-peppered
+    rows handed to the user → the next boot refuses). This gate closes
+    the runtime half: when ``MFA_RECOVERY_PEPPER_REQUIRED`` (the
+    production + service profile literal — never env-driven, so turning
+    the protection off is not an operator choice) and no pepper is set,
+    BOTH mint sites refuse typed BEFORE anything lands.
+
+    The dev/testing postures keep the documented throwaway default
+    (REQUIRED False, the plain rows byte-identical) — the z-sandbox
+    mirror's own empty-pepper posture, per the P254 record's
+    "no mirror knob change".
+    """
+    if (
+        not getattr(settings, "MFA_RECOVERY_PEPPER", "")
+        and getattr(settings, "MFA_RECOVERY_PEPPER_REQUIRED", False)
+    ):
+        raise ValidationError(
+            "Recovery codes cannot be minted without "
+            "MFA_RECOVERY_PEPPER (32+ chars) — the digests would be "
+            "unsalted at rest. Set the pepper and retry; the "
+            "production boot gate is ledgersg.E100.",
+            code="mfa_recovery_pepper_required",
+        )
+
+
 # P194 (report 1's M-3, schema rung v1.2.54): the escalating lock
 # ladder — every lock increments the cumulative ``lock_count`` and the
 # window escalates: #1 the standing 15 minutes, #2 one hour, #3+ the
@@ -769,6 +800,10 @@ def confirm_enrollment(
     begin's own gate — the two legs never diverge)."""
     from apps.core.services.auth_service import verify_password_with_lockout
 
+    # P350 (MFAA-01): the mint-seam pepper gate — a configuration
+    # refusal fires BEFORE the password verifier burns any lockout
+    # accounting (the caller learns the config is broken first)
+    _gate_mint_pepper()
     verify_password_with_lockout(
         user,
         password,
@@ -842,7 +877,13 @@ def confirm_enrollment(
     from apps.core.services.auth_service import blacklist_all_user_tokens
 
     with transaction.atomic():
-        _record_success(device, matched)
+        # P350 (the register's MFAA-04): the rowcount is HONOURED — the
+        # login arm's own treatment (the P146/F-01c conditional pin
+        # losing the race to a concurrent same-code writer is the typed
+        # invalid_totp refusal, never a silently-armed device with a
+        # minted recovery set the loser never proved)
+        if not _record_success(device, matched):
+            raise ValidationError("Invalid two-factor code.", code="invalid_totp")
         device.confirmed_at = timezone.now()
         device.save(update_fields=["confirmed_at", "updated_at"])
 
@@ -1007,6 +1048,8 @@ def regenerate_recovery_codes(
             "there is no recovery-code set to regenerate.",
             code="mfa_not_enabled",
         )
+    # P350 (MFAA-01): the mint-seam pepper gate (the confirm's own shape)
+    _gate_mint_pepper()
     require_step_up(user.id, scope="recovery_codes", sid=sid)
     now = timezone.now()
     with transaction.atomic():

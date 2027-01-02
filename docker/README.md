@@ -604,7 +604,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **6110 passed** · web **1565 passed (195 files)** · e2e **94 passed** — the counts track
+Expected suite totals: backend **6116 passed** · web **1565 passed (195 files)** · e2e **96 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
@@ -616,7 +616,7 @@ suite, vitest and e2e:full it now runs `tsc --noEmit`, `npm run lint`
 and the Playwright `mobile-nav` project live (17 rows, zero skips — the
 manifest's e2e note carries the 17). The manifest stayed at the P335
 wave through this refresh (the P336 re-pin is its own item): the three
-expect-lines and this row now read 6110 / 1565 / 94 (the P338 re-pin
+expect-lines and this row now read 6116 / 1565 / 96 (the P350 re-pin
 has since landed); the runner reports a
 count that differs from the manifest as a NOTE, never as a failure —
 the gate is the suite's exit code. Natively, on the reference sandbox
@@ -1080,7 +1080,7 @@ Docker daemon on the sandbox for a live boot.
 
 ## P345 note (2027-01-01, session 695) — the full-matrix verification wave
 
-Every suite in the corpus executed live in one session on the current tree (pytest 6110, vitest 195 files / 1565
+Every suite in the corpus executed live in one session on the current tree (pytest 6116, vitest 195 files / 1565
 rows, the e2e loop with the reset back to canonical, both Python harnesses, the browser probe). The in-container
 equivalent is one `bash docker/run_z_sandbox_tests.sh` on a Docker host. Static checks + the health checker's
 self-test PASS this wave; no daemon on the sandbox for a live boot.

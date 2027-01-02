@@ -8292,7 +8292,7 @@ No endpoint, envelope or status code changed in this wave. The notes:
 
 No endpoint, envelope or status code changed in this wave. The note:
 
-- The complete verification matrix was executed in one session on the current tree: the backend suite (6110 rows), the web unit suite (195 files / 1565 rows — executed live for the first time in several waves; the corpus figure holds), the e2e suite (94 rows), both Python audit harnesses and the browser probe. No consumer-visible behaviour changed; the matrix is the baseline the registered rulings stand on.
+- The complete verification matrix was executed in one session on the current tree: the backend suite (6116 rows), the web unit suite (195 files / 1565 rows — executed live for the first time in several waves; the corpus figure holds), the e2e suite (96 rows), both Python audit harnesses and the browser probe. No consumer-visible behaviour changed; the matrix is the baseline the registered rulings stand on.
 
 ## P346 Addendum — the tax-code statutory flags (2027-01-02, session 697)
 

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6110/0F/0S — the P349 count; the corpus re-aims with
+backend pytest (6116/0F/0S — the P350 count; the corpus re-aims with
 every wave), web vitest (1565/1565), the Playwright e2e
 (94 specs: 22 always + 74 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3731,3 +3731,13 @@ own lessons:
 - **The IRAS e-Tax Guide PDFs render as images for the vision-less reader** — download and extract the text layer (`pypdf`) instead of fetching the page; the revision history at the PDF's tail is the authoritative effective-date source (the F5 box renumbering: the 30 Sep 2022 edition's item (xvii), effective the 1 Jan 2023 filing periods).
 - **The forced-reset arm is the template for any "revoke rather than rotate" guard** (`auth_service.py`'s rotation): check the already-fetched user row, `refresh.blacklist()` with the AttributeError/TokenError guards, `logger.warning`, the typed refusal — the P349 `account_inactive` arm is a copy of it.
 - **`SoftwareAuthenticator` + `begin_login`/`finish_assertion` + `_challenge_of`** (the `test_passkey_totp_precedence_p336.py` harness) is the house driver for any passkey-finish-lane test — a registered passkey, a begun login, `assertion_response(challenge, sign_count=1)`.
+
+## P350 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 705)
+
+- **A BRE `?` is a LITERAL question mark** — a survey grep written `grep "6,?110"` matches NOTHING (the intended "6110 or 6,110" needs `grep -E "6,?110"`). P350's first count sweep silently missed every count-only surface this way (AGENTS' own Key-Metrics tables, the Total-Passing rows, DEPLOYMENT's two rows, the TESTING.md tail, the docker README/runner figures, the poster's meta/tile/stat-note, the Hostinger skill's two figure rows); the corpus battery named every straggler. Use `-E` for any pattern with a metacharacter, and let the battery arbitrate.
+- **An aborted mid-file patch script leaves a partial state** — grep for the wave's markers (`grep -n "P350\|_gate_mint_pepper"`) to see exactly which edits landed before re-applying the remainder; anchor re-applications on strings unique to the surviving text (e.g. the `verify_password_with_lockout(` call with its message), never on the anchors the aborted pass already consumed. One abort left the `_gate_mint_pepper()` CALL without its helper — NameError, 6 failed — recovered by reading what landed and re-applying only the missing edits.
+- **`mfa_service.regenerate_recovery_codes(user, *, sid=None)` is keyword-only** — no password argument (the step-up window replaces it). A test must stamp BOTH session keys (`mfa_step_up_sid` + `mfa_step_up_scope="recovery_codes"`) and pass the SAME `sid=` — a NULL sid always refuses fail-closed (the `require_step_up` window check needs the non-None pair with scope coverage).
+- **Recovery-code digest assertions compare as a SET, never an ordered zip** — the rows' UUID primary keys do not preserve insertion order across the mint's bulk create; `{_recovery_digest(c) for c in codes} == set(rows.values_list("code_hash", flat=True))` is the correct shape.
+- **The verify-email token appears TWICE in the daemon log** — the plain-text body line (one line, unwrapped, grep `verify-email?token=`) and the quoted-printable HTML line (soft-broken MID-TOKEN; decoding it alone yields a truncated token and `token_not_found`). Take the plain line.
+- **On the reports route the mobile-nav trigger is UNMOUNTED, not `display:none`** — the desktop-band check must treat "absent" as the passing answer (the P349 evidence's own `triggerDisplay: "absent"` detail); `scripts/mobile-nav-audit.js` is the session-29-era probe and now dies on a strict-mode violation (the dialog grew its own Close button beside the flipped trigger label) — rebuild the standing 12-check probe from the prior wave's evidence JSON instead.
+- **The suite-vs-re-pin timing artifact scales with the surface count** — P350 edited many corpus surfaces while the suite ran, so TEN rows failed (the 3 standing environment rows + 7 timing artifacts) where P349 saw one; the post-re-pin corpus battery (100/100) is the authoritative resolution, as always.

@@ -60,6 +60,14 @@ MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 # the runbook DEPLOYMENT §12.9c: recovery rows with no pepper refuse the
 # production boot.
 MFA_RECOVERY_PEPPER = config("MFA_RECOVERY_PEPPER", default="")
+# P350 (the register's MFAA-01): the mint-seam posture marker — the
+# serving profiles (production + service) set True; the runtime mint
+# refuses an un-peppered recovery-code set there (the E100 boot gate's
+# own window — rows-present-only — closed at the source). A settings
+# LITERAL, never env-driven: turning the protection off is a profile
+# decision, not an operator choice. Dev/testing keep False (the
+# documented throwaway posture; the z-sandbox mirror's empty default).
+MFA_RECOVERY_PEPPER_REQUIRED = False
 # P237/M07 (LSG11-M05 / LSG13-M05 / LSG14-M02 / LSG15-M09 — the
 # filing-governance secure default): when True, the filing seam
 # refuses a factor-less PRIVILEGED filer even inside the 14-day
