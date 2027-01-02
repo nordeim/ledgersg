@@ -1,13 +1,13 @@
 {
-  "backend": 6127,
+  "backend": 6131,
   "web_unit": 1565,
   "e2e": 96,
   "e2e_always": 22,
   "e2e_gated": 74,
-  "badge_total": 7788,
+  "badge_total": 7792,
   "generated_at": "2027-01-02",
-  "note": "P352 (session 709 — the GSTA-02 ruling-baseline wave): backend 6124 -> 6127 (+3: the pending-ruling freeze gate — the register's one remaining High without a baseline, GSTA-02, gets the P348/P349 facts-for-ruling treatment: the characterization pins freeze the P156 disclosure-only doctrine (generate_f5 never reads the classification; the LPA annual branch mirrors the reg33 split; the disclosure contract) so the tax owner's ruling is a deliberate in-step change, never drift); the baseline itself landed — docs/GSTA02_REG34_NUMERATOR_BASELINE_P352.md: the verified mechanics, the concrete fixture delta (97% vs 88% recovery on the same figures — a 9-point over-claim for a regulation-34 business), the six-item blast radius, the three options with tradeoffs, recommendation (b) the 7.1(d)(ii) branch; the ruling stays the tax owner's. Web 1565 and e2e 96 hold; badge 7785 -> 7788. Schema v1.2.109 holds; census 48/158.",
+  "note": "P353 (session 711 — the GSTA-03 ruling-baseline wave): backend 6127 -> 6131 (+4: the pending-ruling freeze gate — the register's next Medium statutory row without a baseline, GSTA-03 (the De Minimis Box-7 treatment + the longer-period adjustment coverage), gets the facts-for-ruling treatment: the characterization pins freeze the disclosure-only De Minimis doctrine (the computed Box 7 grows by the apportioned residual only), the Apr-Jun-only LPA surface (lpa_not_first_period/lpa_not_quarterly — the 1 May and 1 Jun tax-year filers and monthly filers have no LPA surface today), and the override-blind claimed sum); the baseline itself landed — docs/GSTA03_DE_MINIMIS_LPA_BASELINE_P353.md: the verified mechanics, the Appendix-3 figures (the computed 9,708.25 vs the guide's 10,112.76 — an under-claim, no penalty exposure), the three-cycle + monthly coverage table, the five-item blast radius, the three options with tradeoffs, recommendation (a)+(c) together (the full-claim quarter and the LPA true-up are one statutory design); the ruling stays the tax owner's. Web 1565 and e2e 96 hold; badge 7788 -> 7792. Schema v1.2.109 holds; census 48/158.",
   "mypy_tests": 3425,
-  "wave": "P352",
-  "session_log": "session_709"
+  "wave": "P353",
+  "session_log": "session_711"
 }

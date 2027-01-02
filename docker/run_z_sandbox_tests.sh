@@ -55,8 +55,8 @@
 #   parity gate tests/security/test_z_sandbox_count_parity_p178.py pins
 #   the three "expect N passed" lines below and the README's totals row
 #   to the manifest — move them together with a manifest re-pin):
-#   backend pytest 6127 passed · vitest 1565 passed · e2e 96 passed
-#   (manifest wave P352 at this revision — P339/C5 corrected the three
+#   backend pytest 6131 passed · vitest 1565 passed · e2e 96 passed
+#   (manifest wave P353 at this revision — P339/C5 corrected the three
 #   figures this header still carried from P336; a count that differs from
 #   the manifest is reported as a NOTE, never a failure: the gate is the
 #   code.)
@@ -482,7 +482,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v psql >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null 2>&1); mkdir -p /home/z/my-project/pg/root/usr/lib/postgresql/17/bin && ln -sfn "$(command -v psql)" /home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 6127 passed — manifest-pinned)"
+  log "backend suite — pytest from /repo/apps/backend (expect 6131 passed — manifest-pinned)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own

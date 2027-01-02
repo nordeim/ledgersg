@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6127/0F/0S — the P352 count; the corpus re-aims with
+backend pytest (6131/0F/0S — the P353 count; the corpus re-aims with
 every wave), web vitest (1565/1565), the Playwright e2e
 (94 specs: 22 always + 74 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3755,3 +3755,8 @@ own lessons:
 - **Characterization (freeze) pins are GREEN-on-arrival by design** — the Mode-D contract: a pending-ruling freeze gate pins the CURRENT state (with the failure message naming the deliberate flip the ruling would make), so the ruling wave's first act is re-aiming the pin, never accidental drift. Distinguish it from a defect gate in the plan (write "characterization pins — GREEN on arrival is the intended shape").
 - **The repo root from a tests/security file's BACKEND constant** (`parents[2]` = `apps/backend`) is `BACKEND.parents[1]` — `BACKEND.parent` is `apps/`, and a `docs/` path built off it fails as a missing file (reads like a RED defect, is a harness bug). The p84 gate's own derivation is `parents[4]` from the test file.
 - **A fix note in a delegated audit names the SITE IT READ — walk the class before writing the blast radius**: GSTA-02's fix note named the compute branch; a grep for the same split found the LPA annual branch (`return_service.py:4300`) — the second site an option-(b) change must move in-step. The baseline names both.
+
+## P353 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 711)
+
+- **A source pin must match the SOURCE's line-wrapping, not the logical phrase** — `compute_de_minimis`'s docstring wraps "never an\nauto-claim" mid-phrase; pinning the joined phrase fails. Pin the two stable fragments separately, or normalize whitespace before matching.
+- **A clumsy mid-edit leaves orphaned argument blocks** — replacing an `assertIn(...)` call but leaving its message block produces a SyntaxError at collection, not a test failure. When an edit swaps a call's shape, replace the WHOLE call including trailing arguments; the collection error names the first orphaned line.

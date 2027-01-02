@@ -1,13 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.173.0
+> **Version**: 3.174.0
 > **Last Updated**: 2026-12-31
 > **Current status**: see `CHANGELOG.md` (the top entry) and
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P352: pytest 6127 · vitest 1565 (195 files) · tsc 0 · eslint 0 · npm audit 0 (the P339 dev-chain advisory closure: js-yaml + minimatch updated through the package manager) · ruff ×3 0 · mypy 0/0 + 3425/3425 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 96 · mobile-nav 19/19 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7788 · schema v1.2.109 · census 48/158.
+> the live truth). At P353: pytest 6131 · vitest 1565 (195 files) · tsc 0 · eslint 0 · npm audit 0 (the P339 dev-chain advisory closure: js-yaml + minimatch updated through the package manager) · ruff ×3 0 · mypy 0/0 + 3425/3425 (tests) · warnings-ratchet 0 · rls_smoke 17/17 · e2e 96 · mobile-nav 19/19 — no Tailwind-v4 bug (the standing proof) · make schema-parity green (the 11 dimensions + the app-role battery) · the populated-upgrade drill PARITY (the chain never trails the rungs) · badge 7792 · schema v1.2.109 · census 48/158.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -554,7 +554,7 @@
 ### Key Metrics (manifest-pinned)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **7,788 Tests Passing** | 6127 Backend + 1565 Frontend unit + 96 e2e (22 always + 74 backend-gated; 96/96 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **7,792 Tests Passing** | 6131 Backend + 1565 Frontend unit + 96 e2e (22 always + 74 backend-gated; 96/96 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 48 domain objects (47 tables + 1 view — the §4 verification census; P286-re-pinned from the stale 45-objects row), Row-Level Security Enforced (158 policies) |
@@ -573,9 +573,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1565 (195 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 6127 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 6131 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 96 (22 always + 74 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **7,788** | — | Mixed | ✅ Verified |
+| **Total Passing** | **7,792** | — | Mixed | ✅ Verified |
 
 ---
 
