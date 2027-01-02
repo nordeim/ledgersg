@@ -73,6 +73,12 @@ on an empty volume), Redis, the API, the celery worker and beat — per
   `LEDGERSG_DOCKER_API_BIND=0.0.0.0` publishes it for a cloud host).
 - **Secrets**: generated into `apps/backend/.docker.env` (random; never
   committed). The API serves as the least-privilege `ledgersg_app` role.
+  P351 adds the two MFA enrolment keys to the mint (`MFA_ENCRYPTION_KEY`
+  — the Fernet envelope key; `MFA_RECOVERY_PEPPER`): without them the
+  contained stack's MFA enrolment was fail-closed (`begin_enrollment`'s
+  seal dies on the empty key; the P350 serving-posture mint gate refuses
+  an un-peppered confirm). A pre-P351 `.docker.env` gains both on the
+  next orchestrator run (the idempotent append — no `reinit`).
 - **Substrate**: `seed` runs `scripts/bootstrap_demo_substrate_session40.sh
   http://127.0.0.1:8000` with the api container's log streamed as
   `E2E_BACKEND_LOG` (the email-verify token rides `docker logs`).

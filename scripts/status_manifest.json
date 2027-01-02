@@ -1,13 +1,13 @@
 {
-  "backend": 6116,
+  "backend": 6124,
   "web_unit": 1565,
   "e2e": 96,
   "e2e_always": 22,
   "e2e_gated": 74,
-  "badge_total": 7777,
+  "badge_total": 7785,
   "generated_at": "2027-01-02",
-  "note": "P350 (session 705 — the MFA register's close-out wave): backend 6110 -> 6116 (+6: the confirm-rowcount gate — MFAA-04 closed, confirm_enrollment now honours the _record_success conditional pin's False with the typed invalid_totp refusal, the login arm's own P146 treatment — and the recovery-mint pepper gate — MFAA-01 closed at the mint, the serving postures (production/service) refuse an un-peppered recovery-code mint at runtime via MFA_RECOVERY_PEPPER_REQUIRED, the dev/testing posture keeps the throwaway default); web 1565 and e2e 96 hold; badge 7771 -> 7777. Schema v1.2.109 holds; census 48/158. MFAA-02 dispositioned BY DESIGN (the synthesized-options tier-parity); MFAA-07's CHECK-rung proposal annexed for the v1.2.110 family (docs/MFAA07_MFA_CHECK_RUNG_PROPOSAL_P350.md — the owner's release decision unchanged).",
+  "note": "P351 (session 707 — the contained-stack MFA enrolment wave): backend 6116 -> 6124 (+8: the enrolment-truth gate — the contained backend stack's MFA enrolment was fail-closed by construction (no MFA_ENCRYPTION_KEY: begin_enrollment died at seal(); and since P350's serving-posture mint gate no MFA_RECOVERY_PEPPER: the confirm refused) — closed with the orchestrator's mint + idempotent append, the two REQUIRED compose rows, and the boot-chain pins (compose/E098/E100), plus MFAA-09's docstring truth fix (TOTP and a passkey CAN coexist; the behaviour never depended on the dead single-factor justification)); web 1565 and e2e 96 hold; badge 7777 -> 7785. Schema v1.2.109 holds; census 48/158. The z-sandbox env's two missing MFA keys are REGISTERED mirror-side (the F-06 family — the owner's rebuild checklist).",
   "mypy_tests": 3425,
-  "wave": "P350",
-  "session_log": "session_705"
+  "wave": "P351",
+  "session_log": "session_707"
 }

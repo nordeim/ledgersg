@@ -676,14 +676,42 @@ ensure_docker_env() {
             # guard would refuse to serve it. Override in the file for
             # a seeded substrate (the dev parity password).
             echo "LEDGERSG_DOCKER_APP_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
+            # P351 (the contained-stack MFA enrolment closure): the two
+            # MFA keys the service profile needs — the Fernet envelope
+            # key (begin_enrollment's seal fails closed without it) and
+            # the recovery pepper (the P350 serving-posture mint gate
+            # refuses an un-peppered confirm). No pre-P351 stack can
+            # hold sealed rows (the seal itself was impossible), so the
+            # mint never orphans anything.
+            echo "LEDGERSG_DOCKER_MFA_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64 | tr -d '\n' | tr '+/' '-_')"
+            echo "LEDGERSG_DOCKER_MFA_RECOVERY_PEPPER=$(head -c 48 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
         } > "$DOCKER_ENV_FILE"
         chmod 600 "$DOCKER_ENV_FILE"
         log_success "secrets minted (random app password — read it from $DOCKER_ENV_FILE for direct psql as ledgersg_app)"
     fi
 }
 
+# P351: the idempotent MFA append — a pre-P351 .docker.env (minted
+# before the two MFA rows existed) gains them on the next orchestrator
+# run WITHOUT reinit (which would destroy the volumes). Safe by
+# construction: no pre-P351 stack can hold sealed TOTP rows (the seal
+# itself failed closed), so a fresh envelope key never orphans anything.
+ensure_mfa_env_rows() {
+    if [ -f "$DOCKER_ENV_FILE" ] && ! grep -q "^LEDGERSG_DOCKER_MFA_ENCRYPTION_KEY=" "$DOCKER_ENV_FILE"; then
+        log_info "appending the P351 MFA rows to $DOCKER_ENV_FILE (the contained stack's enrolment keys)"
+        {
+            echo "# P351 (the MFA enrolment closure): appended — this file predates the two rows."
+            echo "LEDGERSG_DOCKER_MFA_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64 | tr -d '\n' | tr '+/' '-_')"
+            echo "LEDGERSG_DOCKER_MFA_RECOVERY_PEPPER=$(head -c 48 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
+        } >> "$DOCKER_ENV_FILE"
+        chmod 600 "$DOCKER_ENV_FILE"
+        log_success "MFA rows appended (the enrolment keys are now in $DOCKER_ENV_FILE)"
+    fi
+}
+
 compose_cmd() {
     ensure_docker_env
+    ensure_mfa_env_rows
     # P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the build-provenance
     # knob, refreshed on EVERY compose invocation — the checkout's HEAD
     # SHA unless the operator overrides it. Deliberately NOT minted

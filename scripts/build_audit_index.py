@@ -43,7 +43,9 @@ PLAN_MAP: dict[str, str] = {
         "MFAA-06 closed, GSTA-01's statutory fact landed) + P350 "
         "(docs/REMEDIATION_PLAN_2027-01-02_P350.md — MFAA-04 and "
         "MFAA-01 closed test-first, MFAA-02 dispositioned by design, "
-        "MFAA-07's CHECK-rung proposal annexed)"
+        "MFAA-07's CHECK-rung proposal annexed) + P351 "
+        "(docs/REMEDIATION_PLAN_2027-01-02_P351.md — the contained-stack "
+        "MFA enrolment closure + MFAA-09's docstring truth fix)"
     ),
     # P347 (the orphan-closure wave): the three date families whose rows
     # carried EMPTY "Consumed by" cells — P336/P340 had consumed most of
@@ -141,7 +143,7 @@ def main() -> None:
         # P327: the re-pin line carries the regenerating wave — the
         # index-truth gate (tests/security/test_audit_index_truth_p327.py)
         # pins both sides of the pair (the count and this line).
-        f"**{len(rows)} reports** · last re-pinned 2027-01-02 (P350).",
+        f"**{len(rows)} reports** · last re-pinned 2027-01-02 (P351).",
         "",
         "| Date | Seq | Focus (the report's own line) | Consumed by |",
         "|---|---|---|---|",

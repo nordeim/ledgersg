@@ -43,6 +43,17 @@ x-backend-env: &backend-env
   # its own repo-public throwaway literal; the :? below only gated
   # compose interpolation.
   SECRET_KEY: "${LEDGERSG_DOCKER_SECRET_KEY:?set LEDGERSG_DOCKER_SECRET_KEY (a random >= 50-char value; the orchestrator's `up` generates one into .docker.env)}"
+  # P351 (the fresh audit of P336/D4 + P350): the contained stack's MFA
+  # enrolment was fail-closed by construction — no MFA_ENCRYPTION_KEY
+  # (begin_enrollment's seal() fails closed on the empty key) and, since
+  # P350's serving-posture mint gate, no MFA_RECOVERY_PEPPER (the
+  # confirm refuses mfa_recovery_pepper_required). The orchestrator's
+  # `up` mints both into .docker.env (the SECRET_KEY pattern); the
+  # enforcement chain is airtight at boot — compose refuses unset/empty
+  # here, ledgersg.E098 refuses a set-but-invalid Fernet key, and
+  # ledgersg.E100 refuses a weak pepper.
+  MFA_ENCRYPTION_KEY: "${LEDGERSG_DOCKER_MFA_ENCRYPTION_KEY:?set LEDGERSG_DOCKER_MFA_ENCRYPTION_KEY (a 44-char urlsafe Fernet key; the orchestrator's up mints one into .docker.env)}"
+  MFA_RECOVERY_PEPPER: "${LEDGERSG_DOCKER_MFA_RECOVERY_PEPPER:?set LEDGERSG_DOCKER_MFA_RECOVERY_PEPPER (32+ random chars; the orchestrator's up mints one into .docker.env)}"
   DB_NAME: ledgersg_dev
   # P95/A05: the serving role is the LEAST-PRIVILEGE application role
   # (§15) — never the POSTGRES_USER superuser, for whom every FORCE ROW

@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (6116/0F/0S — the P350 count; the corpus re-aims with
+backend pytest (6124/0F/0S — the P351 count; the corpus re-aims with
 every wave), web vitest (1565/1565), the Playwright e2e
 (94 specs: 22 always + 74 backend-gated), the probes, and the screenshot
 captures. Every step below was
@@ -3741,3 +3741,11 @@ own lessons:
 - **The verify-email token appears TWICE in the daemon log** — the plain-text body line (one line, unwrapped, grep `verify-email?token=`) and the quoted-printable HTML line (soft-broken MID-TOKEN; decoding it alone yields a truncated token and `token_not_found`). Take the plain line.
 - **On the reports route the mobile-nav trigger is UNMOUNTED, not `display:none`** — the desktop-band check must treat "absent" as the passing answer (the P349 evidence's own `triggerDisplay: "absent"` detail); `scripts/mobile-nav-audit.js` is the session-29-era probe and now dies on a strict-mode violation (the dialog grew its own Close button beside the flipped trigger label) — rebuild the standing 12-check probe from the prior wave's evidence JSON instead.
 - **The suite-vs-re-pin timing artifact scales with the surface count** — P350 edited many corpus surfaces while the suite ran, so TEN rows failed (the 3 standing environment rows + 7 timing artifacts) where P349 saw one; the post-re-pin corpus battery (100/100) is the authoritative resolution, as always.
+
+## P351 addendum — the fresh-sandbox facts this wave established (2027-01-02, session 707)
+
+- **Audit your OWN deliverables, not just the register** — the standing instruction's "audit the recent waves' changes" found the contained backend stack's MFA enrolment fail-closed (a P336/D4 gap, invisible to every gate because the boot gates are rows-present windows and the suite runs under the testing profile where the keys are optional). Walk the DEPLOYMENT PROFILE of anything you ship: the testing profile's green says nothing about the service profile's runtime.
+- **A Fernet key minted in bash must KEEP its padding** — `head -c 32 /dev/urandom | base64 | tr -d '\n' | tr '+/' '-_'` (44 chars incl. the trailing `=`); stripping `=+/` like the other secrets produces a string `Fernet()` REJECTS. The pepper mint (48 chars, `=+/` stripped) is the SECRET_KEY recipe and fine.
+- **Pin the recipe AS WRITTEN, quotes included** — a source-pin regex for `echo "VAR=$(…)"` must include the double quote (`echo "{var}=`); the unquoted form never matches the shell file. And extract + EXECUTE the recipe from the file (never a re-typed copy) for behavioural rows.
+- **A correction note must not re-quote the dead claim** — a docstring fixed to say "the earlier single-factor justification was wrong" trips a source gate pinning the claim's ABSENCE if the note quotes it verbatim. State the correction, don't repeat the falsehood.
+- **Test-file path constants**: `parents[2]` from `apps/backend/tests/security/` lands on `apps/backend` (`parents[3]` is `apps`). Verify with the failure message before assuming — a wrong path fails as FileNotFoundError, which reads like a RED defect but is a harness bug.

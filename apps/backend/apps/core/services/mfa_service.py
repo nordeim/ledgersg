@@ -946,10 +946,15 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
     and the factor-less caller keeps the ``mfa_not_enabled`` shape
     (the gate never runs for them — there is nothing to strip). The
     privileged clause ("unless another factor remains") is satisfied
-    BY DESIGN: the platform's model is ONE factor per user (the
-    uq_totp_device_live index + the P185 single-challenge passkey
-    doctrine) — no second factor can remain, and the window already
-    proves possession of the ONE factor being disabled."""
+    BY DESIGN either way: TOTP and a passkey CAN coexist (the
+    registration seam carries no anti-coexistence guard — the P147
+    password re-auth + the factor-add step-up only, and
+    uq_totp_device_live constrains TOTP rows alone), so a second
+    factor MAY remain through the disarm — but the step-up window is
+    the possession proof of the factor BEING disabled, which is the
+    stronger demand and holds regardless. (P351/MFAA-09: the earlier
+    single-factor justification was factually wrong; the behaviour —
+    the stricter posture — never depended on it.)"""
     from apps.core.services.auth_service import verify_password_with_lockout
 
     verify_password_with_lockout(
